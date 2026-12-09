@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { eq } from "drizzle-orm";
 import { rememberNodeGpu, requireNode } from "$lib/server/render-nodes";
 

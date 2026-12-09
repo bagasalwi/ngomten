@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { BrandKit } from "@mokusocial/template-engine";
+  import type { BrandKit } from "@ngomten/template-engine";
   import { fontLabel, fontStack } from "$lib/brand-kits";
 
   let { kit, showFonts = true }: { kit: BrandKit; /** Hide the font line, e.g. in tight pickers. */ showFonts?: boolean } = $props();

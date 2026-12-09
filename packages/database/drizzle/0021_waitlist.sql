@@ -2,8 +2,8 @@
 --
 -- Additive only: one new table, no existing table or row is touched. Re-running is a no-op
 -- (CREATE TABLE IF NOT EXISTS). Safe with the app running; take a backup first anyway:
---   mysqldump --single-transaction --routines --triggers mokusocial | gzip > backups/mokusocial-before-0021-$(date +%Y%m%d-%H%M%S).sql.gz
---   mysql mokusocial < packages/database/drizzle/0021_waitlist.sql
+--   mysqldump --single-transaction --routines --triggers ngomten | gzip > backups/ngomten-before-0021-$(date +%Y%m%d-%H%M%S).sql.gz
+--   mysql ngomten < packages/database/drizzle/0021_waitlist.sql
 --
 -- Rollback (the collected emails are lost):
 --   DROP TABLE waitlist_signups;

@@ -1,6 +1,6 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, desc, eq } from "drizzle-orm";
-import { siteNameFromUrl } from "@mokusocial/shared";
+import { siteNameFromUrl } from "@ngomten/shared";
 
 export interface ArticleSource { url: string; name: string }
 

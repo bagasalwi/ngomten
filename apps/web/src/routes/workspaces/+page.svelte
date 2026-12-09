@@ -170,7 +170,7 @@
   }
 </script>
 
-<svelte:head><title>Workspace · Mokusocial</title></svelte:head>
+<svelte:head><title>Workspace · Ngomten</title></svelte:head>
 
 <div data-slot="page" class="grid gap-6">
   <PageHeader title="Workspace" description="Setiap media punya workspace sendiri. Tambahkan akun yang sudah ada sebagai admin atau creator.">

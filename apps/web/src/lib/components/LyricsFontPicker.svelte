@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ui } from "$lib/ui-classes";
   import { createEventDispatcher, onMount } from "svelte";
-  import { LYRICS_FONTS, lyricsCssFamily, lyricsFont } from "@mokusocial/template-engine";
+  import { LYRICS_FONTS, lyricsCssFamily, lyricsFont } from "@ngomten/template-engine";
   import { loadLyricsFonts } from "$lib/lyrics-fonts";
   /**
    * "Font lirik" picker with a live sample on the output's own first lyric line (Music and the

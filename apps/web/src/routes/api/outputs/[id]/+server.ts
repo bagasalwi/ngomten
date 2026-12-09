@@ -2,12 +2,12 @@ import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { getLayerTemplate, layerOutputConfig } from "$lib/server/layer-templates";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { eq, asc, desc } from "drizzle-orm";
-import { isCleanReel, validateCleanReel } from "@mokusocial/template-engine";
-import { acceptOwnLayerDoc, IMAGE_DESIGNS, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, validateEditorialStyleOverrides, isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, mergeIncomingLyrics, isHighlight, validateHighlight, isReelsDesign, isReelsCompare, validateReelsDesign, isClassicWhiteReels, validateClassicWhiteLayout, sanitizeConfigColors } from "@mokusocial/template-engine";
-import { validateCoverConfig } from "@mokusocial/shared";
-import { isTemplateEnabledInWorkspace, syncContentTitle, syncImageCredit } from "@mokusocial/content-engine";
+import { isCleanReel, validateCleanReel } from "@ngomten/template-engine";
+import { acceptOwnLayerDoc, IMAGE_DESIGNS, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, validateEditorialStyleOverrides, isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, mergeIncomingLyrics, isHighlight, validateHighlight, isReelsDesign, isReelsCompare, validateReelsDesign, isClassicWhiteReels, validateClassicWhiteLayout, sanitizeConfigColors } from "@ngomten/template-engine";
+import { validateCoverConfig } from "@ngomten/shared";
+import { isTemplateEnabledInWorkspace, syncContentTitle, syncImageCredit } from "@ngomten/content-engine";
 import { TRACKED_OUTPUT_FIELDS, changedFields, recordChange } from "$lib/server/audit-trail";
 import { actorOf } from "$lib/server/actor";
 

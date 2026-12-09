@@ -1,6 +1,6 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, eq } from "drizzle-orm";
-import { CONTENT_ORIGIN_KEY, SOURCE_POST_KEY, suggestContentOrigin, type SourcePost } from "@mokusocial/shared/src/source-post";
+import { CONTENT_ORIGIN_KEY, SOURCE_POST_KEY, suggestContentOrigin, type SourcePost } from "@ngomten/shared/src/source-post";
 
 /**
  * Keeps an imported X post with the content (content_metadata "x_post", the newest row wins) and,

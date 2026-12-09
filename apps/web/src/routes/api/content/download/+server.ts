@@ -1,8 +1,8 @@
 import { error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import { getStorageProvider } from "@mokusocial/storage";
+import { getStorageProvider } from "@ngomten/storage";
 import { requireWorkspace } from "$lib/server/workspace";
 import { contentDownloads, fileStem } from "$lib/server/render-downloads";
 import { zipStream } from "$lib/server/zip";
@@ -56,7 +56,7 @@ export const GET: RequestHandler = async ({ url, locals, request }) => {
     }
   }
   const stamp = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" });
-  const filename = `Mokusocial ${owned.length} konten ${stamp}.zip`;
+  const filename = `Ngomten ${owned.length} konten ${stamp}.zip`;
   return new Response(zipStream(entries.map((entry) => ({ name: entry.name, open: async () => (await storage.getStream(entry.key)).body }))), {
     headers: {
       "Content-Type": "application/zip",

@@ -258,7 +258,7 @@
   if (loginId && igWindow !== "idle") fetch(`/api/social/instagram/login/${loginId}`, { method: "DELETE", keepalive: true }).catch(() => {});
 }} />
 
-<svelte:head><title>Akun publikasi · Mokusocial</title></svelte:head>
+<svelte:head><title>Akun publikasi · Ngomten</title></svelte:head>
 
 <div data-slot="page" class="grid gap-6">
   <PageHeader title="Akun publikasi" description={`Hubungkan satu akun Instagram dan satu akun TikTok ke ${workspaceName}. Anggota bisa mempublikasikan hasil render ke akun ini dari halaman Publikasi.`}>
@@ -272,7 +272,7 @@
   <Alert.Root class="border-amber-500/50">
     <Icon name="alert-triangle" />
     <Alert.Title>Memakai jalur tidak resmi</Alert.Title>
-    <Alert.Description>Mokusocial masuk ke Instagram dan TikTok seperti aplikasi ponsel atau browser, bukan lewat API resmi. Platform bisa meminta verifikasi, membatasi, atau memblokir akun. Mulailah dengan akun uji dan jangan mempublikasikan terlalu sering.</Alert.Description>
+    <Alert.Description>Ngomten masuk ke Instagram dan TikTok seperti aplikasi ponsel atau browser, bukan lewat API resmi. Platform bisa meminta verifikasi, membatasi, atau memblokir akun. Mulailah dengan akun uji dan jangan mempublikasikan terlalu sering.</Alert.Description>
   </Alert.Root>
 
   <section class="grid gap-4 md:grid-cols-2" aria-label="Akun">
@@ -376,7 +376,7 @@
         {:else}
           <p class="text-muted-foreground flex items-center gap-2 text-sm"><Icon name="loader" size={16} class="animate-spin" />Menyiapkan browser login…</p>
         {/if}
-        <p class="text-muted-foreground text-xs">Jendela berlaku 10 menit dan hanya bisa dibuka dari akun Anda. Password Anda tidak disimpan Mokusocial.</p>
+        <p class="text-muted-foreground text-xs">Jendela berlaku 10 menit dan hanya bisa dibuka dari akun Anda. Password Anda tidak disimpan Ngomten.</p>
         <Dialog.Footer><Button type="button" variant="ghost" onclick={() => (igOpen = false)}>Batal</Button></Dialog.Footer>
       </div>
     {:else if igMode === "window"}

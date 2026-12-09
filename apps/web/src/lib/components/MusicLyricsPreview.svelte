@@ -4,7 +4,7 @@
   import { requestTaskAt } from "$lib/preview-tasks";
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
-  import { brandRenderAssets, renderMusicLyricsHtml, resolveMusicLyrics, musicLyricsOverflow, validateMusicLyrics, musicCardLeft, effectiveLyricLines, musicLyricsBlockHtml } from "@mokusocial/template-engine";
+  import { brandRenderAssets, renderMusicLyricsHtml, resolveMusicLyrics, musicLyricsOverflow, validateMusicLyrics, musicCardLeft, effectiveLyricLines, musicLyricsBlockHtml } from "@ngomten/template-engine";
   import { previewMuted } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { musicPlayhead, musicSeek } from "$lib/music-playhead";

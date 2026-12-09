@@ -1,4 +1,4 @@
-/* Mokusocial UI: shadcn-svelte on Tailwind v4.
+/* Ngomten UI: shadcn-svelte on Tailwind v4.
    Layers: theme, base (Tailwind preflight + the rules below), components (studio vocabulary, slider),
    utilities. preview-utilities.css stays unlayered: the post mock-ups must never change. */
 @import "tailwindcss";
@@ -35,10 +35,10 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  /* Merah pena: the brand's one accent. The logo's line and a single underline on guest pages;
+  /* Oranye: the brand's one accent. The logo's middle card and a single underline on guest pages;
      never a button, a status or decoration inside the app (colour there means state). */
-  --brand: #e5482d;
-  --brand-ink: #c2381a;
+  --brand: #ff7a45;
+  --brand-ink: #b8410e;
   --radius: 0.625rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
@@ -138,7 +138,7 @@
 }
 
 @layer components {
-  /* Merah pena as an underline: the brand's one accent, once per guest page (login, landing). */
+  /* Oranye as an underline: the brand's one accent, once per guest page (login, landing). */
   .pen-line { background: linear-gradient(var(--brand), var(--brand)) 0 100% / 100% .07em no-repeat; padding-bottom: .05em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   /* Icons inside buttons and flex rows must never shrink. */
   .lucide-icon { flex-shrink: 0; vertical-align: middle; }

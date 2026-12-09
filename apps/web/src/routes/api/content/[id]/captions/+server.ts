@@ -1,8 +1,8 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
-import { db, schema, getAiConfig } from "@mokusocial/database";
-import { workspaceBrand, workspaceCaptionProfile } from "@mokusocial/content-engine";
+import { db, schema, getAiConfig } from "@ngomten/database";
+import { workspaceBrand, workspaceCaptionProfile } from "@ngomten/content-engine";
 import { newCaptionId, persistManualFacts, saveCurrentCaption } from "$lib/server/caption-save";
 import {
   captionEngine,
@@ -13,7 +13,7 @@ import {
   parseManualFacts,
   mergeFacts,
   type VerifiedFacts,
-} from "@mokusocial/caption-engine";
+} from "@ngomten/caption-engine";
 import { eq, desc } from "drizzle-orm";
 
 export const GET: RequestHandler = async ({ params, locals }) => {

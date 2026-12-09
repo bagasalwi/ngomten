@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { restoreContent } from "@mokusocial/content-engine";
+import { restoreContent } from "@ngomten/content-engine";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { actorDetails, actorOf } from "$lib/server/actor";
 

@@ -1,4 +1,4 @@
-import { parseSlideSlot, type SlideSlotKey } from "@mokusocial/template-engine";
+import { parseSlideSlot, type SlideSlotKey } from "@ngomten/template-engine";
 import { uploadBrandingImage, uploadContentAsset } from "./upload";
 
 /**

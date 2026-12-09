@@ -7,15 +7,15 @@
 import { browser } from "$app/environment";
 import { goto } from "$app/navigation";
 import { toast } from "svelte-sonner";
-import { isWorkIdentityType, workIdentityFromMetadata, type WorkIdentity } from "@mokusocial/shared/src/work-identity";
-import { contentOriginFromMetadata, contextFromSourcePost, sourcePostFromMetadata, suggestContentOrigin, type ContentOrigin, type SourcePost } from "@mokusocial/shared/src/source-post";
-import { contentTypeFromMetadata, type ContentTypeId } from "@mokusocial/caption-engine/src/content-types";
-import { normalizeCaptionStyle, type CaptionStyle } from "@mokusocial/caption-engine/src/style";
-import { captionModeOf, captionModeSetup, panelCaptionSetup, type CaptionModeId } from "@mokusocial/caption-engine/src/modes";
-import { identityWithReference, readReference, type ReferenceReading } from "@mokusocial/caption-engine/src/reference";
-import { isOpenGeneration, type CaptionGenerationView } from "@mokusocial/caption-engine/src/generation";
-import { captionFields, captionFromFields, captionFromStored, parseRenderedCaption, type CaptionFieldKey, type CaptionFields, type RewritablePart } from "@mokusocial/caption-engine/src/parts";
-import { normalizeCaptionText } from "@mokusocial/caption-engine/src/render";
+import { isWorkIdentityType, workIdentityFromMetadata, type WorkIdentity } from "@ngomten/shared/src/work-identity";
+import { contentOriginFromMetadata, contextFromSourcePost, sourcePostFromMetadata, suggestContentOrigin, type ContentOrigin, type SourcePost } from "@ngomten/shared/src/source-post";
+import { contentTypeFromMetadata, type ContentTypeId } from "@ngomten/caption-engine/src/content-types";
+import { normalizeCaptionStyle, type CaptionStyle } from "@ngomten/caption-engine/src/style";
+import { captionModeOf, captionModeSetup, panelCaptionSetup, type CaptionModeId } from "@ngomten/caption-engine/src/modes";
+import { identityWithReference, readReference, type ReferenceReading } from "@ngomten/caption-engine/src/reference";
+import { isOpenGeneration, type CaptionGenerationView } from "@ngomten/caption-engine/src/generation";
+import { captionFields, captionFromFields, captionFromStored, parseRenderedCaption, type CaptionFieldKey, type CaptionFields, type RewritablePart } from "@ngomten/caption-engine/src/parts";
+import { normalizeCaptionText } from "@ngomten/caption-engine/src/render";
 import { generationDetails, generationProgress, pollGeneration, requestJson } from "$lib/caption-generation";
 
 export interface CaptionPanelInit {

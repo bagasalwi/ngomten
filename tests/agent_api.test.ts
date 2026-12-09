@@ -59,9 +59,12 @@ describe("token scopes", () => {
     expect(tokens.requiredScope("GET", "/api/members")).toBeNull();
     expect(tokens.requiredScope("PUT", "/api/settings")).toBeNull();
   });
-  test("tokens are msk_ + 40 characters, stored as sha256; delete and publish are not default", () => {
+  test("tokens are ngt_ + 40 characters, stored as sha256; older msk_ tokens still count; delete and publish are not default", () => {
     const { token, hash, prefix } = tokens.generateToken();
-    expect(token).toMatch(/^msk_[A-Za-z0-9]{40}$/);
+    expect(token).toMatch(/^ngt_[A-Za-z0-9]{40}$/);
+    expect(tokens.looksLikeToken(token)).toBe(true);
+    expect(tokens.looksLikeToken(`msk_${token.slice(4)}`)).toBe(true);
+    expect(tokens.looksLikeToken(`xyz_${token.slice(4)}`)).toBe(false);
     expect(hash).toBe(tokens.hashToken(token));
     expect(prefix).toBe(token.slice(0, 10));
     expect(tokens.parseScopes(undefined)).toEqual({ scopes: ["content:read", "content:write", "render"] });
@@ -99,7 +102,7 @@ describe("hooks: Authorization: Bearer", () => {
     expect((await call("GET", "/api/members")).response.status).toBe(403);
     tokenRows[0].revokedAt = new Date();
     expect((await call("GET", "/api/content")).response.status).toBe(401);
-    expect((await call("GET", "/api/content", "msk_short")).response.status).toBe(401);
+    expect((await call("GET", "/api/content", "ngt_short")).response.status).toBe(401);
   });
   test("an owner who left the workspace stops the token", async () => {
     live();

@@ -1,5 +1,5 @@
 import type { PageServerLoad } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { asc } from "drizzle-orm";
 import { requireAppAdminPage } from "$lib/server/workspace";
 import { listWorkspacesWithMembers } from "$lib/server/workspace-admin";

@@ -6,10 +6,10 @@
 //   SMOKE_URL=https://mokusocial.mokultur.com bun --env-file=../../.env scripts/smoke.ts
 //
 // Read-only: it only issues GET requests. Exits 1 when any page is not HTTP 200.
-// Signs in as an App Admin and walks every workspace (cookie mokusocial_workspace), so each
+// Signs in as an App Admin and walks every workspace (cookie ngomten_workspace), so each
 // workspace's content pages are requested inside that workspace, with one editor page per output
 // template and /content/new in each of its start modes.
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { createSessionToken } from "../src/lib/server/auth";
 
@@ -52,7 +52,7 @@ const paths = visits.map((visit) => visit.path);
 const failures: string[] = [];
 for (const { workspaceId, path } of visits) {
   try {
-    const response = await fetch(BASE + path, { headers: { cookie: `mokusocial_session=${token}; mokusocial_workspace=${workspaceId}` }, redirect: "manual" });
+    const response = await fetch(BASE + path, { headers: { cookie: `ngomten_session=${token}; ngomten_workspace=${workspaceId}` }, redirect: "manual" });
     const redirectTo = EXPECTED_REDIRECTS[path];
     if (redirectTo) {
       if (response.status < 300 || response.status >= 400 || (({ pathname, search }) => pathname + search)(new URL(response.headers.get("location") || "", BASE)) !== redirectTo) failures.push(`${response.status} ${path} (expected redirect to ${redirectTo})`);

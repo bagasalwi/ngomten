@@ -10,7 +10,7 @@
 --
 -- publications.social_account_id becomes nullable; the foreign key to social_accounts stays.
 -- Additive. Run with the app running:
---   mysql mokusocial < packages/database/drizzle/0041_manual_posts.sql
+--   mysql ngomten < packages/database/drizzle/0041_manual_posts.sql
 --
 -- Rollback (only after removing manual rows, which have no account):
 --   DELETE FROM publications WHERE social_account_id IS NULL;

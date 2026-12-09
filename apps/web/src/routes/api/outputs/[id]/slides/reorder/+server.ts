@@ -1,8 +1,8 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
-import { contentEngine } from "@mokusocial/content-engine";
-import { db, schema } from "@mokusocial/database";
+import { contentEngine } from "@ngomten/content-engine";
+import { db, schema } from "@ngomten/database";
 import { eq } from "drizzle-orm";
 
 export const POST: RequestHandler = async ({ params, request, locals }) => {

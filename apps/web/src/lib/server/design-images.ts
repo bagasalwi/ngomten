@@ -1,6 +1,6 @@
 import { error } from "@sveltejs/kit";
-import { copyStoredFile, getStorageProvider } from "@mokusocial/storage";
-import { DESIGN_IMAGE_EXTS, designImageKey, type DesignImageExt } from "@mokusocial/template-engine";
+import { copyStoredFile, getStorageProvider } from "@ngomten/storage";
+import { DESIGN_IMAGE_EXTS, designImageKey, type DesignImageExt } from "@ngomten/template-engine";
 import { addLibraryFile, libraryAssetIn, type LibraryAsset } from "./asset-library";
 
 /**

@@ -1,7 +1,7 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema } from "@mokusocial/database";
-import { isWorkspaceRole } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
+import { isWorkspaceRole } from "@ngomten/database";
 import { requireAdmin } from "$lib/server/auth";
 import {
   USER_PUBLIC_FIELDS,

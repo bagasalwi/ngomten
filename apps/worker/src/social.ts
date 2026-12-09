@@ -1,22 +1,22 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, count, eq, gte, inArray, lt, min } from "drizzle-orm";
-import { getStorageProvider, LocalStorageProvider } from "@mokusocial/storage";
-import { contentEngine } from "@mokusocial/content-engine";
-import { JobType } from "@mokusocial/shared";
-import { INSTAGRAM_CAROUSEL_PAUSED, INSTAGRAM_CAROUSELS_PAUSED } from "@mokusocial/shared/src/social-limits";
-import { renderShareStory } from "@mokusocial/image-renderer";
+import { getStorageProvider, LocalStorageProvider } from "@ngomten/storage";
+import { contentEngine } from "@ngomten/content-engine";
+import { JobType } from "@ngomten/shared";
+import { INSTAGRAM_CAROUSEL_PAUSED, INSTAGRAM_CAROUSELS_PAUSED } from "@ngomten/shared/src/social-limits";
+import { renderShareStory } from "@ngomten/image-renderer";
 import { runRenderProcess } from "../../video-renderer/src/process";
 import {
   decide, decryptSecret, encryptSecret, jsonObject, socialService, SocialServiceError, throttleConfig, throttleWait,
   type ServicePublishResult, type SocialPlatform, type TargetStatus,
-} from "@mokusocial/publishing";
+} from "@ngomten/publishing";
 import { notifySocialEvent, type SocialPushEvent } from "./push-events";
 
 /**
  * Publishing one target (a publication) of a social post, in the worker's social lane.
  *
  * Never throws for an expected outcome: the generic job retry would publish twice. Retries are
- * decided here (decide() in @mokusocial/publishing): TikTok only when autotok says retryable,
+ * decided here (decide() in @ngomten/publishing): TikTok only when autotok says retryable,
  * Instagram never once an upload started. Each target is independent of the post's other targets.
  */
 export interface TargetBundle {

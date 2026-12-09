@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Browser } from "playwright";
-import { cleanReelFilter, cleanReelFrame, cleanReelVideoBox, musicLayoutMaskHtml, renderCleanReelHtml, type BrandRenderAssets, type CleanReelMedia } from "@mokusocial/template-engine";
+import { cleanReelFilter, cleanReelFrame, cleanReelVideoBox, musicLayoutMaskHtml, renderCleanReelHtml, type BrandRenderAssets, type CleanReelMedia } from "@ngomten/template-engine";
 import { overlayReelFfmpegArgs } from "./layers-reel";
 
 /**

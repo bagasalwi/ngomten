@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { EditorialInput } from "@mokusocial/template-engine";
+  import type { EditorialInput } from "@ngomten/template-engine";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import EditorialPreview from "../EditorialPreview.svelte";
   import ScaledPreview from "../ScaledPreview.svelte";

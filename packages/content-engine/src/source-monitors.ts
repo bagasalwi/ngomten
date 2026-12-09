@@ -1,14 +1,14 @@
 /**
  * Persistence and scheduling for source monitors. The fetching/parsing rules live in
- * @mokusocial/source-adapters; the worker's poll job (apps/worker/src/source-monitor.ts)
+ * @ngomten/source-adapters; the worker's poll job (apps/worker/src/source-monitor.ts)
  * combines both. Everything that touches the database goes through SourceMonitorStore so
  * tests can run against an in-memory store.
  */
-import { db, schema, pausedSourceMonitorWorkspaces } from "@mokusocial/database";
+import { db, schema, pausedSourceMonitorWorkspaces } from "@ngomten/database";
 import { and, asc, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { groupDrafts } from "./source-drafts-group";
 import { findDraftTopics, type TopicOptions } from "./source-drafts-topics";
-import { JobStatus, JobType } from "@mokusocial/shared";
+import { JobStatus, JobType } from "@ngomten/shared";
 
 export type SourceMonitor = typeof schema.sourceMonitors.$inferSelect;
 /** inbox: waiting in Draft sumber for a person to pick it; dismissed: set aside there. */

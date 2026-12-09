@@ -16,7 +16,7 @@
   import { Switch } from "$lib/components/ui/switch/index.js";
   import { confirmAction } from "$lib/confirm.svelte";
   import { cn } from "$lib/utils.js";
-  import { webSearchRoute } from "@mokusocial/caption-engine/src/web-search";
+  import { webSearchRoute } from "@ngomten/caption-engine/src/web-search";
 
   let { data } = $props();
   const envConfig = $derived(data.envConfig);
@@ -168,7 +168,7 @@
   const code = "bg-muted text-foreground/70 rounded px-1 font-mono text-[0.8em]";
 </script>
 
-<svelte:head><title>Pengaturan · Mokusocial</title></svelte:head>
+<svelte:head><title>Pengaturan · Ngomten</title></svelte:head>
 
 <div data-slot="page" class="grid gap-6">
   <PageHeader title="Pengaturan sistem" description="Provider AI, transkripsi, penyimpanan, dan pembaruan aplikasi untuk semua workspace." />

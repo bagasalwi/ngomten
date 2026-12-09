@@ -8,7 +8,7 @@
 -- changed: re-running is a no-op (INSERT IGNORE on the primary keys). No schema change.
 --
 -- Run after a backup:
---   mysql mokusocial < packages/database/drizzle/0025_quote_card.sql
+--   mysql ngomten < packages/database/drizzle/0025_quote_card.sql
 --
 -- Rollback (outputs created with it must be deleted or moved to another template first):
 --   DELETE FROM workspace_templates WHERE template_id = 'tmpl_mokultur_quote_card';

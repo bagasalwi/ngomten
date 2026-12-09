@@ -7,7 +7,7 @@
  * anime and film do; music, game, series, a person, an event and a general topic write the facts
  * in the body instead. Workspaces edit the guidance and hashtags on Profil caption.
  */
-import type { CaptionEntityType } from "@mokusocial/shared";
+import type { CaptionEntityType } from "@ngomten/shared";
 
 export type WorkKindId = CaptionEntityType;
 /** Every value metadata `entity_type` may hold. */

@@ -1,6 +1,6 @@
 import type { PageServerLoad } from "./$types";
 import { requireWorkspace } from "$lib/server/workspace";
-import { PUSH_TYPES, PUSH_TYPE_COPY, listPushDevices, pushConfig } from "@mokusocial/content-engine/src/push";
+import { PUSH_TYPES, PUSH_TYPE_COPY, listPushDevices, pushConfig } from "@ngomten/content-engine/src/push";
 
 /** Notifikasi: push notifications on this device, per type, and the account's other devices. */
 export const load: PageServerLoad = async ({ locals }) => {

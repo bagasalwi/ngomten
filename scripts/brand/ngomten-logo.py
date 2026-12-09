@@ -1,16 +1,19 @@
-"""Builds the Ngomten logo files in docs/brand/ (SVG; PNGs with rsvg-convert, see the end).
+"""Builds the Ngomten logo files: docs/brand/ (logo, mark, icon, social card) and the app's own
+copies (static/brand, the PWA icons, favicon, notification badge, share card, and the render-node
+desktop icons). SVG by hand; PNGs with rsvg-convert, the .ico with Pillow.
 
 The mark is three fanned cards (a carousel) with a geometric n on the front card. The wordmark is
-Mokusocial's wordmark font, Newsreader Italic Semibold with tight tracking, turned into paths so the
+the app's heading serif, Newsreader Italic Semibold with tight tracking, turned into paths so the
 logo renders the same everywhere without the font installed.
 
-Needs: pip install fonttools brotli uharfbuzz   (and rsvg-convert for the PNGs)
+Needs: pip install fonttools brotli uharfbuzz pillow   (and rsvg-convert for the PNGs)
 Run from the repository root:  python3 scripts/brand/ngomten-logo.py
 """
 import io
 import math
 import os
 import subprocess
+import tempfile
 
 import uharfbuzz as hb
 from fontTools.pens.boundsPen import BoundsPen
@@ -20,6 +23,8 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
 OUT = "docs/brand"
+APP = "apps/web/static"
+TAURI = "apps/render-node-desktop/src-tauri/icons"
 NEWSREADER = "apps/web/static/fonts/google/s/newsreader/v26/cY9CfjOCX1hbuyalUrK439vCjohC.woff2"
 INTER = "apps/video-renderer/fonts/Inter-Regular.ttf"
 
@@ -70,13 +75,28 @@ CARDS = [(6, -18, (26, 34)), (10, -8, (30, 34)), (16, 6, (36, 34))]
 N = "M26,49V29Q26,21 34,21H38Q46,21 46,29V49H40V30Q40,27 37,27H35Q32,27 32,30V49Z"
 
 
-def mark(front, letter):
+def mark(front, letter, back_fill=YELLOW, mid_fill=ORANGE):
     back, mid, top = CARDS
     return (
-        f'<rect x="{back[0]}" y="7" width="40" height="54" rx="6" fill="{YELLOW}" transform="rotate({back[1]} {back[2][0]} {back[2][1]})"/>'
-        f'<rect x="{mid[0]}" y="7" width="40" height="54" rx="6" fill="{ORANGE}" transform="rotate({mid[1]} {mid[2][0]} {mid[2][1]})"/>'
+        f'<rect x="{back[0]}" y="7" width="40" height="54" rx="6" fill="{back_fill}" transform="rotate({back[1]} {back[2][0]} {back[2][1]})"/>'
+        f'<rect x="{mid[0]}" y="7" width="40" height="54" rx="6" fill="{mid_fill}" transform="rotate({mid[1]} {mid[2][0]} {mid[2][1]})"/>'
         f'<g transform="rotate({top[1]} {top[2][0]} {top[2][1]})"><rect x="{top[0]}" y="7" width="40" height="54" rx="6" fill="{front}"/>'
         f'<path d="{N}" fill="{letter}"/></g>'
+    )
+
+
+def badge_mark():
+    """The mark in one colour for notification badges (only the alpha counts): white cards with
+    the n cut out of the front one and a thin gap between the cards."""
+    back, mid, top = CARDS
+    rot = lambda c: f"rotate({c[1]} {c[2][0]} {c[2][1]})"
+    card = lambda c, fill, extra="": f'<rect x="{c[0]}" y="7" width="40" height="54" rx="6" fill="{fill}" transform="{rot(c)}"{extra}/>'
+    gap = ' stroke="#000" stroke-width="5"'
+    return (
+        '<defs><mask id="m" maskUnits="userSpaceOnUse" x="-20" y="-20" width="110" height="110">'
+        + card(back, "#fff") + card(mid, "#000", gap) + card(mid, "#fff") + card(top, "#000", gap) + card(top, "#fff")
+        + f'<path d="{N}" fill="#000" transform="{rot(top)}"/></mask></defs>'
+        + '<rect x="-20" y="-20" width="110" height="110" fill="#fff" mask="url(#m)"/>'
     )
 
 
@@ -121,27 +141,31 @@ def main():
     def lockup(colors, text):
         return mark(**colors) + f'<path transform="translate({f1(wx)} {base})" fill="{text}" d="{word}"/>'
 
-    def icon(side=100, radius=22, share=0.62):
+    cx, cy = mbox[0] + mbox[2] / 2, mbox[1] + mbox[3] / 2
+
+    def centred(body, side, share):
         s = share * side / max(mbox[2], mbox[3])
-        cx, cy = mbox[0] + mbox[2] / 2, mbox[1] + mbox[3] / 2
+        return f'<g transform="translate({side / 2} {side / 2}) scale({s:.4f}) translate({-cx:.2f} {-cy:.2f})">{body}</g>'
+
+    def icon(side=100, radius=22, share=0.62):
+        return f'<rect width="{side}" height="{side}" rx="{radius}" fill="{INK}"/>' + centred(mark(**dark), side, share)
+
+    def social(W, H):
+        """Share card: the logo over two lines of text, on cream (1280 x 640 GitHub, 1200 x 630 og)."""
+        k = W / 1280
+        lw = 760 * k
+        ls = lw / lbox[2]
+        lx, ly = (W - lw) / 2, 150 * k + (H - 640 * k) / 2
+        line1, b1 = sans.path("Studio konten media sosial yang di-host sendiri", 34 * k)
+        line2, b2 = sans.path("Open source · AGPL-3.0 · github.com/bagasalwi/ngomten", 26 * k)
         return (
-            f'<rect width="{side}" height="{side}" rx="{radius}" fill="{INK}"/>'
-            f'<g transform="translate({side / 2} {side / 2}) scale({s:.4f}) translate({-cx:.2f} {-cy:.2f})">{mark(**dark)}</g>'
+            f'<rect width="{W}" height="{H}" fill="{CREAM}"/>'
+            f'<g transform="translate({f1(lx)} {f1(ly)}) scale({ls:.4f}) translate({f1(-lbox[0])} {f1(-lbox[1])})">{lockup(light, INK)}</g>'
+            f'<path transform="translate({f1((W - (b1[2] - b1[0])) / 2 - b1[0])} {f1(ly + 302 * k)})" fill="#4A4038" d="{line1}"/>'
+            f'<path transform="translate({f1((W - (b2[2] - b2[0])) / 2 - b2[0])} {f1(ly + 370 * k)})" fill="#8A6D3B" d="{line2}"/>'
         )
 
-    # Social preview (GitHub, link cards): 1280 x 640.
     W, H = 1280, 640
-    lw = 760
-    ls = lw / lbox[2]
-    lx, ly = (W - lw) / 2, 150
-    line1, b1 = sans.path("Studio konten media sosial yang di-host sendiri", 34)
-    line2, b2 = sans.path("Open source · AGPL-3.0 · github.com/bagasalwi/ngomten", 26)
-    social = (
-        f'<rect width="{W}" height="{H}" fill="{CREAM}"/>'
-        f'<g transform="translate({f1(lx)} {f1(ly)}) scale({ls:.4f}) translate({f1(-lbox[0])} {f1(-lbox[1])})">{lockup(light, INK)}</g>'
-        f'<path transform="translate({f1((W - (b1[2] - b1[0])) / 2 - b1[0])} 452)" fill="#4A4038" d="{line1}"/>'
-        f'<path transform="translate({f1((W - (b2[2] - b2[0])) / 2 - b2[0])} 520)" fill="#8A6D3B" d="{line2}"/>'
-    )
 
     files = {
         "ngomten-mark.svg": svg(mbox, mark(**light)),
@@ -149,7 +173,7 @@ def main():
         "ngomten-logo.svg": svg(lbox, lockup(light, INK)),
         "ngomten-logo-dark.svg": svg(lbox, lockup(dark, CREAM)),
         "ngomten-icon.svg": svg((0, 0, 100, 100), icon()),
-        "ngomten-social.svg": svg((0, 0, W, H), social, size=f' width="{W}" height="{H}"'),
+        "ngomten-social.svg": svg((0, 0, W, H), social(W, H), size=f' width="{W}" height="{H}"'),
     }
     for name, content in files.items():
         with open(f"{OUT}/{name}", "w") as fh:
@@ -164,6 +188,51 @@ def main():
     for src, dst, width in pngs:
         subprocess.run(["rsvg-convert", "-w", str(width), f"{OUT}/{src}", "-o", f"{OUT}/{dst}"], check=True)
     print("wrote", ", ".join(list(files) + [p[1] for p in pngs]), "to", OUT)
+
+    # The app's copies. static/brand keeps the light and dark mark and the icon as SVG; the PNGs
+    # are rendered from temporary SVGs: rounded tile (icon-*), full-bleed square (apple-touch-icon,
+    # maskable with the mark inside the 80% safe zone), white badge, og share card.
+    app_svgs = {
+        f"{APP}/brand/mark.svg": svg(mbox, mark(**light)),
+        f"{APP}/brand/mark-on-dark.svg": svg(mbox, mark(**dark)),
+        f"{APP}/brand/icon.svg": svg((0, 0, 100, 100), icon()),
+    }
+    for name, content in app_svgs.items():
+        with open(name, "w") as fh:
+            fh.write(content)
+    with tempfile.TemporaryDirectory() as tmp:
+        sources = {
+            "tile": svg((0, 0, 100, 100), icon()),
+            "square": svg((0, 0, 100, 100), icon(radius=0)),
+            "maskable": svg((0, 0, 100, 100), icon(radius=0, share=0.5)),
+            "badge": svg((0, 0, 96, 96), centred(badge_mark(), 96, 0.86)),
+            "og": svg((0, 0, 1200, 630), social(1200, 630), size=' width="1200" height="630"'),
+        }
+        for key, content in sources.items():
+            with open(f"{tmp}/{key}.svg", "w") as fh:
+                fh.write(content)
+        app_pngs = [
+            ("tile", f"{APP}/favicon.png", 64),
+            ("tile", f"{APP}/icons/icon-192.png", 192),
+            ("tile", f"{APP}/icons/icon-512.png", 512),
+            ("square", f"{APP}/icons/apple-touch-icon.png", 180),
+            ("maskable", f"{APP}/icons/icon-maskable-192.png", 192),
+            ("maskable", f"{APP}/icons/icon-maskable-512.png", 512),
+            ("badge", f"{APP}/icons/badge-96.png", 96),
+            ("og", f"{APP}/brand/og.png", 1200),
+            ("tile", f"{TAURI}/32x32.png", 32),
+            ("tile", f"{TAURI}/128x128.png", 128),
+            ("tile", f"{TAURI}/128x128@2x.png", 256),
+            ("tile", f"{TAURI}/icon.png", 512),
+        ]
+        for src, dst, width in app_pngs:
+            subprocess.run(["rsvg-convert", "-w", str(width), f"{tmp}/{src}.svg", "-o", dst], check=True)
+        from PIL import Image
+
+        sizes = [16, 24, 32, 48, 64, 128, 256]
+        subprocess.run(["rsvg-convert", "-w", "256", f"{tmp}/tile.svg", "-o", f"{tmp}/ico.png"], check=True)
+        Image.open(f"{tmp}/ico.png").save(f"{TAURI}/icon.ico", sizes=[(n, n) for n in sizes])
+    print("wrote", ", ".join(list(app_svgs) + [p[1] for p in app_pngs] + [f"{TAURI}/icon.ico"]))
 
 
 if __name__ == "__main__":

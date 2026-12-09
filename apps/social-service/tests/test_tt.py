@@ -157,9 +157,9 @@ def test_viewer_gateway(api, fake, monkeypatch):
     token = viewer.make_token(login.id)
     html = b"<html><head><title>Steel</title></head><script>const wsUrl = 'ws://steel.invalid/v1/sessions/cast';</script></html>"
     monkeypatch.setattr(viewer.urllib.request, "urlopen", lambda url, timeout=10: io.BytesIO(html))
-    page = api.get(f"/social-view/{token}/", headers={"host": "mokusocial.example", "x-forwarded-proto": "https"})
+    page = api.get(f"/social-view/{token}/", headers={"host": "ngomten.example", "x-forwarded-proto": "https"})
     assert page.status_code == 200
-    assert f"wss://mokusocial.example/social-view/{token}/cast" in page.text
+    assert f"wss://ngomten.example/social-view/{token}/cast" in page.text
     assert "steel.invalid" not in page.text
     assert page.headers["cache-control"] == "no-store" and "frame-ancestors 'self'" in page.headers["content-security-policy"]
     # Tampered, wrong-key and expired tokens, and a login that no longer waits: not found.

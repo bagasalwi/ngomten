@@ -1,7 +1,7 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { and, eq } from "drizzle-orm";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { getWaveform } from "$lib/server/waveform";
 

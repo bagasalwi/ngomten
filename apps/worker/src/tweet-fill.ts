@@ -1,5 +1,5 @@
-import { db, schema } from "@mokusocial/database";
-import { fetchTweetCard, type TweetCard } from "@mokusocial/source-adapters";
+import { db, schema } from "@ngomten/database";
+import { fetchTweetCard, type TweetCard } from "@ngomten/source-adapters";
 import { and, asc, eq } from "drizzle-orm";
 
 /** A Tweet slide filled from the tweet: its author, text and counts; the photo only into an empty slot. */

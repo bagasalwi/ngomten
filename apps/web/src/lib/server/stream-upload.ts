@@ -11,7 +11,7 @@ export class UploadSizeError extends Error {}
 /** Spool with backpressure; reject oversized/chunked uploads before allocating their full size. */
 export async function receiveUpload(body: ReadableStream<Uint8Array> | null, maxBytes: number) {
   if (!body) throw new UploadSizeError("Upload is empty");
-  const directory = await mkdtemp(join(tmpdir(), "mokusocial-upload-"));
+  const directory = await mkdtemp(join(tmpdir(), "ngomten-upload-"));
   const filePath = join(directory, "artifact");
   const cleanup = () => rm(directory, { recursive: true, force: true });
   let size = 0;

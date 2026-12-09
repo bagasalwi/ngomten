@@ -3,7 +3,7 @@
   import {
     LAYER_FONT_OPTIONS, applyDesignTone, designTones, layerDocPage, layerDocSize, layerGroups, moveLayerGroup, patchLayerGroup, scaleLayerGroup,
     type Layer, type LayerDoc, type LayerGroup,
-  } from "@mokusocial/template-engine";
+  } from "@ngomten/template-engine";
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { ui } from "$lib/ui-classes";

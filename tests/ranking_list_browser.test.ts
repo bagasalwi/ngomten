@@ -51,9 +51,9 @@ async function storedContent() {
 async function open(width: number, height: number, easy = false) {
   const ctx = await browser.newContext({ viewport: { width, height } });
   await ctx.addCookies([
-    { name: "mokusocial_session", value: fx.session, url: BASE },
-    { name: "mokusocial_workspace", value: fx.workspaceId, url: BASE },
-    ...(easy ? [{ name: "mokusocial_editor_mode", value: `${fx.userId}:easy`, url: BASE }] : []),
+    { name: "ngomten_session", value: fx.session, url: BASE },
+    { name: "ngomten_workspace", value: fx.workspaceId, url: BASE },
+    ...(easy ? [{ name: "ngomten_editor_mode", value: `${fx.userId}:easy`, url: BASE }] : []),
   ]);
   const page = await ctx.newPage();
   // Controls sit in rail tasks (Judul, Baris, Gambar…): a control in another task opens that task first.

@@ -6,7 +6,7 @@
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
-  import { brandRenderAssets, renderReelsCardHtml, resolveReelsCard, reelsCardRange, reelsCardShown, reelsCardOverflow, reelsInserts, reelsInsertShown, reelsLogoShown, validateReelsCard, cardLeft, REELS_INSERT_FADE, REELS_INSERT_SLIDE, type ReelsInsert } from "@mokusocial/template-engine";
+  import { brandRenderAssets, renderReelsCardHtml, resolveReelsCard, reelsCardRange, reelsCardShown, reelsCardOverflow, reelsInserts, reelsInsertShown, reelsLogoShown, validateReelsCard, cardLeft, REELS_INSERT_FADE, REELS_INSERT_SLIDE, type ReelsInsert } from "@ngomten/template-engine";
   import { previewMuted } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { imagesReady, liveDocument } from "$lib/live-document";
@@ -21,7 +21,7 @@
   import SelectionBar from "./SelectionBar.svelte";
   import ReelsTimeline from "./ReelsTimeline.svelte";
   import { applyClipTiming, applyTimedLineTiming, reelsTimelineClips, timedLineClips, timedLineIndex, type ClipTiming, removeClip } from "$lib/reels-timeline";
-  import type { TimedLine } from "@mokusocial/shared";
+  import type { TimedLine } from "@ngomten/shared";
   import type { SubtitleBlock } from "$lib/subtitles";
   import Icon from "./Icon.svelte";
   import VideoBackdrop from "./VideoBackdrop.svelte";

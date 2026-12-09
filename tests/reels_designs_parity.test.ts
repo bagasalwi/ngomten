@@ -114,7 +114,7 @@ test("reels designs: the preview and the MP4 draw the same frame", async () => {
       content: { id: 'fixture', title: 'Parity' }, output: { id: 'fixture-output', type: 'video', templateId, config: { ...config, mediaAssetId: 'a' } },
       assets: [{ id: 'a', storageKey: 'parity-a.mp4', type: 'video', role: 'source', width: 1280, height: 720, duration: 4 }, { id: 'b', storageKey: 'parity-b.mp4', type: 'video', role: 'source', width: 1280, height: 720, duration: 3 }], captions: [],
       templates: [{ id: templateId, defaultConfig: {} }], onSave: async () => {}, onRender: async () => {},
-    }, context: new Map([[Symbol.for('mokusocial.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
+    }, context: new Map([[Symbol.for('ngomten.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
   `);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", "rd-parity.vite.ts", "--port", String(PORT)], { cwd: root, stdout: "ignore", stderr: "ignore" });
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });

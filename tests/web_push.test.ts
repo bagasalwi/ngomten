@@ -92,7 +92,7 @@ describe("VAPID", () => {
     expect(checkVapidKeys({ ...vapid, privateKey: generateVapidKeys().privateKey })).toContain("bukan pasangan");
     expect(checkVapidKeys({ ...vapid, publicKey: "abc" })).toContain("VAPID_PUBLIC_KEY");
     expect(checkVapidKeys({ ...vapid, subject: "admin" })).toContain("VAPID_SUBJECT");
-    expect(checkVapidKeys({ ...vapid, subject: "https://mokusocial.example" })).toBeNull();
+    expect(checkVapidKeys({ ...vapid, subject: "https://ngomten.example" })).toBeNull();
   });
 });
 

@@ -1,22 +1,22 @@
 {
-  "name": "@mokusocial/worker",
+  "name": "@ngomten/worker",
   "version": "1.0.0",
   "main": "./src/index.ts",
   "scripts": {
     "start": "bun run ./src/index.ts"
   },
   "dependencies": {
-    "@mokusocial/shared": "workspace:*",
-    "@mokusocial/database": "workspace:*",
-    "@mokusocial/storage": "workspace:*",
-    "@mokusocial/source-adapters": "workspace:*",
-    "@mokusocial/media-processing": "workspace:*",
-    "@mokusocial/image-renderer": "workspace:*",
-    "@mokusocial/video-renderer": "workspace:*",
-    "@mokusocial/caption-engine": "workspace:*",
-    "@mokusocial/lyrics": "workspace:*",
-    "@mokusocial/content-engine": "workspace:*",
-    "@mokusocial/publishing": "workspace:*",
-    "@mokusocial/transcription": "workspace:*"
+    "@ngomten/shared": "workspace:*",
+    "@ngomten/database": "workspace:*",
+    "@ngomten/storage": "workspace:*",
+    "@ngomten/source-adapters": "workspace:*",
+    "@ngomten/media-processing": "workspace:*",
+    "@ngomten/image-renderer": "workspace:*",
+    "@ngomten/video-renderer": "workspace:*",
+    "@ngomten/caption-engine": "workspace:*",
+    "@ngomten/lyrics": "workspace:*",
+    "@ngomten/content-engine": "workspace:*",
+    "@ngomten/publishing": "workspace:*",
+    "@ngomten/transcription": "workspace:*"
   }
 }

@@ -3,7 +3,7 @@
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { ui } from "$lib/ui-classes";
   import { createEventDispatcher } from "svelte";
-  import { MUSIC_LYRICS_FIELDS, resolveMusicLyrics } from "@mokusocial/template-engine";
+  import { MUSIC_LYRICS_FIELDS, resolveMusicLyrics } from "@ngomten/template-engine";
   import { cardReelsPartForGroup, musicSelection } from "$lib/card-reels-edit";
   import { taskForGroup } from "$lib/editor-tasks";
   import DesignField from "./DesignField.svelte";

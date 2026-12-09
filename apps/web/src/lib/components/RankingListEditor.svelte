@@ -16,7 +16,7 @@
     RANKING_MIN_ROWS, RANKING_TEXT_LIMITS, RANKING_TITLE_FONTS, RANKING_VALUE_TYPES,
     formatRankingValue, newRankingRow, normalizeRankingContent, orderedRankingRows, parseRankingSlot, rankingSlotId, rankingSubtitleParts,
     type RankingContent, type RankingRow,
-  } from "@mokusocial/template-engine";
+  } from "@ngomten/template-engine";
   import ImagePicker from "./editor/ImagePicker.svelte";
   import TitleField from "./editor/TitleField.svelte";
   import { pickerImages } from "$lib/picker-images";
@@ -35,7 +35,7 @@
   /** Uploads a content image and returns its asset (the page adds it to its assets). */
   export let uploadImage: ((file: File) => Promise<any>) | null = null;
   /** "Cari gambar dengan AI" for a row's picture: find pictures, and take one into the content (returns the asset). */
-  export let webImages: { find: (query: string | null) => Promise<{ query: string; byAI: boolean; images: import("@mokusocial/shared").FoundImage[]; message?: string }>; take: (image: import("@mokusocial/shared").FoundImage) => Promise<any> } | null = null;
+  export let webImages: { find: (query: string | null) => Promise<{ query: string; byAI: boolean; images: import("@ngomten/shared").FoundImage[]; message?: string }>; take: (image: import("@ngomten/shared").FoundImage) => Promise<any> } | null = null;
   /** "Pustaka" in the picker: the picked picture joins the content (the row takes it). */
   export let libraryImages: { take: (image: import("$lib/asset-library").LibraryImage) => Promise<any> } | null = null;
   /** Shows the header fields (the full editor); easy mode has its own title and subtitle fields. */

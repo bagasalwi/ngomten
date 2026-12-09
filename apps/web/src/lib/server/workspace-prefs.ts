@@ -1,4 +1,4 @@
-import { readWorkspacePrefs, writeWorkspacePrefs } from "@mokusocial/database";
+import { readWorkspacePrefs, writeWorkspacePrefs } from "@ngomten/database";
 
 /**
  * Small per-workspace switches kept in app_settings (`workspace_prefs:<id>`, no migration):

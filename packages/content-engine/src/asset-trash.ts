@@ -1,4 +1,4 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, eq, inArray, lt } from "drizzle-orm";
 import { TRASH_DAYS } from "./content-trash";
 

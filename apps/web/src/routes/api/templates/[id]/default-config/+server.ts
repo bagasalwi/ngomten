@@ -1,8 +1,8 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, eq, sql } from "drizzle-orm";
-import { workspaceTemplateDefaults } from "@mokusocial/content-engine";
+import { workspaceTemplateDefaults } from "@ngomten/content-engine";
 import { isSameOrigin } from "$lib/server/users";
 import { requireWorkspaceAdmin } from "$lib/server/workspace";
 import {
@@ -11,7 +11,7 @@ import {
   pickTemplateDefaultConfig,
   resolveTemplateConfig,
   validateTemplateDefaultConfig,
-} from "@mokusocial/template-engine";
+} from "@ngomten/template-engine";
 
 /**
  * "Simpan sebagai default": workspace admins save the template's default for their workspace

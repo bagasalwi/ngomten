@@ -1,5 +1,5 @@
 /**
- * The link in something shared to Mokusocial (the share target's url, text and title, or the
+ * The link in something shared to Ngomten (the share target's url, text and title, or the
  * clipboard). Apps put it in different places: the X app sends "https://x.com/…?s=46" as text,
  * others "Judul https://…" or the url field. Browser-safe (no node imports).
  */

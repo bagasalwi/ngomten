@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { isWorkspaceRole } from "@mokusocial/database";
+import { isWorkspaceRole } from "@ngomten/database";
 import { isSameOrigin } from "$lib/server/users";
 import { requireAppAdmin } from "$lib/server/workspace";
 import { getMember, removeMember, setMember } from "$lib/server/workspace-admin";

@@ -3,7 +3,7 @@ import type { RequestHandler } from "./$types";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { isSameOrigin } from "$lib/server/users";
 import { chooseGenerationVariant, GenerationChoiceError, loadGeneration } from "$lib/server/caption-generations";
-import { contentEngine } from "@mokusocial/content-engine";
+import { contentEngine } from "@ngomten/content-engine";
 import { currentCaptionId } from "$lib/server/agent-api";
 import { actorDetails, actorOf } from "$lib/server/actor";
 

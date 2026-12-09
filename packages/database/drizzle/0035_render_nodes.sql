@@ -1,4 +1,4 @@
--- 0035 Render nodes: computers that encode videos for the server (the Mokusocial render app on
+-- 0035 Render nodes: computers that encode videos for the server (the Ngomten render app on
 -- Windows or Linux). The server still prepares every render (overlays, subtitles, cover); only the
 -- ffmpeg encode is offered to an online node, with the very same command, and taken back when no
 -- node claims it in time or a node stops reporting.

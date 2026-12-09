@@ -1,10 +1,10 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { desc, eq } from "drizzle-orm";
-import { db, schema, getAiConfig } from "@mokusocial/database";
-import { metadataResolver } from "@mokusocial/caption-engine";
-import { chatJson, type LyricsAiConfig } from "@mokusocial/lyrics";
-import { sourcePostFromMetadata } from "@mokusocial/shared/src/source-post";
+import { db, schema, getAiConfig } from "@ngomten/database";
+import { metadataResolver } from "@ngomten/caption-engine";
+import { chatJson, type LyricsAiConfig } from "@ngomten/lyrics";
+import { sourcePostFromMetadata } from "@ngomten/shared/src/source-post";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { isSameOrigin } from "$lib/server/users";
 import { aiAssistLimited } from "$lib/server/rate-limit";

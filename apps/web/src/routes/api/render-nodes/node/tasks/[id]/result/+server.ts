@@ -2,7 +2,7 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { uploadPartPath } from "@mokusocial/video-renderer/src/render-nodes";
+import { uploadPartPath } from "@ngomten/video-renderer/src/render-nodes";
 import { requireHeldTask, requireNode } from "$lib/server/render-nodes";
 
 /** Parts stay under Cloudflare's 100 MB request limit. */

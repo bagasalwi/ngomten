@@ -1,7 +1,7 @@
 <script lang="ts">
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { createEventDispatcher } from "svelte";
-  import { MUSIC_LAYOUT_FIELDS, musicLayoutKind, resolveMusicLayout } from "@mokusocial/template-engine";
+  import { MUSIC_LAYOUT_FIELDS, musicLayoutKind, resolveMusicLayout } from "@ngomten/template-engine";
   import { musicLayoutPartForGroup, musicLayoutSelection } from "$lib/music-layout-edit";
   import { taskForGroup } from "$lib/editor-tasks";
   import DesignField from "./DesignField.svelte";

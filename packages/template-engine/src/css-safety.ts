@@ -1,7 +1,7 @@
 /**
  * Values from an output config or a slide that end up in renderer HTML (Chromium) or an ffmpeg
  * graph. Colours are hex only (#RGB, #RGBA, #RRGGBB, #RRGGBBAA) or "transparent"; image sources
- * are content images, Mokusocial files or inline images. Used on save (API routes) and again
+ * are content images, Ngomten files or inline images. Used on save (API routes) and again
  * where the HTML is built, so a stored value can never break out of a style or an attribute.
  */
 
@@ -79,7 +79,7 @@ const ASSET_ID = /^[A-Za-z0-9_-]{1,120}$/;
 const DATA_IMAGE = /^data:image\/(?:png|jpeg|jpg|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i;
 
 /**
- * An image reference a slide may store: a content image (asset id) or a Mokusocial file
+ * An image reference a slide may store: a content image (asset id) or a Ngomten file
  * (/api/storage/…). "" = no image. Anything else (a URL elsewhere, markup) is refused.
  */
 export function isSlideImageReference(value: unknown): boolean {
@@ -91,18 +91,18 @@ export function isSlideImageReference(value: unknown): boolean {
 /** The slide content keys that hold an image reference. */
 export const SLIDE_IMAGE_KEYS = ["image", "secondaryImage", "tertiaryImage", "quaternaryImage"] as const;
 
-/** An Indonesian message when a slide's image references are not content images or Mokusocial files. */
+/** An Indonesian message when a slide's image references are not content images or Ngomten files. */
 export function validateSlideImageReferences(content: unknown): string | null {
   if (content === undefined || content === null) return null;
   if (!isPlainObject(content)) return "Isi slide harus berupa objek.";
   for (const key of SLIDE_IMAGE_KEYS) {
-    if (!isSlideImageReference(content[key])) return "Gambar slide harus gambar dari konten ini atau unggahan Mokusocial.";
+    if (!isSlideImageReference(content[key])) return "Gambar slide harus gambar dari konten ini atau unggahan Ngomten.";
   }
   return null;
 }
 
 /**
- * An image source safe to put in renderer HTML: a Mokusocial file path, the render route's own
+ * An image source safe to put in renderer HTML: a Ngomten file path, the render route's own
  * origin, the storage's public base URL (when given), or an inline image. Else "".
  */
 export function safeRenderImageSrc(value: unknown, options: { renderOrigin?: string; publicBase?: string } = {}): string {

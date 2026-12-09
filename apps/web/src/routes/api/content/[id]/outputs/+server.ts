@@ -1,12 +1,12 @@
-import { isCleanReel, validateCleanReel } from "@mokusocial/template-engine";
-import { isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, isHighlight, validateHighlight, isReelsDesign, validateReelsDesign, isClassicWhiteReels, validateClassicWhiteLayout } from "@mokusocial/template-engine";
+import { isCleanReel, validateCleanReel } from "@ngomten/template-engine";
+import { isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, isHighlight, validateHighlight, isReelsDesign, validateReelsDesign, isClassicWhiteReels, validateClassicWhiteLayout } from "@ngomten/template-engine";
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
-import { db, schema } from "@mokusocial/database";
-import { contentEngine, isTemplateEnabledInWorkspace } from "@mokusocial/content-engine";
+import { db, schema } from "@ngomten/database";
+import { contentEngine, isTemplateEnabledInWorkspace } from "@ngomten/content-engine";
 import { eq, desc } from "drizzle-orm";
-import { imageDesignForTemplate, isReelsCoverTemplate, sanitizeConfigColors } from "@mokusocial/template-engine";
+import { imageDesignForTemplate, isReelsCoverTemplate, sanitizeConfigColors } from "@ngomten/template-engine";
 import { buildImageOutputInput, buildLayerOutputInput, buildLayerReelOutputInput, withSourceCredit } from "$lib/server/output-plan";
 import { articleSourceFor } from "$lib/server/article-source";
 import { isLayerChoice } from "$lib/output-formats";

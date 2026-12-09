@@ -50,7 +50,7 @@
 
   // From 768 px the stage takes the width the rail and the panel leave. The panel's own width is
   // set with the handle on its left edge and remembered on this device.
-  const PANEL_KEY = "mokusocial:editor-panel";
+  const PANEL_KEY = "ngomten:editor-panel";
   const PANEL_MIN = 320;
   const PANEL_MAX = 560;
   /** The panel's width in px; 0 follows the stylesheet (392 px, 348 px on tablets). */
@@ -61,7 +61,7 @@
       const saved = Number(localStorage.getItem(PANEL_KEY));
       if (saved >= PANEL_MIN && saved <= PANEL_MAX) panelWidth = saved;
       // The three column widths of the layout before this one.
-      localStorage.removeItem("mokusocial_editor_cols");
+      localStorage.removeItem("ngomten_editor_cols");
     } catch { /* storage blocked: keep the default */ }
   });
   function savePanel() {
@@ -206,7 +206,7 @@
   /** "Opsi lanjutan" per task, open or closed for this visit. */
   let advOpen: Record<string, boolean> = {};
   // Remembered on this device: someone who works with a task's advanced settings finds them open.
-  const ADV_KEY = "mokusocial:studio-adv";
+  const ADV_KEY = "ngomten:studio-adv";
   onMount(() => {
     try { advOpen = { ...JSON.parse(localStorage.getItem(ADV_KEY) || "{}"), ...advOpen }; } catch { /* private mode or a broken value: start closed */ }
   });

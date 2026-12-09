@@ -1,5 +1,5 @@
 #!/bin/bash
-# Daily backup of Mokusocial (systemd user timer mokusocial-backup.timer, 03:17 WIB):
+# Daily backup of Ngomten (systemd user timer ngomten-backup.timer, 03:17 WIB):
 #   - the database as a gzip dump in $BACKUP_DIR/db/ (kept 14 days);
 #   - the uploads as daily snapshots in $BACKUP_DIR/uploads/<date>/ with hard links to the previous
 #     snapshot (rsync --link-dest), so unchanged files cost no space (kept 7 snapshots).
@@ -7,8 +7,8 @@
 # this guards against deletion and bad migrations, not against losing the machine (see
 # docs/ops/backups.md for the off-site step). Run by hand: scripts/backup-daily.sh
 set -euo pipefail
-REPO=${REPO:-$HOME/mokusocial}
-BACKUP_DIR=${BACKUP_DIR:-/var/lib/mokusocial/backups}
+REPO=${REPO:-$HOME/ngomten}
+BACKUP_DIR=${BACKUP_DIR:-/var/lib/ngomten/backups}
 KEEP_DB_DAYS=${KEEP_DB_DAYS:-14}
 KEEP_UPLOAD_SNAPSHOTS=${KEEP_UPLOAD_SNAPSHOTS:-7}
 STAMP=$(date +%Y%m%d-%H%M%S)

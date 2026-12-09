@@ -2,7 +2,7 @@ import type {
   VerifiedFact,
   VerifiedFacts,
   CaptionEntityType,
-} from "@mokusocial/shared";
+} from "@ngomten/shared";
 
 import { CAPTION_ENTITY_TYPES } from "./work-kinds";
 

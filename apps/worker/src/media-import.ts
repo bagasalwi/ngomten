@@ -1,5 +1,5 @@
-import { StoragePath } from "@mokusocial/storage";
-import { linkedMediaAssetId, type MediaImportPayload } from "@mokusocial/shared";
+import { StoragePath } from "@ngomten/storage";
+import { linkedMediaAssetId, type MediaImportPayload } from "@ngomten/shared";
 
 /**
  * `media.import`: one more video for a content from a link (Reels Compare's media B), through the

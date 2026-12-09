@@ -1,10 +1,10 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { eq } from "drizzle-orm";
-import { JobType } from "@mokusocial/shared";
+import { JobType } from "@ngomten/shared";
 import {
   accountNeedsLoginEvent, contentProcessedEvent, notifyPush, publicationEvent, pushEnabled, renderEvent,
   type ContentRef, type PushEvent,
-} from "@mokusocial/content-engine/src/push";
+} from "@ngomten/content-engine/src/push";
 
 /**
  * Push notifications for the worker's jobs: "Konten siap" after CONTENT_PROCESS (Bedah hands over

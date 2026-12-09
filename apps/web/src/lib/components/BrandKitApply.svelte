@@ -3,7 +3,7 @@
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { modal } from "$lib/modal";
   import { loadBrandKits } from "$lib/brand-kits";
-  import type { BrandKitRecord } from "@mokusocial/template-engine";
+  import type { BrandKitRecord } from "@ngomten/template-engine";
   import BrandKitSwatches from "./BrandKitSwatches.svelte";
   import Icon from "./Icon.svelte";
 

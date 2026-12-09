@@ -12,8 +12,8 @@
 --     template's current templates.default_config is copied to workspace_templates, all enabled.
 --
 -- Run ONCE, on a backed-up database, with the web app and worker stopped:
---   mysqldump --single-transaction --routines --triggers mokusocial | gzip > backups/mokusocial-before-0016-$(date +%Y%m%d-%H%M%S).sql.gz
---   mysql mokusocial < packages/database/drizzle/0016_workspaces.sql
+--   mysqldump --single-transaction --routines --triggers ngomten | gzip > backups/ngomten-before-0016-$(date +%Y%m%d-%H%M%S).sql.gz
+--   mysql ngomten < packages/database/drizzle/0016_workspaces.sql
 -- MariaDB commits each ALTER TABLE implicitly, so a failure part-way needs the rollback below
 -- (or the backup). The guard at the top makes a second run stop before changing anything.
 --

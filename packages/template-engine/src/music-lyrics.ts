@@ -4,7 +4,7 @@
  * preview, the API validation, the worker and the renderer. All geometry is export pixels.
  */
 // Direct module import: the shared index pulls in Node-only helpers that must stay out of the browser bundle.
-import { needsSpaceBetween, shiftTimedLines, sliceTimedLines, type SongInfo, type TimedLine } from "@mokusocial/shared/src/timed-text";
+import { needsSpaceBetween, shiftTimedLines, sliceTimedLines, type SongInfo, type TimedLine } from "@ngomten/shared/src/timed-text";
 import { blurBackdropFilter } from "./blur-backdrop";
 import { dropUnsafeColors } from "./css-safety";
 import { CJK_CHAR, LYRICS_STYLE_DEFAULTS, balancedBreaks, estimateTextWidth, karaokeMainSpans, karaokeRomajiSpans, wrapCjkText, type KaraokeSpan, type TimedTextOptions, type TimedTextStyle } from "./timed-text";

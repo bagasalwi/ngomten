@@ -61,7 +61,7 @@ export async function renderAll(brand: WorkspaceBrand, storage = testBrandStorag
   }
   for (const c of imageCases(defaults)) {
     const base = { design: c.design as any, slideType: c.slideType, content: c.content, images: { primary: "IMG1", secondary: "IMG2", tertiary: "IMG3" }, style: c.style, brand };
-    const custom = c.style.footerType === "custom" ? "http://mokusocial-render.invalid/branding/footer_case.png" : undefined;
+    const custom = c.style.footerType === "custom" ? "http://ngomten-render.invalid/branding/footer_case.png" : undefined;
     const browserUrls = { logoUrl: brand.primaryLogoUrl, logoAltUrl: brand.secondaryLogoUrl, footerUrl: brand.socialFooterUrl };
     // Live preview (EditorialPreview) and client render manifest: the brand's plain URLs.
     out[`${c.name}/preview`] = renderImageSlideHtml({ ...base, ...browserUrls });

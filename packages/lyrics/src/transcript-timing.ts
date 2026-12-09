@@ -1,4 +1,4 @@
-import { joinWords, type TimedLine, type TimedWord } from "@mokusocial/shared";
+import { joinWords, type TimedLine, type TimedWord } from "@ngomten/shared";
 import { estimateSungSeconds } from "./text";
 
 /**

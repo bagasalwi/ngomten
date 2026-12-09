@@ -1,7 +1,7 @@
 """The self-hosted Steel browser for TikTok logins, started only while someone logs in.
 
 Steel plus its Chromium take about 1 GB; the server has 3.6 GB, so the systemd unit
-(mokusocial-steel) is started for a login and stopped when no login needs it (STEEL_ON_DEMAND=1).
+(ngomten-steel) is started for a login and stopped when no login needs it (STEEL_ON_DEMAND=1).
 """
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def _ready(timeout: float) -> bool:
 
 
 def _systemctl(action: str) -> None:
-    unit = os.environ.get("STEEL_UNIT", "mokusocial-steel")
+    unit = os.environ.get("STEEL_UNIT", "ngomten-steel")
     subprocess.run(["systemctl", "--user", action, unit], check=False, timeout=60, capture_output=True)
 
 

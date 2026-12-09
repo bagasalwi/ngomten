@@ -11,7 +11,7 @@
  *    page (same font files), or an estimate when none is given (tests).
  * Browser-safe.
  */
-import { needsSpaceBetween, type TimedLine } from "@mokusocial/shared/src/timed-text";
+import { needsSpaceBetween, type TimedLine } from "@ngomten/shared/src/timed-text";
 import {
   CJK_CHAR, buildAssDocument, escapeAssText, escapeKeepSpace, estimateTextWidth, karaokeMainSpans, karaokeRomajiSpans, karaokeTags, toAssColor, toAssTime, withCjkFallback, type KaraokeSpan,
 } from "./timed-text";

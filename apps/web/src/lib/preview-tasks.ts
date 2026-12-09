@@ -15,7 +15,7 @@ import { INLINE_EDIT_EVENT, hasWords, isDoublePress, isInlineTextTask, requestIn
  * drag layers: `taskAtPoint` reads what is drawn under the pointer there, so a click on the card's
  * title opens Judul rather than Kartu (requestTaskAt).
  */
-export const PREVIEW_TASK_MESSAGE = "mokusocial:preview-task";
+export const PREVIEW_TASK_MESSAGE = "ngomten:preview-task";
 /** The DOM event that carries the id of a builder design's layer clicked in a preview (bubbles from the frame). */
 export const PREVIEW_LAYER_EVENT = "studio-layer";
 

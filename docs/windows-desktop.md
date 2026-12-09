@@ -1,4 +1,4 @@
-# Mokusocial Desktop for Windows (native, GPU)
+# Ngomten Desktop for Windows (native, GPU)
 
 Status: started 2026-11-05. Stage 1 done (bc3ce39). Stage 2 in progress: GPU encode on render nodes (1.1.0) + bench, waiting for the PC's measurements. Bagas chose a **standalone Windows desktop app** (web, worker,
 database and rendering on one PC, no WSL) that uses the **AMD GPU** for video encode, video
@@ -10,11 +10,11 @@ platform layer and is deployable to the server without changing its behaviour.
 ## Shape of the app
 
 ```
-%LOCALAPPDATA%\Programs\Mokusocial\        installed by the NSIS installer (per user, no admin)
-  Mokusocial.exe        launcher (bun --compile): supervises everything below, opens the window
+%LOCALAPPDATA%\Programs\Ngomten\        installed by the NSIS installer (per user, no admin)
+  Ngomten.exe        launcher (bun --compile): supervises everything below, opens the window
   bun.exe               runtime for web + worker
   app\                  web build, worker, packages, production node_modules
-%LOCALAPPDATA%\Mokusocial\                 data (kept on uninstall unless asked)
+%LOCALAPPDATA%\Ngomten\                 data (kept on uninstall unless asked)
   tools\                downloaded on first run, pinned versions + SHA-256:
     mariadb\            portable MariaDB (no schema rewrite: drizzle mysql stays)
     ffmpeg\             BtbN win64 GPL build (AMF, Vulkan, libplacebo, libass)
@@ -80,7 +80,7 @@ backend) whose report can be copied back.
 - Render node 1.1.0: detects encoders at start (test encode each), reports GPU + encoder in its
   heartbeat (kept in web memory), encodes with the GPU and falls back to x264, and reports seconds
   per step (download / encode / upload) with the result (`spec.report`, shown on /render-nodes).
-  Server switch: RENDER_NODE_GPU=off. Node switch: MOKUSOCIAL_GPU=off.
+  Server switch: RENDER_NODE_GPU=off. Node switch: NGOMTEN_GPU=off.
 - Bench: `apps/web/scripts/render-node-bench.ts --node "PC Bagas"` sends one source clip with 8
   variants (x264 medium/veryfast, AMF presets and QPs, d3d11va decode, Vulkan scale) to that node
   (`spec.forNode`), which reports time, size and SSIM vs x264 medium. Tested end to end on Linux

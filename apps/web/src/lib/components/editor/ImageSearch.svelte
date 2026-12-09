@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { FoundImage } from "@mokusocial/shared";
+  import type { FoundImage } from "@ngomten/shared";
   // By path: the shared index also holds server-only modules.
-  import { isHdImage, worthOffering } from "@mokusocial/shared/src/image-size";
+  import { isHdImage, worthOffering } from "@ngomten/shared/src/image-size";
   import Icon from "$lib/components/Icon.svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";

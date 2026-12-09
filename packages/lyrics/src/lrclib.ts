@@ -1,9 +1,9 @@
-import { parseLrc, type TimedLine, type TimedWord } from "@mokusocial/shared";
+import { parseLrc, type TimedLine, type TimedWord } from "@ngomten/shared";
 import { estimateSungSeconds, hasCjk, nameSimilarity } from "./text";
 
 /** LRCLIB (https://lrclib.net) public lyrics database. No key; asks for a descriptive User-Agent. */
 export const LRCLIB_BASE = "https://lrclib.net";
-export const LRCLIB_USER_AGENT = "Mokusocial/1.0 (https://mokusocial.mokultur.com)";
+export const LRCLIB_USER_AGENT = "Ngomten/1.0 (https://mokusocial.mokultur.com)";
 
 export interface LrclibTrack {
   id: number;

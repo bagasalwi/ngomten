@@ -1,8 +1,8 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { renderInWorkspace, requireWorkspace } from "$lib/server/workspace";
-import { db, schema } from "@mokusocial/database";
-import { getStorageProvider } from "@mokusocial/storage";
+import { db, schema } from "@ngomten/database";
+import { getStorageProvider } from "@ngomten/storage";
 import { and, eq, isNull } from "drizzle-orm";
 import { receiveUpload, UploadSizeError } from "$lib/server/stream-upload";
 import { invalidateAssetInventory } from "$lib/server/asset-inventory";

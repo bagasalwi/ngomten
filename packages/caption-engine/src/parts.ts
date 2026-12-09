@@ -1,6 +1,6 @@
-import type { StructuredCaption } from "@mokusocial/shared";
+import type { StructuredCaption } from "@ngomten/shared";
 // By path: the shared index also holds server-only modules, and this file runs in the browser.
-import { isImageCreditLine } from "@mokusocial/shared/src/image-credit";
+import { isImageCreditLine } from "@ngomten/shared/src/image-credit";
 import { normalizeCaptionText, renderStructuredCaption } from "./render";
 import { cleanEditorialViolations, findEditorialViolations, formatEditorialRetryNote, type EditorialCheck } from "./editorial-rules";
 
@@ -8,7 +8,7 @@ import { cleanEditorialViolations, findEditorialViolations, formatEditorialRetry
  * Editing a structured caption part by part: the parts and their labels, a clean merge that
  * re-renders the copy-paste text, reading free text back into parts, and "Tulis ulang bagian
  * ini" (one short AI call with the rest of the caption as context). Pure, so the editor imports
- * it as well (`@mokusocial/caption-engine/src/parts`); the AI call is passed in as `chat`.
+ * it as well (`@ngomten/caption-engine/src/parts`); the AI call is passed in as `chat`.
  */
 
 export type CaptionPartKey = "headline" | "hook" | "body" | "metadata" | "engagement" | "copyright" | "disclaimer" | "hashtags";

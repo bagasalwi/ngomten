@@ -109,7 +109,7 @@ export function validateBrandKit(input: unknown): string | null {
   const logo = input.logo;
   if (!isObject(logo)) return "Pengaturan logo tidak valid.";
   if (!BRAND_KIT_LOGO_VARIANTS.includes(logo.variant)) return "Pilihan logo tidak valid.";
-  if (logo.customUrl !== undefined && (typeof logo.customUrl !== "string" || !validReelsBrandUrl(logo.customUrl))) return "Gunakan logo yang diunggah ke Mokusocial.";
+  if (logo.customUrl !== undefined && (typeof logo.customUrl !== "string" || !validReelsBrandUrl(logo.customUrl))) return "Gunakan logo yang diunggah ke Ngomten.";
   if (logo.variant === "custom" && !logo.customUrl) return "Unggah logo khusus terlebih dahulu.";
   if (logo.scale !== undefined && !inRange(logo.scale, BRAND_KIT_LIMITS.scaleMin, BRAND_KIT_LIMITS.scaleMax)) return `Ukuran logo harus ${BRAND_KIT_LIMITS.scaleMin}–${BRAND_KIT_LIMITS.scaleMax}.`;
   if (logo.position !== undefined && !BRAND_KIT_ALIGNMENTS.includes(logo.position)) return "Posisi logo tidak valid.";
@@ -118,7 +118,7 @@ export function validateBrandKit(input: unknown): string | null {
   if (!isObject(footer)) return "Pengaturan footer tidak valid.";
   if (!EDITORIAL_FOOTER_TYPES.includes(footer.type)) return "Jenis footer tidak valid.";
   if (footer.text !== undefined && (typeof footer.text !== "string" || footer.text.length > BRAND_KIT_LIMITS.footerTextMax)) return `Teks footer maksimal ${BRAND_KIT_LIMITS.footerTextMax} karakter.`;
-  if (footer.customUrl !== undefined && (typeof footer.customUrl !== "string" || !validReelsBrandUrl(footer.customUrl))) return "Gunakan gambar footer yang diunggah ke Mokusocial.";
+  if (footer.customUrl !== undefined && (typeof footer.customUrl !== "string" || !validReelsBrandUrl(footer.customUrl))) return "Gunakan gambar footer yang diunggah ke Ngomten.";
   if (footer.type === "custom" && !footer.customUrl) return "Unggah gambar footer terlebih dahulu.";
   if (footer.scale !== undefined && !inRange(footer.scale, BRAND_KIT_LIMITS.scaleMin, BRAND_KIT_LIMITS.scaleMax)) return `Ukuran footer harus ${BRAND_KIT_LIMITS.scaleMin}–${BRAND_KIT_LIMITS.scaleMax}.`;
   if (footer.align !== undefined && !BRAND_KIT_ALIGNMENTS.includes(footer.align)) return "Posisi footer tidak valid.";

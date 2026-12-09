@@ -1,8 +1,8 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema } from "@mokusocial/database";
-import { workspaceBrand } from "@mokusocial/content-engine";
-import { BRAND_KEYS, normalizeBrand, storedBrand, validateBrand } from "@mokusocial/template-engine";
+import { db, schema } from "@ngomten/database";
+import { workspaceBrand } from "@ngomten/content-engine";
+import { BRAND_KEYS, normalizeBrand, storedBrand, validateBrand } from "@ngomten/template-engine";
 import { eq } from "drizzle-orm";
 import { isSameOrigin } from "$lib/server/users";
 import { requireWorkspace, requireWorkspaceAdmin } from "$lib/server/workspace";

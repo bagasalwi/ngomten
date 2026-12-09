@@ -3,7 +3,7 @@
   import {
     LAYER_FONT_OPTIONS, layerDocPage, layerDocSize, layerStretchRoom, layersOfTask, logoBacking, moveLayers, partOfLayer, patchLayers, scaleLayers, stretchLayer,
     type Layer, type LayerDoc,
-  } from "@mokusocial/template-engine";
+  } from "@ngomten/template-engine";
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { ui } from "$lib/ui-classes";
 

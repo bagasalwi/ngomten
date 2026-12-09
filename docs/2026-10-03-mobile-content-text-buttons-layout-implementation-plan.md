@@ -20,14 +20,14 @@ Make the three Content surfaces consistent and comfortable on real phones (320�
 
 ## Current context / assumptions
 
-- Stack: SvelteKit (`apps/web`), Tailwind v4 via `@tailwindcss/vite` + `@import "tailwindcss"` in `app.css`, plus large page-scoped `<style>` blocks per route (BEM-ish class names: `content-*`, `editor-*`, `carousel-*`). This is the same pattern documented in the `mokusocial-development` and `responsive-frontend-fixes` skills.
+- Stack: SvelteKit (`apps/web`), Tailwind v4 via `@tailwindcss/vite` + `@import "tailwindcss"` in `app.css`, plus large page-scoped `<style>` blocks per route (BEM-ish class names: `content-*`, `editor-*`, `carousel-*`). This is the same pattern documented in the `ngomten-development` and `responsive-frontend-fixes` skills.
 - Design tokens already exist as CSS custom properties in `app.css` (`--dashboard-*`, `--font-mono`, `--font-body`) and are reused inside the two page `<style>` blocks. `app.css:116-118` already forces 16px inputs below 767px (prevents iOS zoom) — keep this.
 - `/content/[id]/+page.svelte` is 2127 lines, mixes a page-scoped `<style>` (lines 1835–2078) with large amounts of inline Tailwind utility strings in the markup (the "Design"/outputs tab, caption tab, overview/source tabs). `/content/+page.svelte` (604 lines) and `/content/new/+page.svelte` (219 lines) are smaller and already closer to a consistent idiom.
 - A `docs/2026-09-20-mobile-workflow-revamp-plan.md` exists and sets product-level direction (bottom nav, workflow restructuring, autosave contract, hiding publishing on mobile). That plan is broader and partially unimplemented; this plan is deliberately narrower — it does not touch IA/navigation/workflow logic, only typography, button consistency, responsive layout, and a11y polish on the three files named by the user. Where this plan's acceptance checks overlap with that doc (320/390 width checks, keyboard focus, reduced motion, long text wrap), reuse its language rather than inventing new criteria.
 - Two existing a11y/UX conventions already in the code and worth preserving exactly as-is:
   - `:where(a, button, input[, textarea, select]):focus-visible { outline: 2px solid var(--dashboard-focus); outline-offset: 3px; }` — defined per-page (`content-page`, `editor-page`) and globally in `+layout.svelte:313`. Any new interactive element must fall under one of these selectors or get the same rule explicitly.
   - `overflow-wrap: anywhere` is already applied to `h1,h2,h3,p` inside `.content-page` and `.editor-page`. Extend the same treatment to any new truncatable text, don't reinvent it.
-- There is **no local test DB** and `bun test` loads the production `.env` (`mokusocial-development` skill, confirmed by inspecting `tests/worker.test.ts`, which wipes the jobs table). Any verification in this plan must avoid `bun test` entirely for anything that touches the worker/jobs table, and must avoid mutating production data. The build (`vite build`) and a Playwright screenshot pass against the already-running `mokusocial-web` service (port 3005, read-only navigation) are the safe verification paths.
+- There is **no local test DB** and `bun test` loads the production `.env` (`ngomten-development` skill, confirmed by inspecting `tests/worker.test.ts`, which wipes the jobs table). Any verification in this plan must avoid `bun test` entirely for anything that touches the worker/jobs table, and must avoid mutating production data. The build (`vite build`) and a Playwright screenshot pass against the already-running `ngomten-web` service (port 3005, read-only navigation) are the safe verification paths.
 - Uncommitted working-tree change already present (not part of this plan, do not revert unintentionally): `content/[id]/+page.svelte:179` — `captionCustomNotes` default changed to `""`. Leave untouched; the plan's edits must not clobber it. Also present but unrelated: untracked `.env.bak-*`, `backups/`, `tests/caption_accuracy.test.ts`, `tests/caption_facts.test.ts` — ignore, do not stage.
 
 ## Non-goals
@@ -96,7 +96,7 @@ Make the three Content surfaces consistent and comfortable on real phones (320�
 - `apps/web/src/routes/content/+page.svelte` — converge `.content-bulk-delete`, `.content-reset`, `.content-open`, `.content-load-more button` onto the new shared min-height/padding contract; add `line-clamp` to `.content-item__context`; verify filter-chip wrapping at 320px.
 - `apps/web/src/routes/content/[id]/+page.svelte` — add `aria-label` to the 2 confirmed unlabeled icon buttons (slide delete `&times;`, publish-error dismiss `&times;`) and the 2 confirmed unlabeled reorder buttons (↑/↓); raise `text-[9px]` instances to `text-[10px]`; apply the shared min-height contract to the ~20 under-sized buttons listed in the audit; add defensive `truncate`/`max-width` to the content-id chip.
 - `apps/web/src/routes/content/new/+page.svelte` — add explicit `min-h-11` to the three mode-select cards for consistency (behavior unchanged, just making the already-adequate hit area explicit and self-documenting).
-- No changes anticipated in `Icon.svelte`, `CanvaEditor.svelte`, `EditorialPreview.svelte`, `ScaledPreview.svelte`, `EditorialStyleControls.svelte` — confirm this remains true once Task 1's utility classes are drafted; if a shared class needs to be applied inside `CanvaEditor.svelte` note it as a scope change and confirm with the user before proceeding (that component has no `<style>` block per the `mokusocial-development` skill's pitfalls section, so Tailwind classes only, which is compatible with this plan's utility-class approach).
+- No changes anticipated in `Icon.svelte`, `CanvaEditor.svelte`, `EditorialPreview.svelte`, `ScaledPreview.svelte`, `EditorialStyleControls.svelte` — confirm this remains true once Task 1's utility classes are drafted; if a shared class needs to be applied inside `CanvaEditor.svelte` note it as a scope change and confirm with the user before proceeding (that component has no `<style>` block per the `ngomten-development` skill's pitfalls section, so Tailwind classes only, which is compatible with this plan's utility-class approach).
 
 ## Ordered, bite-sized implementation tasks
 
@@ -172,7 +172,7 @@ Do not add color/background here — color stays governed by the existing per-pa
 
 **Commands / expected validation:**
 ```bash
-cd /home/ubuntu/mokusocial/apps/web && bun run build
+cd /home/ubuntu/ngomten/apps/web && bun run build
 ```
 Expected: build succeeds (Tailwind v4 doesn't need these classes pre-declared since they're hand-written CSS, not `@apply`; confirm no PostCSS/Tailwind warning about duplicate selectors in the build log).
 
@@ -205,7 +205,7 @@ Expected: build succeeds (Tailwind v4 doesn't need these classes pre-declared si
   overflow: hidden;
 }
 ```
-`-webkit-line-clamp` is supported in all evergreen mobile/desktop browsers Mokusocial targets (Chrome, Safari, Edge, Firefox 68+) despite the vendor prefix in the property name; this is the standard pragmatic line-clamp approach and does not require a JS truncation helper.
+`-webkit-line-clamp` is supported in all evergreen mobile/desktop browsers Ngomten targets (Chrome, Safari, Edge, Firefox 68+) despite the vendor prefix in the property name; this is the standard pragmatic line-clamp approach and does not require a JS truncation helper.
 
 **Expected validation:** Visual pass with a seeded long context string (Task 10) — confirm exactly 2 lines render, no 3rd line leaking, no layout shift.
 
@@ -286,7 +286,7 @@ Note `px-3 py-2` and `flex items-center gap-1.5` are removed because `.btn-compa
 
 **Expected validation:**
 ```bash
-cd /home/ubuntu/mokusocial/apps/web && bun run build
+cd /home/ubuntu/ngomten/apps/web && bun run build
 ```
 Expected: build succeeds, no "unused CSS selector" concerns (Tailwind v4 JIT only emits classes it finds referenced, removing utility classes from markup just means they're no longer generated — harmless). Then the Task 10 browser pass measures actual rendered heights of a sample of the ~20 buttons (`getBoundingClientRect().height`) and confirms each is ≥44px (`.btn-compact`) or ≥36px (`.btn-icon-sm`, the one allowed dense-row exception).
 
@@ -324,12 +324,12 @@ grep -n 'text-\[9px\]' apps/web/src/routes/content/\[id\]/+page.svelte
 
 **Objective:** Get real measurements and screenshots proving no horizontal overflow on mobile and no desktop regression, per the `responsive-frontend-fixes` skill's authenticated-screenshot-qa reference.
 
-**Pre-requisite:** `mokusocial-web` systemd service already running on port 3005 (confirm with `systemctl --user is-active mokusocial-web` — read-only check, no restart). This plan does not rebuild/restart the live service; verification should run against a throwaway `vite preview`/`vite dev` instance on a different port fed by the same `.env`, OR — if the user explicitly approves — against the already-built live service purely for navigation (GET requests only, no state-mutating actions). Default to the throwaway dev server to avoid any interaction with the production process; ask before using the live one.
+**Pre-requisite:** `ngomten-web` systemd service already running on port 3005 (confirm with `systemctl --user is-active ngomten-web` — read-only check, no restart). This plan does not rebuild/restart the live service; verification should run against a throwaway `vite preview`/`vite dev` instance on a different port fed by the same `.env`, OR — if the user explicitly approves — against the already-built live service purely for navigation (GET requests only, no state-mutating actions). Default to the throwaway dev server to avoid any interaction with the production process; ask before using the live one.
 
 **Steps:**
 1. Start an isolated dev server on a non-conflicting port, separate from the live `:3005` service:
    ```bash
-   cd /home/ubuntu/mokusocial/apps/web && timeout 580 bun run dev -- --port 3010 &
+   cd /home/ubuntu/ngomten/apps/web && timeout 580 bun run dev -- --port 3010 &
    ```
    (background it properly with the `terminal` tool's `background=true` + `notify_on_complete=true` rather than a literal `&`, per tool guidance; shown here as shell for readability only.)
 2. Mint a short-lived session token following `references/authenticated-screenshot-qa.md` in the `responsive-frontend-fixes` skill (read `src/hooks.server.ts` for the exact cookie name/payload shape used by this app before assuming it matches the skill's generic example verbatim).
@@ -353,7 +353,7 @@ grep -n 'text-\[9px\]' apps/web/src/routes/content/\[id\]/+page.svelte
 
 **Commands:**
 ```bash
-cd /home/ubuntu/mokusocial/apps/web && timeout 550 bun run build
+cd /home/ubuntu/ngomten/apps/web && timeout 550 bun run build
 ```
 Expected: build succeeds with no new TypeScript/Svelte errors introduced by Tasks 2–9 (compare error count against a clean-tree baseline build run once before starting Task 2, so any new error is attributable to this plan's edits).
 
@@ -362,7 +362,7 @@ Do **not** run root `bun test` (loads prod `.env`, `tests/worker.test.ts` wipes 
 ## Safe test strategy summary
 
 - **Allowed:** `vite build` (type/compile check), a throwaway `vite dev`/`vite preview` instance on a spare port, Playwright navigation against that throwaway instance (or, with explicit user approval only, read-only GETs against the live `:3005` service), in-browser measurement (`getBoundingClientRect`, `scrollWidth`/`innerWidth`), `vision_analyze` on captured screenshots, keyboard-only navigation checks, `prefers-reduced-motion` emulation.
-- **Not allowed without separate explicit approval:** root `bun test` (hits prod `.env` + wipes the jobs table via `tests/worker.test.ts`), any POST/PUT/DELETE against the live app's API routes, `systemctl --user restart mokusocial-web`/`-worker`, any `git commit`/`push`.
+- **Not allowed without separate explicit approval:** root `bun test` (hits prod `.env` + wipes the jobs table via `tests/worker.test.ts`), any POST/PUT/DELETE against the live app's API routes, `systemctl --user restart ngomten-web`/`-worker`, any `git commit`/`push`.
 - **Session minting** for the authenticated Playwright pass follows the existing `responsive-frontend-fixes` skill reference, reading real credentials out of the local `.env`/DB only to mint a short-lived token (not touching user data), deleting any temp credential/token files afterward.
 
 ## Acceptance criteria
@@ -387,7 +387,7 @@ Do **not** run root `bun test` (loads prod `.env`, `tests/worker.test.ts` wipes 
 
 ## Rollout / revert
 
-- **Rollout:** Implement Tasks 1–9 in order (Task 1 first since later tasks reference its classes), build after each file's edits, run Task 10's browser pass after all markup/CSS tasks are done (one consolidated verification pass is more efficient than one per task, except Task 2/3/5 which are low-risk enough to spot-check individually if preferred). No restart of `mokusocial-web`/`mokusocial-worker` is required by this plan's scope (pure frontend markup/CSS, no server-side template-engine or renderer changes) — but the live service will not actually serve the new build until it's rebuilt and restarted, which is a separate step the user must explicitly approve, consistent with the instruction not to restart services as part of this task.
+- **Rollout:** Implement Tasks 1–9 in order (Task 1 first since later tasks reference its classes), build after each file's edits, run Task 10's browser pass after all markup/CSS tasks are done (one consolidated verification pass is more efficient than one per task, except Task 2/3/5 which are low-risk enough to spot-check individually if preferred). No restart of `ngomten-web`/`ngomten-worker` is required by this plan's scope (pure frontend markup/CSS, no server-side template-engine or renderer changes) — but the live service will not actually serve the new build until it's rebuilt and restarted, which is a separate step the user must explicitly approve, consistent with the instruction not to restart services as part of this task.
 - **Revert:** Every task is scoped to one or two files with a small, independently-reviewable diff (CSS value changes, class string edits, `aria-label` additions). `git diff` per file after each task makes a targeted `git checkout -- <file>` sufficient to revert any single task without affecting the others. No schema, data, or config changes are introduced, so revert is purely a source-tree operation.
 
 ## Open questions for Lord Bagas

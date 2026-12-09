@@ -30,7 +30,7 @@ Use the production build for deployment rather than Vite's development server. F
 
 `packages/database/drizzle/0010_resource_indexes.sql` adds seven indexes and changes no rows. Apply it once to existing databases using the deployment's normal SQL migration procedure after a backup; the schema declarations include the same indexes for new databases. Do not apply it again after a schema push has already created those indexes.
 
-The seven indexes were applied only to the local `mokusocial_snapshot` database after a private backup at `/tmp/mokusocial-before-resource-indexes.sql`. The queue lookup changed from a table scan with filesort to a range lookup using `jobs_status_scheduled_idx`. No remote database or deployment was changed.
+The seven indexes were applied only to the local `ngomten_snapshot` database after a private backup at `/tmp/ngomten-before-resource-indexes.sql`. The queue lookup changed from a table scan with filesort to a range lookup using `jobs_status_scheduled_idx`. No remote database or deployment was changed.
 
 ## Measurements on the local development machine
 
@@ -54,6 +54,6 @@ A real 1080×1920, 30 fps MP4 fixture passed audio, branding, frame-count and ca
 - Production build passed. Login and authenticated home, content, asset and content API requests returned HTTP 200 against the built app with isolated fixtures.
 - An independent code review found no actionable regressions. S3 stream behavior was exercised with SDK mocks, not a live bucket.
 - The wider suite exposed five existing failures, reproduced on original revision `4c18206`: editorial headline overflow, a legacy carousel fixture missing a source image, an exact template-HTML assertion, and two obsolete caption-headline expectations. The type check has the same 14 errors and three warnings as that original revision.
-- Full-suite tests ran only against `mokusocial_resource_test`, because existing worker tests delete all jobs. Never run those tests against an active application database.
+- Full-suite tests ran only against `ngomten_resource_test`, because existing worker tests delete all jobs. Never run those tests against an active application database.
 
 The running local app remains a development server at `http://localhost:3000`; the built production server was used temporarily for validation and then stopped.

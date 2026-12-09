@@ -1,4 +1,4 @@
-import type { SourceResult, SourceMedia } from "@mokusocial/shared";
+import type { SourceResult, SourceMedia } from "@ngomten/shared";
 
 export interface SourceAdapter {
   canHandle(input: string): boolean;
@@ -24,7 +24,7 @@ export class XSourceAdapter implements SourceAdapter {
       // 1. Try fxtwitter / vxtwitter public API for rich data & direct video/photo URLs
       const fxUrl = `https://api.fxtwitter.com/${username}/status/${tweetId}`;
       const res = await fetch(fxUrl, {
-        headers: { "User-Agent": "Mokusocial/1.0" },
+        headers: { "User-Agent": "Ngomten/1.0" },
       });
 
       if (res.ok) {

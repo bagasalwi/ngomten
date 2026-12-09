@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { normalizeWaitlistEmail } from "$lib/waitlist";
 import { clientAddress } from "$lib/server/rate-limit";
 

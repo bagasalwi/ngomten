@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { needsSpaceBetween, type TimedLine } from "@mokusocial/shared/src/timed-text";
+  import { needsSpaceBetween, type TimedLine } from "@ngomten/shared/src/timed-text";
   import { activeSubtitleLine, subtitleStyle, ASS_TO_CSS_FONT, type SubtitleBlock } from "$lib/subtitles";
 
   /**

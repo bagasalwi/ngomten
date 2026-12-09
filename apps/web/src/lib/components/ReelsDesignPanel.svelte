@@ -4,7 +4,7 @@
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { ui } from "$lib/ui-classes";
   import { createEventDispatcher } from "svelte";
-  import { FACTS_MAX, REELS_TEXT_LIMITS, emptyFact, quoteRevealTimes, reelsDesignKind, resolveReelsDesign, type QuoteTiming, type ReelsFact } from "@mokusocial/template-engine";
+  import { FACTS_MAX, REELS_TEXT_LIMITS, emptyFact, quoteRevealTimes, reelsDesignKind, resolveReelsDesign, type QuoteTiming, type ReelsFact } from "@ngomten/template-engine";
   import { reelsDesignSelection } from "$lib/reels-design-edit";
   import FactsListEditor from "./FactsListEditor.svelte";
   import Icon from "./Icon.svelte";

@@ -5,8 +5,8 @@
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { ui } from "$lib/ui-classes";
   import { createEventDispatcher, onDestroy, onMount } from "svelte";
-  import { resolveMusicLyrics, composeMusicCredit, mergeIncomingLyrics, activeLyricLine, type MusicLyricsState } from "@mokusocial/template-engine";
-  import type { TimedLine } from "@mokusocial/shared";
+  import { resolveMusicLyrics, composeMusicCredit, mergeIncomingLyrics, activeLyricLine, type MusicLyricsState } from "@ngomten/template-engine";
+  import type { TimedLine } from "@ngomten/shared";
   import { musicPlayhead, musicSeek } from "$lib/music-playhead";
   import { musicSelection } from "$lib/card-reels-edit";
   import Icon from "./Icon.svelte";

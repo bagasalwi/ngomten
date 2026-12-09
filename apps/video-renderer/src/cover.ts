@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { COVER_HEIGHT, COVER_WIDTH, coverFrameSeconds, resolveCoverConfig, type OutputCoverConfig } from "@mokusocial/shared";
-import { LocalStorageProvider, type StorageProvider } from "@mokusocial/storage";
+import { COVER_HEIGHT, COVER_WIDTH, coverFrameSeconds, resolveCoverConfig, type OutputCoverConfig } from "@ngomten/shared";
+import { LocalStorageProvider, type StorageProvider } from "@ngomten/storage";
 import { runRenderProcess } from "./process";
 import { copyStoredMediaToFile } from "./source-file";
 
@@ -144,7 +144,7 @@ async function designCover(cover: OutputCoverConfig, input: RenderCoverInput, de
 
 /** Production wiring: database lookups and the bounded ffmpeg runner. */
 export async function defaultCoverDeps(storage: RenderCoverDeps["storage"]): Promise<RenderCoverDeps> {
-  const [{ db, schema }, { eq }] = await Promise.all([import("@mokusocial/database"), import("drizzle-orm")]);
+  const [{ db, schema }, { eq }] = await Promise.all([import("@ngomten/database"), import("drizzle-orm")]);
   return {
     storage,
     run: (command, args) => runRenderProcess(command, args, { timeoutMs: 60_000 }),

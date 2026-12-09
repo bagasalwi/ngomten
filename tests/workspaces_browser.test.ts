@@ -6,7 +6,7 @@ const { chromium } = createRequire(new URL("../apps/web/package.json", import.me
 
 /**
  * The workspace switcher, the role-based navigation and the /workspaces page, mounted with
- * fixture data (the API is answered by the test). Screenshots: /tmp/mokusocial-workspaces-validation.
+ * fixture data (the API is answered by the test). Screenshots: /tmp/ngomten-workspaces-validation.
  */
 test("workspace switcher, role-based nav and the /workspaces page", async () => {
   const root = resolve("apps/web"), prefix = "workspaces-validation", port = 3151;
@@ -45,7 +45,7 @@ test("workspace switcher, role-based nav and the /workspaces page", async () => 
   await write("vite.ts", `import {defineConfig} from 'vite'; import {svelte} from '@sveltejs/vite-plugin-svelte'; import tailwindcss from '@tailwindcss/vite'; export default defineConfig({publicDir:'static', plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:{'$lib':${JSON.stringify(resolve(root, "src/lib"))},'$app/navigation':${JSON.stringify(resolve(root, `${prefix}.nav.ts`))},'$app/stores':${JSON.stringify(resolve(root, `${prefix}.stores.ts`))}}},server:{host:'127.0.0.1',port:${port},strictPort:true}});`);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", `${prefix}.vite.ts`], { cwd: root, stdout: "ignore", stderr: "ignore" });
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
-  const shots = "/tmp/mokusocial-workspaces-validation";
+  const shots = "/tmp/ngomten-workspaces-validation";
   const errors: string[] = [];
   const calls: Array<{ method: string; path: string; body: any }> = [];
   try {

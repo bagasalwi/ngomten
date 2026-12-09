@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { articleLink, parseVideoLink } from "@mokusocial/shared";
+import { articleLink, parseVideoLink } from "@ngomten/shared";
 
 /**
  * The source key a link would get as a content (contents.source_key): "x:<status id>",

@@ -1,11 +1,11 @@
-import { postChatCompletion } from "@mokusocial/shared/src/ai-chat";
+import { postChatCompletion } from "@ngomten/shared/src/ai-chat";
 /**
  * "Tulis ulang bagian ini": one short chat call for one part of a caption (no web search, well
  * inside Cloudflare's request limit). The workspace's caption profile is sent as a guide to its
  * voice; the rest of the caption is the context. Nothing is saved: the editor shows the new text
  * in the part's field with "Kembalikan", and the person saves.
  */
-import type { StoredAiConfig } from "@mokusocial/database";
+import type { StoredAiConfig } from "@ngomten/database";
 import {
   activeEditorialRules,
   assembleCaptionSystemPrompt,
@@ -19,8 +19,8 @@ import {
   type CaptionStyleRules,
   type ContentTypeId,
   type RewritablePart,
-} from "@mokusocial/caption-engine";
-import type { StructuredCaption } from "@mokusocial/shared";
+} from "@ngomten/caption-engine";
+import type { StructuredCaption } from "@ngomten/shared";
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 

@@ -5,11 +5,11 @@
    * `current`: the option the first caption was made from by itself ("Dipakai sekarang"); its
    * button keeps it ("Tetap pakai ini") instead of making a new version.
    */
-  import type { StoredCaptionVariant } from "@mokusocial/caption-engine/src/generation";
+  import type { StoredCaptionVariant } from "@ngomten/caption-engine/src/generation";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import Icon from "$lib/components/Icon.svelte";
-  import { unverifiedClaims } from "@mokusocial/caption-engine/src/note-echo";
+  import { unverifiedClaims } from "@ngomten/caption-engine/src/note-echo";
 
   let { variant, index, choosing = false, disabled = false, current = false, currentNote = "", onChoose }: {
     variant: StoredCaptionVariant;

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { layerDocSize, type LayerDoc } from "@mokusocial/template-engine";
+  import { layerDocSize, type LayerDoc } from "@ngomten/template-engine";
   import EditorialPreview from "../EditorialPreview.svelte";
   import ScaledPreview from "../ScaledPreview.svelte";
   import { samplePhotos } from "./sample-photos";

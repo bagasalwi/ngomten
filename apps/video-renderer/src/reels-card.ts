@@ -1,8 +1,8 @@
 import path from "node:path";
 import { applyFfmpegResourceLimits } from "../../../packages/media-processing/src/quality";
 import type { Browser } from "playwright";
-import type { StorageProvider } from "@mokusocial/storage";
-import { renderReelsCardHtml, reelsCardOverflow, reelsCardVideoFilter, reelsInserts, reelsLogoTimed, resolveEditorialAsset, resolveReelsCard, validateReelsCard, type BrandRenderAssets, type ReelsCardConfig, type ReelsCardAssets } from "@mokusocial/template-engine";
+import type { StorageProvider } from "@ngomten/storage";
+import { renderReelsCardHtml, reelsCardOverflow, reelsCardVideoFilter, reelsInserts, reelsLogoTimed, resolveEditorialAsset, resolveReelsCard, validateReelsCard, type BrandRenderAssets, type ReelsCardConfig, type ReelsCardAssets } from "@ngomten/template-engine";
 import { renderAssetUrl, routeRenderAssets } from "../../image-renderer/src/asset-route";
 
 /** An image of the content a Sisipan gambar may show (the render checks the asset belongs to the content). */

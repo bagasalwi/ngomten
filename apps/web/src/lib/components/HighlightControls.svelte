@@ -4,7 +4,7 @@
   import { taskForGroup } from "$lib/editor-tasks";
   import { uploadBrandingImage } from "$lib/upload";
   import { createEventDispatcher } from "svelte";
-  import { HIGHLIGHT_FIELDS, resolveHighlight, type HighlightField } from "@mokusocial/template-engine";
+  import { HIGHLIGHT_FIELDS, resolveHighlight, type HighlightField } from "@ngomten/template-engine";
   import DesignField from "./DesignField.svelte";
   import Icon from "./Icon.svelte";
   export let value: Record<string, any>;

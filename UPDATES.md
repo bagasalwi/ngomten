@@ -1,4 +1,4 @@
-# Walkthrough: Mokusocial — Mokultur White Reels, MiniMax AI & Zero-Approval Publishing
+# Walkthrough: Ngomten — Mokultur White Reels, MiniMax AI & Zero-Approval Publishing
 
 Kami telah mengimplementasikan seluruh pembaruan sesuai instruksi:
 1. **Penyimpanan Lokal Saja (No MinIO)** &mdash; Semua media dan video disimpan langsung di direktori sistem lokal (`storage/uploads`), tanpa dependensi MinIO/S3.
@@ -497,7 +497,7 @@ Berikut matriks lengkap seluruh fitur yang telah dibangun dan diintegrasikan dar
 | 12 | **Active Menu `flex items-center` Alignment** | Selesai | Navigasi atas, preset cards, tab alat, dan selector output selaras vertikal sempurna |
 | 13 | **CRUD & Modal Edit Caption Profiles** | Selesai | Endpoint `PATCH/PUT /api/caption-profiles/[id]`, modal form interaktif di `/caption-profiles` |
 | 14 | **Perapihan Impeccable Halaman Content Studio (`/content/[id]`)** | Selesai | Overhaul lengkap 6 tab, breadcrumb, metrik overview, asset gallery, carousel studio, modals |
-| 15 | **Paritas Light Mode Total pada Kartu Editor ([`CanvaEditor.svelte`](file:///home/bagas/www/mokusocial/apps/web/src/lib/components/CanvaEditor.svelte))** | Selesai | Top bar card putih, aspect switcher, logo upload, watermark, dan pembungkus kartu canvas preview |
+| 15 | **Paritas Light Mode Total pada Kartu Editor ([`CanvaEditor.svelte`](file:///home/bagas/www/ngomten/apps/web/src/lib/components/CanvaEditor.svelte))** | Selesai | Top bar card putih, aspect switcher, logo upload, watermark, dan pembungkus kartu canvas preview |
 
 | 16 | **Kontras Teks pada Elemen Aktif Berlatar Hitam (Anti Black-on-Black)** | Selesai | `apps/web/src/app.css` (aturan kontras global untuk `.bg-black` & `.dark:bg-white`), navbar, tombol, tab, badge |
 | 17 | **Default Letter Spacing (-0.8px) & Ukuran Badge (100%)** | Selesai | `packages/template-engine`, `apps/video-renderer`, `CanvaEditor.svelte`, slider `35% - 150%`, DB sync |
@@ -506,7 +506,7 @@ Berikut matriks lengkap seluruh fitur yang telah dibangun dan diintegrasikan dar
 
 ## 15. Penyelarasan Kartu Light Mode Murni pada Studio Konten & Canva Editor
 
-Sesuai permintaan: **"kalau di light mode card gunakan light saja"**, kami telah menyempurnakan seluruh kartu dan sub-kontainer di [`CanvaEditor.svelte`](file:///home/bagas/www/mokusocial/apps/web/src/lib/components/CanvaEditor.svelte) agar di Light Mode sepenuhnya menggunakan latar belakang terang (*light card*):
+Sesuai permintaan: **"kalau di light mode card gunakan light saja"**, kami telah menyempurnakan seluruh kartu dan sub-kontainer di [`CanvaEditor.svelte`](file:///home/bagas/www/ngomten/apps/web/src/lib/components/CanvaEditor.svelte) agar di Light Mode sepenuhnya menggunakan latar belakang terang (*light card*):
 1. **Top Editor Bar Card**:
    - Diubah dari `bg-[#12151C] border border-white/10` menjadi `bg-white dark:bg-[#12151C] border border-neutral-200 dark:border-white/10 rounded-2xl p-4 shadow-xs`.
    - Judul diubah ke `text-neutral-900 dark:text-white` dan subteks `text-neutral-600 dark:text-slate-400`.
@@ -628,7 +628,7 @@ Sesuai permintaan implementasi auto publish ke Instagram, Facebook, dan TikTok, 
 
 3. **TikTok Publisher (`packages/publishing`)**:
    - Mendukung TikTok Direct Post API v2 (`POST https://open.tiktokapis.com/v2/post/publish/video/init/`).
-   - Menggunakan mode `PULL_FROM_URL` sehingga TikTok server langsung mengunduh video berkualitas tinggi dari server Mokusocial.
+   - Menggunakan mode `PULL_FROM_URL` sehingga TikTok server langsung mengunduh video berkualitas tinggi dari server Ngomten.
 
 4. **Public Media URL Resolver**:
    - Video lokal yang disimpan di `/api/storage/...` otomatis diterjemahkan menjadi URL publik absolut menggunakan `PUBLIC_APP_URL` (contoh: `https://<domain>/api/storage/...` atau domain production).
@@ -665,13 +665,13 @@ Sesuai permintaan:
      - Permintaan API yang tidak sah ditolak dengan status HTTP `401 Unauthorized`.
      - Rute esensial publik di-whitelist secara eksplisit: `/login`, `/api/auth/*`, dan `/api/storage/*` (agar video rendering Playwright/FFmpeg serta crawler jejaring sosial Meta/TikTok tetap dapat mengambil aset tanpa halangan).
    - **Halaman Login Monokrom (`/login`)**:
-     - Mengikuti standar desain murni hitam-putih Mokusocial dengan ikon interaktif, pesan kesalahan validasi instan, dan tombol toggle tampil/sembunyikan password.
+     - Mengikuti standar desain murni hitam-putih Ngomten dengan ikon interaktif, pesan kesalahan validasi instan, dan tombol toggle tampil/sembunyikan password.
    - **Antarmuka Pengguna & Navigasi**:
      - Menampilkan badge profil pengguna `[BA] @bagasalwi` di sudut kanan atas navbar.
      - Tombol 1-klik Logout (`/api/auth/logout`) yang membersihkan sesi dan mengarahkan kembali ke halaman login.
 
 2. **Inisialisasi Git & Push ke GitHub**:
-   - Repository diinisialisasi dan dihubungkan ke remote resmi: `git@github.com:bagasalwi/mokusocial.git`.
+   - Repository diinisialisasi dan dihubungkan ke remote resmi: `git@github.com:bagasalwi/ngomten.git`.
    - File konfigurasi `.gitignore` komprehensif dibuat untuk memastikan `.env`, direktori media biner lokal (`storage/uploads`), `node_modules`, dan file temporary tidak terunggah.
    - Template konfigurasi `.env.example` disediakan.
    - Seluruh source code monorepo berhasil di-commit dan di-push ke branch `main`.

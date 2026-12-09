@@ -1,8 +1,8 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { getAiConfig, validateAiConfig } from "@mokusocial/database";
+import { getAiConfig, validateAiConfig } from "@ngomten/database";
 import { adminGuard } from "$lib/server/auth";
-import { postChatCompletion } from "@mokusocial/shared/src/ai-chat";
+import { postChatCompletion } from "@ngomten/shared/src/ai-chat";
 
 export const POST: RequestHandler = async ({ request, locals }) => {
   const denied = await adminGuard(locals);
@@ -48,7 +48,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
           },
           {
             role: "user",
-            content: "Tes koneksi sistem Mokusocial. Apakah kamu aktif?",
+            content: "Tes koneksi sistem Ngomten. Apakah kamu aktif?",
           },
         ],
         temperature: Math.min(Math.max(temperature, 0), 1),

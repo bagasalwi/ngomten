@@ -10,4 +10,4 @@ Batasan: carousel masih berbasis template, belum mendukung manipulasi objek beba
 
 **Belum dideploy.** Build live tidak disentuh; perubahan Reels Card tetap terjaga. Tidak ada commit/push.
 
-[Laporan dan screenshot validasi](/home/ubuntu/mokusocial/docs/validation/editor-workspace.md).
+[Laporan dan screenshot validasi](/home/ubuntu/ngomten/docs/validation/editor-workspace.md).

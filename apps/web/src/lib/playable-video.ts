@@ -1,6 +1,6 @@
 /**
  * The storage URL an editor <video> should play for a source asset. HEVC sources get an H.264 copy
- * from the worker (`metadata.browserPreview`, see @mokusocial/media-processing browser-preview);
+ * from the worker (`metadata.browserPreview`, see @ngomten/media-processing browser-preview);
  * until it exists, or for H.264 sources, the original plays. Renders always read the original.
  */
 export function playableVideoKey(asset: { storageKey: string; metadata?: any } | null | undefined): string | undefined {

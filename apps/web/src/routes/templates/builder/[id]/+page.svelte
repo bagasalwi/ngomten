@@ -3,7 +3,7 @@
   import { replaceState } from "$app/navigation";
   import LayerBuilder from "$lib/components/builder/LayerBuilder.svelte";
   import { LAYER_PRESETS } from "$lib/components/builder/presets";
-  import type { LayerDoc } from "@mokusocial/template-engine";
+  import type { LayerDoc } from "@ngomten/template-engine";
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();

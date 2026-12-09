@@ -1,8 +1,8 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { Transcript } from "@mokusocial/shared";
-import type { StoredTranscriptionConfig } from "@mokusocial/database/src/transcription-config";
+import type { Transcript } from "@ngomten/shared";
+import type { StoredTranscriptionConfig } from "@ngomten/database/src/transcription-config";
 import { extractAudio, wavDurationSeconds } from "./audio";
 import { transcribeWithOpenAiCompatible } from "./openai";
 import { finalizeTranscriptLines, normalizeLanguage, type ChunkOptions } from "./parse";
@@ -27,7 +27,7 @@ export interface TranscribeOptions {
 
 async function loadConfig(): Promise<StoredTranscriptionConfig> {
   // Lazy import keeps the parsers usable (and testable) without a database connection.
-  const { getTranscriptionConfig } = await import("@mokusocial/database");
+  const { getTranscriptionConfig } = await import("@ngomten/database");
   return getTranscriptionConfig();
 }
 
@@ -39,7 +39,7 @@ async function loadConfig(): Promise<StoredTranscriptionConfig> {
 export async function transcribeMedia(filePath: string, options: TranscribeOptions = {}): Promise<Transcript> {
   const config = options.config ?? (await loadConfig());
   const language = normalizeLanguage(options.language || config.language);
-  const workDir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-transcribe-"));
+  const workDir = await fs.mkdtemp(path.join(os.tmpdir(), "ngomten-transcribe-"));
   try {
     const local = config.provider !== "openai-compatible";
     const audioPath = path.join(workDir, local ? "audio.wav" : "audio.flac");

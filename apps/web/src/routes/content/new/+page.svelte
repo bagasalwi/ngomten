@@ -2,7 +2,7 @@
   import { goto } from "$app/navigation";
   import { onMount, untrack } from "svelte";
   import { page } from "$app/stores";
-  import { EASY_IMAGE_TEMPLATES, IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, imageDesignForTemplate, resolveTemplateConfig, templatePreviewSample, type LayerDoc } from "@mokusocial/template-engine";
+  import { EASY_IMAGE_TEMPLATES, IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, imageDesignForTemplate, resolveTemplateConfig, templatePreviewSample, type LayerDoc } from "@ngomten/template-engine";
   import LayerTemplatePreview from "$lib/components/builder/LayerTemplatePreview.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
@@ -22,10 +22,10 @@
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { cn } from "$lib/utils.js";
   import { defaultOutputPlan, orderOutputRequests, sameOutputRequests, type OutputRequest, type OutputSourceKind, type WorkspaceTemplateChoice } from "$lib/output-formats";
-  import type { WorkIdentity } from "@mokusocial/shared";
-  import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES, isContentTypeId, type ContentTypeId } from "@mokusocial/caption-engine/src/content-types";
-  import { CAPTION_MODES, captionModeForType } from "@mokusocial/caption-engine/src/modes";
-  import { describeReading, readReference } from "@mokusocial/caption-engine/src/reference";
+  import type { WorkIdentity } from "@ngomten/shared";
+  import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES, isContentTypeId, type ContentTypeId } from "@ngomten/caption-engine/src/content-types";
+  import { CAPTION_MODES, captionModeForType } from "@ngomten/caption-engine/src/modes";
+  import { describeReading, readReference } from "@ngomten/caption-engine/src/reference";
   import { looksLikeArticle } from "$lib/article-link";
   import { forgetSourceParts, postWithRetry, prepareSourceFiles, sourceFilesInParts, uploadSourceParts, UploadError, UPLOAD_MESSAGES } from "$lib/upload";
   import { answerMessage, retryableStatus } from "$lib/upload/plan";
@@ -82,7 +82,7 @@
   let context = $state("");
   // Tipe konten (Berita / Reupload adegan / Fan–AI): the caption's headline pattern and the design's
   // tagline follow it. The last choice is remembered on this device.
-  const TYPE_MEMORY = "mokusocial:content-type";
+  const TYPE_MEMORY = "ngomten:content-type";
   let contentType = $state<ContentTypeId>("news");
   $effect(() => { try { const saved = localStorage.getItem(TYPE_MEMORY); if (isContentTypeId(saved)) contentType = saved; } catch { /* no storage */ } });
   function pickType(type: ContentTypeId) { contentType = type; try { localStorage.setItem(TYPE_MEMORY, type); } catch { /* no storage */ } }
@@ -295,7 +295,7 @@
   const youtubeLink = $derived(/^(https?:\/\/)?([a-z0-9-]+\.)?(youtube\.com|youtu\.be)(\/|$)/i.test(sourceUrl.trim()));
 </script>
 
-<svelte:head><title>Buat konten · Mokusocial</title></svelte:head>
+<svelte:head><title>Buat konten · Ngomten</title></svelte:head>
 
 <div data-slot="page" class="grid w-full max-w-5xl gap-6">
   <PageHeader title="Buat konten" description="Mulai dari link, gambar atau video, atau template. Desain bisa langsung dikerjakan; caption bisa dibuat belakangan." />

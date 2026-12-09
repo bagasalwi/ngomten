@@ -2,12 +2,12 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { and, eq } from "drizzle-orm";
-import { db, schema } from "@mokusocial/database";
-import { getStorageProvider, type StorageProvider } from "@mokusocial/storage";
-import { cropDetectArgs, frameExtractArgs, parseCropDetect, planFrameWindows } from "@mokusocial/media-processing";
+import { db, schema } from "@ngomten/database";
+import { getStorageProvider, type StorageProvider } from "@ngomten/storage";
+import { cropDetectArgs, frameExtractArgs, parseCropDetect, planFrameWindows } from "@ngomten/media-processing";
 import { copyStoredMediaToFile } from "../../video-renderer/src/source-file";
 import { runRenderProcess } from "../../video-renderer/src/process";
-import { removeDir, spawnTool, toolPath } from "@mokusocial/shared/src/platform";
+import { removeDir, spawnTool, toolPath } from "@ngomten/shared/src/platform";
 
 export interface VideoAssetLike {
   id: string;
@@ -45,7 +45,7 @@ export const FRAME_COUNT = 4;
 export async function ensureVideoFrames(contentId: string, video: VideoAssetLike, deps: FrameDeps = defaultFrameDeps()): Promise<string[]> {
   const existing = await deps.existingFrameIds(contentId);
   if (existing.length) return existing;
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-frames-"));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "ngomten-frames-"));
   try {
     const input = path.join(dir, `source${path.extname(video.storageKey) || ".mp4"}`);
     await deps.copyVideo(video.storageKey, input);

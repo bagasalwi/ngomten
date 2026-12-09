@@ -4,7 +4,7 @@ import { writable } from "svelte/store";
  * Preview audio on this device only. Volume follows the device; this only
  * mutes or unmutes. It never changes the rendered video.
  */
-const KEY = "mokusocial:preview-muted";
+const KEY = "ngomten:preview-muted";
 
 function read(): boolean {
   try { return typeof localStorage !== "undefined" && localStorage.getItem(KEY) === "1"; }

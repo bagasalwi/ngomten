@@ -15,7 +15,7 @@ if (mode && directory) {
   else throw new Error("Unknown benchmark mode");
   console.log(JSON.stringify({ mode, bytes: await storage.getSize("output.mp4"), elapsedMs: Math.round(performance.now() - start), peakRssMiB: +(process.resourceUsage().maxRSS / 1024).toFixed(1) }));
 } else {
-  const fixture = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-storage-bench-"));
+  const fixture = await fs.mkdtemp(path.join(os.tmpdir(), "ngomten-storage-bench-"));
   try {
     const file = await fs.open(path.join(fixture, "source.mp4"), "w");
     await file.truncate(300 * 1024 * 1024);

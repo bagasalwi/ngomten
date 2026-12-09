@@ -92,7 +92,7 @@ describe("unduh gambar pilihan", () => {
   test("identifies itself, with no browser disguise", async () => {
     let headers: Headers | undefined;
     await downloadWebImage("https://x.test/a.jpg", { ...publicHost, fetchImpl: (async (_url: string, init: any) => { headers = new Headers(init.headers); return new Response(JPEG); }) as unknown as typeof fetch });
-    expect(headers?.get("user-agent")).toBe("Mokusocial/1.0");
+    expect(headers?.get("user-agent")).toBe("Ngomten/1.0");
   });
 
   test("a host that refuses, a page instead of a picture, or a file too large: a message that says what to do", async () => {

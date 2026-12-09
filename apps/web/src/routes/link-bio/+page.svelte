@@ -68,7 +68,7 @@
   });
 </script>
 
-<svelte:head><title>Link in bio · Mokusocial</title></svelte:head>
+<svelte:head><title>Link in bio · Ngomten</title></svelte:head>
 
 <div class="grid gap-6">
   <PageHeader title="Link in bio" description="Satu halaman publik untuk tautan di bio Instagram dan TikTok: logo, akun, tautan pilihan, dan post terbaru yang sudah tayang.">
@@ -133,7 +133,7 @@
           <Switch id="bio-posts" bind:checked={bio.showPosts} class="mt-0.5" />
           <Label for="bio-posts" class="grid min-w-0 gap-1 font-normal">
             <span class="font-medium">Tampilkan post terbaru</span>
-            <span class="text-muted-foreground text-xs leading-snug">12 post terakhir yang tayang lewat Mokusocial (tanpa Story). Setiap gambar membuka post-nya di Instagram atau TikTok.</span>
+            <span class="text-muted-foreground text-xs leading-snug">12 post terakhir yang tayang lewat Ngomten (tanpa Story). Setiap gambar membuka post-nya di Instagram atau TikTok.</span>
           </Label>
         </div>
 

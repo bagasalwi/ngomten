@@ -7,7 +7,7 @@
     DESIGN_IMAGE_ACCEPT, LAYER_CUTS, LAYER_FONT_OPTIONS, LAYER_GRADIENTS, LAYER_ICONS, LAYER_PATTERNS, LAYER_SHAPES, LAYER_FORMATS, MAX_LAYER_PAGES, layerDocPages, LAYER_NAMES, LAYERS_FIT_MESSAGE, MEDIA_BINDINGS, TEXT_BINDINGS,
     brandEditorialInput, designImageUrl, fontStackIn, isExtraBinding, layerDocFromImages, layerDocSize, layerIconSvg, linkEmbeddedFonts, makeLayer, normalizeLayerDoc, renderLayersHtml, resizeLayerDoc,
     type Layer, type LayerDoc, type LayerFormat, type LayerType,
-  } from "@mokusocial/template-engine";
+  } from "@ngomten/template-engine";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import ImagePicker from "$lib/components/editor/ImagePicker.svelte";
   import { designImageFromLibrary, designNameFromFile, sized, uploadDesignImage, uploadDesignImages, type SizedDesignImage } from "$lib/design-images";
@@ -387,7 +387,7 @@
   }
 
   // ---- Salin / Potong / Tempel: kept in this browser, so it also works between pages and templates.
-  const CLIPBOARD_KEY = "mokusocial_layer_clipboard";
+  const CLIPBOARD_KEY = "ngomten_layer_clipboard";
   let pastes = 0;
   function copy(): boolean {
     if (!picked.length) return false;

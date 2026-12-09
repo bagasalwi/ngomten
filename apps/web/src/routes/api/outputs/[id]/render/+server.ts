@@ -3,13 +3,13 @@ import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { enqueueServerRender } from "$lib/server/agent-api";
 import { actorDetails, actorOf } from "$lib/server/actor";
-import { db, schema } from "@mokusocial/database";
-import { cancelServerRender, contentEngine, workspaceBrand } from "@mokusocial/content-engine";
-import { ContentType, JobType, type ClientRenderManifest } from "@mokusocial/shared";
+import { db, schema } from "@ngomten/database";
+import { cancelServerRender, contentEngine, workspaceBrand } from "@ngomten/content-engine";
+import { ContentType, JobType, type ClientRenderManifest } from "@ngomten/shared";
 import { eq, asc } from "drizzle-orm";
 import { createHash } from "node:crypto";
-import { getStorageProvider } from "@mokusocial/storage";
-import { imageDesignForTemplate, mergeSlideStyle, rankingCanvasSize, templateRegistry, LAYERS_TEMPLATE_ID, layerDocSize, normalizeLayerDoc } from "@mokusocial/template-engine";
+import { getStorageProvider } from "@ngomten/storage";
+import { imageDesignForTemplate, mergeSlideStyle, rankingCanvasSize, templateRegistry, LAYERS_TEMPLATE_ID, layerDocSize, normalizeLayerDoc } from "@ngomten/template-engine";
 
 export const POST: RequestHandler = async ({ params, locals, request }) => {
   const { user, workspace } = requireWorkspace(locals);

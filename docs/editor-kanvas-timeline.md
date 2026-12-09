@@ -8,7 +8,7 @@ rekomendasi di dokumen itu.
 
 ## Tujuan
 
-Mengedit konten di Mokusocial terasa seperti di Canva dan CapCut:
+Mengedit konten di Ngomten terasa seperti di Canva dan CapCut:
 
 1. **Mengubah langsung di gambar.** Klik teks lalu ketik di tempat; seret elemen; tarik pegangan
    untuk mengubah ukuran. Panel di samping tetap ada, sebagai tempat pengaturan yang lebih rinci.

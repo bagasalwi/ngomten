@@ -4,7 +4,7 @@
   import CategoryThemePicker from "./CategoryThemePicker.svelte";
   import { CATEGORY_THEMES, type CategoryTheme } from "$lib/category-themes";
   import { createEventDispatcher } from "svelte";
-  import { REELS_CAPTION_ZONE, REELS_CARD_FIELDS, REELS_SAFE_CARD_BOTTOM, resolveReelsCard } from "@mokusocial/template-engine";
+  import { REELS_CAPTION_ZONE, REELS_CARD_FIELDS, REELS_SAFE_CARD_BOTTOM, resolveReelsCard } from "@ngomten/template-engine";
   import { reelsCardPartForGroup, reelsCardSelection } from "$lib/card-reels-edit";
   import { taskForGroup } from "$lib/editor-tasks";
   export let value: Record<string, any>;

@@ -3,12 +3,12 @@
  * and copyright synced to designs that still show a placeholder, the content's title and stage.
  * One transaction, used by POST /api/content/[id]/captions and "Pakai yang ini".
  */
-import { db, schema } from "@mokusocial/database";
-import { usableFact, type VerifiedFacts } from "@mokusocial/caption-engine";
+import { db, schema } from "@ngomten/database";
+import { usableFact, type VerifiedFacts } from "@ngomten/caption-engine";
 import { eq } from "drizzle-orm";
 
 // Moved to content-engine (the worker uses them too).
-export { newCaptionId, saveCurrentCaption } from "@mokusocial/content-engine";
+export { newCaptionId, saveCurrentCaption } from "@ngomten/content-engine";
 
 /** Manual facts confirmed for this generation, stored unless the latest stored value is the same. */
 export async function persistManualFacts(contentId: string, manualFacts: VerifiedFacts, storedFacts: VerifiedFacts): Promise<number> {

@@ -3,7 +3,7 @@
  * with its neutral name, type and global active flag, plus how many workspaces use it. Template
  * ids and slugs never change (outputs reference them).
  */
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { asc, count, eq } from "drizzle-orm";
 
 export interface BankTemplate {

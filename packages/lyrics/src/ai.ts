@@ -1,4 +1,4 @@
-import { postChatCompletion } from "@mokusocial/shared/src/ai-chat";
+import { postChatCompletion } from "@ngomten/shared/src/ai-chat";
 /**
  * Minimal chat call (OpenAI-compatible or Anthropic, through postChatCompletion) with the same settings the caption engine uses
  * (`getAiConfig()` → apiBaseUrl, apiKey, model). Returns null on any failure so callers fall back.

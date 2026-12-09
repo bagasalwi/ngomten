@@ -59,7 +59,7 @@
     try {
       permission = await Notification.requestPermission();
       if (permission !== "granted") {
-        toast.error(permission === "denied" ? "Notifikasi diblokir untuk Mokusocial di browser ini." : "Izin notifikasi belum diberikan.");
+        toast.error(permission === "denied" ? "Notifikasi diblokir untuk Ngomten di browser ini." : "Izin notifikasi belum diberikan.");
         return;
       }
       const subscription = await subscribe(data.publicKey);
@@ -149,7 +149,7 @@
   );
 </script>
 
-<svelte:head><title>Notifikasi · Mokusocial</title></svelte:head>
+<svelte:head><title>Notifikasi · Ngomten</title></svelte:head>
 
 <div data-slot="page" class="mx-auto grid w-full max-w-2xl gap-6">
   <PageHeader title="Notifikasi" description="Kabar di HP atau komputer ini saat konten siap, render selesai, post tayang, atau akun perlu login ulang." />
@@ -179,7 +179,7 @@
             <Icon name="smartphone" />
             <Alert.Title>Di iPhone, tambahkan ke Layar Utama dulu</Alert.Title>
             <Alert.Description>
-              Notifikasi web di iPhone dan iPad jalan setelah Mokusocial ditambahkan ke Layar Utama (iOS 16.4 ke atas): di Safari ketuk Bagikan, pilih "Tambahkan ke Layar Utama", lalu buka Mokusocial dari ikon itu dan aktifkan di sini.
+              Notifikasi web di iPhone dan iPad jalan setelah Ngomten ditambahkan ke Layar Utama (iOS 16.4 ke atas): di Safari ketuk Bagikan, pilih "Tambahkan ke Layar Utama", lalu buka Ngomten dari ikon itu dan aktifkan di sini.
             </Alert.Description>
           </Alert.Root>
         {:else if support === "unsupported"}
@@ -220,7 +220,7 @@
           </div>
         {/if}
         {#if ios && support !== "ios-install"}
-          <p class="text-muted-foreground text-xs">Di iPhone, notifikasi hanya jalan dari ikon Mokusocial di Layar Utama (iOS 16.4 ke atas).</p>
+          <p class="text-muted-foreground text-xs">Di iPhone, notifikasi hanya jalan dari ikon Ngomten di Layar Utama (iOS 16.4 ke atas).</p>
         {/if}
       </Card.Content>
     </Card.Root>
@@ -249,19 +249,19 @@
 
   <Card.Root>
     <Card.Header>
-      <Card.Title>Bagikan link ke Mokusocial</Card.Title>
+      <Card.Title>Bagikan link ke Ngomten</Card.Title>
       <Card.Description>Dari aplikasi X, TikTok, atau Facebook langsung jadi konten, tanpa salin-tempel.</Card.Description>
     </Card.Header>
     <Card.Content class="grid gap-3 text-sm">
       {#if installed}
-        <p>Mokusocial sudah terpasang di perangkat ini.{ios ? "" : " Di menu Bagikan aplikasi lain, pilih Mokusocial."}</p>
+        <p>Ngomten sudah terpasang di perangkat ini.{ios ? "" : " Di menu Bagikan aplikasi lain, pilih Ngomten."}</p>
       {:else if $installPrompt}
         <div class="flex flex-wrap items-center gap-3">
           <Button variant="outline" onclick={install}><Icon name="download" />Instal aplikasi</Button>
-          <p class="text-muted-foreground text-xs">Setelah terpasang, Mokusocial muncul di menu Bagikan.</p>
+          <p class="text-muted-foreground text-xs">Setelah terpasang, Ngomten muncul di menu Bagikan.</p>
         </div>
       {:else}
-        <p><span class="font-medium">Android:</span> di Chrome, buka menu ⋮ lalu "Instal aplikasi" atau "Tambahkan ke layar utama". Setelah itu Mokusocial muncul di menu Bagikan.</p>
+        <p><span class="font-medium">Android:</span> di Chrome, buka menu ⋮ lalu "Instal aplikasi" atau "Tambahkan ke layar utama". Setelah itu Ngomten muncul di menu Bagikan.</p>
       {/if}
       {#if ios}
         <p class="text-muted-foreground text-xs">iPhone belum punya menu Bagikan untuk aplikasi web: salin link post, lalu ketuk Tempel di Buat konten.</p>

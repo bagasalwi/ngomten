@@ -1,12 +1,12 @@
-import { sliceText, wellFormedJson } from "@mokusocial/shared/src/well-formed";
-import { postChatCompletion } from "@mokusocial/shared/src/ai-chat";
-import { formatSourcePostForPrompt, originInstruction } from "@mokusocial/shared/src/source-post";
+import { sliceText, wellFormedJson } from "@ngomten/shared/src/well-formed";
+import { postChatCompletion } from "@ngomten/shared/src/ai-chat";
+import { formatSourcePostForPrompt, originInstruction } from "@ngomten/shared/src/source-post";
 import type {
   StructuredCaption,
   CaptionGenerationInput,
   CaptionAiConfig,
   ValidationResult,
-} from "@mokusocial/shared";
+} from "@ngomten/shared";
 import type { VerifiedFact, VerifiedFacts } from "./facts";
 import {
   usableFact,

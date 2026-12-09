@@ -1,8 +1,8 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { getAiConfig } from "@mokusocial/database";
+import { getAiConfig } from "@ngomten/database";
 import { adminGuard } from "$lib/server/auth";
-import { attemptWebSearch, hostOfUrl } from "@mokusocial/caption-engine";
+import { attemptWebSearch, hostOfUrl } from "@ngomten/caption-engine";
 
 /** A work every search service knows: the test is about the connection, not the answer. */
 const TEST_QUERY = "Spirited Away Studio Ghibli";

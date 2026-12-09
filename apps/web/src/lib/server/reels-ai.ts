@@ -7,8 +7,8 @@
  *    editor fills it in, and a draft blocks the render until it is marked as checked.
  * Pure prompt/parse functions plus runners that take the chat function, so tests need no network.
  */
-import { extractJson } from "@mokusocial/lyrics";
-import { REELS_TEXT_LIMITS, type ReelsFact } from "@mokusocial/template-engine";
+import { extractJson } from "@ngomten/lyrics";
+import { REELS_TEXT_LIMITS, type ReelsFact } from "@ngomten/template-engine";
 
 export type ChatFn = (messages: { role: "system" | "user"; content: string }[]) => Promise<string | null>;
 

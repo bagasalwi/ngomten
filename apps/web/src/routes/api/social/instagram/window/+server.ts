@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import type { ServiceLogin } from "@mokusocial/publishing";
+import type { ServiceLogin } from "@ngomten/publishing";
 import { isSameOrigin } from "$lib/server/users";
 import { requireWorkspaceAdmin } from "$lib/server/workspace";
 import { clientAddress, LIMITS, rateLimited } from "$lib/server/rate-limit";
@@ -10,7 +10,7 @@ import { instagramWindowEnabled, loginResponse, rememberLogin, requireSecrets, s
 /**
  * Start an Instagram login on instagram.com in the server browser (Steel) { proxy? }. The answer
  * carries the window link (viewUrl) once ready; poll GET …/login/[loginId]. Any verification
- * Instagram asks for happens in that window; no password reaches Mokusocial.
+ * Instagram asks for happens in that window; no password reaches Ngomten.
  */
 export const POST: RequestHandler = async ({ locals, request, url, getClientAddress }) => {
   const { workspace, user } = requireWorkspaceAdmin(locals);

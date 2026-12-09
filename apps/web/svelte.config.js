@@ -6,7 +6,7 @@ const config = {
   preprocess: vitePreprocess(),
   kit: {
     // Stage release builds separately from the directory used by the live service.
-    adapter: adapter({ out: process.env.MOKUSOCIAL_BUILD_DIR || "build" }),
+    adapter: adapter({ out: process.env.NGOMTEN_BUILD_DIR || "build" }),
     alias: {
       $lib: "src/lib",
     },

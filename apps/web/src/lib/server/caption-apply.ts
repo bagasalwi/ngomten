@@ -1,5 +1,5 @@
 import { json } from "@sveltejs/kit";
-import { contentEngine } from "@mokusocial/content-engine";
+import { contentEngine } from "@ngomten/content-engine";
 import { chooseGenerationVariant, GenerationChoiceError, type GenerationRow as CaptionGenerationRow } from "./caption-generations";
 import { actorDetails, actorOf } from "./actor";
 import { currentCaptionId } from "./agent-api";

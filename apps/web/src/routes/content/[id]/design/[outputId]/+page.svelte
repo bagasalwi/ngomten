@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import LayerBuilder from "$lib/components/builder/LayerBuilder.svelte";
-  import type { LayerDoc } from "@mokusocial/template-engine";
+  import type { LayerDoc } from "@ngomten/template-engine";
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();

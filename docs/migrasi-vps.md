@@ -1,4 +1,4 @@
-# Migrasi Mokusocial ke VPS baru
+# Migrasi Ngomten ke VPS baru
 
 Panduan ini memindahkan aplikasi, database MySQL/MariaDB, dan berkas upload dari VPS lama ke VPS baru.
 
@@ -10,19 +10,19 @@ Jalankan dari root repo untuk melihat nama artefak:
 ls -lh backups/migration/
 ```
 
-Dump database `mokusocial` dibuat dari `DATABASE_URL` pada `.env`. Arsip upload berasal dari direktori aktif `/var/lib/mokusocial/uploads`. Kedua artefak berada di `backups/migration/`, yang sengaja diabaikan Git karena berisi data produksi.
+Dump database `ngomten` dibuat dari `DATABASE_URL` pada `.env`. Arsip upload berasal dari direktori aktif `/var/lib/ngomten/uploads`. Kedua artefak berada di `backups/migration/`, yang sengaja diabaikan Git karena berisi data produksi.
 
 Salin kode aplikasi dengan commit yang sama di kedua VPS. Salin dump, arsip upload, dan `.env` lewat SCP atau kanal transfer privat. Jangan unggah `.env` atau dump ke Git.
 
 Contoh dari VPS baru, jalankan perintah transfer pada VPS lama dengan alamat dan user VPS baru:
 
 ```bash
-scp /var/www/mokusocial/backups/migration/mokusocial-*.sql.gz USER@VPS_BARU:/tmp/
-scp /var/www/mokusocial/backups/migration/mokusocial-uploads-*.tar.gz USER@VPS_BARU:/tmp/
-scp /var/www/mokusocial/.env USER@VPS_BARU:/var/www/mokusocial/.env
+scp /var/www/ngomten/backups/migration/ngomten-*.sql.gz USER@VPS_BARU:/tmp/
+scp /var/www/ngomten/backups/migration/ngomten-uploads-*.tar.gz USER@VPS_BARU:/tmp/
+scp /var/www/ngomten/.env USER@VPS_BARU:/var/www/ngomten/.env
 ```
 
-Jika folder aplikasi belum ada, buat dahulu `/var/www/mokusocial` di VPS baru atau salin `.env` setelah checkout aplikasi. Pastikan permission `.env` hanya dapat dibaca root.
+Jika folder aplikasi belum ada, buat dahulu `/var/www/ngomten` di VPS baru atau salin `.env` setelah checkout aplikasi. Pastikan permission `.env` hanya dapat dibaca root.
 
 ## Persiapan VPS baru
 
@@ -36,9 +36,9 @@ bun run build
 Siapkan database kosong dan user khusus aplikasi melalui prompt MySQL/MariaDB:
 
 ```sql
-CREATE DATABASE mokusocial CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'mokusocial'@'localhost' IDENTIFIED BY 'GANTI_DENGAN_PASSWORD_KUAT';
-GRANT ALL PRIVILEGES ON mokusocial.* TO 'mokusocial'@'localhost';
+CREATE DATABASE ngomten CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'ngomten'@'localhost' IDENTIFIED BY 'GANTI_DENGAN_PASSWORD_KUAT';
+GRANT ALL PRIVILEGES ON ngomten.* TO 'ngomten'@'localhost';
 FLUSH PRIVILEGES;
 ```
 
@@ -49,27 +49,27 @@ Sesuaikan `DATABASE_URL` di `.env` dengan host, user, password, dan nama databas
 Di VPS baru, pilih nama dump yang sesuai dengan arsip upload dari migrasi yang sama, lalu pulihkan database:
 
 ```bash
-gzip -dc /tmp/mokusocial-YYYYMMDD-HHMMSS.sql.gz | mysql -u mokusocial -p mokusocial
+gzip -dc /tmp/ngomten-YYYYMMDD-HHMMSS.sql.gz | mysql -u ngomten -p ngomten
 ```
 
-Upload di server lama menggunakan `/var/lib/mokusocial/uploads`. Pertahankan path ini pada `.env` baru, atau ubah `STORAGE_LOCAL_DIR` ke lokasi lain yang dapat dibaca dan ditulis oleh service.
+Upload di server lama menggunakan `/var/lib/ngomten/uploads`. Pertahankan path ini pada `.env` baru, atau ubah `STORAGE_LOCAL_DIR` ke lokasi lain yang dapat dibaca dan ditulis oleh service.
 
 ```bash
-mkdir -p /var/lib/mokusocial
-tar -xzf /tmp/mokusocial-uploads-YYYYMMDD-HHMMSS.tar.gz -C /var/lib/mokusocial
+mkdir -p /var/lib/ngomten
+tar -xzf /tmp/ngomten-uploads-YYYYMMDD-HHMMSS.tar.gz -C /var/lib/ngomten
 ```
 
 ## Aktifkan service
 
-Salin unit systemd dari `deploy/mokusocial-web.service` dan `deploy/mokusocial-worker.service` ke `/etc/systemd/system/`. Sesuaikan `User`, lokasi Bun, `WorkingDirectory`, dan path `YT_DLP_PATH` dengan VPS baru. Salin konfigurasi Nginx dari `deploy/mokusocial.mokultur.com.nginx`, sesuaikan nama domain dan sertifikat TLS, lalu aktifkan:
+Salin unit systemd dari `deploy/ngomten-web.service` dan `deploy/ngomten-worker.service` ke `/etc/systemd/system/`. Sesuaikan `User`, lokasi Bun, `WorkingDirectory`, dan path `YT_DLP_PATH` dengan VPS baru. Salin konfigurasi Nginx dari `deploy/mokusocial.mokultur.com.nginx`, sesuaikan nama domain dan sertifikat TLS, lalu aktifkan:
 
 ```bash
 systemctl daemon-reload
-systemctl enable --now mokusocial-web.service mokusocial-worker.service
+systemctl enable --now ngomten-web.service ngomten-worker.service
 systemctl reload nginx
 ```
 
-Periksa log dengan `journalctl -u mokusocial-web.service` dan `journalctl -u mokusocial-worker.service`, lalu pastikan login, database, media, render, dan domain berfungsi sebelum mengalihkan trafik.
+Periksa log dengan `journalctl -u ngomten-web.service` dan `journalctl -u ngomten-worker.service`, lalu pastikan login, database, media, render, dan domain berfungsi sebelum mengalihkan trafik.
 
 ## Konfigurasi env
 

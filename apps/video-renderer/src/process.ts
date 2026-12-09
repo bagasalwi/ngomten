@@ -1,4 +1,4 @@
-import { forThisMachine, spawnTool, toolPath, type MediaTool } from "@mokusocial/shared/src/platform";
+import { forThisMachine, spawnTool, toolPath, type MediaTool } from "@ngomten/shared/src/platform";
 
 /**
  * Keep diagnostics bounded and wait for exit after killing, before temp files are removed.
@@ -13,7 +13,7 @@ export class RenderCancelledError extends Error {
 }
 
 /**
- * An ffmpeg encode runs on this machine's GPU encoder when it has one (VIDEO_ENCODER, Mokusocial
+ * An ffmpeg encode runs on this machine's GPU encoder when it has one (VIDEO_ENCODER, Ngomten
  * Desktop); if the GPU encode fails, the same command runs again with x264. The server keeps x264.
  */
 export async function runRenderProcess(command: string, args: string[], options: RenderProcessOptions = {}): Promise<string> {

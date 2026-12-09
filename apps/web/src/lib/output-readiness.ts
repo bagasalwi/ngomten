@@ -5,12 +5,12 @@
  * issues and the post API refuses with the same words. Render is never refused for them (Bagas,
  * 2 Nov 2026: "Tetap bisa dirender"); renderReadiness is the part of the list about the design.
  */
-import { readinessIssues, type ReadinessIssue } from "@mokusocial/shared/src/placeholders";
-import { mentionsOrigin, type ContentOrigin } from "@mokusocial/shared/src/source-post";
-import { isCleanReel, isLayersReel, isMusicLayout, isMusicLyrics, isReelsDesign } from "@mokusocial/template-engine";
+import { readinessIssues, type ReadinessIssue } from "@ngomten/shared/src/placeholders";
+import { mentionsOrigin, type ContentOrigin } from "@ngomten/shared/src/source-post";
+import { isCleanReel, isLayersReel, isMusicLayout, isMusicLyrics, isReelsDesign } from "@ngomten/template-engine";
 
 export type { ReadinessIssue };
-export { blockingIssues } from "@mokusocial/shared/src/placeholders";
+export { blockingIssues } from "@ngomten/shared/src/placeholders";
 
 /** The content's origin as the checks need it: the value, whether a person confirmed it, whether it came from a post. */
 export interface OriginInfo { origin?: ContentOrigin | null; confirmed?: boolean; fromPost?: boolean }

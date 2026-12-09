@@ -2,11 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BrowserContext, Page } from "playwright";
-import { LocalStorageProvider, type StorageProvider } from "@mokusocial/storage";
+import { LocalStorageProvider, type StorageProvider } from "@ngomten/storage";
 import { CUSTOM_FONT_TYPES, customFontKeyOfPath } from "../../../packages/template-engine/src/custom-fonts";
 
 /** Origin palsu; request ke sini dilayani langsung dari storage oleh Playwright. */
-export const RENDER_ASSET_ORIGIN = "http://mokusocial-render.invalid";
+export const RENDER_ASSET_ORIGIN = "http://ngomten-render.invalid";
 
 /** The self-hosted Google font files (scripts/mirror-google-fonts.ts), as the app serves them at /fonts/google/. */
 export const GOOGLE_FONTS_DIR = fileURLToPath(new URL("../../web/static/fonts/google", import.meta.url));

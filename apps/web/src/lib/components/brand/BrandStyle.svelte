@@ -24,7 +24,7 @@
     BRAND_KIT_LIMITS, EDITORIAL_FONT_OPTIONS, EDITORIAL_FOOTER_TYPES, DEFAULT_BRAND_KIT, BRAND_KIT_LOGO_VARIANTS,
     applyBrandKit, brandEditorialInput, getBuiltInTemplateDefaults, validateBrandKit, validateBrandKitName,
     type BrandKit, type BrandKitRecord, type WorkspaceBrand,
-  } from "@mokusocial/template-engine";
+  } from "@ngomten/template-engine";
 
   /**
    * "Gaya" on /brand: how posts look. The brand palette (saved with the identity by the page) and

@@ -3,9 +3,9 @@
  * to change without touching the first. Designs with two frames (Classic White and Kutipan +
  * Gambar as a Reel, Ranking List) can be copied straight into the other frame ("Duplikat sebagai 4:5").
  */
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { asc, eq } from "drizzle-orm";
-import { twoFrameDesign, type OutputRatio, type TwoFrameDesign } from "@mokusocial/template-engine";
+import { twoFrameDesign, type OutputRatio, type TwoFrameDesign } from "@ngomten/template-engine";
 
 type OutputLike = { type: string; templateId: string | null; config: Record<string, any> | null };
 type SlideLike = { position: number; templateSlideType: string; content: Record<string, any>; styleOverrides: Record<string, any> | null };

@@ -1,4 +1,4 @@
-import { LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, isLayersReel, normalizeLayerDoc, type LayerDoc } from "@mokusocial/template-engine";
+import { LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, isLayersReel, normalizeLayerDoc, type LayerDoc } from "@ngomten/template-engine";
 
 /** Where "Jadikan default template" saves a design. */
 export type TemplateDefaultTarget =

@@ -1,6 +1,6 @@
 # Social publishing (Instagram, TikTok)
 
-Mokusocial publishes to **one Instagram and one TikTok account per workspace**. Workspace admins
+Ngomten publishes to **one Instagram and one TikTok account per workspace**. Workspace admins
 connect the accounts in **Akun publikasi** (`/publishing`); members publish renders or uploaded
 files in **Publikasi → Buat post** (`/posts/new`), now or on a schedule.
 
@@ -30,7 +30,7 @@ browser ─▶ web (SvelteKit) ─┬─▶ social-service (FastAPI, 127.0.0.1:3
     `SOCIAL_MAX_PER_HOUR` (default 6) per hour. Throttled jobs are deferred, not failed.
   - **Schedules:** `scheduled_at` is stored in UTC and runs as a job at that time on both
     platforms. TikTok's own scheduler is not used, because it cannot be cancelled from
-    Mokusocial and it refuses private posts.
+    Ngomten and it refuses private posts.
   - **Worker restart:** jobs left `running` by a previous worker are requeued. Publishes are the
     exception: they become `needs_action`, because they may already be online.
 - **Media limits** are in `packages/shared/src/social-limits.ts`, with the official source of every
@@ -40,21 +40,21 @@ browser ─▶ web (SvelteKit) ─┬─▶ social-service (FastAPI, 127.0.0.1:3
 
 ## Setup
 
-1. Migration: `mysql mokusocial < packages/database/drizzle/0024_social_publishing.sql`, after a
+1. Migration: `mysql ngomten < packages/database/drizzle/0024_social_publishing.sql`, after a
    backup.
 2. Python 3.10+ with venv (`apt install python3.12-venv`), then:
    ```
-   python3 -m venv ~/.local/share/mokusocial/social-venv
-   ~/.local/share/mokusocial/social-venv/bin/pip install -r apps/social-service/requirements.txt
+   python3 -m venv ~/.local/share/ngomten/social-venv
+   ~/.local/share/ngomten/social-venv/bin/pip install -r apps/social-service/requirements.txt
    ```
 3. `.env`: `SOCIAL_SECRETS_KEY=$(openssl rand -base64 32)`,
    `SOCIAL_SERVICE_TOKEN=$(openssl rand -hex 32)` and `SOCIAL_SERVICE_URL=http://127.0.0.1:3021`.
    See `.env.example` for the throttle and upload options.
 4. Service:
    ```
-   cp deploy/mokusocial-social.service ~/.config/systemd/user/
+   cp deploy/ngomten-social.service ~/.config/systemd/user/
    systemctl --user daemon-reload
-   systemctl --user enable --now mokusocial-social
+   systemctl --user enable --now ngomten-social
    ```
    Then restart web and worker.
 5. ffmpeg must be on PATH, because the service makes video thumbnails with it.
@@ -104,7 +104,7 @@ Password login:
 - **Collaborators:** up to 3. The usernames are resolved to ids when the post is created, so a
   wrong name is refused right away.
   - Photo, carousel and video use instagrapi's `coauthor_user_ids`.
-  - `clip_upload` (reels) has no such parameter in instagrapi 3.1.0. Mokusocial sends the same
+  - `clip_upload` (reels) has no such parameter in instagrapi 3.1.0. Ngomten sends the same
     field through `extra_data={"invite_coauthor_user_ids": [...]}`, and the UI marks it
     **Eksperimental**.
   - Stories do not support collaborators.
@@ -135,7 +135,7 @@ Password login:
 
 TikTok's login needs a real browser window, and the server has no screen.
 
-1. Mokusocial starts a **self-hosted Steel browser** (`deploy/mokusocial-steel.service`):
+1. Ngomten starts a **self-hosted Steel browser** (`deploy/ngomten-steel.service`):
    - native Node, so no Docker and no iptables changes;
    - listens on `127.0.0.1:3022`, with CDP on `127.0.0.1:9222`;
    - started only for a login and stopped afterwards (`STEEL_ON_DEMAND=1`), because Steel plus
@@ -179,7 +179,7 @@ Publishing uses autotok's HTTP upload: chunks go straight from the server to Tik
 
 ## Testing
 
-- `apps/social-service`: `~/.local/share/mokusocial/social-venv/bin/python -m pytest -q`. Fakes
+- `apps/social-service`: `~/.local/share/ngomten/social-venv/bin/python -m pytest -q`. Fakes
   replace instagrapi, autotok and Steel; nothing reaches Instagram or TikTok.
 - `bun test tests/social_publish.test.ts tests/admin_routes.test.ts` covers encryption,
   decisions, throttle, limits, the worker flow with a fake service, and permissions.
@@ -222,7 +222,7 @@ Publishing uses autotok's HTTP upload: chunks go straight from the server to Tik
   - Files are stored under `social/<workspace>/`, readable by that workspace's members only (not
     public like renders).
   - They are removed after publishing, and unused ones after 7 days (worker, hourly).
-- **Session files:** `.autotok/`, autotok-home and Python caches are gitignored. Mokusocial
+- **Session files:** `.autotok/`, autotok-home and Python caches are gitignored. Ngomten
   writes no session to disk.
 
 ## Reverse proxy for the TikTok login window
@@ -246,6 +246,6 @@ Then set `SOCIAL_TIKTOK_WINDOW=1` in `.env` and restart the web app.
 - **Stored Instagram password.** It is encrypted, but anyone with `SOCIAL_SECRETS_KEY` and the
   database can read it. Rotate the key with `SOCIAL_SECRETS_KEY_OLD`.
 - **Licences.** instagrapi is MIT. autotok is AGPL-3.0 (or commercial). It runs **unmodified** in
-  a separate process that Mokusocial talks to over HTTP. Keep it unmodified. If it is ever
+  a separate process that Ngomten talks to over HTTP. Keep it unmodified. If it is ever
   modified, its source must be offered to users who interact with it over the network
   (AGPL §13). A commercial licence removes the question. This is not legal advice.

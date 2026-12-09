@@ -1,7 +1,7 @@
 import { json } from "@sveltejs/kit";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, asc, desc, eq, ne } from "drizzle-orm";
-import { normalizeBrandKit, validateBrandKit, validateBrandKitName, type BrandKit, type BrandKitRecord } from "@mokusocial/template-engine";
+import { normalizeBrandKit, validateBrandKit, validateBrandKitName, type BrandKit, type BrandKitRecord } from "@ngomten/template-engine";
 import type { AuthUser } from "./auth";
 import { canManageWorkspace } from "./workspace";
 import { isSameOrigin } from "./users";

@@ -1,14 +1,14 @@
 {
-  "name": "@mokusocial/image-renderer",
+  "name": "@ngomten/image-renderer",
   "version": "1.0.0",
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "dependencies": {
-    "@mokusocial/shared": "workspace:*",
-    "@mokusocial/database": "workspace:*",
-    "@mokusocial/storage": "workspace:*",
-    "@mokusocial/template-engine": "workspace:*",
+    "@ngomten/shared": "workspace:*",
+    "@ngomten/database": "workspace:*",
+    "@ngomten/storage": "workspace:*",
+    "@ngomten/template-engine": "workspace:*",
     "playwright": "^1.49.1"
   }
 }

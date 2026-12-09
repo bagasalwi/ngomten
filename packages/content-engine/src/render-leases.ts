@@ -5,7 +5,7 @@
  * lease ran out (plus a grace period) as expired and puts their outputs back to "ready", the
  * same state a user cancel leaves behind.
  */
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
 
 export const ACTIVE_RENDER_STATUSES = ["pending", "rendering", "uploading"] as const;

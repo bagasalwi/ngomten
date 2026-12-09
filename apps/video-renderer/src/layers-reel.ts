@@ -4,7 +4,7 @@ import { applyFfmpegResourceLimits } from "../../../packages/media-processing/sr
 import {
   isExtraBinding, layersReelCard, layersReelCardWindow, layersReelEffects, layersReelFilter, layersReelVideoBox, musicLayoutMaskHtml, normalizeLayerDoc, renderLayersHtml,
   resolveEditorialAsset, type BrandRenderAssets, type LayerDoc,
-} from "@mokusocial/template-engine";
+} from "@ngomten/template-engine";
 import { RENDER_ASSET_ORIGIN, renderAssetUrl, routeRenderAssets } from "../../image-renderer/src/asset-route";
 
 /**

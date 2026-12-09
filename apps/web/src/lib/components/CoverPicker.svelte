@@ -5,12 +5,12 @@
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { ui } from "$lib/ui-classes";
   import { createEventDispatcher } from "svelte";
-  import { MAX_COVER_SECONDS, resolveCoverConfig, type OutputCoverConfig } from "@mokusocial/shared/src/output-cover";
+  import { MAX_COVER_SECONDS, resolveCoverConfig, type OutputCoverConfig } from "@ngomten/shared/src/output-cover";
   import Icon from "./Icon.svelte";
   import { uploadContentAsset } from "$lib/upload";
   import ScaledPreview from "./ScaledPreview.svelte";
   import EditorialPreview from "./EditorialPreview.svelte";
-  import { MOKULTUR_KIT_FIELD_LABELS, MOKULTUR_RUBRIKS, NGOBROLIN_FIELD_LABELS, ngobrolinLayoutFor, reelsCoverDesign, reelsCoverStyle, type NgobrolinFotoLayout } from "@mokusocial/template-engine";
+  import { MOKULTUR_KIT_FIELD_LABELS, MOKULTUR_RUBRIKS, NGOBROLIN_FIELD_LABELS, ngobrolinLayoutFor, reelsCoverDesign, reelsCoverStyle, type NgobrolinFotoLayout } from "@ngomten/template-engine";
 
   /** `output.config.cover`; missing means automatic. */
   export let value: unknown = undefined;
@@ -144,7 +144,7 @@
   let searching = false;
   const webSearch = {
     find: (query: string | null) => findWebImages(contentId, { query: query || undefined, title: contentTitle }),
-    use: async (image: import("@mokusocial/shared").FoundImage) => {
+    use: async (image: import("@ngomten/shared").FoundImage) => {
       const asset = await importWebImage(contentId, image);
       uploaded = asset;
       pendingUploadMode = false;

@@ -4,7 +4,7 @@
  * written to the wrong place, see withDefaultBrandKit) counts as no headline, never as text.
  */
 
-import { isPlaceholderHeadline } from "@mokusocial/shared";
+import { isPlaceholderHeadline } from "@ngomten/shared";
 
 const RAW_TWEET_MARKERS = ["🗣", "he said the word"];
 

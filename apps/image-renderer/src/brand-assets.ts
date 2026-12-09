@@ -6,9 +6,9 @@
  */
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { StorageProvider } from "@mokusocial/storage";
-import { getWorkspaceBrandRow } from "@mokusocial/database";
-import { BRAND_FONT_URL, brandAssets, normalizeBrand, validBrandAssetUrl, type BrandAssets, type BrandRenderAssets, type WorkspaceBrand } from "@mokusocial/template-engine";
+import type { StorageProvider } from "@ngomten/storage";
+import { getWorkspaceBrandRow } from "@ngomten/database";
+import { BRAND_FONT_URL, brandAssets, normalizeBrand, validBrandAssetUrl, type BrandAssets, type BrandRenderAssets, type WorkspaceBrand } from "@ngomten/template-engine";
 
 const STATIC_ROOT = path.resolve(import.meta.dir, "../../web/static");
 

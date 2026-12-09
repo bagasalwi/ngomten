@@ -1,7 +1,7 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { AssetTrashError, purgeAssetTrash, restoreTrashedAsset } from "@mokusocial/content-engine";
-import { getStorageProvider } from "@mokusocial/storage";
+import { AssetTrashError, purgeAssetTrash, restoreTrashedAsset } from "@ngomten/content-engine";
+import { getStorageProvider } from "@ngomten/storage";
 import { requireWorkspace, requireWorkspaceAdmin } from "$lib/server/workspace";
 import { isSameOrigin } from "$lib/server/users";
 import { invalidateAssetInventory } from "$lib/server/asset-inventory";

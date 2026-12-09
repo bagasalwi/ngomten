@@ -1,9 +1,9 @@
 import type { LayoutServerLoad } from "./$types";
-import { workspaceBrand } from "@mokusocial/content-engine";
-import { EMPTY_BRAND } from "@mokusocial/template-engine";
+import { workspaceBrand } from "@ngomten/content-engine";
+import { EMPTY_BRAND } from "@ngomten/template-engine";
 import { waitlistNewCount } from "$lib/server/waitlist";
 import { listWorkspaceFonts } from "$lib/server/workspace-fonts";
-import { pushEnabled } from "@mokusocial/content-engine/src/push";
+import { pushEnabled } from "@ngomten/content-engine/src/push";
 
 export const load: LayoutServerLoad = async ({ locals }) => {
   const user = locals.user;

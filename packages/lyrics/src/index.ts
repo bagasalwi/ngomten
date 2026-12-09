@@ -6,7 +6,7 @@ export * from "./resolve";
 export * from "./text";
 export * from "./translate";
 export * from "./transcript-timing";
-import type { LyricsResolvePayload } from "@mokusocial/shared";
+import type { LyricsResolvePayload } from "@ngomten/shared";
 
 /**
  * `lyrics.resolve` job payload. Extends the shared contract with optional fields the

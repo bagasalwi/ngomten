@@ -4,8 +4,8 @@
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { ui } from "$lib/ui-classes";
   import { createEventDispatcher, onDestroy } from "svelte";
-  import type { TimedLine } from "@mokusocial/shared";
-  import { needsTidy, tidyTimedLines } from "@mokusocial/shared/src/timed-tidy";
+  import type { TimedLine } from "@ngomten/shared";
+  import { needsTidy, tidyTimedLines } from "@ngomten/shared/src/timed-tidy";
   import Icon from "$lib/components/Icon.svelte";
   import HexColorControl from "./HexColorControl.svelte";
   import { editLineText, roundTime, subtitleBlock, subtitleStyle, type SubtitleBlock , insertSubtitleLine , activeSubtitleLine } from "$lib/subtitles";

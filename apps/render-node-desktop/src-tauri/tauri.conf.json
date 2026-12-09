@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Mokusocial Render",
+  "productName": "Ngomten Render",
   "version": "1.0.0",
-  "identifier": "com.mokultur.mokusocial.render",
+  "identifier": "com.mokultur.ngomten.render",
   "build": {
     "frontendDist": "../ui"
   },
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Mokusocial Render",
+        "title": "Ngomten Render",
         "width": 460,
         "height": 600,
         "resizable": false,
@@ -26,10 +26,10 @@
     "active": true,
     "targets": ["nsis", "deb", "appimage"],
     "category": "Video",
-    "shortDescription": "Encode video Mokusocial di komputer ini",
-    "longDescription": "Mokusocial Render mengambil encode video dari server Mokusocial, menjalankannya dengan ffmpeg di komputer ini, lalu mengunggah hasilnya. Kalau aplikasi ini mati, server yang mengerjakan.",
+    "shortDescription": "Encode video Ngomten di komputer ini",
+    "longDescription": "Ngomten Render mengambil encode video dari server Ngomten, menjalankannya dengan ffmpeg di komputer ini, lalu mengunggah hasilnya. Kalau aplikasi ini mati, server yang mengerjakan.",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png", "icons/icon.ico"],
-    "externalBin": ["binaries/mokusocial-render-node", "binaries/mokusocial-ffmpeg"],
+    "externalBin": ["binaries/ngomten-render-node", "binaries/ngomten-ffmpeg"],
     "windows": {
       "nsis": {
         "installMode": "currentUser"

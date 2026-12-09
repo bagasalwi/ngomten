@@ -52,7 +52,7 @@ test("music layouts editor: choose each design, Generate lirik, edit texts, drag
       templates: ${JSON.stringify([{ id: "tmpl_mokultur_music_lyrics", name: "Mokultur Music", isActive: true, defaultConfig: {} }, ...MUSIC_LAYOUTS.map((l) => ({ id: l.id, name: l.name, isActive: true, defaultConfig: {} }))])},
       onSave: async (config: any, templateId: string) => { localStorage.setItem('ml-config', JSON.stringify(config)); localStorage.setItem('ml-template', templateId); },
       onRender: async () => { (window as any).renderRequested = true; },
-    }, context: new Map([[Symbol.for('mokusocial.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
+    }, context: new Map([[Symbol.for('ngomten.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
   `);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", "music-layouts.vite.ts", "--port", String(PORT)], { cwd: root, stdout: "ignore", stderr: "ignore" });
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });

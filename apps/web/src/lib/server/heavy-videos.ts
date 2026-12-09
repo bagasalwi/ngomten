@@ -1,6 +1,6 @@
-import { db, schema } from "@mokusocial/database";
-import { getStorageProvider } from "@mokusocial/storage";
-import { JobType } from "@mokusocial/shared";
+import { db, schema } from "@ngomten/database";
+import { getStorageProvider } from "@ngomten/storage";
+import { JobType } from "@ngomten/shared";
 import { and, asc, eq, inArray, isNull, lt, notInArray } from "drizzle-orm";
 import { RENDERED_ASSET_ROLES } from "$lib/asset-roles";
 

@@ -1,5 +1,5 @@
-import { extractJson } from "@mokusocial/lyrics";
-import type { TimedLine } from "@mokusocial/shared";
+import { extractJson } from "@ngomten/lyrics";
+import type { TimedLine } from "@ngomten/shared";
 import type { ChatFn } from "./reels-ai";
 
 /**

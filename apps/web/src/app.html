@@ -7,17 +7,34 @@
     <!-- Installable app (share target, push): static/manifest.webmanifest, icons in static/icons. -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <meta name="apple-mobile-web-app-title" content="Mokusocial" />
+    <meta name="apple-mobile-web-app-title" content="Ngomten" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <!-- The app bar's colour (--background); the theme script below switches it for dark mode. -->
     <meta name="theme-color" content="#ffffff" />
-    <title>Mokusocial — Content Production & Publishing</title>
+    <title>Ngomten — Content Production & Publishing</title>
     <!-- Inter and JetBrains Mono, self-hosted with Google's own files and rules (scripts/mirror-google-fonts.ts). -->
     <link href="/fonts/google/app.css" rel="stylesheet">
     <!-- Newsreader: the wordmark and display headings. -->
     <link href="/fonts/google/landing.css" rel="stylesheet">
+    <script>
+      // Browser settings saved under the app's earlier name (keys "mokusocial…") move to "ngomten…"
+      // once, before any code reads them. Added 9 Dec 2026; safe to drop after a few months.
+      (function() {
+        try {
+          [localStorage, sessionStorage].forEach(function(store) {
+            for (var i = store.length - 1; i >= 0; i--) {
+              var key = store.key(i);
+              if (!key || key.indexOf('mokusocial') !== 0) continue;
+              var next = 'ngomten' + key.slice(10);
+              if (store.getItem(next) === null) store.setItem(next, store.getItem(key));
+              store.removeItem(key);
+            }
+          });
+        } catch (_) {}
+      })();
+    </script>
     <script>
       // Theme before first paint: mode-watcher's key (light/dark/system, default system); the old
       // "theme" key (light/dark) is carried over once.

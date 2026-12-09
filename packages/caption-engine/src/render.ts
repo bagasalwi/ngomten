@@ -1,8 +1,8 @@
-import type { StructuredCaption } from "@mokusocial/shared";
+import type { StructuredCaption } from "@ngomten/shared";
 
 /**
  * Rendering a structured caption into its copy-paste text. No network and no Node APIs, so the
- * editor imports it too (`@mokusocial/caption-engine/src/render`) to show an edit live.
+ * editor imports it too (`@ngomten/caption-engine/src/render`) to show an edit live.
  */
 
 /**

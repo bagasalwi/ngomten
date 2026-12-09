@@ -1,6 +1,6 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { getAiConfig, saveAiConfig, toPublicAiConfig } from "@mokusocial/database";
+import { getAiConfig, saveAiConfig, toPublicAiConfig } from "@ngomten/database";
 import { adminGuard } from "$lib/server/auth";
 
 function hostOf(url: string): string {

@@ -2,9 +2,9 @@
  * Template builder designs of a workspace (layer_templates). The document is always stored as
  * normalizeLayerDoc returns it, so renderers and editors can trust what they read back.
  */
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, desc, eq } from "drizzle-orm";
-import { layerOutputConfig, normalizeLayerDoc, type LayerDoc } from "@mokusocial/template-engine";
+import { layerOutputConfig, normalizeLayerDoc, type LayerDoc } from "@ngomten/template-engine";
 
 export interface LayerTemplate {
   id: string;

@@ -4,9 +4,9 @@
  * placeholder, the content's title and stage, in one transaction. Shared by the web (the editor's
  * choice) and the worker (a content's first caption when it is written by a retried run).
  */
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { eq } from "drizzle-orm";
-import { ContentStatus } from "@mokusocial/shared";
+import { ContentStatus } from "@ngomten/shared";
 import {
   normalizeCaptionStyle,
   normalizeGenerationRequest,
@@ -14,7 +14,7 @@ import {
   validateStructuredCaption,
   withoutUnverifiedClaims,
   type StoredCaptionVariant,
-} from "@mokusocial/caption-engine";
+} from "@ngomten/caption-engine";
 import { captionSyncedConfig } from "./caption-sync";
 import { creditCaptionRow } from "./image-credit";
 import { aiTitleUpdate, syncContentTitle } from "./content-title";

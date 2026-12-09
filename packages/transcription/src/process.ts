@@ -1,4 +1,4 @@
-import { spawnTool } from "@mokusocial/shared/src/platform";
+import { spawnTool } from "@ngomten/shared/src/platform";
 
 export interface BoundedProcessOptions {
   timeoutMs?: number;

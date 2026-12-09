@@ -1,12 +1,12 @@
 import { json, error } from "@sveltejs/kit";
-import { CONTENT_ORIGIN_KEY, contentOriginFromMetadata, isContentOrigin } from "@mokusocial/shared/src/source-post";
+import { CONTENT_ORIGIN_KEY, contentOriginFromMetadata, isContentOrigin } from "@ngomten/shared/src/source-post";
 import { setContentOrigin } from "$lib/server/agent-api";
-import { contentTypeFromMetadata, isContentTypeId } from "@mokusocial/caption-engine";
-import { applyContentType, applyIdentityBadge, workspaceBrand, workspaceCaptionRules } from "@mokusocial/content-engine";
+import { contentTypeFromMetadata, isContentTypeId } from "@ngomten/caption-engine";
+import { applyContentType, applyIdentityBadge, workspaceBrand, workspaceCaptionRules } from "@ngomten/content-engine";
 import type { RequestHandler } from "./$types";
-import { db, schema } from "@mokusocial/database";
-import { WorkIdentitySchema } from "@mokusocial/shared";
-import { contentEngine } from "@mokusocial/content-engine";
+import { db, schema } from "@ngomten/database";
+import { WorkIdentitySchema } from "@ngomten/shared";
+import { contentEngine } from "@ngomten/content-engine";
 import { and, eq, desc, asc, inArray } from "drizzle-orm";
 import { loadContentBrief } from "$lib/server/content-brief";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
@@ -14,8 +14,8 @@ import { listDownloads } from "$lib/server/content-downloads";
 import { contentPipeline } from "$lib/server/content-pipeline";
 import { activityContext } from "$lib/server/activity-context";
 import { actorDetails, actorOf } from "$lib/server/actor";
-import { displayTitle } from "@mokusocial/shared";
-import { contentUsage, syncContentTitle, trashContent, TRASH_DAYS } from "@mokusocial/content-engine";
+import { displayTitle } from "@ngomten/shared";
+import { contentUsage, syncContentTitle, trashContent, TRASH_DAYS } from "@ngomten/content-engine";
 
 export const GET: RequestHandler = async ({ params, locals }) => {
   const content = await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);

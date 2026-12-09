@@ -4,9 +4,9 @@
  * form); admins also see and edit it on /caption-profiles. Reads are fail-soft (null), so a page
  * never breaks on it.
  */
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { eq } from "drizzle-orm";
-import { isEmptyCaptionStyle, normalizeCaptionStyle, type CaptionStyle, type CaptionGenerationView } from "@mokusocial/caption-engine";
+import { isEmptyCaptionStyle, normalizeCaptionStyle, type CaptionStyle, type CaptionGenerationView } from "@ngomten/caption-engine";
 import { latestGenerationView } from "./caption-generations";
 
 export async function loadCaptionStyle(workspaceId: string): Promise<CaptionStyle | null> {

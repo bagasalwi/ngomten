@@ -1,12 +1,12 @@
 import type { PageServerLoad } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, count, eq, inArray } from "drizzle-orm";
 import { buildContentListQueries, listContents, quickCounts } from "$lib/server/content-list";
 import { failedRenderContents, liveJobs, publishingGlance, renderTrend } from "$lib/server/dashboard";
 import { requireWorkspace } from "$lib/server/workspace";
 import { invitesForUser } from "$lib/server/members";
 import { listSocialAccounts } from "$lib/server/social-accounts";
-import { sourceDraftTopics } from "@mokusocial/content-engine";
+import { sourceDraftTopics } from "@ngomten/content-engine";
 
 /** "5 topik hari ini": what two or more of the workspace's sources wrote about in the last 24 hours. */
 const TODAY_TOPICS = { windowMs: 24 * 3_600_000, minSources: 2, limit: 5 };

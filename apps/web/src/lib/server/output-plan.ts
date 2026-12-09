@@ -1,4 +1,4 @@
-import { IMAGE_DESIGNS, LAYERS_REEL_STYLE, ngobrolinCarouselSlides, ngobrolinLayoutFor, mokulturKitCarouselSlides, mokulturKitLayoutFor, cleanLayoutFor, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, RANKING_FORMATS, RANKING_LIST_ID, defaultRankingContent, layerDocPages, layerOutputConfig, type LayerDoc, type WorkspaceBrand } from "@mokusocial/template-engine";
+import { IMAGE_DESIGNS, LAYERS_REEL_STYLE, ngobrolinCarouselSlides, ngobrolinLayoutFor, mokulturKitCarouselSlides, mokulturKitLayoutFor, cleanLayoutFor, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, RANKING_FORMATS, RANKING_LIST_ID, defaultRankingContent, layerDocPages, layerOutputConfig, type LayerDoc, type WorkspaceBrand } from "@ngomten/template-engine";
 import { VIDEO_OUTPUT_TEMPLATES, isLayerChoice, type OutputRequest } from "../output-formats";
 
 /** A template builder design an output request names ("layer:<id>"), loaded by the caller. */

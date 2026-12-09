@@ -4,7 +4,7 @@
   import { ui } from "$lib/ui-classes";
   import Icon from "./Icon.svelte";
   import { createEventDispatcher } from "svelte";
-  import { ELEMENT_OFFSET_LABELS, elementOffset, type ElementOffsetPart } from "@mokusocial/template-engine";
+  import { ELEMENT_OFFSET_LABELS, elementOffset, type ElementOffsetPart } from "@ngomten/template-engine";
 
   /**
    * Where each element of a design that draws its own look sits (clean, Mokultur kit): one row per

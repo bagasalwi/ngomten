@@ -6,10 +6,10 @@ set -euo pipefail
 DEST="${BACKUP_DIR:-/var/backups/mokultur}"
 DB_KEEP_DAYS="${DB_KEEP_DAYS:-14}"
 MEDIA_KEEP_DAYS="${MEDIA_KEEP_DAYS:-30}"
-DATABASES=(mokultur seputarotaku mokusocial)
+DATABASES=(mokultur seputarotaku ngomten)
 MEDIA_SOURCES=(
   "mokultur:/var/www/mokultur-elysia/storage"
-  "mokusocial:/var/lib/mokusocial/uploads"
+  "ngomten:/var/lib/ngomten/uploads"
 )
 STAMP="$(date +%Y%m%d-%H%M%S)"
 

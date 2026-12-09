@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { reportTaskProgress } from "@mokusocial/video-renderer/src/render-nodes";
+import { reportTaskProgress } from "@ngomten/video-renderer/src/render-nodes";
 import { requireHeldTask, requireNode } from "$lib/server/render-nodes";
 
 /** POST { seconds } — the encode's position; renews the task's lease. */

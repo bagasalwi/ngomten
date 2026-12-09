@@ -4,7 +4,7 @@
  * stored lyrics identification), then `identifySong` (same AI settings and web search as the
  * lyrics job) within a time limit, then the title/filename heuristic. Never writes anything.
  */
-import { guessSongFromTitle, type SongContext, type SongIdentification } from "@mokusocial/lyrics";
+import { guessSongFromTitle, type SongContext, type SongIdentification } from "@ngomten/lyrics";
 
 export type LabelSuggestionSource = "music" | "lyrics" | "ai" | "heuristic";
 export interface LabelSuggestion { line1: string; line2: string; source: LabelSuggestionSource; confidence?: number }

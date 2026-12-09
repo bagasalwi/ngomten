@@ -1,4 +1,4 @@
-import { cleanReelFrame, resolveCleanReel } from "@mokusocial/template-engine";
+import { cleanReelFrame, resolveCleanReel } from "@ngomten/template-engine";
 
 /**
  * Moving the video box of Kutipan + Gambar (reel) in the preview. The template places everything

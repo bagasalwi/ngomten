@@ -1,7 +1,7 @@
 /**
  * Caption style for one generation ("Gaya" in the caption panel): up to two tones, a length and
  * free notes. A workspace can remember one as its starting point ("Ingat gaya ini",
- * caption_style_defaults). Pure: the editor imports it (`@mokusocial/caption-engine/src/style`).
+ * caption_style_defaults). Pure: the editor imports it (`@ngomten/caption-engine/src/style`).
  */
 
 export const CAPTION_TONES = [

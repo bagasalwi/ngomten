@@ -1,7 +1,7 @@
 import { json } from "@sveltejs/kit";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { eq } from "drizzle-orm";
-import { heldTask, nodeForToken } from "@mokusocial/video-renderer/src/render-nodes";
+import { heldTask, nodeForToken } from "@ngomten/video-renderer/src/render-nodes";
 
 /**
  * Render node requests carry `Authorization: Bearer mrn_…` (no session): the node, or a 401 response.

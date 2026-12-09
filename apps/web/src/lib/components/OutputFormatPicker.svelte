@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from "svelte";
-  import type { LayerDoc } from "@mokusocial/template-engine";
+  import type { LayerDoc } from "@ngomten/template-engine";
   import Icon from "./Icon.svelte";
   import TemplatePreview from "./TemplatePreview.svelte";
   import LayerTemplatePreview from "./builder/LayerTemplatePreview.svelte";

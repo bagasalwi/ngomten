@@ -1,6 +1,6 @@
 import { error, type RequestHandler } from "@sveltejs/kit";
-import { CUSTOM_FONT_TYPES, customFontKeyOfPath } from "@mokusocial/template-engine";
-import { getStorageProvider } from "@mokusocial/storage";
+import { CUSTOM_FONT_TYPES, customFontKeyOfPath } from "@ngomten/template-engine";
+import { getStorageProvider } from "@ngomten/storage";
 import { storageResponse } from "$lib/server/storage-response";
 
 /**

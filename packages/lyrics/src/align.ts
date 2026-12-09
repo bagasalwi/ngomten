@@ -1,4 +1,4 @@
-import type { TimedLine } from "@mokusocial/shared";
+import type { TimedLine } from "@ngomten/shared";
 import { containment, dice, textGrams } from "./text";
 
 /**

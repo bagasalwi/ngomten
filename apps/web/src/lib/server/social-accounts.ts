@@ -1,7 +1,7 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, asc, eq } from "drizzle-orm";
-import { decryptSecret, encryptSecret, proxyHint } from "@mokusocial/publishing";
-import type { AccountStatus, SocialPlatform } from "@mokusocial/publishing/src/rules";
+import { decryptSecret, encryptSecret, proxyHint } from "@ngomten/publishing";
+import type { AccountStatus, SocialPlatform } from "@ngomten/publishing/src/rules";
 
 /**
  * Social accounts (one Instagram and one TikTok per workspace). The secret column holds the

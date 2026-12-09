@@ -11,14 +11,14 @@
   import { previewDocumentHtml } from "$lib/preview-document";
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
-  import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, layerDocPage, layerDocPages, layerDocSize, layerDocExtraFields, layersOfTask, normalizeLayerDoc, type LayerDoc, templateRegistry, imageDesignForTemplate, mergeSlideStyle, RANKING_FORMATS, rankingContentIssue, resolveEditorialStyles, resolveRankingStyle, slideEditorialCopy } from "@mokusocial/template-engine";
+  import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, layerDocPage, layerDocPages, layerDocSize, layerDocExtraFields, layersOfTask, normalizeLayerDoc, type LayerDoc, templateRegistry, imageDesignForTemplate, mergeSlideStyle, RANKING_FORMATS, rankingContentIssue, resolveEditorialStyles, resolveRankingStyle, slideEditorialCopy } from "@ngomten/template-engine";
   import RankingListEditor from "./RankingListEditor.svelte";
   import RankingStyleControls from "./RankingStyleControls.svelte";
   import type { OutputRenderState } from "$lib/workflow";
   import StudioShell from "./StudioShell.svelte";
   import MoreMenu from "./MoreMenu.svelte";
   import BrandKitApply from "./BrandKitApply.svelte";
-  import { applyBrandKit, applyBrandKitToSlideStyle, revertBrandKit, type BrandKitRecord } from "@mokusocial/template-engine";
+  import { applyBrandKit, applyBrandKitToSlideStyle, revertBrandKit, type BrandKitRecord } from "@ngomten/template-engine";
   import ScaledPreview from "./ScaledPreview.svelte";
   import LayerTemplatePreview from "./builder/LayerTemplatePreview.svelte";
   import LayerAdjustPanel from "./builder/LayerAdjustPanel.svelte";
@@ -31,7 +31,7 @@
   import ImagePicker from "./editor/ImagePicker.svelte";
   import { findWebImages, importWebImage } from "$lib/image-search";
   import { importLibraryImage, type LibraryImage } from "$lib/asset-library";
-  import type { FoundImage } from "@mokusocial/shared";
+  import type { FoundImage } from "@ngomten/shared";
   import TitleField from "./editor/TitleField.svelte";
   import { titleIdeasFor } from "$lib/title-ideas";
   import AddSlideGallery from "./editor/AddSlideGallery.svelte";
@@ -49,7 +49,7 @@
   import { createImageSlots, revealSlotControl } from "$lib/image-slots";
   import { slideSlotTarget, uploadContentImage, uploadFooterImage, withCustomFooter } from "$lib/slide-image-slots";
   import { uploadContentAsset } from "$lib/upload";
-  import { parseSlideSlot, slideSlotId, type SlideSlotKey } from "@mokusocial/template-engine";
+  import { parseSlideSlot, slideSlotId, type SlideSlotKey } from "@ngomten/template-engine";
   import TweetCardFields from "./TweetCardFields.svelte";
   import CarouselDesignControls from "./CarouselDesignControls.svelte";
   import EditorialStyleControls from "./EditorialStyleControls.svelte";
@@ -57,8 +57,8 @@
   import { editorialInputFor, slideImageUrl as imageUrlOf } from "$lib/editorial-input";
   import MediaPanel, { type MediaSlot } from "./editor/MediaPanel.svelte";
   import { isRenderedRole } from "$lib/asset-roles";
-  import { CLEAN_FIELD_LABELS, CLEAN_PHOTO_KEYS, CLEAN_PHOTO_LIMIT, EVENT_STATS_MAX, MOKULTUR_KIT_FIELD_LABELS, PHOTO_SPLIT, PHOTO_SPLIT_MESSAGE, cleanLayoutFor, cleanPhotoArea, cleanPhotoGrid, cleanTextDefaults, isCleanEventPage, isCleanPhotoPage, isExtraPageType, mokulturKitLayoutFor, mokulturKitPageTextDefaults, mokulturKitTextDefaults, photoArrangeOf, photoSplitOf, type CleanPhotoArrange, type CleanPhotoPage } from "@mokusocial/template-engine";
-  import { brandLabel, NGOBROLIN_FIELD_LABELS, NGOBROLIN_ITEM_PHOTOS, isNgobrolinFotoLayout, isReelsCoverTemplate, ngobrolinHeadlineSize, ngobrolinItemPhoto, ngobrolinLayoutFor, ngobrolinPhotoAspect, ngobrolinTitlePx, NGOBROLIN_LAYOUTS, NGOBROLIN_PAGE_LAYOUTS, NGOBROLIN_TITLE_FONTS, NGOBROLIN_PHOTO_SIZE, type NgobrolinItemPhoto, type NgobrolinLayout } from "@mokusocial/template-engine";
+  import { CLEAN_FIELD_LABELS, CLEAN_PHOTO_KEYS, CLEAN_PHOTO_LIMIT, EVENT_STATS_MAX, MOKULTUR_KIT_FIELD_LABELS, PHOTO_SPLIT, PHOTO_SPLIT_MESSAGE, cleanLayoutFor, cleanPhotoArea, cleanPhotoGrid, cleanTextDefaults, isCleanEventPage, isCleanPhotoPage, isExtraPageType, mokulturKitLayoutFor, mokulturKitPageTextDefaults, mokulturKitTextDefaults, photoArrangeOf, photoSplitOf, type CleanPhotoArrange, type CleanPhotoPage } from "@ngomten/template-engine";
+  import { brandLabel, NGOBROLIN_FIELD_LABELS, NGOBROLIN_ITEM_PHOTOS, isNgobrolinFotoLayout, isReelsCoverTemplate, ngobrolinHeadlineSize, ngobrolinItemPhoto, ngobrolinLayoutFor, ngobrolinPhotoAspect, ngobrolinTitlePx, NGOBROLIN_LAYOUTS, NGOBROLIN_PAGE_LAYOUTS, NGOBROLIN_TITLE_FONTS, NGOBROLIN_PHOTO_SIZE, type NgobrolinItemPhoto, type NgobrolinLayout } from "@ngomten/template-engine";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   // The workspace brand's texts for the first-generation carousel preview (image-renderer/src/templates/editorial-v1.ts).
   const workspaceBrand = useWorkspaceBrand();
@@ -1627,7 +1627,7 @@
     {#if renderMessage}<p role="status" class="studio-notice studio-render-message" aria-live="polite">{renderMessage}</p>{/if}
     {#if pendingRender}
       <div class="studio-notice" data-tone="error" aria-live="polite">
-        <span>Hasil render belum tersimpan ke Mokusocial. Unduh file ini agar tidak hilang.</span>
+        <span>Hasil render belum tersimpan ke Ngomten. Unduh file ini agar tidak hilang.</span>
         <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => onDownloadPendingRender?.()} disabled={isRendering || !onDownloadPendingRender}><Icon name="download" size={14} />Unduh ke perangkat</button>
       </div>
     {/if}

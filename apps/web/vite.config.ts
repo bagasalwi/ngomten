@@ -11,7 +11,7 @@ import { linkDataFonts } from "../../packages/template-engine/src/fonts/embedded
  */
 function clientFontLinks(): Plugin {
   return {
-    name: "mokusocial-client-font-links",
+    name: "ngomten-client-font-links",
     transform(code, id, options) {
       if (options?.ssr || !id.includes("/packages/template-engine/src/fonts/")) return null;
       const linked = linkDataFonts(code);
@@ -30,8 +30,8 @@ export default defineConfig({
     external: [
       "playwright",
       "playwright-core",
-      "@mokusocial/image-renderer",
-      "@mokusocial/video-renderer",
+      "@ngomten/image-renderer",
+      "@ngomten/video-renderer",
       "postgres",
     ],
   },

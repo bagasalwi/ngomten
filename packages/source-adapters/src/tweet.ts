@@ -81,7 +81,7 @@ async function avatarDataUri(url: string, fetcher: typeof fetch): Promise<string
   if (!url) return "";
   try {
     const sized = url.replace(/_(normal|bigger|mini|200x200|400x400)(\.[a-z]+)$/i, "_200x200$2");
-    const response = await fetcher(sized, { headers: { "User-Agent": "Mokusocial/1.0" }, signal: AbortSignal.timeout(15_000) });
+    const response = await fetcher(sized, { headers: { "User-Agent": "Ngomten/1.0" }, signal: AbortSignal.timeout(15_000) });
     const type = (response.headers.get("content-type") || "").split(";")[0].trim();
     if (!response.ok || !["image/jpeg", "image/png", "image/webp"].includes(type)) return "";
     const bytes = Buffer.from(await response.arrayBuffer());
@@ -98,7 +98,7 @@ export async function fetchTweetCard(url: string, fetcher: typeof fetch = fetch)
   if (!parsed) throw new TweetFetchError("Itu bukan link tweet. Contoh: https://x.com/akun/status/123…");
   let data: any;
   try {
-    const response = await fetcher(`https://api.fxtwitter.com/${parsed.handle}/status/${parsed.id}`, { headers: { "User-Agent": "Mokusocial/1.0" }, signal: AbortSignal.timeout(20_000) });
+    const response = await fetcher(`https://api.fxtwitter.com/${parsed.handle}/status/${parsed.id}`, { headers: { "User-Agent": "Ngomten/1.0" }, signal: AbortSignal.timeout(20_000) });
     data = await response.json().catch(() => null);
     if (response.status === 404 || data?.code === 404) throw new TweetFetchError("Tweet tidak ditemukan. Mungkin sudah dihapus.");
     if (response.status === 401 || data?.code === 401) throw new TweetFetchError("Tweet ini dari akun yang dikunci, jadi tidak bisa diambil.");

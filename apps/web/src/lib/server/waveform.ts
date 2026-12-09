@@ -1,10 +1,10 @@
-import { spawnTool, toolPath } from "@mokusocial/shared/src/platform";
+import { spawnTool, toolPath } from "@ngomten/shared/src/platform";
 import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
-import { getStorageProvider, LocalStorageProvider, StoragePath, type StorageProvider } from "@mokusocial/storage";
+import { getStorageProvider, LocalStorageProvider, StoragePath, type StorageProvider } from "@ngomten/storage";
 
 /**
  * The audio peaks of a source video for the editor's timeline (gelombang suara, 9 Nov 2026):
@@ -76,7 +76,7 @@ export async function getWaveform(asset: { id: string; contentId: string; storag
   const pending = inflight.get(key);
   if (pending) return pending;
   const job = limited(async () => {
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-wave-"));
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "ngomten-wave-"));
     try {
       let input: string;
       if (storage instanceof LocalStorageProvider) input = storage.getAbsoluteFilePath(asset.storageKey);

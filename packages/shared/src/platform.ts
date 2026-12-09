@@ -8,10 +8,10 @@ import { GPU_ENCODER_ORDER, encoderProbeArgs, isVideoEncoderId, translateEncodeA
 /**
  * The one place that knows which OS the app runs on (docs/windows-desktop.md): where its data
  * lives, where the media tools are, how to lower a process's priority and how to stop a process
- * with its children. Linux (the server) behaves as before; Windows (Mokusocial Desktop) runs
+ * with its children. Linux (the server) behaves as before; Windows (Ngomten Desktop) runs
  * the same code without `nice`, process groups, or POSIX paths.
  *
- * Server-only: import it as "@mokusocial/shared/src/platform" (not from the barrel, which the
+ * Server-only: import it as "@ngomten/shared/src/platform" (not from the barrel, which the
  * browser bundle also reads).
  */
 export const isWindows = process.platform === "win32";
@@ -20,13 +20,13 @@ export const isWindows = process.platform === "win32";
 export const exeName = (name: string) => (isWindows && !/\.exe$/i.test(name) ? `${name}.exe` : name);
 
 /**
- * The app's own data folder: MOKUSOCIAL_DATA_DIR, else %LOCALAPPDATA%\Mokusocial on Windows,
- * else ~/.local/share/mokusocial (where the server keeps whisper.cpp, models and yt-dlp).
+ * The app's own data folder: NGOMTEN_DATA_DIR, else %LOCALAPPDATA%\Ngomten on Windows,
+ * else ~/.local/share/ngomten (where the server keeps whisper.cpp, models and yt-dlp).
  */
 export function appDataDir(env: Record<string, string | undefined> = process.env): string {
-  if (env.MOKUSOCIAL_DATA_DIR) return env.MOKUSOCIAL_DATA_DIR;
-  if (isWindows) return path.join(env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local"), "Mokusocial");
-  return path.join(os.homedir(), ".local", "share", "mokusocial");
+  if (env.NGOMTEN_DATA_DIR) return env.NGOMTEN_DATA_DIR;
+  if (isWindows) return path.join(env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local"), "Ngomten");
+  return path.join(os.homedir(), ".local", "share", "ngomten");
 }
 
 export type MediaTool = "ffmpeg" | "ffprobe" | "yt-dlp";
@@ -113,7 +113,7 @@ export function detectGpuEncoders(ffmpeg = toolPath("ffmpeg")): VideoEncoderId[]
 let localEncoder: VideoEncoderId | undefined;
 /**
  * The encoder this machine's renders use: VIDEO_ENCODER ("x264" by default, which is the server;
- * "auto" detects once — Mokusocial Desktop sets it — or a fixed "amf" / "nvenc" / "qsv").
+ * "auto" detects once — Ngomten Desktop sets it — or a fixed "amf" / "nvenc" / "qsv").
  */
 export function localVideoEncoder(env: Record<string, string | undefined> = process.env): VideoEncoderId {
   const wanted = (env.VIDEO_ENCODER || "x264").trim().toLowerCase();

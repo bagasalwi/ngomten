@@ -5,7 +5,7 @@ import { writable } from "svelte/store";
  * last on this device (kept in localStorage; a preference of the person, not content).
  */
 export type ColorChoice = { color: string; label: string };
-const KEY = "mokusocial:recent-colors";
+const KEY = "ngomten:recent-colors";
 const LIMIT = 8;
 
 /** "#A51D2D" for any six-digit hex (with or without #, an alpha part is dropped), else "". */

@@ -1,4 +1,4 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { count, eq, gt } from "drizzle-orm";
 
 /** When an App Admin last opened the Waitlist page (app_settings, one row per admin). */

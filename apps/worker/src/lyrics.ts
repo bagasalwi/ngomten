@@ -5,12 +5,12 @@
  * Speech transcription belongs to the `media.transcribe` job; when no transcript is ready this job
  * queues one and re-runs itself until the transcript arrives (or gives up after a few minutes).
  */
-import { db, schema, getAiConfig } from "@mokusocial/database";
+import { db, schema, getAiConfig } from "@ngomten/database";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { JobStatus, JobType, type MediaTranscribePayload, type TimedLine } from "@mokusocial/shared";
-import { resolveLyrics, type LyricsAiConfig, type LyricsCache, type LyricsJobPayload, type ResolveLyricsResult } from "@mokusocial/lyrics";
-import { searchWebForCaption, formatSearchResultsForPrompt } from "@mokusocial/caption-engine";
-import { workspaceIdForJobPayload } from "@mokusocial/content-engine";
+import { JobStatus, JobType, type MediaTranscribePayload, type TimedLine } from "@ngomten/shared";
+import { resolveLyrics, type LyricsAiConfig, type LyricsCache, type LyricsJobPayload, type ResolveLyricsResult } from "@ngomten/lyrics";
+import { searchWebForCaption, formatSearchResultsForPrompt } from "@ngomten/caption-engine";
+import { workspaceIdForJobPayload } from "@ngomten/content-engine";
 import { applyLyricsResult, type MusicLyricsState } from "../../../packages/template-engine/src/music-lyrics";
 
 /** Follow-up runs while waiting for the transcript: every 30 s, at most 20 times (10 minutes). */

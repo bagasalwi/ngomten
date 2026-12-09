@@ -2,7 +2,7 @@
  * Media limits per platform and post kind, checked before a post is queued (server) and shown
  * while composing (browser). Edit the numbers here; every one names its source.
  *
- * Instagram: Mokusocial posts through the private mobile API (instagrapi), which documents no
+ * Instagram: Ngomten posts through the private mobile API (instagrapi), which documents no
  * limits; Meta's Content Publishing specs are the reference (read 2026-10-20):
  *   IG-REF https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media
  *   IG-CP  https://developers.facebook.com/docs/instagram-platform/content-publishing
@@ -18,7 +18,7 @@ const MB = 1024 * 1024;
 export type SocialKind = "photo" | "carousel" | "video" | "reels" | "story";
 
 export interface MediaRule {
-  /** Accepted MIME types of the files Mokusocial receives (PNG/WebP are converted to JPEG for Instagram). */
+  /** Accepted MIME types of the files Ngomten receives (PNG/WebP are converted to JPEG for Instagram). */
   mime: string[];
   maxBytes: number;
   minSeconds?: number | null;
@@ -138,7 +138,7 @@ export function flattenForTiktok(caption: string): string {
  * (4 of 4; photos, Reels and Stories 9 of 9 fine). Retrying would log the account out again.
  */
 export const INSTAGRAM_CAROUSELS_PAUSED: boolean = true;
-export const INSTAGRAM_CAROUSEL_PAUSED = "Carousel Instagram sementara dimatikan: setiap carousel yang dikirim dari Mokusocial membuat Instagram mengeluarkan sesi akun. Unggah carousel langsung dari aplikasi Instagram; foto, Reels, video dan Story tetap bisa.";
+export const INSTAGRAM_CAROUSEL_PAUSED = "Carousel Instagram sementara dimatikan: setiap carousel yang dikirim dari Ngomten membuat Instagram mengeluarkan sesi akun. Unggah carousel langsung dari aplikasi Instagram; foto, Reels, video dan Story tetap bisa.";
 
 export function validateSocialMedia(platform: "instagram" | "tiktok", kind: SocialKind, files: MediaFacts[], caption: string): string[] {
   const problems: string[] = [];

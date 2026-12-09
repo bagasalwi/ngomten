@@ -347,7 +347,7 @@ export function validateEditorialStyleOverrides(input: unknown): string | null {
   if (value.logoVariant !== undefined && !["mokultur", "ngobrolin", "dual"].includes(value.logoVariant)) return "logoVariant is invalid";
   if (value.carouselIcon !== undefined && typeof value.carouselIcon !== "boolean") return "carouselIcon must be boolean";
   if (value.footerType !== undefined && !EDITORIAL_FOOTER_TYPES.includes(value.footerType)) return "footerType is invalid";
-  if (value.customFooterUrl !== undefined && !validReelsBrandUrl(value.customFooterUrl)) return "Gunakan gambar footer yang diunggah ke Mokusocial.";
+  if (value.customFooterUrl !== undefined && !validReelsBrandUrl(value.customFooterUrl)) return "Gunakan gambar footer yang diunggah ke Ngomten.";
   if (value.footerText !== undefined && (typeof value.footerText !== "string" || value.footerText.length > 60)) return "footerText must be at most 60 characters";
   if (value.footerScale !== undefined && (!Number.isFinite(Number(value.footerScale)) || Number(value.footerScale) < 0.4 || Number(value.footerScale) > 1.8)) return "footerScale must be between 0.4 and 1.8";
   if (value.footerAlign !== undefined && !alignments.has(value.footerAlign)) return "footerAlign must be left, center, or right";

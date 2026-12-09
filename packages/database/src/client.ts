@@ -3,7 +3,7 @@ import mysql from "mysql2/promise";
 import * as schema from "./schema";
 
 const connectionUri =
-  process.env.DATABASE_URL || "mysql://root:root@127.0.0.1:3306/mokusocial";
+  process.env.DATABASE_URL || "mysql://root:root@127.0.0.1:3306/ngomten";
 
 export const poolConnection = mysql.createPool(connectionUri);
 

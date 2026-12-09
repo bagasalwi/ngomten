@@ -11,8 +11,8 @@
     brandAssets, brandCategory, brandRenderAssets, getBuiltInTemplateDefaults, imageDesignForTemplate, isHighlight, isMusicLyrics, isPopCultureReel, isReelsCard,
     renderHighlightHtml, renderMusicLyricsHtml, renderReelsCardHtml, resolveHighlight, resolveMusicLyrics, resolveReelsCard, templateSlug,
     isMusicLayout, renderMusicLayoutHtml, resolveMusicLayout, isReelsDesign, renderReelsDesignHtml, resolveReelsDesign, templatePreviewSample,
-  } from "@mokusocial/template-engine";
-  import { generateNewsOverlayHtml, newsOverlayOptions, resolveNewsRender } from "@mokusocial/video-renderer/src/news-overlay";
+  } from "@ngomten/template-engine";
+  import { generateNewsOverlayHtml, newsOverlayOptions, resolveNewsRender } from "@ngomten/video-renderer/src/news-overlay";
   import EditorialPreview from "./EditorialPreview.svelte";
   import ScaledPreview from "./ScaledPreview.svelte";
   import Icon from "./Icon.svelte";

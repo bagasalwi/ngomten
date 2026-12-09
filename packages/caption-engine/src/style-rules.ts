@@ -1,4 +1,4 @@
-import type { StructuredCaption } from "@mokusocial/shared";
+import type { StructuredCaption } from "@ngomten/shared";
 import { isWorkKindId, type WorkKindId } from "./work-kinds";
 import type { ContentTypeId } from "./content-types";
 import { normalizeEditorialSwitches, type EditorialSwitches } from "./editorial-rules";

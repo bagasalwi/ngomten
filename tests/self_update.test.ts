@@ -91,7 +91,7 @@ describe("scripts/self-update.sh", () => {
     expect(code).toBe(0);
     expect(at.head()).toBe(target);
     expect(kinds(at.calls())).toEqual(["systemctl --user stop", "bun install --frozen-lockfile", "bun run build", "systemctl --user start", "curl"]);
-    expect(at.calls()[0]).toBe("systemctl --user stop mokusocial-web mokusocial-worker");
+    expect(at.calls()[0]).toBe("systemctl --user stop ngomten-web ngomten-worker");
     expect(at.calls().at(-1)).toContain("http://127.0.0.1:3999/login");
     expect(status).toMatchObject({ state: "done", step: "done", to: target, backup: "", migrations: [], rolledBack: false });
     expect(status.message).toBe(`Aplikasi diperbarui ke ${target.slice(0, 7)}.`);
@@ -105,7 +105,7 @@ describe("scripts/self-update.sh", () => {
     expect(code).toBe(0);
     expect(kinds(at.calls())).toEqual(["mysql", "systemctl --user stop", "mysqldump", "bun install --frozen-lockfile", "mysql", "mysql", "bun run build", "systemctl --user start", "curl"]);
     expect(status.migrations).toEqual(["0002_second.sql", "0003_third.sql"]);
-    expect(status.backup).toMatch(/^backups\/mokusocial-before-update-\d{8}-\d{6}\.sql\.gz$/);
+    expect(status.backup).toMatch(/^backups\/ngomten-before-update-\d{8}-\d{6}\.sql\.gz$/);
     expect(existsSync(join(at.server, status.backup))).toBe(true);
     // The password never reaches a command line or the log.
     expect(at.calls().join("\n")).not.toContain("p@ss");

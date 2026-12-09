@@ -1,7 +1,7 @@
 import {
   CLASSIC_WHITE_OFFSETS, CLASSIC_WHITE_OFFSET_LIMIT, CLASSIC_WHITE_SIZES, classicWhiteMediaBox, classicWhiteMediaOffsetX,
   classicWhiteMediaPatch, classicWhiteOffset, type ClassicWhitePart, classicWhiteFrame,
-} from "@mokusocial/template-engine";
+} from "@ngomten/template-engine";
 import { SNAP, createSelection, sizeClamp, type Box, type SizeSpec } from "$lib/element-edit";
 
 /**

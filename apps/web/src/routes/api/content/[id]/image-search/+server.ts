@@ -4,9 +4,9 @@ import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { isSameOrigin } from "$lib/server/users";
 import { LIMITS, rateLimited } from "$lib/server/rate-limit";
 import { searchWebImages, suggestImageQuery, WebImageError, type ImageChatFn } from "$lib/server/image-search";
-import { db, schema, getAiConfig } from "@mokusocial/database";
-import { captionFromStored } from "@mokusocial/caption-engine";
-import { chatJson, type LyricsAiConfig } from "@mokusocial/lyrics";
+import { db, schema, getAiConfig } from "@ngomten/database";
+import { captionFromStored } from "@ngomten/caption-engine";
+import { chatJson, type LyricsAiConfig } from "@ngomten/lyrics";
 import { desc, eq } from "drizzle-orm";
 
 /**

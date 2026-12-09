@@ -1,7 +1,7 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
-import { contentEngine } from "@mokusocial/content-engine";
+import { contentEngine } from "@ngomten/content-engine";
 
 export const POST: RequestHandler = async ({ params, request, locals }) => {
   await contentInWorkspace(params.id, requireWorkspace(locals).workspace.id);

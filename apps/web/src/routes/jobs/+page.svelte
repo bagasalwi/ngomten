@@ -25,7 +25,7 @@
   }
 </script>
 
-<svelte:head><title>Antrian proses · Mokusocial</title></svelte:head>
+<svelte:head><title>Antrian proses · Ngomten</title></svelte:head>
 
 <div data-slot="page" class="grid gap-6">
   <PageHeader title="Antrian proses" description="Pantau proses latar: ambil sumber, olah media, render, dan publikasi." />

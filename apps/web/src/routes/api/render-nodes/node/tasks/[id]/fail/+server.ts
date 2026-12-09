@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { failTask } from "@mokusocial/video-renderer/src/render-nodes";
+import { failTask } from "@ngomten/video-renderer/src/render-nodes";
 import { requireNode } from "$lib/server/render-nodes";
 
 /** POST { error } — the node could not encode it; the server does. */

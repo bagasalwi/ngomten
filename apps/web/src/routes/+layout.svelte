@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { customFontFace } from "@mokusocial/template-engine";
+  import { customFontFace } from "@ngomten/template-engine";
   import Wordmark from "$lib/components/shell/Wordmark.svelte";
   import "../app.css";
   import { navigating, page } from "$app/stores";
@@ -18,7 +18,7 @@
   import ThemeMenu from "$lib/components/shell/ThemeMenu.svelte";
   import { GO_TARGETS, QUICK_ACTIONS, isTypingTarget } from "$lib/shortcuts";
   import type { LayoutData } from "./$types";
-  import { EMPTY_BRAND } from "@mokusocial/template-engine";
+  import { EMPTY_BRAND } from "@ngomten/template-engine";
   import { provideWorkspaceBrand } from "$lib/workspace-brand";
   import { onMount } from "svelte";
   import { startPwa } from "$lib/pwa";
@@ -194,7 +194,7 @@
       <!-- Phones: an app bar (the studio's sticky stage sits right below its 3.5rem). -->
       <header class="bg-background/95 sticky top-0 z-30 flex h-14 items-center gap-2 border-b px-3 backdrop-blur md:hidden">
         <Sidebar.Trigger class="size-10" aria-label="Menu" />
-        <a href="/dashboard" class="flex items-center gap-2 font-semibold tracking-tight text-foreground no-underline" aria-label="Mokusocial dashboard">
+        <a href="/dashboard" class="flex items-center gap-2 font-semibold tracking-tight text-foreground no-underline" aria-label="Ngomten dashboard">
           <Wordmark class="text-lg" />
         </a>
         <div class="ml-auto flex items-center gap-1">

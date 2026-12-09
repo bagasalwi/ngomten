@@ -1,7 +1,7 @@
 import type { PageServerLoad } from "./$types";
-import { getAiConfig, toPublicAiConfig } from "@mokusocial/database";
-import { getTranscriptionConfig, toPublicTranscriptionConfig } from "@mokusocial/database";
-import { listLocalWhisperModels } from "@mokusocial/transcription";
+import { getAiConfig, toPublicAiConfig } from "@ngomten/database";
+import { getTranscriptionConfig, toPublicTranscriptionConfig } from "@ngomten/database";
+import { listLocalWhisperModels } from "@ngomten/transcription";
 import { requireAppAdminPage } from "$lib/server/workspace";
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -18,7 +18,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     envConfig: {
       storageDriver: process.env.STORAGE_DRIVER || "local",
       metaGraphApiVersion: process.env.META_GRAPH_API_VERSION || "v26.0",
-      databaseUrl: "postgresql://affine:affine@localhost:5433/mokusocial",
+      databaseUrl: "postgresql://affine:affine@localhost:5433/ngomten",
       minioEndpoint: process.env.MINIO_ENDPOINT || "http://localhost:9002",
       publicAppUrl: process.env.PUBLIC_APP_URL || process.env.APP_URL || "http://localhost:3000",
     },

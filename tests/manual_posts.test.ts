@@ -68,7 +68,7 @@ describe("markPosted / removeManualPost", () => {
     const result = await markPosted({ workspaceId: "ws_mokultur", userId: "usr_1", output, input });
     expect(result.updated).toEqual(["pub_ig"]);
     expect(writesOf("update", fake.schema.publications)[0].data).toMatchObject({ status: "published", publishedAt: NOW, postUrl: "https://www.instagram.com/p/ABC/" });
-    // TikTok was sent from Mokusocial, not marked: the manual TikTok mark is a new target.
+    // TikTok was sent from Ngomten, not marked: the manual TikTok mark is a new target.
     expect(result.created).toHaveLength(1);
     expect((writesOf("insert", fake.schema.publications)[0].data as any[]).map((row) => row.platform)).toEqual(["tiktok"]);
   });

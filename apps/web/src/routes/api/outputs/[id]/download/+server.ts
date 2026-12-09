@@ -1,8 +1,8 @@
 import { error, redirect } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, desc, eq } from "drizzle-orm";
-import { getStorageProvider } from "@mokusocial/storage";
+import { getStorageProvider } from "@ngomten/storage";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { outputDownload } from "$lib/server/render-downloads";
 import { recordDownload } from "$lib/server/content-downloads";

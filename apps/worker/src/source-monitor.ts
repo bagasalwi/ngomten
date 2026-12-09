@@ -1,12 +1,12 @@
-import { JobType } from "@mokusocial/shared";
-import { publicFetch } from "@mokusocial/shared/src/public-fetch";
+import { JobType } from "@ngomten/shared";
+import { publicFetch } from "@ngomten/shared/src/public-fetch";
 import { buildRequestedOutputInputs, createRequestedOutputs } from "../../web/src/lib/server/output-plan";
-import type { MonitorOutputRequest } from "@mokusocial/source-adapters";
+import type { MonitorOutputRequest } from "@ngomten/source-adapters";
 /**
  * `source-monitor.poll`: a self-rescheduling job that checks due source monitors, creates
  * Draft content for new items and keeps exactly one pending poll job while any monitor is active.
  */
-import { killTree, spawnTool } from "@mokusocial/shared/src/platform";
+import { killTree, spawnTool } from "@ngomten/shared/src/platform";
 import {
   contentEngine,
   createSourceMonitorStore,
@@ -19,7 +19,7 @@ import {
   type SourceMonitor,
   type SourceMonitorItemRow,
   type SourceMonitorStore,
-} from "@mokusocial/content-engine";
+} from "@ngomten/content-engine";
 import {
   fetchMonitorItems,
   isInboxMonitor,
@@ -30,8 +30,8 @@ import {
   type ContentRequest,
   type FeedItem,
   type MonitorFetchResult,
-} from "@mokusocial/source-adapters";
-import { ytDlpPath } from "@mokusocial/media-processing";
+} from "@ngomten/source-adapters";
+import { ytDlpPath } from "@ngomten/media-processing";
 
 export interface SourceMonitorPollDeps {
   store: SourceMonitorStore;

@@ -1,4 +1,4 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, desc, eq, gt } from "drizzle-orm";
 import { actorDetails, type Actor } from "./actor";
 

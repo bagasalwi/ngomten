@@ -19,7 +19,7 @@ async function hasFontFiles(dir: string): Promise<boolean> {
 
 /**
  * Directory of fonts libass should load when burning ASS subtitles/lyrics
- * (pass to `assFilter(path, fontsDir)` from @mokusocial/template-engine).
+ * (pass to `assFilter(path, fontsDir)` from @ngomten/template-engine).
  * libass cannot read .woff2 and handles variable fonts poorly, so this holds static TTFs: Inter
  * (Regular, SemiBold, Bold, ExtraBold, Black) and Regular + Bold of each lyric font. Fonts here
  * are matched by name only; glyphs a font lacks (Japanese in Inter) still come from fontconfig.

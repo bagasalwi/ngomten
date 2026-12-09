@@ -1,11 +1,11 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, desc, eq, gt, inArray, isNull, type SQL } from "drizzle-orm";
 import { actorDetails, type Actor } from "./actor";
 import { downloadFreshness, type DownloadChannel, type DownloadEntry, type DownloadKind, type OutputRenderLike } from "../downloads";
 import { contentDownloads } from "./render-downloads";
 
 /**
- * Unduhan (0044): every time a render leaves Mokusocial — the editor's Download / Unduh cover, the
+ * Unduhan (0044): every time a render leaves Ngomten — the editor's Download / Unduh cover, the
  * Konten list's Download and bulk ZIP, Simpan / Bagikan, or an agent's POST — one row with the
  * render it was. The same person taking the same file again within two minutes (a double click,
  * a retried download) stays one row.
@@ -141,7 +141,7 @@ const newId = (prefix: string, now: Date, index: number) => `${prefix}_${now.get
 
 /**
  * Tandai sudah diunduh: a "manual" download for each rendered output of these contents — files
- * taken before Mokusocial recorded downloads (7 Nov 2026) or outside it — with the render they
+ * taken before Ngomten recorded downloads (7 Nov 2026) or outside it — with the render they
  * were, so "versi lama" still works. Contents already downloaded, not in this workspace, in
  * Tempat sampah, or with nothing rendered are skipped and say why.
  */

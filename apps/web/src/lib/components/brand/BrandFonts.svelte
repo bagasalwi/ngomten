@@ -2,7 +2,7 @@
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
   import { toast } from "svelte-sonner";
-  import { customFontStack } from "@mokusocial/template-engine";
+  import { customFontStack } from "@ngomten/template-engine";
   import Icon from "$lib/components/Icon.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";

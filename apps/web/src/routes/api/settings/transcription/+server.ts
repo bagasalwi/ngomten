@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { getTranscriptionConfig, saveTranscriptionConfig, toPublicTranscriptionConfig } from "@mokusocial/database";
+import { getTranscriptionConfig, saveTranscriptionConfig, toPublicTranscriptionConfig } from "@ngomten/database";
 import { transcriptionUpdateFromBody } from "$lib/server/transcription";
 import { adminGuard } from "$lib/server/auth";
 

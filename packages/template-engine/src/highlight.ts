@@ -92,7 +92,7 @@ export function validateHighlight(input: unknown, duration?: number): string | n
   for (const [key, max] of Object.entries(HIGHLIGHT_TEXT_LIMITS)) {
     if (typeof c[key] !== "string" || c[key].length > max) return `${key === "headline" ? "Judul" : "Label"}: teks maksimal ${max} karakter.`;
   }
-  if (!validReelsBrandUrl(c.partnerLogoUrl)) return "Logo partner harus gambar yang diunggah ke Mokusocial.";
+  if (!validReelsBrandUrl(c.partnerLogoUrl)) return "Logo partner harus gambar yang diunggah ke Ngomten.";
   if (c.width !== 1080 || c.height !== 1920 || c.aspectRatio !== "9:16" || c.layoutStyle !== HIGHLIGHT_SLUG) return "Template Highlight menggunakan ukuran tetap 1080 × 1920 (9:16).";
   if (c.frameTop + highlightFrameHeight(c) > 1920) return "Bingkai video keluar dari kanvas. Kurangi tinggi atau posisi atas bingkai.";
   const left = highlightHeadlineLeft(c);

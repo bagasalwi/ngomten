@@ -2,7 +2,7 @@ import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { assetInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { isSameOrigin } from "$lib/server/users";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { eq } from "drizzle-orm";
 import { isRenderedRole } from "$lib/asset-roles";
 import { assetUsage, cleanAssetName, trashContentFile } from "$lib/server/asset-library";

@@ -1,7 +1,7 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
-import { workspaceBrand } from "@mokusocial/content-engine";
-import { jsonObject } from "@mokusocial/publishing";
+import { workspaceBrand } from "@ngomten/content-engine";
+import { jsonObject } from "@ngomten/publishing";
 import { getThumbnail } from "./thumbnail";
 
 /**

@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
-import { db, schema } from "@mokusocial/database";
-import { CAPTION_ENTITY_TYPES, CONTENT_TYPE_KEY, contentTypeFromMetadata, formatCaptionCategory, isContentTypeId, isWorkKindId, taglineForContentType, type ContentTypeId, type ContentTypePreset, type WorkKindId } from "@mokusocial/caption-engine";
-import type { WorkspaceBrand } from "@mokusocial/template-engine";
+import { db, schema } from "@ngomten/database";
+import { CAPTION_ENTITY_TYPES, CONTENT_TYPE_KEY, contentTypeFromMetadata, formatCaptionCategory, isContentTypeId, isWorkKindId, taglineForContentType, type ContentTypeId, type ContentTypePreset, type WorkKindId } from "@ngomten/caption-engine";
+import type { WorkspaceBrand } from "@ngomten/template-engine";
 
 /**
  * A content's Tipe konten (metadata `content_type`, newest row wins) and what follows from it on

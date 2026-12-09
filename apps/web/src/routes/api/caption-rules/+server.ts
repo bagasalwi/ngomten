@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { readCaptionRules, writeCaptionRules, writeContentTypePresets, writeWorkKindPresets } from "@mokusocial/database";
+import { readCaptionRules, writeCaptionRules, writeContentTypePresets, writeWorkKindPresets } from "@ngomten/database";
 import {
   CONTENT_TYPE_IDS,
   WORK_KIND_IDS,
@@ -12,8 +12,8 @@ import {
   normalizeEditorialSwitches,
   normalizeFranchises,
   normalizeStyleRules,
-} from "@mokusocial/caption-engine";
-import { workspaceCaptionRules } from "@mokusocial/content-engine";
+} from "@ngomten/caption-engine";
+import { workspaceCaptionRules } from "@ngomten/content-engine";
 import { requireWorkspace, requireWorkspaceAdmin } from "$lib/server/workspace";
 import { isSameOrigin } from "$lib/server/users";
 

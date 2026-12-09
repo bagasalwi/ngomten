@@ -204,7 +204,7 @@ export function validateReelsCard(input: unknown, duration?: number): string | n
   for (const key of ["cardVisible", "showSubtitle"]) if (typeof c[key] !== "boolean") return `${key}: nilai tidak valid.`;
   for (const key of ["categoryBg", "categoryColor", "headlineColor", "subtitleColor"]) if (!/^#[\da-f]{6}$/i.test(c[key])) return `${key}: warna tidak valid.`;
   for (const [key, values] of Object.entries({ mediaFit: ["cover", "contain", "blur-backdrop"], logoType: ["dual", "mokultur", "ngobrolin", "custom", "none"], logoPosition: align, footerType: ["official-socials", "logo-single", "text", "custom", "none"] })) if (!values.includes(c[key])) return `${key}: pilihan tidak valid.`;
-  for (const key of ["customLogoUrl", "customFooterUrl"]) if (!validReelsBrandUrl(c[key])) return "Gunakan gambar branding yang diunggah ke Mokusocial.";
+  for (const key of ["customLogoUrl", "customFooterUrl"]) if (!validReelsBrandUrl(c[key])) return "Gunakan gambar branding yang diunggah ke Ngomten.";
   if (!["editorial", "tweet"].includes(c.cardStyle)) return "Gaya kartu tidak valid.";
   if (!["light", "dim", "dark"].includes(c.tweetTheme) || typeof c.tweetStats !== "boolean") return "Tema tweet tidak valid.";
   if (c.tweetAvatar && !safeTweetAvatar(c.tweetAvatar)) return "Foto profil tweet tidak valid. Ambil ulang tweet-nya.";

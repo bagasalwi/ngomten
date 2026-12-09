@@ -1,11 +1,11 @@
 #!/bin/bash
 # Deploy phase 2 (workspaces, migration 0016) to production.
 # Run as the ubuntu user (works before the branch is merged):
-#   git -C ~/mokusocial show feat/workspaces:scripts/deploy-0016-workspaces.sh | bash
-# Credentials are read from ~/mokusocial/.env into a private temp file and never printed.
+#   git -C ~/ngomten show feat/workspaces:scripts/deploy-0016-workspaces.sh | bash
+# Credentials are read from ~/ngomten/.env into a private temp file and never printed.
 # CHECK_ONLY=1 runs the pre-checks only; ENV_FILE picks another env file (e.g. .env.preview).
 set -euo pipefail
-cd ~/mokusocial
+cd ~/ngomten
 BUN=~/.bun/bin/bun
 STAMP=$(date +%Y%m%d-%H%M%S)
 ENV_FILE=${ENV_FILE:-.env}
@@ -29,11 +29,11 @@ echo "   contents/outputs/assets/users before: $BEFORE"
 [ "$ENV_FILE" = .env ] || { echo "Refusing to deploy with ENV_FILE=$ENV_FILE."; exit 1; }
 
 echo "2/8 Stop services"
-systemctl --user stop mokusocial-web mokusocial-worker
+systemctl --user stop ngomten-web ngomten-worker
 
 echo "3/8 Backup"
-mysqldump --defaults-extra-file="$CNF" --single-transaction --routines --triggers --no-tablespaces "$(q 'SELECT DATABASE()')" | gzip > "backups/mokusocial-before-0016-$STAMP.sql.gz"
-ls -la "backups/mokusocial-before-0016-$STAMP.sql.gz"
+mysqldump --defaults-extra-file="$CNF" --single-transaction --routines --triggers --no-tablespaces "$(q 'SELECT DATABASE()')" | gzip > "backups/ngomten-before-0016-$STAMP.sql.gz"
+ls -la "backups/ngomten-before-0016-$STAMP.sql.gz"
 
 echo "4/8 Merge code"
 git merge --ff-only feat/workspaces
@@ -51,10 +51,10 @@ echo "   contents/outputs/assets/users after:  $AFTER"
 q "SELECT role, COUNT(*) FROM workspace_members GROUP BY role"
 
 echo "7/8 Build and start"
-(cd apps/web && $BUN run build > /tmp/mokusocial-build-$STAMP.log 2>&1) || { tail -20 /tmp/mokusocial-build-$STAMP.log; exit 1; }
-systemctl --user start mokusocial-web mokusocial-worker
+(cd apps/web && $BUN run build > /tmp/ngomten-build-$STAMP.log 2>&1) || { tail -20 /tmp/ngomten-build-$STAMP.log; exit 1; }
+systemctl --user start ngomten-web ngomten-worker
 timeout 60 bash -c 'until curl -sf -o /dev/null http://127.0.0.1:3005/login; do sleep 1; done'
 
 echo "8/8 Smoke"
 (cd apps/web && SMOKE_URL=http://127.0.0.1:3005 $BUN --env-file=../../.env scripts/smoke.ts)
-echo "Done. Backup: backups/mokusocial-before-0016-$STAMP.sql.gz"
+echo "Done. Backup: backups/ngomten-before-0016-$STAMP.sql.gz"

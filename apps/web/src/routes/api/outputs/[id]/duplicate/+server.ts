@@ -2,9 +2,9 @@ import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { actorDetails, actorOf } from "$lib/server/actor";
-import { db, schema } from "@mokusocial/database";
-import { contentEngine, duplicateOutput } from "@mokusocial/content-engine";
-import { otherRatio } from "@mokusocial/template-engine";
+import { db, schema } from "@ngomten/database";
+import { contentEngine, duplicateOutput } from "@ngomten/content-engine";
+import { otherRatio } from "@ngomten/template-engine";
 import { asc, eq } from "drizzle-orm";
 
 /**

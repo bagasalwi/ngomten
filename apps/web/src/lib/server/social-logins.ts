@@ -1,8 +1,8 @@
 import { error, json } from "@sveltejs/kit";
-import { secretsConfigured, socialService, SocialServiceError, type ServiceLogin } from "@mokusocial/publishing";
-import type { SocialPlatform } from "@mokusocial/publishing/src/rules";
+import { secretsConfigured, socialService, SocialServiceError, type ServiceLogin } from "@ngomten/publishing";
+import type { SocialPlatform } from "@ngomten/publishing/src/rules";
 import { saveConnectedAccount, SOCIAL_ACCOUNT_PUBLIC_FIELDS } from "./social-accounts";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { eq } from "drizzle-orm";
 
 /**

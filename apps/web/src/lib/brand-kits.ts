@@ -1,5 +1,5 @@
 import { uploadBrandingImage as uploadBranding } from "./upload";
-import { EDITORIAL_FONT_OPTIONS, fontStackOf, FOOTER_CHOICE_LABELS, LOGO_CHOICE_LABELS, validateBrandKit, type BrandKitRecord } from "@mokusocial/template-engine";
+import { EDITORIAL_FONT_OPTIONS, fontStackOf, FOOTER_CHOICE_LABELS, LOGO_CHOICE_LABELS, validateBrandKit, type BrandKitRecord } from "@ngomten/template-engine";
 
 export const fontLabel = (id: string) => EDITORIAL_FONT_OPTIONS.find((font) => font.id === id)?.label || id;
 export const fontStack = (id: string) => fontStackOf(id);

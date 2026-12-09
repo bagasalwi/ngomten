@@ -78,7 +78,7 @@ test("editor previews updated in place look and measure like freshly rendered on
     import { writable } from 'svelte/store';
     import Harness from './PreviewLiveHarness.svelte';
     import './src/app.css';
-    const context = () => new Map([[Symbol.for('mokusocial.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]);
+    const context = () => new Map([[Symbol.for('ngomten.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]);
     const live = writable(null);
     mount(Harness, { target: document.getElementById('live')!, props: { state: live }, context: context() });
     Object.assign(window as any, { live });

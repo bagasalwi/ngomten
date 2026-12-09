@@ -98,7 +98,7 @@ def view_page(token: str, request: Request) -> HTMLResponse:
     scheme = "wss" if (request.headers.get("x-forwarded-proto") or request.url.scheme) in ("https", "wss") else "ws"
     for proto in ("ws", "wss"):
         html = html.replace(f"{proto}://{STEEL_DOMAIN}/v1/sessions/cast", f"{scheme}://{host}/social-view/{token}/cast")
-    html = html.replace("<title>", "<title>Login TikTok · Mokusocial — ", 1) if "<title>" in html else html
+    html = html.replace("<title>", "<title>Login TikTok · Ngomten — ", 1) if "<title>" in html else html
     html = _with_reconnect(html)
     return HTMLResponse(html, headers=SECURITY_HEADERS)
 

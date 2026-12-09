@@ -1,4 +1,4 @@
-import type { TimedLine } from "@mokusocial/shared";
+import type { TimedLine } from "@ngomten/shared";
 import { chatJson, extractJson, type LyricsAiConfig } from "./ai";
 import { needsRomanization } from "./text";
 import { addLocalRomaji } from "./romaji";

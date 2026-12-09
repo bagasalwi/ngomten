@@ -3,7 +3,7 @@
  * of production data, never production:
  *
  *   bun --env-file=.env.preview scripts/verify-0017.ts before /tmp/before.json   # before applying 0017
- *   mysql mokusocial_preview < packages/database/drizzle/0017_workspace_brand.sql
+ *   mysql ngomten_preview < packages/database/drizzle/0017_workspace_brand.sql
  *   bun --env-file=.env.preview scripts/verify-0017.ts after  /tmp/after.json    # after
  *   bun scripts/verify-0017.ts compare /tmp/before.json /tmp/after.json
  *

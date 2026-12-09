@@ -1,14 +1,14 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { getStorageProvider, LocalStorageProvider } from "@mokusocial/storage";
+import { getStorageProvider, LocalStorageProvider } from "@ngomten/storage";
 import { probeFile } from "./media-probe";
-import { contentEngine } from "@mokusocial/content-engine";
-import { JobType } from "@mokusocial/shared";
-import { validateSocialMedia, type MediaFacts, type SocialKind } from "@mokusocial/shared/src/social-limits";
-import type { SocialPlatform, TargetStatus } from "@mokusocial/publishing/src/rules";
+import { contentEngine } from "@ngomten/content-engine";
+import { JobType } from "@ngomten/shared";
+import { validateSocialMedia, type MediaFacts, type SocialKind } from "@ngomten/shared/src/social-limits";
+import type { SocialPlatform, TargetStatus } from "@ngomten/publishing/src/rules";
 import { outputDownload } from "./render-downloads";
-import { encryptSecret, jsonObject, socialService } from "@mokusocial/publishing";
-import { SOCIAL_LIMITS } from "@mokusocial/shared/src/social-limits";
+import { encryptSecret, jsonObject, socialService } from "@ngomten/publishing";
+import { SOCIAL_LIMITS } from "@ngomten/shared/src/social-limits";
 import { readSecret, saveFacebookPages, type InstagramSecret } from "./social-accounts";
 import { outputInWorkspace } from "./workspace";
 

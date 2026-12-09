@@ -1,6 +1,6 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
-import { getStorageProvider, LocalStorageProvider } from "@mokusocial/storage";
+import { getStorageProvider, LocalStorageProvider } from "@ngomten/storage";
 import { isRenderedRole } from "../asset-roles";
 
 const INVENTORY_TTL_MS = 60_000;

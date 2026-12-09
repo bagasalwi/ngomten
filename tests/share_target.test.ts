@@ -81,7 +81,7 @@ describe("manifest and app shell", () => {
   const manifest = JSON.parse(readFileSync(web("static/manifest.webmanifest"), "utf8"));
 
   test("installable: name, standalone, start at the dashboard, neutral colours", () => {
-    expect(manifest).toMatchObject({ name: "Mokusocial", short_name: "Mokusocial", start_url: "/dashboard", scope: "/", display: "standalone", background_color: "#ffffff", theme_color: "#ffffff" });
+    expect(manifest).toMatchObject({ name: "Ngomten", short_name: "Ngomten", start_url: "/dashboard", scope: "/", display: "standalone", background_color: "#ffffff", theme_color: "#ffffff" });
   });
 
   test("share target: GET /share with title, text and url", () => {

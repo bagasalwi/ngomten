@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { listSourceDrafts, type SourceDraftStatus } from "@mokusocial/content-engine";
+import { listSourceDrafts, type SourceDraftStatus } from "@ngomten/content-engine";
 import { requireWorkspace } from "$lib/server/workspace";
 
 const STATUSES: SourceDraftStatus[] = ["inbox", "dismissed", "created"];

@@ -1,6 +1,6 @@
 /**
  * Push notifications for the web app and the worker: `notifyPush(event)` is fire and forget.
- * Import from "@mokusocial/content-engine/src/push".
+ * Import from "@ngomten/content-engine/src/push".
  */
 import { deliverPushEvent, pushConfig, type DeliveryReport, type PushEvent, type PushStore } from "./push/notify";
 import { databasePushStore } from "./push/store";

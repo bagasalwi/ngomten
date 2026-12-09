@@ -1,20 +1,20 @@
 /**
- * Mokusocial Render node: encodes the server's videos on this computer (Windows or Linux).
+ * Ngomten Render node: encodes the server's videos on this computer (Windows or Linux).
  *
  * It reports to the server every 15 s, claims an encode when idle, downloads the files it does not
  * have yet (a cache by sha256: fonts and a re-rendered source come once), runs ffmpeg with the
  * server's own command in a task folder (every path in it is relative), reports the position and
  * uploads the MP4 in parts. The server takes a task back by itself when this node stops reporting.
  *
- * Config: ~/.config/mokusocial-render/config.json (Windows: %APPDATA%\Mokusocial Render\config.json)
- * { "server": "https://…", "token": "mrn_…" }, or MOKUSOCIAL_SERVER / MOKUSOCIAL_TOKEN.
- * ffmpeg: MOKUSOCIAL_FFMPEG, else mokusocial-ffmpeg (or ffmpeg) next to this program, else PATH.
+ * Config: ~/.config/ngomten-render/config.json (Windows: %APPDATA%\Ngomten Render\config.json)
+ * { "server": "https://…", "token": "mrn_…" }, or NGOMTEN_SERVER / NGOMTEN_TOKEN.
+ * ffmpeg: NGOMTEN_FFMPEG, else ngomten-ffmpeg (or ffmpeg) next to this program, else PATH.
  * The desktop app talks to it through stdin ("pause", "resume", "reload", "quit") and stdout
  * (one JSON status object per line).
  *
  * GPU (1.1.0): at start it test-encodes with AMD AMF, NVIDIA NVENC and Intel Quick Sync and reports
  * what works; the server's x264 command is then translated to that encoder (shared/video-encoder.ts),
- * and if the GPU encode fails the original x264 command runs. MOKUSOCIAL_GPU=off, or a task with
+ * and if the GPU encode fails the original x264 command runs. NGOMTEN_GPU=off, or a task with
  * `gpu: false`, keeps x264. A "bench" task (spec version 2) runs several commands on the same files
  * and reports their time, size and SSIM, so encoder settings are measured on the real machine.
  */
@@ -47,13 +47,13 @@ export interface BenchResult { name: string; ok: boolean; seconds: number; bytes
 
 const home = os.homedir();
 const isWindows = process.platform === "win32";
-export const configPath = () => process.env.MOKUSOCIAL_RENDER_CONFIG
-  || (isWindows ? path.join(process.env.APPDATA || path.join(home, "AppData", "Roaming"), "Mokusocial Render", "config.json") : path.join(process.env.XDG_CONFIG_HOME || path.join(home, ".config"), "mokusocial-render", "config.json"));
-const cacheDir = () => isWindows ? path.join(process.env.LOCALAPPDATA || path.join(home, "AppData", "Local"), "Mokusocial Render", "cache") : path.join(process.env.XDG_CACHE_HOME || path.join(home, ".cache"), "mokusocial-render");
-const workRoot = () => path.join(os.tmpdir(), "mokusocial-render");
+export const configPath = () => process.env.NGOMTEN_RENDER_CONFIG
+  || (isWindows ? path.join(process.env.APPDATA || path.join(home, "AppData", "Roaming"), "Ngomten Render", "config.json") : path.join(process.env.XDG_CONFIG_HOME || path.join(home, ".config"), "ngomten-render", "config.json"));
+const cacheDir = () => isWindows ? path.join(process.env.LOCALAPPDATA || path.join(home, "AppData", "Local"), "Ngomten Render", "cache") : path.join(process.env.XDG_CACHE_HOME || path.join(home, ".cache"), "ngomten-render");
+const workRoot = () => path.join(os.tmpdir(), "ngomten-render");
 
 export function readConfig(): Config | null {
-  const env = { server: process.env.MOKUSOCIAL_SERVER || "", token: process.env.MOKUSOCIAL_TOKEN || "" };
+  const env = { server: process.env.NGOMTEN_SERVER || "", token: process.env.NGOMTEN_TOKEN || "" };
   if (env.server && env.token) return { server: env.server.replace(/\/+$/, ""), token: env.token };
   try {
     const value = JSON.parse(fs.readFileSync(configPath(), "utf8"));
@@ -64,12 +64,12 @@ export function readConfig(): Config | null {
 
 /**
  * The configured ffmpeg, else the one next to this program (the desktop app ships it as
- * mokusocial-ffmpeg: its .deb puts both in /usr/bin, where "ffmpeg" belongs to the system), else PATH.
+ * ngomten-ffmpeg: its .deb puts both in /usr/bin, where "ffmpeg" belongs to the system), else PATH.
  */
 export function ffmpegPath(): string {
-  if (process.env.MOKUSOCIAL_FFMPEG) return process.env.MOKUSOCIAL_FFMPEG;
+  if (process.env.NGOMTEN_FFMPEG) return process.env.NGOMTEN_FFMPEG;
   const exe = isWindows ? ".exe" : "";
-  const beside = ["mokusocial-ffmpeg", "ffmpeg"].map((name) => path.join(path.dirname(process.execPath), name + exe));
+  const beside = ["ngomten-ffmpeg", "ffmpeg"].map((name) => path.join(path.dirname(process.execPath), name + exe));
   return beside.find((file) => fs.existsSync(file)) || "ffmpeg";
 }
 
@@ -89,7 +89,7 @@ function gpuName(): string {
   } catch { return ""; }
 }
 
-const gpuAllowed = () => !/^(0|off|false|no)$/i.test(process.env.MOKUSOCIAL_GPU || "");
+const gpuAllowed = () => !/^(0|off|false|no)$/i.test(process.env.NGOMTEN_GPU || "");
 
 function ffmpegVersion(binary: string): string {
   try {
@@ -551,7 +551,7 @@ if (import.meta.main) {
   const argv = process.argv.slice(2);
   if (argv[0] === "--version") { console.log(VERSION); process.exit(0); }
   if (argv[0] === "--connect") {
-    if (!argv[1] || !argv[2]) { console.error("Pakai: mokusocial-render-node --connect <alamat-server> <token>"); process.exit(2); }
+    if (!argv[1] || !argv[2]) { console.error("Pakai: ngomten-render-node --connect <alamat-server> <token>"); process.exit(2); }
     saveConfig(argv[1], argv[2]);
   }
   const node = new RenderNode();

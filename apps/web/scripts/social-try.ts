@@ -8,10 +8,10 @@
 //           render), exactly as the worker would (Instagram: --kind photo|carousel|video|reels|story).
 // Never prints sessions, passwords or proxies. Connect the account in Akun publikasi first (the
 // login itself needs the person: Instagram may ask for a code, TikTok for the login window).
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, eq } from "drizzle-orm";
-import { getStorageProvider, LocalStorageProvider } from "@mokusocial/storage";
-import { decryptSecret, encryptSecret, socialService } from "@mokusocial/publishing";
+import { getStorageProvider, LocalStorageProvider } from "@ngomten/storage";
+import { decryptSecret, encryptSecret, socialService } from "@ngomten/publishing";
 
 const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : undefined; };
 const workspace = arg("workspace"), platform = arg("platform");
@@ -34,7 +34,7 @@ if (!key) { console.error("Use --check or --publish <storage key>"); process.exi
 const storage = getStorageProvider();
 if (!(storage instanceof LocalStorageProvider)) throw new Error("local storage only");
 const file = storage.getAbsoluteFilePath(key);
-const caption = arg("caption") || "Uji publikasi Mokusocial";
+const caption = arg("caption") || "Uji publikasi Ngomten";
 const result = platform === "instagram"
   ? await service.post<any>("/ig/publish", { settings: secret.settings, username: account.username, password: secret.password || null, proxy: secret.proxy || null, kind: arg("kind") || "photo", files: [file], caption, options: {} }, 20 * 60_000)
   : await service.post<any>("/tt/publish", { account: secret.account, username: account.username, proxy: secret.proxy || null, file, caption, options: { visibility: arg("visibility") || "private" } }, 20 * 60_000);

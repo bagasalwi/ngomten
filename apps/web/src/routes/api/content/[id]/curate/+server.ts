@@ -1,8 +1,8 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { eq } from "drizzle-orm";
-import { contentEngine } from "@mokusocial/content-engine";
+import { contentEngine } from "@ngomten/content-engine";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { actorDetails, actorOf } from "$lib/server/actor";
 

@@ -1,6 +1,6 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { readTextStyles, writeTextStyles } from "@mokusocial/database";
+import { readTextStyles, writeTextStyles } from "@ngomten/database";
 import { requireWorkspace } from "$lib/server/workspace";
 import { normalizeTextStyles } from "$lib/text-styles";
 

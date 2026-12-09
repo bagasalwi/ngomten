@@ -4,10 +4,10 @@ import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { isSameOrigin } from "$lib/server/users";
 import { LIMITS, rateLimited } from "$lib/server/rate-limit";
 import { downloadWebImage, WebImageError } from "$lib/server/image-search";
-import { db, schema } from "@mokusocial/database";
-import { buildSourceKey } from "@mokusocial/content-engine";
-import { imageSiteName, imageSourceOf, type ImageSource } from "@mokusocial/shared";
-import { getStorageProvider, StoragePath } from "@mokusocial/storage";
+import { db, schema } from "@ngomten/database";
+import { buildSourceKey } from "@ngomten/content-engine";
+import { imageSiteName, imageSourceOf, type ImageSource } from "@ngomten/shared";
+import { getStorageProvider, StoragePath } from "@ngomten/storage";
 import { eq } from "drizzle-orm";
 
 /**

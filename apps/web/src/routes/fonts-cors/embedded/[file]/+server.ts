@@ -1,5 +1,5 @@
 import { error, type RequestHandler } from "@sveltejs/kit";
-import { embeddedFontFile } from "@mokusocial/template-engine";
+import { embeddedFontFile } from "@ngomten/template-engine";
 
 /**
  * The fonts editorial documents embed (Lilita One, Barlow Condensed, Inter) as files with CORS, for

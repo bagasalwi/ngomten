@@ -1,6 +1,6 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, count, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
-import { JobType } from "@mokusocial/shared";
+import { JobType } from "@ngomten/shared";
 
 const DAY = 86_400_000;
 const WIB = 7 * 3_600_000;

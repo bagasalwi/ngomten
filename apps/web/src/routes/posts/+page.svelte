@@ -85,7 +85,7 @@
   }
 </script>
 
-<svelte:head><title>Publikasi · Mokusocial</title></svelte:head>
+<svelte:head><title>Publikasi · Ngomten</title></svelte:head>
 
 <div data-slot="page" class="grid gap-6">
   <PageHeader title="Publikasi" description="Post ke Instagram dan TikTok, dan status tiap akun tujuan.">

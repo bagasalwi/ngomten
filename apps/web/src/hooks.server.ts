@@ -2,13 +2,13 @@ import { redirect, json, type Handle, type ServerInit } from "@sveltejs/kit";
 import { verifySessionToken, rehydrateUser, isHttpsRequest, sessionSecret, SESSION_COOKIE_NAME, type AuthUser } from "$lib/server/auth";
 import { NO_WORKSPACE_PATH, WORKSPACE_COOKIE, isAppAdmin, resolveWorkspace } from "$lib/server/workspace";
 import { requiredScope, resolveApiToken } from "$lib/server/api-tokens";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { eq } from "drizzle-orm";
 
 // adapter-node stops taking requests on SIGTERM and emits "sveltekit:shutdown" once the last one
 // has ended; the database pool and timers would keep the process alive until systemd kills it
 // (TimeoutStopSec), so a deploy waited 10 s with the site down. Exit as soon as it is safe.
-const shutdownFlag = Symbol.for("mokusocial.web.shutdown");
+const shutdownFlag = Symbol.for("ngomten.web.shutdown");
 if (!(globalThis as any)[shutdownFlag]) {
   (globalThis as any)[shutdownFlag] = true;
   process.on("sveltekit:shutdown" as any, () => process.exit(0));
@@ -28,7 +28,7 @@ function allowedWithoutWorkspace(pathname: string, appAdmin: boolean): boolean {
 }
 
 /**
- * Token API (0046): `Authorization: Bearer msk_…` instead of a session. The token's workspace is
+ * Token API (0046): `Authorization: Bearer ngt_…` instead of a session. The token's workspace is
  * the active one, its owner the user, its scopes what it may do; cookies are ignored. Every
  * request that changes something is audited with the token's name.
  */
@@ -90,7 +90,7 @@ export const handle: Handle = async ({ event, resolve }) => {
     pathname === "/api/waitlist" ||
     pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/api/storage/") ||
-    // Render nodes (the Mokusocial render app) sign in with their own token, not a session.
+    // Render nodes (the Ngomten render app) sign in with their own token, not a session.
     pathname.startsWith("/api/render-nodes/node/") ||
     // Public link-in-bio pages of workspaces that switched theirs on.
     pathname.startsWith("/b/") ||

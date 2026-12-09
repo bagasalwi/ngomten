@@ -148,7 +148,7 @@ describe("Ranking List: validation", () => {
     expect(rankingContentIssue(content({ rows: [newRankingRow({ title: "A", value: "1" }), newRankingRow({ titleMode: "logo", value: "2" })] }))).toBe("Unggah logo judul untuk baris 2 atau pakai judul teks.");
   });
 
-  test("stored content keeps to the limits and Mokusocial images", () => {
+  test("stored content keeps to the limits and Ngomten images", () => {
     expect(validateRankingContent(content())).toBeNull();
     expect(validateRankingContent(null)).toBe("Isi Ranking List tidak valid.");
     expect(validateRankingContent({ rows: "x" })).toBe("Baris Ranking List harus berupa daftar.");
@@ -156,9 +156,9 @@ describe("Ranking List: validation", () => {
     expect(validateRankingContent({ title: "x".repeat(81) })).toBe("Judul maksimal 80 karakter.");
     expect(validateRankingContent({ rows: [{ pillLeft: "x".repeat(29) }] })).toBe("Label kiri baris 1 maksimal 28 karakter.");
     expect(validateRankingContent({ rows: [{ value: 9.6 }] })).toBe("Nilai baris 1 harus teks.");
-    expect(validateRankingContent({ rows: [{ image: "https://example.com/a.jpg" }] })).toBe("Gambar baris 1 harus gambar dari konten ini atau unggahan Mokusocial.");
+    expect(validateRankingContent({ rows: [{ image: "https://example.com/a.jpg" }] })).toBe("Gambar baris 1 harus gambar dari konten ini atau unggahan Ngomten.");
     expect(validateRankingContent({ rows: [{ image: "/api/storage/../etc/passwd" }] })).toBe("Gambar baris 1 tidak valid.");
-    expect(validateRankingContent({ rows: [{ titleLogo: "/api/storage/content/x.png" }] })).toBe("Logo judul baris 1 harus diunggah lewat Mokusocial.");
+    expect(validateRankingContent({ rows: [{ titleLogo: "/api/storage/content/x.png" }] })).toBe("Logo judul baris 1 harus diunggah lewat Ngomten.");
     expect(validateRankingContent({ rows: [{ image: "ast_123", titleLogo: "/api/storage/branding/ws_mokultur/ranking-logo_1.png" }] })).toBeNull();
   });
 
@@ -220,7 +220,7 @@ describe("Ranking List: document", () => {
     const html = render(content({ valueType: "text", rows: rows(["2,5 JT", "900 RB"]).map((row) => ({ ...row, pillLeft: "SEASON 1" })) }));
     for (const label of ["Judul terlalu panjang. Persingkat judulnya.", "Judul baris 1 terlalu panjang. Persingkat atau pakai logo judul.", "Label pil baris 1 terlalu panjang. Persingkat teksnya.", "Nilai baris 2 terlalu panjang. Persingkat teksnya."]) expect(html).toContain(label);
     expect(html).toContain('data-fit-group="value"');
-    expect(html).toContain("mokusocial:layout-issue");
+    expect(html).toContain("ngomten:layout-issue");
   });
 });
 

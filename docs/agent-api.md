@@ -1,11 +1,11 @@
-# Mokusocial API untuk agen otomatis
+# Ngomten API untuk agen otomatis
 
 Dipakai agen seperti OpenBot untuk menjalankan alur kerja tanpa browser: ambil link, rapikan
 judul/kategori/sumber/caption, render, lalu catat unduhan. Semua contoh memakai:
 
 ```bash
 export MOKU=https://mokusocial.mokultur.com/api
-export TOKEN=msk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+export TOKEN=ngt_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ```
 
 ## Token
@@ -130,7 +130,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 # → 201 { asset, reused }. Pasang di halaman: PATCH /api/slides/:slideId {"content":{…,"image":"<asset.id>"}}
 ```
 `description` adalah apa yang dilihat AI mesin pencari di gambar itu. Situs yang menolak unduhan otomatis dijawab 422
-dengan pesan; Mokusocial tidak menyamar sebagai browser. Begitu gambar dari web dipakai di sebuah halaman, caption
+dengan pesan; Ngomten tidak menyamar sebagai browser. Begitu gambar dari web dipakai di sebuah halaman, caption
 aktif mendapat baris `Sumber gambar: <situs>` sebagai baris Hak cipta terakhir (jawaban PATCH slide membawa `caption`
 bila baris itu berubah). Baris itu mengikuti gambar yang dipakai; setelah diubah atau dihapus manual, ia dibiarkan
 sampai gambar web lain dipakai. Batas: 60 pencarian dan 120 pengambilan gambar per jam per orang.
@@ -244,7 +244,7 @@ sesudah diunduh), `rerendered` (sudah dirender ulang).
 
 ### Tandai sudah diunduh (tanpa mengunduh)
 Untuk hasil render yang sudah diambil sebelum unduhan dicatat (7 Nov 2026) atau di luar
-Mokusocial. Tiap output yang dirender dapat satu unduhan `channel: "manual"`; konten yang sudah
+Ngomten. Tiap output yang dirender dapat satu unduhan `channel: "manual"`; konten yang sudah
 diunduh atau belum dirender dilewati (`skipped` dengan alasannya).
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \

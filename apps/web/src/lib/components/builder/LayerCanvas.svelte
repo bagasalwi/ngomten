@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { LAYER_FONT_OPTIONS, fontStackIn, layerDocPage, layerDocSize, layerPreviewTask, patchLayers, type Layer, type LayerDoc } from "@mokusocial/template-engine";
+  import { LAYER_FONT_OPTIONS, fontStackIn, layerDocPage, layerDocSize, layerPreviewTask, patchLayers, type Layer, type LayerDoc } from "@ngomten/template-engine";
   import Icon from "../Icon.svelte";
   import { INLINE_EDIT_EVENT, isInlineTextTask, type InlineEditLook, type InlineEditTarget } from "$lib/inline-edit";
   import { refusalNote, sayOnce } from "$lib/canvas-note";

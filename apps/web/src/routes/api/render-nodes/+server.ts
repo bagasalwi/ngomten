@@ -1,7 +1,7 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema } from "@mokusocial/database";
-import { hashNodeToken, newNodeToken } from "@mokusocial/video-renderer/src/render-nodes";
+import { db, schema } from "@ngomten/database";
+import { hashNodeToken, newNodeToken } from "@ngomten/video-renderer/src/render-nodes";
 import { isSameOrigin } from "$lib/server/users";
 import { requireAppAdmin } from "$lib/server/workspace";
 

@@ -1,10 +1,10 @@
 import type { PageServerLoad } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { asc, eq } from "drizzle-orm";
 import { requireWorkspaceAdminPage } from "$lib/server/workspace";
 import { loadCaptionStyle } from "$lib/server/caption-style";
-import { workspaceCaptionRules } from "@mokusocial/content-engine";
-import { DEFAULT_BANNED_PHRASES } from "@mokusocial/caption-engine";
+import { workspaceCaptionRules } from "@ngomten/content-engine";
+import { DEFAULT_BANNED_PHRASES } from "@ngomten/caption-engine";
 import { workspacePrefs } from "$lib/server/workspace-prefs";
 
 /** Workspace admins: this workspace's caption profiles, oldest first (generation uses the oldest active one). */

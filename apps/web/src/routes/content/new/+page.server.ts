@@ -1,6 +1,6 @@
 import type { PageServerLoad } from "./$types";
-import { IMAGE_DESIGNS } from "@mokusocial/template-engine";
-import { listWorkspaceTemplates } from "@mokusocial/content-engine";
+import { IMAGE_DESIGNS } from "@ngomten/template-engine";
+import { listWorkspaceTemplates } from "@ngomten/content-engine";
 import { requireWorkspace } from "$lib/server/workspace";
 import { listLayerTemplates } from "$lib/server/layer-templates";
 import { templateUsageCounts } from "$lib/server/template-usage";

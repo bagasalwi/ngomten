@@ -160,7 +160,7 @@ describe("Kutipan + Gambar picture pages (Gambar saja, Teks + gambar)", () => {
     expect(editor).toContain('class="psplit psplit--y" role="separator"');
     expect(editor).toContain('aria-valuenow="30"');
     expect(editor).toContain('data-slide="sld_1_1_ab" data-split-axis="y" data-split-tracks="2"');
-    expect(editor).toContain("mokusocial:photo-split");
+    expect(editor).toContain("ngomten:photo-split");
     const render = page("textPhotos", { heading: "x" }, two);
     expect(render).not.toContain("psplit\"");
     expect(render).not.toContain("data-photo-split");

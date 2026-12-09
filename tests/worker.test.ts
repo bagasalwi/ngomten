@@ -1,7 +1,7 @@
 import { dbTestsAllowed } from "./helpers/db-guard";
 import { describe, expect, it } from "bun:test";
 // Database modules load only when this suite may run: other test files replace
-// @mokusocial/database with stubs for the whole run, and the worker imports it at load time.
+// @ngomten/database with stubs for the whole run, and the worker imports it at load time.
 const allowed = dbTestsAllowed("RUN_WORKER_DB_TESTS");
 const { db, schema } = allowed ? await import("../packages/database/src") : ({} as typeof import("../packages/database/src"));
 const { contentEngine } = allowed ? await import("../packages/content-engine/src") : ({} as typeof import("../packages/content-engine/src"));

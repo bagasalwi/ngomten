@@ -11,7 +11,7 @@ import { fetchImage } from "./article";
 import type { MonitorFetchDeps } from "./monitors";
 
 export const ANILIST_API = "https://graphql.anilist.co";
-export const ANILIST_USER_AGENT = "Mokusocial/1.0 (+https://mokultur.com; rilis minggu ini)";
+export const ANILIST_USER_AGENT = "Ngomten/1.0 (+https://mokultur.com; rilis minggu ini)";
 export const ANILIST_PER_PAGE = 50;
 /** 8 pages × 50 = 400 episodes; a busy week has about 250 (most of them Chinese and kids' shows). */
 export const ANILIST_MAX_PAGES = 8;
@@ -50,7 +50,7 @@ export const AIRING_QUERY = `query ($page: Int, $perPage: Int, $from: Int, $to: 
   }
 }`;
 
-/** One anime as Mokusocial uses it (AniList's media, trimmed and checked). */
+/** One anime as Ngomten uses it (AniList's media, trimmed and checked). */
 export interface AnimeInfo {
   id: number;
   url: string;

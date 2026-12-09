@@ -1,4 +1,4 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { isManualPublication } from "../publication-summary";
 import { outputDownload } from "./render-downloads";

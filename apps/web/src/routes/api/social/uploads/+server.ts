@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { getStorageProvider } from "@mokusocial/storage";
+import { getStorageProvider } from "@ngomten/storage";
 import { isSameOrigin } from "$lib/server/users";
 import { requireWorkspace } from "$lib/server/workspace";
 import { LIMITS, rateLimited } from "$lib/server/rate-limit";

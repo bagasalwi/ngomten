@@ -3,7 +3,7 @@
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { ui } from "$lib/ui-classes";
   import { createEventDispatcher } from "svelte";
-  import { FACTS_MAX, FACTS_MIN, FACT_SECONDS, REELS_TEXT_LIMITS, emptyFact, type ReelsFact } from "@mokusocial/template-engine";
+  import { FACTS_MAX, FACTS_MIN, FACT_SECONDS, REELS_TEXT_LIMITS, emptyFact, type ReelsFact } from "@ngomten/template-engine";
   import Icon from "./Icon.svelte";
   /**
    * The 2–5 facts of Reels Facts: title, body, source (required before render) and an optional

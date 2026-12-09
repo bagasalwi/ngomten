@@ -1,6 +1,6 @@
 # Snapshot database yang disamarkan
 
-Snapshot berisi struktur dan data aplikasi dengan kredensial dihapus. Gunanya menjalankan Mokusocial
+Snapshot berisi struktur dan data aplikasi dengan kredensial dihapus. Gunanya menjalankan Ngomten
 di mesin lain dengan konten yang nyata. Ini bukan backup: untuk backup lihat [backups.md](backups.md).
 
 **Snapshot tidak disimpan di Git.** Repository ini publik, dan snapshot tetap memuat konten, caption,
@@ -26,7 +26,7 @@ Di server, dari root repository:
 
 ```bash
 bun test tests/sanitized_dump.test.ts
-bun --env-file=.env deploy/export-sanitized-db.ts packages/database/snapshots/mokusocial-YYYY-MM-DD.sanitized.sql.gz
+bun --env-file=.env deploy/export-sanitized-db.ts packages/database/snapshots/ngomten-YYYY-MM-DD.sanitized.sql.gz
 ```
 
 Database sumber hanya dibaca, dalam satu transaksi InnoDB dengan snapshot konsisten. Exporter hanya
@@ -39,12 +39,12 @@ Hentikan worker lokal dulu. Gunakan database baru; SQL-nya tidak berisi `DROP TA
 `CREATE DATABASE`, atau `USE`.
 
 ```bash
-gzip -t packages/database/snapshots/mokusocial-YYYY-MM-DD.sanitized.sql.gz
-mariadb -u root -p -e "CREATE DATABASE mokusocial_snapshot CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-gzip -dc packages/database/snapshots/mokusocial-YYYY-MM-DD.sanitized.sql.gz | mariadb -u root -p mokusocial_snapshot
+gzip -t packages/database/snapshots/ngomten-YYYY-MM-DD.sanitized.sql.gz
+mariadb -u root -p -e "CREATE DATABASE ngomten_snapshot CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+gzip -dc packages/database/snapshots/ngomten-YYYY-MM-DD.sanitized.sql.gz | mariadb -u root -p ngomten_snapshot
 ```
 
-Arahkan `DATABASE_URL` di `.env` lokal ke `mokusocial_snapshot`. Jangan jalankan `db:seed` sesudah
+Arahkan `DATABASE_URL` di `.env` lokal ke `ngomten_snapshot`. Jangan jalankan `db:seed` sesudah
 restore: konten dan template sudah ada. Struktur tabel mengikuti tanggal snapshot; kalau kode sudah
 lebih baru, jalankan berkas SQL yang lebih baru dari `packages/database/drizzle/`.
 
@@ -59,7 +59,7 @@ try {
   const password = process.env.SNAPSHOT_PASSWORD;
   if (!password || password.length < 12) throw new Error("Gunakan password minimal 12 karakter");
   const [[database]] = await poolConnection.query("SELECT DATABASE() AS name");
-  if (database.name !== "mokusocial_snapshot") throw new Error("Hanya untuk database mokusocial_snapshot");
+  if (database.name !== "ngomten_snapshot") throw new Error("Hanya untuk database ngomten_snapshot");
   const hash = await Bun.password.hash(password, { algorithm: "argon2id" });
   const [result] = await poolConnection.execute("UPDATE users SET username=?, email=?, password_hash=?, session_version=session_version+1 WHERE role=? ORDER BY id LIMIT 1", ["admin-local", "admin-local@example.invalid", hash, "admin"]);
   if (result.affectedRows !== 1) throw new Error("Admin tidak ditemukan");

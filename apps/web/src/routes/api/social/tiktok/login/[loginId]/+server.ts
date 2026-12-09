@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import type { ServiceLogin } from "@mokusocial/publishing";
+import type { ServiceLogin } from "@ngomten/publishing";
 import { isSameOrigin } from "$lib/server/users";
 import { requireWorkspaceAdmin } from "$lib/server/workspace";
 import { loginResponse, pendingLogin, service, serviceErrorResponse } from "$lib/server/social-logins";

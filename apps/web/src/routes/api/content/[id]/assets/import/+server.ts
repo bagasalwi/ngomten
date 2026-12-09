@@ -1,9 +1,9 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
-import { db, schema } from "@mokusocial/database";
-import { contentEngine } from "@mokusocial/content-engine";
-import { JobType, linkedMediaAssetId as linkedAssetId, parseVideoLink, isVideoPlatformDisabled, DISABLED_VIDEO_PLATFORM_MESSAGE, type MediaImportPayload } from "@mokusocial/shared";
+import { db, schema } from "@ngomten/database";
+import { contentEngine } from "@ngomten/content-engine";
+import { JobType, linkedMediaAssetId as linkedAssetId, parseVideoLink, isVideoPlatformDisabled, DISABLED_VIDEO_PLATFORM_MESSAGE, type MediaImportPayload } from "@ngomten/shared";
 import { eq } from "drizzle-orm";
 
 /**

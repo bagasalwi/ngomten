@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from "svelte";
-  import { RANKING_LAYOUT_MESSAGE, type EditorialInput } from "@mokusocial/template-engine";
+  import { RANKING_LAYOUT_MESSAGE, type EditorialInput } from "@ngomten/template-engine";
   import { previewDocumentHtml } from "$lib/preview-document";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { liveDocument, withLiveBody } from "$lib/live-document";

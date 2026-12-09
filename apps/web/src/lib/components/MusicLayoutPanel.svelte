@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ui } from "$lib/ui-classes";
   import { createEventDispatcher } from "svelte";
-  import { MUSIC_LAYOUT_TEXT_LIMITS, THEME_LABELS, musicLayoutKind, resolveMusicLayout } from "@mokusocial/template-engine";
+  import { MUSIC_LAYOUT_TEXT_LIMITS, THEME_LABELS, musicLayoutKind, resolveMusicLayout } from "@ngomten/template-engine";
   import { musicLayoutSelection } from "$lib/music-layout-edit";
   import MusicLyricsPanel from "./MusicLyricsPanel.svelte";
   /**

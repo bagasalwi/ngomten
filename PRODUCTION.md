@@ -1,6 +1,6 @@
-# Mokusocial — Production Runbook
+# Ngomten — Production Runbook
 
-Dokumen ini menjelaskan deployment production untuk Mokusocial: web app SvelteKit, background worker, MariaDB, dan media storage.
+Dokumen ini menjelaskan deployment production untuk Ngomten: web app SvelteKit, background worker, MariaDB, dan media storage.
 
 ## 1. Arsitektur
 
@@ -35,8 +35,8 @@ sudo apt install -y ffmpeg yt-dlp nginx
 ## 3. Checkout dan dependency
 
 ```bash
-git clone <repository-url> /srv/mokusocial
-cd /srv/mokusocial
+git clone <repository-url> /srv/ngomten
+cd /srv/ngomten
 bun install --frozen-lockfile
 bunx playwright install chromium
 ```
@@ -59,7 +59,7 @@ PORT=3000
 PUBLIC_APP_URL=https://app.example.com
 SESSION_SECRET=<random-secret-minimal-32-karakter>
 
-DATABASE_URL=mysql://mokusocial:<password>@127.0.0.1:3306/mokusocial
+DATABASE_URL=mysql://ngomten:<password>@127.0.0.1:3306/ngomten
 
 AI_API_BASE=https://ai.sumopod.com/v1
 AI_API_KEY=<production-api-key>
@@ -69,7 +69,7 @@ AI_MODEL=MiniMax-M2.7-highspeed
 META_GRAPH_API_VERSION=v26.0
 
 STORAGE_DRIVER=local
-STORAGE_LOCAL_DIR=/var/lib/mokusocial/uploads
+STORAGE_LOCAL_DIR=/var/lib/ngomten/uploads
 WORKER_POLL_INTERVAL_MS=2000
 ```
 
@@ -83,7 +83,7 @@ Untuk storage object, gunakan konfigurasi berikut dan siapkan bucket terlebih da
 STORAGE_DRIVER=s3
 S3_ENDPOINT=https://s3.example.com
 S3_REGION=auto
-S3_BUCKET=mokusocial
+S3_BUCKET=ngomten
 AWS_ACCESS_KEY_ID=<access-key>
 AWS_SECRET_ACCESS_KEY=<secret-key>
 STORAGE_PUBLIC_URL_BASE=https://cdn.example.com
@@ -97,13 +97,13 @@ Buat database dan user dengan privilege minimum yang diperlukan, lalu backup dat
 
 ```bash
 mysqldump --single-transaction --routines --triggers \
-  -h 127.0.0.1 -u root -p mokusocial > /var/backups/mokusocial-$(date +%F-%H%M).sql
+  -h 127.0.0.1 -u root -p ngomten > /var/backups/ngomten-$(date +%F-%H%M).sql
 ```
 
 Jalankan migration data content satu kali pada database production:
 
 ```bash
-mysql -h 127.0.0.1 -u root -p mokusocial \
+mysql -h 127.0.0.1 -u root -p ngomten \
   < packages/database/drizzle/0001_create_contents.sql
 ```
 
@@ -134,8 +134,8 @@ Migration aditif `packages/database/drizzle/0013_source_monitors.sql` membuat ta
 Migration 0016 membuat tabel `workspaces`, `workspace_members` dan `workspace_templates`, menambah `workspace_id` ke `contents`, `brand_kits`, `caption_profiles`, `source_monitors`, `social_accounts` dan `jobs`, lalu memindahkan semua data lama ke workspace `ws_mokultur` ("Mokultur"). Semua user menjadi anggota Mokultur (user `admin` → admin, lainnya → creator) dan default template saat ini disalin ke `workspace_templates`. Jalankan **sekali**, dengan web dan worker berhenti, setelah backup:
 
 ```bash
-mysqldump --single-transaction --routines --triggers mokusocial | gzip > backups/mokusocial-before-0016-$(date +%Y%m%d-%H%M%S).sql.gz
-mysql mokusocial < packages/database/drizzle/0016_workspaces.sql
+mysqldump --single-transaction --routines --triggers ngomten | gzip > backups/ngomten-before-0016-$(date +%Y%m%d-%H%M%S).sql.gz
+mysql ngomten < packages/database/drizzle/0016_workspaces.sql
 ```
 
 Kode baru membutuhkan migration ini (tanpa tabel `workspaces` semua halaman gagal), jadi urutannya: stop → backup → migration → build → start. SQL rollback ada di header file migration. Bukti migrasi bisa diulang pada salinan data dengan `scripts/verify-0016.ts` (hanya mau berjalan pada database `*_preview`/`*_test`).
@@ -168,26 +168,26 @@ Web dan worker harus berjalan bersamaan. Web hanya membuat/enqueue job; worker y
 
 ## 7. Contoh systemd
 
-Simpan environment production di `/etc/mokusocial/mokusocial.env`, lalu batasi permission:
+Simpan environment production di `/etc/ngomten/ngomten.env`, lalu batasi permission:
 
 ```bash
-sudo install -m 600 .env /etc/mokusocial/mokusocial.env
+sudo install -m 600 .env /etc/ngomten/ngomten.env
 ```
 
-`/etc/systemd/system/mokusocial-web.service`:
+`/etc/systemd/system/ngomten-web.service`:
 
 ```ini
 [Unit]
-Description=Mokusocial Web
+Description=Ngomten Web
 After=network.target mariadb.service
 Requires=mariadb.service
 
 [Service]
 Type=simple
-User=mokusocial
-Group=mokusocial
-WorkingDirectory=/srv/mokusocial
-EnvironmentFile=/etc/mokusocial/mokusocial.env
+User=ngomten
+Group=ngomten
+WorkingDirectory=/srv/ngomten
+EnvironmentFile=/etc/ngomten/ngomten.env
 ExecStart=/usr/local/bin/bun build/index.js
 Restart=always
 RestartSec=5
@@ -197,20 +197,20 @@ NoNewPrivileges=true
 WantedBy=multi-user.target
 ```
 
-`/etc/systemd/system/mokusocial-worker.service`:
+`/etc/systemd/system/ngomten-worker.service`:
 
 ```ini
 [Unit]
-Description=Mokusocial Worker
+Description=Ngomten Worker
 After=network.target mariadb.service
 Requires=mariadb.service
 
 [Service]
 Type=simple
-User=mokusocial
-Group=mokusocial
-WorkingDirectory=/srv/mokusocial
-EnvironmentFile=/etc/mokusocial/mokusocial.env
+User=ngomten
+Group=ngomten
+WorkingDirectory=/srv/ngomten
+EnvironmentFile=/etc/ngomten/ngomten.env
 ExecStart=/usr/local/bin/bun run worker
 Restart=always
 RestartSec=5
@@ -224,9 +224,9 @@ Aktifkan dan cek log:
 
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable --now mokusocial-web mokusocial-worker
-sudo systemctl status mokusocial-web mokusocial-worker
-sudo journalctl -u mokusocial-web -u mokusocial-worker -f
+sudo systemctl enable --now ngomten-web ngomten-worker
+sudo systemctl status ngomten-web ngomten-worker
+sudo journalctl -u ngomten-web -u ngomten-worker -f
 ```
 
 ## 8. Reverse proxy Nginx
@@ -258,8 +258,8 @@ Pasang TLS menggunakan Certbot atau certificate manager yang dipakai platform ho
 ```bash
 curl -fsS https://app.example.com/ > /dev/null
 curl -fsS https://app.example.com/api/content
-systemctl is-active --quiet mokusocial-web
-systemctl is-active --quiet mokusocial-worker
+systemctl is-active --quiet ngomten-web
+systemctl is-active --quiet ngomten-worker
 ```
 
 Uji alur end-to-end dengan satu source kecil:
@@ -275,8 +275,8 @@ Uji alur end-to-end dengan satu source kecil:
 App Admin bisa memperbarui instalasi dari **Pengaturan → Pembaruan aplikasi**: "Periksa pembaruan" menampilkan commit baru di `origin/<branch>`, "Perbarui sekarang" menjalankan `scripts/self-update.sh`. Skrip itu mengikuti urutan deploy manual:
 
 1. Pemeriksaan: checkout bersih, bisa fast-forward. Kalau tidak, berhenti sebelum menyentuh layanan.
-2. Layanan dihentikan (`mokusocial-web`, `mokusocial-worker`). Aplikasi tidak bisa dibuka selama beberapa menit.
-3. Bila pembaruan membawa berkas baru di `packages/database/drizzle/`: database dicadangkan ke `backups/mokusocial-before-update-<waktu>.sql.gz`.
+2. Layanan dihentikan (`ngomten-web`, `ngomten-worker`). Aplikasi tidak bisa dibuka selama beberapa menit.
+3. Bila pembaruan membawa berkas baru di `packages/database/drizzle/`: database dicadangkan ke `backups/ngomten-before-update-<waktu>.sql.gz`.
 4. `git merge --ff-only`, `bun install --frozen-lockfile`, berkas migrasi baru dijalankan berurutan, `apps/web` dibangun ulang.
 5. Layanan dinyalakan dan dicek lewat `SELF_UPDATE_HEALTH_URL`.
 
@@ -287,7 +287,7 @@ Mengaktifkan (sekali, lewat SSH):
 ```dotenv
 SELF_UPDATE=1
 # Hanya bila berbeda dari bawaan:
-# SELF_UPDATE_SERVICES=mokusocial-web mokusocial-worker
+# SELF_UPDATE_SERVICES=ngomten-web ngomten-worker
 # SELF_UPDATE_SYSTEMCTL=systemctl --user
 # SELF_UPDATE_HEALTH_URL=http://127.0.0.1:3005/login
 ```
@@ -305,7 +305,7 @@ Pemasangan pertama fitur ini tetap lewat SSH (kode ini harus sudah ada di server
 
 ## 11. Operasional dan rollback
 
-- Pantau `mokusocial-web` dan `mokusocial-worker` melalui systemd/log aggregation.
+- Pantau `ngomten-web` dan `ngomten-worker` melalui systemd/log aggregation.
 - Backup MariaDB dan storage secara terjadwal; keduanya diperlukan untuk recovery content.
 - Gunakan satu worker aktif per database kecuali memang sudah menguji concurrency/locking job.
 - Saat deploy: backup → pull release → `bun install --frozen-lockfile` → migration (jika ada) → `bun run build` → restart web dan worker.

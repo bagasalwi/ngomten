@@ -13,7 +13,7 @@
   import BrandStyle from "$lib/components/brand/BrandStyle.svelte";
   import BrandFonts from "$lib/components/brand/BrandFonts.svelte";
   import { cn } from "$lib/utils.js";
-  import { brandGaps, getBuiltInTemplateDefaults, validateBrand, type BrandKit, type BrandKitRecord, type WorkspaceBrand } from "@mokusocial/template-engine";
+  import { brandGaps, getBuiltInTemplateDefaults, validateBrand, type BrandKit, type BrandKitRecord, type WorkspaceBrand } from "@ngomten/template-engine";
 
   let { data }: { data: { savedBrand: WorkspaceBrand; kits: BrandKitRecord[]; loadError: string; brandKit: BrandKit; tab: "identitas" | "gaya"; fonts: Array<{ id: string; name: string; format: string; sizeBytes: number }> } } = $props();
 
@@ -93,7 +93,7 @@
   });
 </script>
 
-<svelte:head><title>Brand · Mokusocial</title></svelte:head>
+<svelte:head><title>Brand · Ngomten</title></svelte:head>
 <svelte:window onbeforeunload={(event) => { if (dirty) event.preventDefault(); }} />
 
 <div data-slot="page" class="grid gap-6">

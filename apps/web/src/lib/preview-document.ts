@@ -1,4 +1,4 @@
-import { isExtraBinding, brandEditorialInput, isExtraPageType, isPopCultureReel, linkEmbeddedFonts, renderEditorialHtml, renderImageSlideHtml, type EditorialInput, type ImageDesign } from "@mokusocial/template-engine";
+import { isExtraBinding, brandEditorialInput, isExtraPageType, isPopCultureReel, linkEmbeddedFonts, renderEditorialHtml, renderImageSlideHtml, type EditorialInput, type ImageDesign } from "@ngomten/template-engine";
 
 /**
  * The document an editorial preview shows for a slide: EditorialPreview (the live frame) and the

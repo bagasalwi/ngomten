@@ -2,9 +2,9 @@ import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { aiAssistLimited } from "$lib/server/rate-limit";
-import { db, schema, getAiConfig } from "@mokusocial/database";
-import { chatJson, type LyricsAiConfig } from "@mokusocial/lyrics";
-import { isReelsQuote } from "@mokusocial/template-engine";
+import { db, schema, getAiConfig } from "@ngomten/database";
+import { chatJson, type LyricsAiConfig } from "@ngomten/lyrics";
+import { isReelsQuote } from "@ngomten/template-engine";
 import { eq } from "drizzle-orm";
 import { QUOTE_TRANSLATE_MAX, translateQuote } from "$lib/server/reels-ai";
 

@@ -4,7 +4,7 @@ import path from "node:path";
 import {
   musicLayoutMaskHtml, reelsClips, reelsDesignFonts, reelsDesignInputs, reelsDesignKind, reelsDesignOverflow, reelsDesignVideoFilter, reelsUnitAnimations, renderReelsDesignHtml,
   resolveReelsDesign, validateReelsDesign, type BrandRenderAssets, type ReelsBox, type ReelsDesignAssets, type ReelsDesignConfig, type ReelsDesignPlan, type ReelsMediaInfo,
-} from "@mokusocial/template-engine";
+} from "@ngomten/template-engine";
 import { lyricFontDataUris } from "./music-layouts";
 import { runRenderProcess } from "./process";
 

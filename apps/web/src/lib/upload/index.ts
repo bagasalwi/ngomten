@@ -57,7 +57,7 @@ function busy(delta: number) {
 /** Uploads in progress (also those waiting for "Coba lagi"). */
 export const uploadsRunning = () => running;
 
-const MEMORY_KEY = "mokusocial.uploads";
+const MEMORY_KEY = "ngomten.uploads";
 const MEMORY_MS = 20 * 60 * 60 * 1000;
 /** Upload ids by file in localStorage, so a file picked again after a reload resumes (the server keeps pieces 24 hours). */
 const localMemory: UploadMemory = {

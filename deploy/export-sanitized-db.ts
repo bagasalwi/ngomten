@@ -92,7 +92,7 @@ export function sanitizeRow(table: string, row: Record<string, any>, secrets: st
 
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
-  const output = resolve(process.argv[2] || 'packages/database/snapshots/mokusocial.sanitized.sql.gz');
+  const output = resolve(process.argv[2] || 'packages/database/snapshots/ngomten.sanitized.sql.gz');
   if (!output.endsWith('.sanitized.sql.gz')) throw new Error('Output must end in .sanitized.sql.gz');
   const url = new URL(process.env.DATABASE_URL);
   const connection = await mysql.createConnection({ host: url.hostname, port: Number(url.port || 3306),

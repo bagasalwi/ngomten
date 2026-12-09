@@ -49,7 +49,7 @@
 		>
 			<Sheet.Header class="sr-only">
 				<Sheet.Title>Menu</Sheet.Title>
-				<Sheet.Description>Navigasi Mokusocial.</Sheet.Description>
+				<Sheet.Description>Navigasi Ngomten.</Sheet.Description>
 			</Sheet.Header>
 			<div class="flex h-full w-full flex-col">
 				{@render children?.()}

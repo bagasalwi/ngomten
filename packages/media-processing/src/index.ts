@@ -1,5 +1,5 @@
-import { sourcePostFromFxtwitter, type SourcePost } from "@mokusocial/shared/src/source-post";
-import { forThisMachine, isWindows, killTree, spawnTool, toolPath } from "@mokusocial/shared/src/platform";
+import { sourcePostFromFxtwitter, type SourcePost } from "@ngomten/shared/src/source-post";
+import { forThisMachine, isWindows, killTree, spawnTool, toolPath } from "@ngomten/shared/src/platform";
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import path from "node:path";
@@ -7,8 +7,8 @@ import os from "node:os";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import ffprobeInstaller from "@ffprobe-installer/ffprobe";
-import { DISABLED_VIDEO_PLATFORM_MESSAGE, isVideoPlatformDisabled, parseVideoLink } from "@mokusocial/shared";
-import { publicFetch } from "@mokusocial/shared/src/public-fetch";
+import { DISABLED_VIDEO_PLATFORM_MESSAGE, isVideoPlatformDisabled, parseVideoLink } from "@ngomten/shared";
+import { publicFetch } from "@ngomten/shared/src/public-fetch";
 export { rankVideoFormats, resolveVideoExportQuality } from "./quality";
 export * from "./video-frames";
 export * from "./browser-preview";
@@ -139,7 +139,7 @@ export class MediaProcessingService {
     if (isVideoPlatformDisabled(source)) throw new VideoImportRejection(DISABLED_VIDEO_PLATFORM_MESSAGE);
     if (!source || source.platform === "x") throw new VideoImportRejection("Link video tidak didukung.");
     url = source.url;
-    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-video-"));
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "ngomten-video-"));
     const cleanup = () => fs.rm(tempDir, { recursive: true, force: true });
     const binary = ytDlpPath();
     const commonArgs = ["--ignore-config", "--no-playlist", "--no-warnings", "--js-runtimes", ytDlpJsRuntime(), ...ytDlpImpersonateArgs()];
@@ -264,7 +264,7 @@ export class MediaProcessingService {
       // suggestions (an uploader's "Yep" to "Is this ai?"). Best effort: media never waits on it.
       try {
         const conversation = await fetch(`https://api.fxtwitter.com/2/conversation/${tweetId}`, {
-          headers: { "User-Agent": "Mokusocial/1.0" },
+          headers: { "User-Agent": "Ngomten/1.0" },
           signal: AbortSignal.timeout(20_000),
         });
         if (conversation.ok) post = sourcePostFromFxtwitter(await conversation.json(), trimmed);
@@ -275,7 +275,7 @@ export class MediaProcessingService {
       // 1. Fetch metadata from fxtwitter
       try {
         const fxRes = await fetch(`https://api.fxtwitter.com/${username}/status/${tweetId}`, {
-          headers: { "User-Agent": "Mokusocial/1.0" },
+          headers: { "User-Agent": "Ngomten/1.0" },
           signal: AbortSignal.timeout(90_000),
         });
         if (fxRes.ok) {
@@ -355,7 +355,7 @@ export class MediaProcessingService {
       // 2. If no video was found via the API, try yt-dlp. Photos should not
       // prevent a video fallback, and a direct API failure must not lose media.
       if (!media.some((item) => item.type === "video")) {
-        const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-x-"));
+        const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "ngomten-x-"));
         cleanups.push(() => fs.rm(tmpDir, { recursive: true, force: true }));
         const outTemplate = path.join(tmpDir, "%(id)s.%(ext)s");
 
@@ -460,7 +460,7 @@ export class MediaProcessingService {
         : contentType.includes("mp4") ? "mp4" : contentType.includes("webp") ? "webp" : "bin";
       filename = `media-${Date.now()}.${ext}`;
     }
-    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-remote-"));
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "ngomten-remote-"));
     const cleanup = () => fs.rm(tempDir, { recursive: true, force: true });
     const filePath = path.join(tempDir, `source${path.extname(filename) || ".bin"}`);
     let size = 0;

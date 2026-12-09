@@ -4,7 +4,7 @@
  * two seconds and stops ffmpeg (apps/video-renderer/src/render-cancel.ts). Either way the output
  * goes back to "ready" at once, the state a cancelled client render leaves too.
  */
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
 export type RenderCancelResult = "queued" | "running" | "none";

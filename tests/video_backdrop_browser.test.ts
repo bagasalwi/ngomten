@@ -42,7 +42,7 @@ test("blurred backdrops drawn from the playing video look like a second blurred 
     import { writable } from 'svelte/store';
     import Harness from './VideoBackdropHarness.svelte';
     const state = writable(null);
-    mount(Harness, { target: document.getElementById('app')!, props: { state }, context: new Map([[Symbol.for('mokusocial.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
+    mount(Harness, { target: document.getElementById('app')!, props: { state }, context: new Map([[Symbol.for('ngomten.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
     (window as any).state = state;
   `);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", "video-backdrop.vite.ts", "--port", String(PORT)], { cwd: root, stdout: "ignore", stderr: "ignore" });

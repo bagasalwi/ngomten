@@ -11,7 +11,7 @@
 -- and the `media.import` job uses the existing jobs table.
 --
 -- Run with the web app and worker stopped, after a backup (scripts/deploy-0019-reels-quote-compare-facts.sh):
---   mysql mokusocial < packages/database/drizzle/0019_reels_quote_compare_facts.sql
+--   mysql ngomten < packages/database/drizzle/0019_reels_quote_compare_facts.sql
 --
 -- Rollback (no output can use the templates before this code, so nothing else refers to them;
 -- outputs created with them afterwards must be deleted or moved to another template first):

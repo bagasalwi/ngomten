@@ -1,6 +1,6 @@
 import { parseOutputRequests } from "$lib/output-formats";
-import { publicFetch } from "@mokusocial/shared/src/public-fetch";
-import { createSourceMonitorStore, enabledTemplateIds, ensureSourceMonitorPoll, type SourceMonitor } from "@mokusocial/content-engine";
+import { publicFetch } from "@ngomten/shared/src/public-fetch";
+import { createSourceMonitorStore, enabledTemplateIds, ensureSourceMonitorPoll, type SourceMonitor } from "@ngomten/content-engine";
 import {
   MONITOR_KINDS,
   MonitorInputError,
@@ -12,7 +12,7 @@ import {
   normalizeMonitorTarget,
   type MonitorKind,
   type MonitorOptions,
-} from "@mokusocial/source-adapters";
+} from "@ngomten/source-adapters";
 
 export interface MonitorKindInfo {
   kind: MonitorKind;

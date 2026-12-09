@@ -12,7 +12,7 @@
  * GOOGLE_CUSTOM_SEARCH_API_KEY and GOOGLE_CUSTOM_SEARCH_CX. Without them the provider returns
  * status "not_configured" and makes no network call.
  */
-import type { VerifiedFact, VerifiedFacts, CaptionEntityType } from "@mokusocial/shared";
+import type { VerifiedFact, VerifiedFacts, CaptionEntityType } from "@ngomten/shared";
 import { normalizeTitle, isPlaceholder, isSingleWordTitle, MIN_FACT_CONFIDENCE } from "./facts";
 
 export interface WebSearchItem { title: string; snippet: string; link: string; displayLink?: string }

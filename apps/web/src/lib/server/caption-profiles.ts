@@ -3,8 +3,8 @@
  * per workspace is active (is_active); generation takes the oldest active one
  * (getActiveCaptionProfile). Workspace admins edit them on /caption-profiles.
  */
-import { db, schema } from "@mokusocial/database";
-import { STARTER_CAPTION_PROFILE } from "@mokusocial/caption-engine";
+import { db, schema } from "@ngomten/database";
+import { STARTER_CAPTION_PROFILE } from "@ngomten/caption-engine";
 import { and, eq, ne } from "drizzle-orm";
 
 export const CAPTION_PROFILE_LIMITS = { name: 120, trigger: 80, description: 500, prompt: 20000, instruction: 4000, disclaimer: 300 } as const;

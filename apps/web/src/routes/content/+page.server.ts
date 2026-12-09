@@ -1,13 +1,13 @@
 import type { PageServerLoad } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { inArray } from "drizzle-orm";
-import { TRASH_DAYS } from "@mokusocial/content-engine";
+import { TRASH_DAYS } from "@ngomten/content-engine";
 import { listContents, parseListFilters, quickCounts, type KindFilter, type SortOrder, type StageFilter } from "$lib/server/content-list";
 import { requireWorkspace } from "$lib/server/workspace";
 import { wibDay } from "$lib/content-filters";
 
 /** The table or the thumbnail grid, remembered per browser. */
-const CONTENT_VIEW_COOKIE = "mokusocial_content_view";
+const CONTENT_VIEW_COOKIE = "ngomten_content_view";
 
 export const load: PageServerLoad = async ({ url, locals, cookies }) => {
   const { workspace, membership } = requireWorkspace(locals);

@@ -1,4 +1,4 @@
-import { slideEditorialCopy, type EditorialInput } from "@mokusocial/template-engine";
+import { slideEditorialCopy, type EditorialInput } from "@ngomten/template-engine";
 
 /** Resolve a slide image reference (asset id or URL) to a URL the preview can load. */
 export function slideImageUrl(value: unknown, assets: any[]): string {

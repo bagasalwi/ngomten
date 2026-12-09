@@ -36,7 +36,7 @@ export const workspaces = mysqlTable("workspaces", {
   id: varchar("id", { length: 128 }).primaryKey(),
   name: varchar("name", { length: 255 }).notNull(),
   slug: varchar("slug", { length: 128 }).notNull().unique(),
-  /** Brand identity (WorkspaceBrand in @mokusocial/template-engine without `name`); null = empty brand. */
+  /** Brand identity (WorkspaceBrand in @ngomten/template-engine without `name`); null = empty brand. */
   brand: json("brand").$type<Record<string, any>>(),
   /** Public link-in-bio page (/b/<slug>): { enabled, description, links, showPosts }. */
   linkBio: json("link_bio").$type<Record<string, any>>(),
@@ -503,7 +503,7 @@ export const contentBriefs = mysqlTable("content_briefs", {
   status: varchar("status", { length: 32 }).default("pending").notNull(), // 'pending' | 'ready' | 'failed'
   sourceUrl: text("source_url"),
   siteName: varchar("site_name", { length: 255 }),
-  /** ContentBrief from @mokusocial/shared (headline, summary, points, facts, quotes, images, web sources). */
+  /** ContentBrief from @ngomten/shared (headline, summary, points, facts, quotes, images, web sources). */
   data: json("data").$type<Record<string, any>>(),
   error: text("error"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -522,7 +522,7 @@ export const transcripts = mysqlTable("transcripts", {
   language: varchar("language", { length: 16 }),
   provider: varchar("provider", { length: 64 }),
   model: varchar("model", { length: 128 }),
-  /** TimedLine[] from @mokusocial/shared. */
+  /** TimedLine[] from @ngomten/shared. */
   lines: json("lines").$type<Record<string, any>[]>(),
   /** SongInfo for lyrics; free-form engine details for speech. */
   details: json("details").$type<Record<string, any>>(),
@@ -556,7 +556,7 @@ export const contentDownloads = mysqlTable("content_downloads", {
 ]);
 
 /**
- * Token API (0046): an agent works in one workspace with `Authorization: Bearer msk_…` instead of
+ * Token API (0046): an agent works in one workspace with `Authorization: Bearer ngt_…` (older tokens: msk_…) instead of
  * a session. Only the sha256 is kept. scopes: content:read | content:write | render | delete |
  * publish. user_id is who the token acts as (the admin who made it); revoked tokens stop at once.
  */
@@ -597,7 +597,7 @@ export const appSettings = mysqlTable("app_settings", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
-// 17. brand_kits — saved colour, font, logo and footer presets (BrandKit in @mokusocial/template-engine).
+// 17. brand_kits — saved colour, font, logo and footer presets (BrandKit in @ngomten/template-engine).
 export const brandKits = mysqlTable("brand_kits", {
   id: varchar("id", { length: 128 }).primaryKey(),
   workspaceId: varchar("workspace_id", { length: 128 }).references(() => workspaces.id).notNull(),
@@ -689,7 +689,7 @@ export const layerTemplates = mysqlTable("layer_templates", {
 ]);
 
 /**
- * Render nodes (0035): computers running the Mokusocial render app. A node authenticates with a
+ * Render nodes (0035): computers running the Ngomten render app. A node authenticates with a
  * token (only its sha256 is kept), reports itself every few seconds and may claim encode tasks.
  */
 export const renderNodes = mysqlTable("render_nodes", {
@@ -742,7 +742,7 @@ export const encodeTasks = mysqlTable("encode_tasks", {
 export const weeklyReleaseSettings = mysqlTable("weekly_release_settings", {
   workspaceId: varchar("workspace_id", { length: 128 }).references((): AnyMySqlColumn => workspaces.id, { onDelete: "cascade" }).primaryKey(),
   enabled: boolean("enabled").default(false).notNull(),
-  /** WeeklyReleaseOptions in @mokusocial/content-engine: { templateId, maxItems, skipSequels, titleLanguage, weekday, time }. */
+  /** WeeklyReleaseOptions in @ngomten/content-engine: { templateId, maxItems, skipSequels, titleLanguage, weekday, time }. */
   options: json("options").$type<Record<string, any>>().notNull(),
   nextRunAt: timestamp("next_run_at"),
   updatedBy: varchar("updated_by", { length: 128 }),

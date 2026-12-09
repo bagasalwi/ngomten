@@ -7,7 +7,7 @@
  * tag, e.g. Mokultur's "Know Your Culture"); then the kind's badge (work-kinds.ts: Anime, Film,
  * Series, Music, Game; a person, an event and a general topic add none).
  */
-import type { CaptionEntityType, VerifiedFacts } from "@mokusocial/shared";
+import type { CaptionEntityType, VerifiedFacts } from "@ngomten/shared";
 import { DEFAULT_WORK_KINDS } from "./work-kinds";
 
 export type CaptionTag = string;

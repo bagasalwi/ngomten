@@ -9,7 +9,7 @@
  * voice. The same chat function as the other editor helpers, so tests need no network. Nothing is
  * saved: the editor shows them and the person picks one.
  */
-import { extractJson } from "@mokusocial/lyrics";
+import { extractJson } from "@ngomten/lyrics";
 import type { ChatFn } from "./reels-ai";
 
 export interface TitleMaterial {

@@ -3,7 +3,7 @@
  * "ikuti referensi"), each a preset of Gaya (nada, panjang, catatan) and "utamakan referensi".
  * The caption panel shows them as three buttons in place of a dozen settings; a content's first
  * caption starts from one too (it used to be written with no direction, and 29 of 41 were made
- * again). Pure: the editor imports it (`@mokusocial/caption-engine/src/modes`).
+ * again). Pure: the editor imports it (`@ngomten/caption-engine/src/modes`).
  */
 import { isEmptyCaptionStyle, normalizeCaptionStyle, sameCaptionStyle, type CaptionStyle } from "./style";
 import type { ContentTypeId } from "./content-types";

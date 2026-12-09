@@ -1,4 +1,4 @@
-# social-service: Instagram (instagrapi, MIT) and TikTok (autotok, AGPL-3.0) publishing for Mokusocial.
+# social-service: Instagram (instagrapi, MIT) and TikTok (autotok, AGPL-3.0) publishing for Ngomten.
 # Exact pins: both libraries call private APIs that change often; upgrade deliberately and re-run tests.
 fastapi==0.115.14
 uvicorn==0.32.1

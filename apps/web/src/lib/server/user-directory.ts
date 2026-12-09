@@ -1,5 +1,5 @@
 /** The App Admin's user directory (/users): search, role filter with counts, pages. */
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, count, desc, eq, ne, sql, type SQL } from "drizzle-orm";
 import { USER_PUBLIC_FIELDS } from "./users";
 import { membershipsByUser } from "./workspace-admin";

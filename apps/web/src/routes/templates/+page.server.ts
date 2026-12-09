@@ -1,5 +1,5 @@
 import type { PageServerLoad } from "./$types";
-import { listWorkspaceTemplates } from "@mokusocial/content-engine";
+import { listWorkspaceTemplates } from "@ngomten/content-engine";
 import { requireWorkspaceAdminPage } from "$lib/server/workspace";
 import { listLayerTemplates } from "$lib/server/layer-templates";
 

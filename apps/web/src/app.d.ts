@@ -1,7 +1,7 @@
 // See https://svelte.dev/docs/kit/types#app.d.ts
 import type { AuthUser } from "$lib/server/auth";
 import type { Membership, WorkspaceInfo } from "$lib/server/workspace";
-import type { WorkspaceRole } from "@mokusocial/database";
+import type { WorkspaceRole } from "@ngomten/database";
 
 declare global {
   /** The Bun runtime's password hashing (the app runs on Bun; only this part is used). */
@@ -19,7 +19,7 @@ declare global {
     }
     interface Locals {
       user: AuthUser | null;
-      /** Active workspace (cookie mokusocial_workspace, else the user's first). */
+      /** Active workspace (cookie ngomten_workspace, else the user's first). */
       workspace: WorkspaceInfo | null;
       /** The user's effective role in the active workspace. */
       membership: Membership | null;

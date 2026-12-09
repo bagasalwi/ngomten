@@ -59,7 +59,7 @@ def set_names(font, family, weight):
     # Drop typographic/variation names so every renderer sees one family with Regular + Bold.
     name.names = [n for n in name.names if n.nameID not in (16, 17, 21, 22, 25) and n.nameID < 256]
     ps = family.replace(" ", "") + "-" + style
-    for nid, value in ((1, family), (2, style), (3, f"{ps};mokusocial-lyrics"), (4, f"{family} {style}" if weight == 700 else family), (6, ps)):
+    for nid, value in ((1, family), (2, style), (3, f"{ps};ngomten-lyrics"), (4, f"{family} {style}" if weight == 700 else family), (6, ps)):
         name.setName(value, nid, 3, 1, 0x409)
         name.removeNames(nameID=nid, platformID=1)
     os2 = font["OS/2"]

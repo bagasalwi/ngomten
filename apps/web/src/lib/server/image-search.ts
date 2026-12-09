@@ -6,9 +6,9 @@
  *
  * No SvelteKit imports: the routes pass what they load, the tests pass stubs.
  */
-import { extractJson } from "@mokusocial/lyrics";
-import { fallbackImageQuery, IMAGE_QUERY_MAX, parseImageSearchResponse, type FoundImage } from "@mokusocial/shared";
-import { publicFetch, PublicUrlError, type PublicFetchOptions } from "@mokusocial/shared/src/public-fetch";
+import { extractJson } from "@ngomten/lyrics";
+import { fallbackImageQuery, IMAGE_QUERY_MAX, parseImageSearchResponse, type FoundImage } from "@ngomten/shared";
+import { publicFetch, PublicUrlError, type PublicFetchOptions } from "@ngomten/shared/src/public-fetch";
 
 /** An error whose message is for the person (Indonesian, says what to do next). */
 export class WebImageError extends Error {
@@ -114,13 +114,13 @@ const TOO_LARGE = "Gambar ini terlalu besar (lebih dari 20 MB). Pilih gambar lai
 const PASTE_HINT = "Buka gambarnya, salin, lalu tempel di sini.";
 
 /**
- * The picked picture's bytes. Public addresses only (publicFetch), as Mokusocial and nothing
+ * The picked picture's bytes. Public addresses only (publicFetch), as Ngomten and nothing
  * else: a host that refuses automated downloads is reported, not worked around.
  */
 export async function downloadWebImage(url: string, options: PublicFetchOptions = {}): Promise<{ bytes: Uint8Array; mimeType: string; extension: string }> {
   let response: Response;
   try {
-    response = await publicFetch(url, { headers: { "User-Agent": "Mokusocial/1.0", Accept: "image/jpeg,image/png,image/webp,*/*;q=0.5" }, signal: AbortSignal.timeout(30_000) }, options);
+    response = await publicFetch(url, { headers: { "User-Agent": "Ngomten/1.0", Accept: "image/jpeg,image/png,image/webp,*/*;q=0.5" }, signal: AbortSignal.timeout(30_000) }, options);
   } catch (cause) {
     if (cause instanceof PublicUrlError) throw new WebImageError("Alamat gambar ini tidak bisa dibuka dari server. Pilih gambar lain.", 400);
     throw new WebImageError(`Gambar ini tidak bisa diunduh sekarang. ${PASTE_HINT}`, 502);

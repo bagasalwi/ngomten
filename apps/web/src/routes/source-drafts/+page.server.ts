@@ -1,5 +1,5 @@
 import type { PageServerLoad } from "./$types";
-import { listSourceDrafts, listSourceMonitors, listWorkspaceTemplates, sourceDraftTopics } from "@mokusocial/content-engine";
+import { listSourceDrafts, listSourceMonitors, listWorkspaceTemplates, sourceDraftTopics } from "@ngomten/content-engine";
 import { requireWorkspace } from "$lib/server/workspace";
 
 /** Draft sumber: feed items waiting to become content (every workspace member). */

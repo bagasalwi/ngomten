@@ -1,7 +1,7 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { requireWorkspace } from "$lib/server/workspace";
-import { deletePushSubscription, updatePushPreferences } from "@mokusocial/content-engine/src/push";
+import { deletePushSubscription, updatePushPreferences } from "@ngomten/content-engine/src/push";
 
 /** One of the account's devices: PATCH { preferences } (which types it gets), DELETE (turn off). */
 export const PATCH: RequestHandler = async ({ locals, params, request }) => {

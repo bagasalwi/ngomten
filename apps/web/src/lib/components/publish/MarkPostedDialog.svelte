@@ -136,7 +136,7 @@
               <Icon name={row.platform} size={16} />
               <span class="text-sm font-medium">{PLATFORM_NAME[row.platform] || row.platform}</span>
               <StatusBadge tone={status.tone} label={status.label} />
-              <span class="text-muted-foreground min-w-0 text-xs">{[at ? formatPublicationTime(at) : "", isManualPublication(row) ? "manual" : "dari Mokusocial"].filter(Boolean).join(" · ")}</span>
+              <span class="text-muted-foreground min-w-0 text-xs">{[at ? formatPublicationTime(at) : "", isManualPublication(row) ? "manual" : "dari Ngomten"].filter(Boolean).join(" · ")}</span>
               <span class="ms-auto flex gap-1">
                 {#if row.postUrl}<Button variant="ghost" size="sm" href={row.postUrl} target="_blank" rel="noreferrer"><Icon name="external-link" size={14} />Lihat</Button>{/if}
                 {#if isManualPublication(row)}

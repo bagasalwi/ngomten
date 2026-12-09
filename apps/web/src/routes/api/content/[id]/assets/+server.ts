@@ -7,10 +7,10 @@ import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { isSameOrigin } from "$lib/server/users";
 import { ChunkedUploadError, finishChunkedUploads } from "$lib/server/chunked-uploads";
 import { uploadLimitError } from "$lib/upload-limits";
-import { db, schema } from "@mokusocial/database";
-import { buildSourceKey, inferMediaType, isSupportedImageBytes } from "@mokusocial/content-engine";
-import { getStorageProvider, StoragePath } from "@mokusocial/storage";
-import { probeVideoFile } from "@mokusocial/video-renderer/src/probe";
+import { db, schema } from "@ngomten/database";
+import { buildSourceKey, inferMediaType, isSupportedImageBytes } from "@ngomten/content-engine";
+import { getStorageProvider, StoragePath } from "@ngomten/storage";
+import { probeVideoFile } from "@ngomten/video-renderer/src/probe";
 import { eq } from "drizzle-orm";
 
 const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v", "webm", "mkv"];
@@ -35,7 +35,7 @@ async function addContentAsset(contentId: string, userId: string, file: File | n
   if (type === "video") {
     if (!VIDEO_EXTENSIONS.includes(extension)) throw error(400, "Format video belum didukung. Pilih MP4, MOV, atau WebM.");
     // The file must hold a playable video stream; its length and size go on the asset.
-    const dir = await mkdtemp(join(tmpdir(), "mokusocial-asset-"));
+    const dir = await mkdtemp(join(tmpdir(), "ngomten-asset-"));
     try {
       const path = join(dir, `upload.${extension}`);
       await writeFile(path, bytes);

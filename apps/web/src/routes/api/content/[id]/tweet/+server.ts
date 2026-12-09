@@ -1,10 +1,10 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema } from "@mokusocial/database";
-import { isSupportedImageBytes } from "@mokusocial/content-engine";
-import { fetchTweetCard, TweetFetchError } from "@mokusocial/source-adapters";
-import { publicFetch } from "@mokusocial/shared/src/public-fetch";
-import { getStorageProvider, StoragePath } from "@mokusocial/storage";
+import { db, schema } from "@ngomten/database";
+import { isSupportedImageBytes } from "@ngomten/content-engine";
+import { fetchTweetCard, TweetFetchError } from "@ngomten/source-adapters";
+import { publicFetch } from "@ngomten/shared/src/public-fetch";
+import { getStorageProvider, StoragePath } from "@ngomten/storage";
 import { eq } from "drizzle-orm";
 import { isSameOrigin } from "$lib/server/users";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
@@ -37,7 +37,7 @@ export const POST: RequestHandler = async ({ params, request, locals, url }) => 
     if (reused) { assets.push(reused); continue; }
     try {
       // Photo URLs come from fxtwitter's answer: public addresses only, redirects re-checked.
-      const response = await publicFetch(photoUrl, { headers: { "User-Agent": "Mokusocial/1.0" }, signal: AbortSignal.timeout(30_000) });
+      const response = await publicFetch(photoUrl, { headers: { "User-Agent": "Ngomten/1.0" }, signal: AbortSignal.timeout(30_000) });
       const bytes = new Uint8Array(await response.arrayBuffer());
       if (!response.ok || bytes.length > PHOTO_MAX_BYTES || !isSupportedImageBytes(bytes)) continue;
       const mimeType = (response.headers.get("content-type") || "image/jpeg").split(";")[0].trim();

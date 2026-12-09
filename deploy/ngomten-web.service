@@ -5,13 +5,13 @@ Wants=mariadb.service
 
 [Service]
 Type=simple
-# Never root. "mokusocial" is a placeholder for an unprivileged account that owns
-# /var/www/mokusocial and its storage, e.g. `useradd --system --home /var/www/mokusocial mokusocial`.
+# Never root. "ngomten" is a placeholder for an unprivileged account that owns
+# /var/www/ngomten and its storage, e.g. `useradd --system --home /var/www/ngomten ngomten`.
 # Production does not use this file; adapt it before installing.
-User=mokusocial
-Group=mokusocial
-WorkingDirectory=/var/www/mokusocial
-EnvironmentFile=/var/www/mokusocial/.env
+User=ngomten
+Group=ngomten
+WorkingDirectory=/var/www/ngomten
+EnvironmentFile=/var/www/ngomten/.env
 # bun installed where that account can run it (not under /root).
 ExecStart=/usr/local/bin/bun apps/web/build/index.js
 Restart=always
@@ -20,7 +20,7 @@ TimeoutStopSec=10
 NoNewPrivileges=true
 StandardOutput=journal
 StandardError=journal
-SyslogIdentifier=mokusocial-web
+SyslogIdentifier=ngomten-web
 
 [Install]
 WantedBy=multi-user.target

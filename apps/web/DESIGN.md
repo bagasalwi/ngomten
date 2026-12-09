@@ -1,7 +1,7 @@
 ---
-name: Mokusocial
+name: Ngomten
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-12-06 (Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
+updated: 2026-12-09 (Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -15,8 +15,8 @@ colors:
   input: "oklch(0.922 0 0)"
   ring: "oklch(0.708 0 0)"
   destructive: "oklch(0.577 0.245 27.325)"
-  brand: "#E5482D (Merah pena: the logo's line, one underline on guest pages)"
-  brand-ink: "#C2381A (Merah pena as text on paper)"
+  brand: "#FF7A45 (Oranye: the logo's middle card, one underline on guest pages)"
+  brand-ink: "#B8410E (Oranye as text on paper)"
   dark-background: "oklch(0.145 0 0)"
   dark-card: "oklch(0.205 0 0)"
   dark-primary: "oklch(0.922 0 0)"
@@ -56,7 +56,7 @@ breakpoints:
   studio-one-screen: "≥768px wide"
 ---
 
-# Design System: Mokusocial
+# Design System: Ngomten
 
 > **Read this before building or changing any screen.** It describes the system as it is in the
 > code (`src/app.css`, `src/lib/components/ui/*`, `src/studio.css`). When the code and this file
@@ -64,7 +64,7 @@ breakpoints:
 
 ## 1. Direction
 
-**North star: "The quiet workbench."** Mokusocial is where an editor turns a link, a clip or a
+**North star: "The quiet workbench."** Ngomten is where an editor turns a link, a clip or a
 note into a finished post, often on a phone. The chrome is calm, monochrome and predictable; the
 **post previews are the loudest thing on screen**. Colour in the UI means *state*, never decoration.
 
@@ -74,22 +74,26 @@ note into a finished post, often on a phone. The chrome is calm, monochrome and 
 - Phone first: every task in the content flow works at 375px wide.
 - Indonesian UI copy, short and concrete (see §9).
 
-### Brand (since 2 Dec 2026)
-- **Name**: "Mokusocial", one word, only the M capital, everywhere (titles, docs, alt text).
-  Never "MokuSocial".
-- **Mark** (`components/shell/BrandMark.svelte`, files in `static/brand/`): a lowercase "m" cut
-  from one block with two upright frames (one source, several posts), over a rounded line: the
-  editor's red pen, and the timeline under the preview. The "m" takes the text colour; the line
-  is always **Merah pena** (`--brand`, `#E5482D`). Drawn on a 64 grid: block 9…55 × 13…41, spur
-  radius 3, shoulder radius 12, frames 8.6 wide with round tops, line 46 × 5 at y 47. Do not
-  redraw it, outline it, tilt it, or recolour the line.
-- **Logo** (`Wordmark.svelte`): the mark (`tight`, 0.9em tall), then the whole name
-  "Mokusocial" in Newsreader semibold italic (one style for the whole word; Bagas, 2 Dec 2026). `BrandMark` alone where the name
-  already stands beside it or does not fit (the folded sidebar, the app icon).
-- **App icon**: the mark in paper on an ink tile (`static/brand/icon.svg`; `icons/*.png` and
-  `favicon.png` are rendered from it, the maskable ones full-bleed with the mark inside the 80%
-  safe zone; `badge-96.png` is the mark alone in white). `static/brand/og.png` is the share card.
-- **Merah pena is not a UI colour.** It appears as the logo's line and as **one** underline per
+### Brand (since 9 Dec 2026)
+- **Name**: "Ngomten", one word, capital N in running text, titles, docs and alt text. The logo
+  writes it in lower case ("ngomten"); never "NgomTen" or "NGOMTEN" in copy.
+- **Mark** (`components/shell/BrandMark.svelte`, files in `static/brand/`): three fanned cards
+  (post, carousel, Reels) with a geometric "n" on the front card. The back cards are always
+  **Kuning** `#FFC53D` and **Oranye** `#FF7A45`; the front card takes the text colour and the "n"
+  the page colour (`--mark-n`, default `--background`; set `[--mark-n:var(--foreground)]` on an
+  inverted panel such as the login brand side). Drawn by `scripts/brand/ngomten-logo.py` on a
+  64 grid (cards 40 × 54, radius 6, turned −18°, −8°, +6°). Do not redraw it, outline it,
+  re-tilt it, or recolour the back cards.
+- **Logo** (`Wordmark.svelte`): the mark (`tight`, 1.05em tall), then "ngomten" in Newsreader
+  semibold italic, lower case, as in `docs/brand/ngomten-logo.svg`. `BrandMark` alone where the
+  name already stands beside it or does not fit (the folded sidebar, the app icon).
+- **App icon**: the mark (cream front card, ink "n") on an ink tile (`static/brand/icon.svg`);
+  `icons/*.png`, `favicon.png`, the notification badge (`badge-96.png`, the mark alone in white
+  with the "n" cut out), the share card `static/brand/og.png` and the render-node desktop icons are
+  all written by `scripts/brand/ngomten-logo.py`. Change the script, not the files.
+- **Oranye** (`--brand`, `#FF7A45`; `--brand-ink` `#B8410E` as text on paper) is the logo's
+  colour in the UI: one underline per guest page and the landing's timeline playhead.
+- **Oranye is not a UI colour.** It appears in the logo and as **one** underline per
   guest page (`.pen-line` in the app, `.pen` on the landing: "satu ruang.", "one space."), plus
   the landing's timeline playhead. Never a button, a link, a badge, a status or decoration
   inside the app: there colour still means state, and red still means danger.
@@ -347,7 +351,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   A value changed again since asks first ("Sudah diubah lagi sejak itu", **Tetap urungkan**). The
   editor's autosaves within two minutes fold into one entry (the first value stays "before").
 - **A content's name** (0045): `contents.title` is null until the AI or a person names it; every
-  screen shows `displayTitle` (`@mokusocial/shared/src/content-title`; import that path in client
+  screen shows `displayTitle` (`@ngomten/shared/src/content-title`; import that path in client
   code, not the package root) — the title, else "X Post 1890…" / "Video TikTok …" / "Unggahan tanpa
   judul". The name follows the first output's headline without `**`; **Ganti nama** (Konten menu,
   `data-testid="rename"`) opens a small dialog that locks the name ("Nama ini diberi manual…") with
@@ -394,7 +398,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
       otherwise it is a dock row, as before.
   - **Panel** (392px, 348px under 1100px): the Desain | Caption switch, then the open task's fields. Its left
     border is a width handle (`role="separator"`, 320–560px, ← → by 16px, Shift for 48px, Home or a
-    double click resets; remembered on the device as `mokusocial:editor-panel`). The stage never
+    double click resets; remembered on the device as `ngomten:editor-panel`). The stage never
     gets narrower than 320px for it.
   - Do not bring back a page-scrolling editor for some width: every desktop and tablet size is the
     same grid, only the rail and panel widths step down.
@@ -685,7 +689,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   lain): a click on a card, a logo, the footer, a picture or the video opens its task and leaves
   the focus on the preview, where the arrow keys move the part and + / − change its size.
 - **Opsi lanjutan** stays open or closed per task on the device (`localStorage`
-  `mokusocial:studio-adv`).
+  `ngomten:studio-adv`).
 - **Canvas of a builder design** (`builder/LayerCanvas`, rules in `$lib/layer-canvas`; in the Reels
   editor over `LayersReelPreview`, in the photo editor over the page's preview): every element
   that has a panel can be picked and moved on the preview itself. A press selects it (its panel
@@ -1499,7 +1503,7 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   card with Instagram/TikTok tabs and a fixed-height textarea (`[field-sizing:fixed]`), never a
   textarea that grows with its text. The preview keeps the media's shape (9:16 reels/story, 4:5
   feed) within `58vh`, `object-contain`, never cropped. Platform limits come from
-  `@mokusocial/shared/src/social-limits` and are checked live and again on the server.
+  `@ngomten/shared/src/social-limits` and are checked live and again on the server.
 - The composer is one component, `PostComposer` (`$lib/components/publish/`): the page passes its
   media card (Dari konten / Unggah) and redirects to `/posts`; the editor's **Publikasikan** dialog
   (`PublishDialog`, `sm:max-w-[min(72rem,calc(100vw-2rem))]`, `max-h-[92vh]` scrolling) passes the
@@ -1535,7 +1539,7 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   "Dipakai sekarang" badge, the AI's reason and an ink **Tetap pakai ini**; the others keep
   "Pakai yang ini". Until someone chooses, Caption carries the count (the panel's switch and the
   bottom bar, `aria-hidden`; its `title` says "3 pilihan caption menunggu dipilih"). "Tetap pakai ini" is
-  remembered on the device (`mokusocial:first-caption-reviewed`); no extra AI call either way.
+  remembered on the device (`ngomten:first-caption-reviewed`); no extra AI call either way.
 - **Caption TikTok** card (shown when TikTok is a target): TikTok drops line breaks, so it follows
   the main caption flattened (`flattenForTiktok`: sentences joined by a space, list lines by " · ")
   until edited, with "Samakan lagi dengan caption utama"; stored in the TikTok target's options.
@@ -1576,7 +1580,7 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
     toasts with the action **Tandai sudah diposting** (long duration: the person comes back from
     Instagram).
   - **Tandai sudah diposting** (`MarkPostedDialog`): "Sudah tercatat" lists this output's posts
-    (platform, StatusBadge, time, "manual" or "dari Mokusocial", Lihat, **Hapus tanda** for manual
+    (platform, StatusBadge, time, "manual" or "dari Ngomten", Lihat, **Hapus tanda** for manual
     ones, with Urungkan in the toast); then Tayang di (Instagram / TikTok cards with checkboxes,
     stacked on phones), "Link post … (opsional)" per platform (must be that platform's address),
     Waktu tayang (`datetime-local`, default now, **Sekarang**), and the default button. Marking a
@@ -1615,7 +1619,7 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
     diunduh. A chip is a whole view (clears the other filters); the active one gets `bg-accent`, a
     stronger border and an ×, and a tap clears it. On phones the row scrolls sideways, edge to edge.
   - **Tandai sudah diunduh** (channel `manual`, for renders taken before 7 Nov 2026 or outside
-    Mokusocial): in the row menu (rendered, not downloaded) and the bulk bar ("Tandai diunduh"); the
+    Ngomten): in the row menu (rendered, not downloaded) and the bulk bar ("Tandai diunduh"); the
     `ready` view shows a muted notice "Unduhan dicatat sejak 7 Nov 2026 …" with **Tandai N sudah
     diunduh** (confirm, acts on the whole filter). Each ends in a toast with **Urungkan**; a manual
     mark can be removed with **Hapus tanda diunduh** in the row menu. Empty `ready` view: "Semua sudah
@@ -1629,7 +1633,7 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
 
 - `/api-tokens` ("Token API" in the Workspace sidebar group): an info `Alert` "Cara memakai" (the
   header and the API base in `font-mono text-xs`), then one `Card` per token: name + StatusBadge
-  Aktif/Dicabut, the prefix (`msk_ab12…`, mono, muted), its permissions as `Badge`s (secondary;
+  Aktif/Dicabut, the prefix (`ngt_ab12…`, mono, muted), its permissions as `Badge`s (secondary;
   **destructive** for Hapus and Publikasikan), "Dibuat … oleh @x · terakhir dipakai …", and an
   outline destructive **Cabut** (confirm). Empty: `Empty` "Belum ada token".
 - **Buat token** dialog: Nama, then Izin as checkboxes with a one-line hint each (Baca konten,
@@ -1721,7 +1725,7 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
 
 ## 12e. Mesin render (App Admin)
 
-- `/render-nodes` (sidebar "Mesin render", App Admin): the computers running the Mokusocial Render
+- `/render-nodes` (sidebar "Mesin render", App Admin): the computers running the Ngomten Render
   app. A table (Nama, Status badge Menyala/Jeda/Mati/Dicabut, Komputer, Terakhir melapor, Selesai,
   Cabut) and "Encode terakhir" (output link, status with %, mesin, lama encode). The page refreshes
   every 10 s. "Tambah mesin" opens a dialog: name → the server address and the token (shown once,
@@ -1730,7 +1734,7 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   build for this computer when the browser tells (Windows / Linux: "Unduh untuk Windows"); on a Mac
   or a phone it is "Unduh program" and jumps to the card. Every download shows a toast (size, look
   in the browser's download list; on Windows: "Simpan / Keep" if the browser holds the .exe). The
-  card **Program Mokusocial Render**: one row per system (Windows x64, macOS Apple Silicon / Intel,
+  card **Program Ngomten Render**: one row per system (Windows x64, macOS Apple Silicon / Intel,
   Linux x64) with the ffmpeg install command, size and "Unduh" (`/api/render-nodes/download/<file>`,
   App Admin; files from RENDER_NODE_DOWNLOADS_DIR, built on the server with `bun build --compile`),
   a short "Cara memakai" and the SHA256SUMS link. No GitHub release and no bundled ffmpeg.
@@ -1742,7 +1746,7 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
 ## 12d. Landing page (`/`, guests)
 
 - English, black and white, Newsreader headings (see §3), with the logo in the bar and footer and
-  Merah pena twice: under "one space." in the hero and on the timeline's playhead (§1 Brand). Sections in order: hero with the editor
+  Oranye twice: under "one space." in the hero and on the timeline's playhead (§1 Brand). Sections in order: hero with the editor
   demo and a facts row, Formats (soft band), **Editor** (a drawn timeline over three columns of
   points), **Captions** (soft band: a drawn caption panel beside a ruled list), **Publishing**
   (a ruled list beside a drawn publish card), **Features** (soft band: a bento of tiles with the
@@ -1790,7 +1794,7 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
 
 ## 12g. App di HP: Pasang, Bagikan, Notifikasi
 
-- **Installable app**: `static/manifest.webmanifest` (name/short_name "Mokusocial", `display:
+- **Installable app**: `static/manifest.webmanifest` (name/short_name "Ngomten", `display:
   standalone`, `start_url` /dashboard, white background/theme, the serif italic "M" monogram on ink
   in `static/icons/`: 192/512, maskable 192/512 with the letter inside the safe circle,
   `apple-touch-icon` 180, `badge-96` white on transparent for Android's status bar). `app.html`
@@ -1800,7 +1804,7 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   push and notification taps only. **No fetch handler, no caches**: pages, scripts and API answers
   always come from the network, so a deploy is never hidden behind an old build. Do not add
   offline caching to it.
-- **Bagikan → Mokusocial** (`share_target`, GET `/share?title=&text=&url=`): the first http(s) link
+- **Bagikan → Ngomten** (`share_target`, GET `/share?title=&text=&url=`): the first http(s) link
   in url, text, then title (`firstLink` in `$lib/share-link`; a bare x.com/tiktok.com address gets
   https). Signed out: login, then back to the same share. One centered `max-w-xl` card: "Buat
   konten dari link ini?" with the workspace in the description; the link as a muted row (platform
@@ -1822,7 +1826,7 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   Akun perlu login ulang, the last for workspace admins), ghost "Matikan di perangkat ini" and
   outline **Kirim tes**. iPhone Safari outside the home screen gets an Alert: notifications work
   after "Tambahkan ke Layar Utama" (iOS 16.4+). "Perangkat lain" lists the account's other browsers
-  (label like "Chrome · Android", "Aktif sejak …", Hapus). A card "Bagikan link ke Mokusocial"
+  (label like "Chrome · Android", "Aktif sejak …", Hapus). A card "Bagikan link ke Ngomten"
   explains installing (Chrome's install prompt as "Instal aplikasi" when offered).
 - **Notification copy**: title = the content's title (or "Akun perlu login ulang"); the body starts
   with the event: "Konten siap. Cek desain dan caption-nya.", "Render selesai · <output>. Siap

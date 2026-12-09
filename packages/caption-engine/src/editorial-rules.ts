@@ -1,4 +1,4 @@
-import type { StructuredCaption } from "@mokusocial/shared";
+import type { StructuredCaption } from "@ngomten/shared";
 import { CONTENT_TYPE_IDS, type ContentTypeId } from "./content-types";
 import { renderStructuredCaption } from "./render";
 

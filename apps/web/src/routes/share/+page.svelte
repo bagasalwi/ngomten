@@ -25,7 +25,7 @@
   let submitting = $state(false);
 </script>
 
-<svelte:head><title>Bagikan ke Mokusocial · Mokusocial</title></svelte:head>
+<svelte:head><title>Bagikan ke Ngomten · Ngomten</title></svelte:head>
 
 <div data-slot="page" class="mx-auto grid w-full max-w-xl gap-6">
   {#if link && usable}
@@ -97,7 +97,7 @@
           <Empty.Media variant="icon"><Icon name="link" /></Empty.Media>
           <Empty.Title>{link ? "Link ini belum bisa dipakai" : "Tidak ada link di sini"}</Empty.Title>
           <Empty.Description>
-            {link?.problem || "Bagikan post dari X, TikTok, atau Facebook, atau sebuah artikel, ke Mokusocial. Bisa juga salin link-nya lalu tempel di sini."}
+            {link?.problem || "Bagikan post dari X, TikTok, atau Facebook, atau sebuah artikel, ke Ngomten. Bisa juga salin link-nya lalu tempel di sini."}
           </Empty.Description>
           {#if link}<p class="text-muted-foreground max-w-full font-mono text-xs break-all">{link.url}</p>{/if}
         </Empty.Header>

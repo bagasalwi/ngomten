@@ -2,7 +2,7 @@
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { ui } from "$lib/ui-classes";
   import { createEventDispatcher, onDestroy } from "svelte";
-  import { COMPARE_MODES, COMPARE_MODE_LABELS, resolveReelsDesign } from "@mokusocial/template-engine";
+  import { COMPARE_MODES, COMPARE_MODE_LABELS, resolveReelsDesign } from "@ngomten/template-engine";
   import { uploadLimitError } from "$lib/upload-limits";
   import { uploadContentAsset } from "$lib/upload";
   import { reelsDesignSelection } from "$lib/reels-design-edit";

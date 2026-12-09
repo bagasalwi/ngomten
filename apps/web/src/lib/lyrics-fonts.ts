@@ -3,7 +3,7 @@
  * about 1 MB per weight). The WOFF2 files are built from the same TTFs libass burns in, see
  * packages/template-engine/src/lyrics-fonts.ts. Call from onMount or event handlers only.
  */
-import { CJK_CHAR, lyricsFontFaceCss, lyricsFontsNeeded } from "@mokusocial/template-engine";
+import { CJK_CHAR, lyricsFontFaceCss, lyricsFontsNeeded } from "@ngomten/template-engine";
 
 const loading = new Map<string, Promise<void>>();
 

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
   import { toast } from "svelte-sonner";
-  import { getBuiltInTemplateDefaults, isReelsCoverTemplate } from "@mokusocial/template-engine";
+  import { getBuiltInTemplateDefaults, isReelsCoverTemplate } from "@ngomten/template-engine";
   import TemplatePreview from "$lib/components/TemplatePreview.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
@@ -65,7 +65,7 @@
   const size = (template: BankRow) => { const d = { ...getBuiltInTemplateDefaults(template.id), ...template.defaultConfig }; return `${d.width || 1080} × ${d.height || (template.type === "video" ? 1920 : 1350)}`; };
 </script>
 
-<svelte:head><title>Bank template · Mokusocial</title></svelte:head>
+<svelte:head><title>Bank template · Ngomten</title></svelte:head>
 
 <div data-slot="page" class="grid gap-6">
   <PageHeader title="Bank template" description="Semua template yang bisa diambil workspace. Nama di sini netral; tiap workspace bisa memberi nama tampilannya sendiri. Template yang dinonaktifkan tidak bisa dipilih untuk output baru di workspace mana pun." />

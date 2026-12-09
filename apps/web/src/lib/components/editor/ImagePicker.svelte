@@ -5,9 +5,9 @@
   /** "Cari gambar": pictures from the web for the page being edited (the editor passes the two calls). */
   export interface ImagePickerSearch {
     /** Pictures for the words; null asks the AI to write them from the page. */
-    find: (query: string | null) => Promise<{ query: string; byAI: boolean; images: import("@mokusocial/shared").FoundImage[]; message?: string }>;
+    find: (query: string | null) => Promise<{ query: string; byAI: boolean; images: import("@ngomten/shared").FoundImage[]; message?: string }>;
     /** The picked picture joins the content's images and fills the slot. */
-    use: (image: import("@mokusocial/shared").FoundImage) => Promise<void>;
+    use: (image: import("@ngomten/shared").FoundImage) => Promise<void>;
   }
   /** "Pustaka": the workspace's reusable pictures (Aset → Pustaka); the editor passes the call that takes one. */
   export interface ImagePickerLibrary {

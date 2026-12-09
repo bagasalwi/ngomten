@@ -8,7 +8,7 @@
    * of the flat `ranking*` style keys; the page merges it into the page style.
    */
   import { createEventDispatcher } from "svelte";
-  import { RANKING_FORMATS, RANKING_STYLE_KEYS as K, resolveRankingStyle, type RankingFormat, type WorkspaceBrand } from "@mokusocial/template-engine";
+  import { RANKING_FORMATS, RANKING_STYLE_KEYS as K, resolveRankingStyle, type RankingFormat, type WorkspaceBrand } from "@ngomten/template-engine";
   import HexColorControl from "./HexColorControl.svelte";
   import EditorialFooterControls from "./EditorialFooterControls.svelte";
 

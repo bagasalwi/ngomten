@@ -11,10 +11,10 @@ import path from "node:path";
 import { createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { and, eq, inArray } from "drizzle-orm";
-import { db, schema } from "@mokusocial/database";
-import { getStorageProvider, LocalStorageProvider, type StorageProvider } from "@mokusocial/storage";
-import { mediaProcessingService } from "@mokusocial/media-processing";
-import { forThisMachine, removeDir, spawnTool, toolPath } from "@mokusocial/shared/src/platform";
+import { db, schema } from "@ngomten/database";
+import { getStorageProvider, LocalStorageProvider, type StorageProvider } from "@ngomten/storage";
+import { mediaProcessingService } from "@ngomten/media-processing";
+import { forThisMachine, removeDir, spawnTool, toolPath } from "@ngomten/shared/src/platform";
 
 export const SLIM_SHORT_SIDE = 720;
 /** The copy must save at least this share of the original, else the original stays. */
@@ -54,7 +54,7 @@ function runFfmpeg(args: string[]): Promise<void> {
 
 async function materialize(storage: StorageProvider, storageKey: string) {
   if (storage instanceof LocalStorageProvider) return { filePath: storage.getAbsoluteFilePath(storageKey), cleanup: async () => {} };
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-slim-src-"));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "ngomten-slim-src-"));
   const filePath = path.join(dir, path.basename(storageKey) || "source.mp4");
   const { body } = await storage.getStream(storageKey);
   await pipeline(body, createWriteStream(filePath));
@@ -83,7 +83,7 @@ export async function slimSourceVideo(assetId: string, storage: StorageProvider 
   if (await renderBusy(asset.contentId)) return "retry";
 
   const at = new Date().toISOString();
-  const workDir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-slim-"));
+  const workDir = await fs.mkdtemp(path.join(os.tmpdir(), "ngomten-slim-"));
   const source = await materialize(storage, asset.storageKey);
   let state: SlimState;
   let update: Partial<typeof schema.mediaAssets.$inferInsert> = {};

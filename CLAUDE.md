@@ -1,4 +1,4 @@
-# Mokusocial
+# Ngomten
 
 ## UI work
 - Read `DESIGN.md` (→ `apps/web/DESIGN.md`) before building or changing any screen, and follow it.

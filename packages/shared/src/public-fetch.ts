@@ -6,7 +6,7 @@
  * request then goes to (DNS pinned), and every redirect is checked again, so a name that
  * resolves differently a second time (DNS rebinding) cannot reach the inside.
  *
- * Node-only (node:dns, node:net): import it as "@mokusocial/shared/src/public-fetch", never from
+ * Node-only (node:dns, node:net): import it as "@ngomten/shared/src/public-fetch", never from
  * the shared index (that one also reaches the browser bundle).
  */
 import { lookup } from "node:dns/promises";

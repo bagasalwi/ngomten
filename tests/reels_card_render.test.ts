@@ -16,7 +16,7 @@ const run = async (args: string[]) => {
 };
 
 test("actual MP4 preserves branding/audio and removes the card at frame 150", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "mokusocial-reels-card-"));
+  const directory = await mkdtemp(join(tmpdir(), "ngomten-reels-card-"));
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
   const config = resolveReelsCard({ headline: "Colorcode comeback di\nConstant Change tour! **Merra tetap menjadi pilihan warga wong kalahan** ❤️😭", source: "© COLORCODE - MERRA / CONSTANT CHANGE TOUR" }, MOKULTUR);
   const brand = await mokulturFileAssets();
@@ -59,7 +59,7 @@ test("actual MP4 preserves branding/audio and removes the card at frame 150", as
 }, 180000);
 
 test("an insert is drawn only between its seconds, under the card and over the logo", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "mokusocial-reels-insert-"));
+  const directory = await mkdtemp(join(tmpdir(), "ngomten-reels-insert-"));
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
   try {
     // A red 400×300 photo as the content's image, served by the capture's storage route.
@@ -86,7 +86,7 @@ test("an insert is drawn only between its seconds, under the card and over the l
 }, 180000);
 
 test("Potong video: the reel is the kept part of the video, the card at its video second", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "mokusocial-reels-trim-"));
+  const directory = await mkdtemp(join(tmpdir(), "ngomten-reels-trim-"));
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
   try {
     // A 10 s video: red for 5 s, then blue. Kept part 4–8 s, the card at video second 6 for 1 s (output 2–3).
@@ -116,7 +116,7 @@ test("Potong video: the reel is the kept part of the video, the card at its vide
 }, 180000);
 
 test("Waktu logo: a timed logo is on screen only in its window, fading when asked", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "mokusocial-reels-logo-"));
+  const directory = await mkdtemp(join(tmpdir(), "ngomten-reels-logo-"));
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
   try {
     const still = join(directory, "still.png");

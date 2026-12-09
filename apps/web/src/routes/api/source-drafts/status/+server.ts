@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { setSourceDraftStatus } from "@mokusocial/content-engine";
+import { setSourceDraftStatus } from "@ngomten/content-engine";
 import { isSameOrigin } from "$lib/server/users";
 import { requireWorkspace } from "$lib/server/workspace";
 

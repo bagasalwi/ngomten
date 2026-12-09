@@ -1,10 +1,10 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, eq } from "drizzle-orm";
-import { ContentInputError, contentEngine, setContentType } from "@mokusocial/content-engine";
-import { isContentTypeId } from "@mokusocial/caption-engine";
-import { isContentOrigin } from "@mokusocial/shared/src/source-post";
+import { ContentInputError, contentEngine, setContentType } from "@ngomten/content-engine";
+import { isContentTypeId } from "@ngomten/caption-engine";
+import { isContentOrigin } from "@ngomten/shared/src/source-post";
 import { requireWorkspace } from "$lib/server/workspace";
 import { sourceKeyForUrl } from "$lib/server/source-keys";
 import { setContentOrigin } from "$lib/server/agent-api";

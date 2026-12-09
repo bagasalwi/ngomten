@@ -1,6 +1,6 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { contentEngine } from "@mokusocial/content-engine";
+import { contentEngine } from "@ngomten/content-engine";
 import { requireWorkspaceAdmin } from "$lib/server/workspace";
 import { revokeApiToken } from "$lib/server/api-tokens";
 

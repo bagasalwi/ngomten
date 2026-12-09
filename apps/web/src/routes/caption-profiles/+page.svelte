@@ -2,13 +2,13 @@
   import { page } from "$app/stores";
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
-  import { assembleCaptionSystemPrompt } from "@mokusocial/caption-engine";
-  import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES, type ContentTypeId } from "@mokusocial/caption-engine/src/content-types";
-  import { DEFAULT_WORK_KINDS, WORK_KIND_IDS, type WorkKindId } from "@mokusocial/caption-engine/src/work-kinds";
-  import { EDITORIAL_MAX_RETRIES, EDITORIAL_RULES, defaultEditorialSwitches, type EditorialSwitches } from "@mokusocial/caption-engine/src/editorial-rules";
-  import type { FranchiseCopyright } from "@mokusocial/caption-engine/src/franchise-copyright";
+  import { assembleCaptionSystemPrompt } from "@ngomten/caption-engine";
+  import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES, type ContentTypeId } from "@ngomten/caption-engine/src/content-types";
+  import { DEFAULT_WORK_KINDS, WORK_KIND_IDS, type WorkKindId } from "@ngomten/caption-engine/src/work-kinds";
+  import { EDITORIAL_MAX_RETRIES, EDITORIAL_RULES, defaultEditorialSwitches, type EditorialSwitches } from "@ngomten/caption-engine/src/editorial-rules";
+  import type { FranchiseCopyright } from "@ngomten/caption-engine/src/franchise-copyright";
   import { Switch } from "$lib/components/ui/switch/index.js";
-  import { EMPTY_CAPTION_STYLE, normalizeCaptionStyle, sameCaptionStyle, type CaptionStyle } from "@mokusocial/caption-engine/src/style";
+  import { EMPTY_CAPTION_STYLE, normalizeCaptionStyle, sameCaptionStyle, type CaptionStyle } from "@ngomten/caption-engine/src/style";
   import CaptionStyleFields from "$lib/components/caption/CaptionStyleFields.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
@@ -259,7 +259,7 @@
   }
 </script>
 
-<svelte:head><title>Profil caption · Mokusocial</title></svelte:head>
+<svelte:head><title>Profil caption · Ngomten</title></svelte:head>
 
 {#snippet promptPreview(text: string)}
   <details class="group">

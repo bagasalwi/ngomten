@@ -2,10 +2,10 @@ import { error } from "@sveltejs/kit";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { db, schema } from "@mokusocial/database";
-import { buildSourceKey, inferMediaType, isSupportedImageBytes, trashLibraryAsset, trashMediaAsset } from "@mokusocial/content-engine";
-import { copyStoredFile, getStorageProvider, StoragePath } from "@mokusocial/storage";
-import { probeVideoFile } from "@mokusocial/video-renderer/src/probe";
+import { db, schema } from "@ngomten/database";
+import { buildSourceKey, inferMediaType, isSupportedImageBytes, trashLibraryAsset, trashMediaAsset } from "@ngomten/content-engine";
+import { copyStoredFile, getStorageProvider, StoragePath } from "@ngomten/storage";
+import { probeVideoFile } from "@ngomten/video-renderer/src/probe";
 import { and, asc, count, desc, eq, inArray, isNotNull, like, or, sql, sum } from "drizzle-orm";
 import { uploadLimitError } from "$lib/upload-limits";
 import { invalidateAssetInventory } from "./asset-inventory";
@@ -64,7 +64,7 @@ export async function addLibraryFile(workspaceId: string, userId: string, file: 
 
   let probed: Awaited<ReturnType<typeof probeVideoFile>> = null;
   if (type === "video") {
-    const dir = await mkdtemp(join(tmpdir(), "mokusocial-library-"));
+    const dir = await mkdtemp(join(tmpdir(), "ngomten-library-"));
     try {
       const path = join(dir, `upload.${extension}`);
       await writeFile(path, bytes);

@@ -1,6 +1,6 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { asc, eq } from "drizzle-orm";
-import { outputHeadline, titleFromHeadline } from "@mokusocial/shared";
+import { outputHeadline, titleFromHeadline } from "@ngomten/shared";
 
 type Db = typeof db;
 

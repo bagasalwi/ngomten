@@ -8,7 +8,7 @@ Make navigation and everyday content workflows usable on phones and tablets. All
 
 Interpretation: “registered another user” means administrator-created accounts in the existing shared workspace. Administrators can list, create, and edit accounts, including optional password resets. They can delete editor accounts, while their own account and every administrator account remain protected. Roles are immutable in this interface. Public signup, invitations, email delivery, role editing, and separate workspaces remain follow-up features.
 
-Keep the current Mokusocial visual identity and light/dark themes. Resolve responsive behavior before considering cosmetic changes. This document belongs in the repository's `docs/` directory.
+Keep the current Ngomten visual identity and light/dark themes. Resolve responsive behavior before considering cosmetic changes. This document belongs in the repository's `docs/` directory.
 
 ## Current findings
 

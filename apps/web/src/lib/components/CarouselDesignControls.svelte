@@ -4,7 +4,7 @@
   import HexColorControl from './HexColorControl.svelte';
   import ElementPositionControls from './ElementPositionControls.svelte';
   import { createEventDispatcher } from 'svelte';
-  import { LOGO_CHOICE_LABELS, MEDIA_BORDER, MEDIA_SIZE, MOKULTUR_RUBRIKS, NGOBROLIN_LABEL_COLORS, NGOBROLIN_PALETTES, RUBRIK_NAME_MAX, TWEET_THEMES } from '@mokusocial/template-engine';
+  import { LOGO_CHOICE_LABELS, MEDIA_BORDER, MEDIA_SIZE, MOKULTUR_RUBRIKS, NGOBROLIN_LABEL_COLORS, NGOBROLIN_PALETTES, RUBRIK_NAME_MAX, TWEET_THEMES } from '@ngomten/template-engine';
   export let value: Record<string, any> = {};
   /** Single image template: photo height and photo-to-panel gradient. */
   export let singleImage = false;

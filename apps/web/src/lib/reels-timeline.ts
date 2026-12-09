@@ -1,4 +1,4 @@
-import { layersReelCardWindow, reelsInserts, resolveReelsCard, type ReelsCardConfig, type ReelsInsert } from "@mokusocial/template-engine";
+import { layersReelCardWindow, reelsInserts, resolveReelsCard, type ReelsCardConfig, type ReelsInsert } from "@ngomten/template-engine";
 
 /**
  * The Reels Card timeline under the preview (9 Nov 2026): a ruler of seconds, one track for the

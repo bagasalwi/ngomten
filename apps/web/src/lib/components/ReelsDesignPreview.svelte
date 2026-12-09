@@ -7,7 +7,7 @@
   import {
     brandRenderAssets, comparePlayback, compareState, reelsDesignDuration, reelsDesignKind, reelsDesignOverflow, reelsUnitAnimations, renderReelsDesignHtml, resolveReelsDesign,
     unitOpacity, validateReelsDesign, type ReelsDesignPart, type ReelsMediaInfo, type ReelsUnitAnimation,
-  } from "@mokusocial/template-engine";
+  } from "@ngomten/template-engine";
   import { previewMuted } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { imagesReady, liveDocument } from "$lib/live-document";

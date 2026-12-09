@@ -1,9 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, desc, eq, isNull } from "drizzle-orm";
 
 /**
- * Token API (0046): an agent works in one workspace with `Authorization: Bearer msk_…`. The token
+ * Token API (0046): an agent works in one workspace with `Authorization: Bearer ngt_…`. The token
  * acts as the admin who made it, limited by its scopes; only its sha256 is stored.
  *
  * Scopes:
@@ -26,13 +26,15 @@ export const SCOPE_LABEL: Record<ApiScope, string> = {
 };
 export const isApiScope = (value: unknown): value is ApiScope => API_SCOPES.includes(value as ApiScope);
 
-const TOKEN_PREFIX = "msk_";
+const TOKEN_PREFIX = "ngt_";
+/** Tokens made before 9 Dec 2026 start with msk_; they keep working until they are revoked. */
+const OLD_TOKEN_PREFIX = "msk_";
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
-export const looksLikeToken = (value: string) => value.startsWith(TOKEN_PREFIX) && value.length > TOKEN_PREFIX.length + 20;
+export const looksLikeToken = (value: string) => (value.startsWith(TOKEN_PREFIX) || value.startsWith(OLD_TOKEN_PREFIX)) && value.length > TOKEN_PREFIX.length + 20;
 
-/** msk_ + 40 random characters (≈ 233 bits). */
+/** ngt_ + 40 random characters (≈ 233 bits). */
 export function generateToken(): { token: string; hash: string; prefix: string } {
   const bytes = randomBytes(40);
   const body = Array.from(bytes, (byte) => ALPHABET[byte % ALPHABET.length]).join("");

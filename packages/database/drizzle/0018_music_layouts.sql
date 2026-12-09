@@ -12,7 +12,7 @@
 -- (INSERT IGNORE on the primary keys), and existing Music outputs keep tmpl_mokultur_music_lyrics.
 --
 -- Run with the web app and worker stopped, after a backup (scripts/deploy-0018-music-layouts.sh):
---   mysql mokusocial < packages/database/drizzle/0018_music_layouts.sql
+--   mysql ngomten < packages/database/drizzle/0018_music_layouts.sql
 --
 -- Rollback (no output can use the templates before this code, so nothing else refers to them;
 -- outputs created with them afterwards must be deleted or moved to another template first):

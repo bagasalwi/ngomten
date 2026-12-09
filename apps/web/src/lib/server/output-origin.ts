@@ -1,6 +1,6 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, eq, inArray } from "drizzle-orm";
-import { CONTENT_ORIGIN_KEY, SOURCE_POST_KEY, contentOriginFromMetadata } from "@mokusocial/shared/src/source-post";
+import { CONTENT_ORIGIN_KEY, SOURCE_POST_KEY, contentOriginFromMetadata } from "@ngomten/shared/src/source-post";
 import type { OriginInfo } from "$lib/output-readiness";
 
 /** The content's origin for the readiness checks (content_metadata: content_origin, x_post). */

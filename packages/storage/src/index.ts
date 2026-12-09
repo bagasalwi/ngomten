@@ -347,12 +347,12 @@ export function getStorageProvider(): StorageProvider {
       region: process.env.S3_REGION || "auto",
       accessKeyId: process.env.MINIO_ACCESS_KEY || process.env.AWS_ACCESS_KEY_ID || "",
       secretAccessKey: process.env.MINIO_SECRET_KEY || process.env.AWS_SECRET_ACCESS_KEY || "",
-      bucket: process.env.MINIO_BUCKET || process.env.S3_BUCKET || "mokusocial",
+      bucket: process.env.MINIO_BUCKET || process.env.S3_BUCKET || "ngomten",
       publicUrlBase: process.env.STORAGE_PUBLIC_URL_BASE,
       forcePathStyle: true,
     });
   } else {
-    defaultStorageProvider = new LocalStorageProvider(process.env.STORAGE_LOCAL_DIR || "/home/bagas/www/mokusocial/storage/uploads");
+    defaultStorageProvider = new LocalStorageProvider(process.env.STORAGE_LOCAL_DIR || "/home/bagas/www/ngomten/storage/uploads");
   }
 
   return defaultStorageProvider;

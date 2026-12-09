@@ -1,4 +1,4 @@
-# Builds the Mokusocial Render installer on a Windows PC: what .github/workflows/render-node.yml
+# Builds the Ngomten Render installer on a Windows PC: what .github/workflows/render-node.yml
 # does on CI. Needs Bun, Rust (rustup, MSVC) and Visual Studio Build Tools with C++; see README.md.
 #   powershell -ExecutionPolicy Bypass -File apps\render-node-desktop\build-windows.ps1
 $ErrorActionPreference = "Stop"
@@ -16,15 +16,15 @@ foreach ($tool in "bun", "cargo") {
 
 Write-Host "1/4 Render node (satu .exe)"
 New-Item -ItemType Directory -Force $bin | Out-Null
-$node = "$bin\mokusocial-render-node-$triple.exe"
+$node = "$bin\ngomten-render-node-$triple.exe"
 bun build --compile --target=bun-windows-x64 "$root\apps\render-node\src\main.ts" --outfile $node
 if ($LASTEXITCODE) { throw "bun build gagal." }
 
 Write-Host "2/4 ffmpeg 8.1 (BtbN GPL: libx264 + libass)"
-$ffmpeg = "$bin\mokusocial-ffmpeg-$triple.exe"
+$ffmpeg = "$bin\ngomten-ffmpeg-$triple.exe"
 if (-not (Test-Path $ffmpeg)) {
-  $zip = "$env:TEMP\mokusocial-ffmpeg.zip"
-  $dir = "$env:TEMP\mokusocial-ffmpeg"
+  $zip = "$env:TEMP\ngomten-ffmpeg.zip"
+  $dir = "$env:TEMP\ngomten-ffmpeg"
   Invoke-WebRequest $ffmpegUrl -OutFile $zip
   if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
   Expand-Archive $zip $dir

@@ -1,13 +1,13 @@
 import fs from "node:fs/promises";
-import { tidyTimedLines } from "@mokusocial/shared";
+import { tidyTimedLines } from "@ngomten/shared";
 import { createWriteStream } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { and, asc, eq } from "drizzle-orm";
-import type { MediaTranscribePayload, Transcript } from "@mokusocial/shared";
-import { speechTranscriptId } from "@mokusocial/transcription";
-import { removeDir } from "@mokusocial/shared/src/platform";
+import type { MediaTranscribePayload, Transcript } from "@ngomten/shared";
+import { speechTranscriptId } from "@ngomten/transcription";
+import { removeDir } from "@ngomten/shared/src/platform";
 
 /** Media asset fields the handler needs. */
 export interface TranscribableAsset {
@@ -104,12 +104,12 @@ export async function handleMediaTranscribe(payload: MediaTranscribePayload, dep
   }
 }
 
-/** Production dependencies: drizzle + configured storage + @mokusocial/transcription. */
+/** Production dependencies: drizzle + configured storage + @ngomten/transcription. */
 export async function createTranscribeDeps(): Promise<TranscribeDeps> {
   const [{ db, schema }, { getStorageProvider, LocalStorageProvider }, { transcribeMedia }] = await Promise.all([
-    import("@mokusocial/database"),
-    import("@mokusocial/storage"),
-    import("@mokusocial/transcription"),
+    import("@ngomten/database"),
+    import("@ngomten/storage"),
+    import("@ngomten/transcription"),
   ]);
   const storage = getStorageProvider();
   return {
@@ -144,7 +144,7 @@ export async function createTranscribeDeps(): Promise<TranscribeDeps> {
       if (storage instanceof LocalStorageProvider) {
         return { filePath: storage.getAbsoluteFilePath(asset.storageKey), cleanup: async () => {} };
       }
-      const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-transcribe-src-"));
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), "ngomten-transcribe-src-"));
       const filePath = path.join(dir, `source${path.extname(asset.originalFilename || "") || ".mp4"}`);
       const { body } = await storage.getStream(asset.storageKey);
       await pipeline(body, createWriteStream(filePath));

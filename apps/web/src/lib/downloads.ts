@@ -5,7 +5,7 @@
  */
 import { formatPublicationTime } from "./publication-summary";
 
-/** manual: Tandai sudah diunduh (taken before downloads were recorded, or outside Mokusocial). */
+/** manual: Tandai sudah diunduh (taken before downloads were recorded, or outside Ngomten). */
 export const DOWNLOAD_CHANNELS = ["web", "share", "api", "manual"] as const;
 export type DownloadChannel = (typeof DOWNLOAD_CHANNELS)[number];
 export const DOWNLOAD_KINDS = ["video", "cover", "carousel", "image"] as const;

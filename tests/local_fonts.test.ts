@@ -9,7 +9,7 @@ import { generateNewsOverlayHtml, newsOverlayOptions, resolveNewsRender } from "
 import { GOOGLE_FONTS_DIR, RENDER_ASSET_ORIGIN } from "../apps/image-renderer/src/asset-route";
 
 /**
- * Mokusocial loads no font from Google: the files are mirrored in apps/web/static/fonts/google
+ * Ngomten loads no font from Google: the files are mirrored in apps/web/static/fonts/google
  * (scripts/mirror-google-fonts.ts) and every context loads that copy.
  */
 const ROOT = path.resolve(import.meta.dir, "..");
@@ -42,7 +42,7 @@ describe("no Google Fonts at runtime", () => {
   test("news overlays link the mirrored stylesheet, from the render origin on the server", () => {
     const options = newsOverlayOptions(resolveNewsRender({ layoutStyle: "mokultur-white", headline: "Judul" }, "Output", "tmpl_mokultur_white_reels"));
     expect(generateNewsOverlayHtml(options)).toContain('<link href="/fonts/google/news-overlay.css" rel="stylesheet">');
-    expect(generateNewsOverlayHtml({ ...options, fontOrigin: "http://mokusocial-render.invalid" })).toContain('<link href="http://mokusocial-render.invalid/fonts/google/news-overlay.css" rel="stylesheet">');
+    expect(generateNewsOverlayHtml({ ...options, fontOrigin: "http://ngomten-render.invalid" })).toContain('<link href="http://ngomten-render.invalid/fonts/google/news-overlay.css" rel="stylesheet">');
   });
 
   test("editorial pages carry Google's Nunito Sans rules with the files on the CORS route", () => {

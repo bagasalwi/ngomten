@@ -1,8 +1,8 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { captionInWorkspace, requireWorkspace } from "$lib/server/workspace";
-import { db, schema } from "@mokusocial/database";
-import { applyCaptionEdit, captionFromStored } from "@mokusocial/caption-engine";
+import { db, schema } from "@ngomten/database";
+import { applyCaptionEdit, captionFromStored } from "@ngomten/caption-engine";
 import { eq } from "drizzle-orm";
 import { recordChange } from "$lib/server/audit-trail";
 import { actorOf } from "$lib/server/actor";

@@ -2,7 +2,7 @@
  * Evidence for migration 0016 (workspaces). Run against a COPY of production data, never production:
  *
  *   bun --env-file=.env.preview scripts/verify-0016.ts before /tmp/before.json   # before applying 0016
- *   mysql mokusocial_preview < packages/database/drizzle/0016_workspaces.sql
+ *   mysql ngomten_preview < packages/database/drizzle/0016_workspaces.sql
  *   bun --env-file=.env.preview scripts/verify-0016.ts after  /tmp/after.json    # after
  *   bun scripts/verify-0016.ts compare /tmp/before.json /tmp/after.json
  *

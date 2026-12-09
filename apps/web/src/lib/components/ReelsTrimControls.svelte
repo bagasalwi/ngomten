@@ -3,7 +3,7 @@
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { ui } from "$lib/ui-classes";
   import { createEventDispatcher } from "svelte";
-  import { REELS_TRIM_MIN, reelsCardRange, resolveReelsCard } from "@mokusocial/template-engine";
+  import { REELS_TRIM_MIN, reelsCardRange, resolveReelsCard } from "@ngomten/template-engine";
   import { reelsPreviewSeek, reelsPreviewTime } from "$lib/card-reels-edit";
   import Icon from "./Icon.svelte";
 

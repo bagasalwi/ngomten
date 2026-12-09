@@ -1,4 +1,4 @@
-import { MUSIC_LAYOUT_FIELDS, musicLayoutMediaBox, musicLayoutParts, type MusicLayoutConfig, type MusicLayoutKind, type MusicLayoutPart, type MusicTextMeasure } from "@mokusocial/template-engine";
+import { MUSIC_LAYOUT_FIELDS, musicLayoutMediaBox, musicLayoutParts, type MusicLayoutConfig, type MusicLayoutKind, type MusicLayoutPart, type MusicTextMeasure } from "@ngomten/template-engine";
 import { createSelection, sizeClamp, type Box, type SizeSpec } from "./element-edit";
 
 /**

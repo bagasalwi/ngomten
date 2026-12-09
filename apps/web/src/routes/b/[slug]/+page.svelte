@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from "$lib/components/Icon.svelte";
-  import type { WorkspaceBrand } from "@mokusocial/template-engine";
+  import type { WorkspaceBrand } from "@ngomten/template-engine";
 
   type Post = { id: string; text: string; publishedAt: string; kind: string; links: Array<{ platform: string; url: string }> };
   let { data }: { data: { workspace: { name: string; slug: string }; brand: WorkspaceBrand; bio: { description: string; links: Array<{ label: string; url: string }> }; posts: Post[] } } = $props();
@@ -83,6 +83,6 @@
       </section>
     {/if}
 
-    <footer class="text-muted-foreground text-center text-xs">Dibuat dengan Mokusocial</footer>
+    <footer class="text-muted-foreground text-center text-xs">Dibuat dengan Ngomten</footer>
   </div>
 </main>

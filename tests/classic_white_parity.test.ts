@@ -130,7 +130,7 @@ test("Classic White: moved + resized (and untouched) elements land in the same p
       output: { id: 'fixture-output', type: 'video', templateId: 'tmpl_mokultur_white_reels', config: JSON.parse(decodeURIComponent(location.hash.slice(1))) },
       assets: [{ id: 'fixture', storageKey: 'parity-fixture.mp4', type: 'video', width: 640, height: 360, duration: 2 }], captions: [],
       templates: [{ id: 'tmpl_mokultur_white_reels', defaultConfig: {} }], onSave: async () => {}, onRender: async () => {},
-    }, context: new Map([[Symbol.for('mokusocial.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
+    }, context: new Map([[Symbol.for('ngomten.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
   `);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", "parity-validation.vite.ts", "--port", String(PORT)], { cwd: root, stdout: "ignore", stderr: "ignore" });
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });

@@ -5,11 +5,11 @@
 #   scripts/setup-whisper.sh            # small + base (default)
 #   MODELS="base" scripts/setup-whisper.sh
 #
-# Installs into ~/.local/share/mokusocial/{whisper.cpp,models}, the defaults used by
+# Installs into ~/.local/share/ngomten/{whisper.cpp,models}, the defaults used by
 # packages/transcription. Override with WHISPER_CPP_BIN / WHISPER_MODEL_PATH in .env.
 set -euo pipefail
 
-DATA_DIR="${MOKUSOCIAL_DATA_DIR:-$HOME/.local/share/mokusocial}"
+DATA_DIR="${NGOMTEN_DATA_DIR:-$HOME/.local/share/ngomten}"
 SRC="$DATA_DIR/whisper.cpp"
 MODELS_DIR="$DATA_DIR/models"
 MODELS="${MODELS:-small base}"

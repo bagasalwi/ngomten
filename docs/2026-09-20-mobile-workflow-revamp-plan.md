@@ -1,4 +1,4 @@
-# Mokusocial mobile workflow revamp plan
+# Ngomten mobile workflow revamp plan
 
 Date: 2026-09-20
 Status: Planning deliverable; implementation has not started.

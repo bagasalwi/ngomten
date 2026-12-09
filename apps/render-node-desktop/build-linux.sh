@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the Mokusocial Render .deb on Ubuntu/Debian: what .github/workflows/render-node.yml does on
+# Builds the Ngomten Render .deb on Ubuntu/Debian: what .github/workflows/render-node.yml does on
 # CI. Needs Bun, Rust and the packages below; see README.md.
 #   bash apps/render-node-desktop/build-linux.sh
 set -euo pipefail
@@ -20,11 +20,11 @@ done
 
 echo "1/4 Render node (satu program)"
 mkdir -p "$bin"
-node="$bin/mokusocial-render-node-$triple"
+node="$bin/ngomten-render-node-$triple"
 bun build --compile --target=bun-linux-x64 "$root/apps/render-node/src/main.ts" --outfile "$node"
 
 echo "2/4 ffmpeg 8.1 (BtbN GPL: libx264 + libass)"
-ffmpeg="$bin/mokusocial-ffmpeg-$triple"
+ffmpeg="$bin/ngomten-ffmpeg-$triple"
 if [ ! -x "$ffmpeg" ]; then
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT

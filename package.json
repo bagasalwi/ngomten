@@ -1,5 +1,5 @@
 {
-  "name": "mokusocial",
+  "name": "ngomten",
   "version": "1.0.0",
   "private": true,
   "license": "AGPL-3.0-only",
@@ -9,9 +9,9 @@
   ],
   "scripts": {
     "dev": "bun --env-file=.env --filter web dev",
-    "worker": "bun --env-file=.env --filter @mokusocial/worker start",
-    "db:push": "bun --env-file=.env --filter @mokusocial/database db:push",
-    "db:seed": "bun --env-file=.env --filter @mokusocial/database db:seed && bun scripts/seed-templates.ts",
+    "worker": "bun --env-file=.env --filter @ngomten/worker start",
+    "db:push": "bun --env-file=.env --filter @ngomten/database db:push",
+    "db:seed": "bun --env-file=.env --filter @ngomten/database db:seed && bun scripts/seed-templates.ts",
     "db:seed:templates": "bun scripts/seed-templates.ts",
     "build": "bun --filter '*' build",
     "test": "bun test"

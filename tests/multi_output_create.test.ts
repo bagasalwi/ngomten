@@ -145,8 +145,8 @@ describe("POST /api/content with outputs", () => {
       throw new Error(`${name}.${String(property)} is not mocked in this test`);
     },
   });
-  mock.module("@mokusocial/database", () => ({ ...realDatabase, db: guarded(realDatabase.db, fakeDb, "db") }));
-  mock.module("@mokusocial/content-engine", () => ({ ...realEngine, contentEngine: guarded(realEngine.contentEngine, fakeEngine, "contentEngine") }));
+  mock.module("@ngomten/database", () => ({ ...realDatabase, db: guarded(realDatabase.db, fakeDb, "db") }));
+  mock.module("@ngomten/content-engine", () => ({ ...realEngine, contentEngine: guarded(realEngine.contentEngine, fakeEngine, "contentEngine") }));
   beforeAll(() => { active = true; });
   afterAll(() => { active = false; });
   mock.module("$lib/server/content-list", () => ({ listContents: async () => ({}), parseStage: () => "all", parseKind: () => "all", parseSort: () => "newest", parseDownloaded: () => undefined, parsePipelineStage: () => undefined, decodeCursor: () => null, parseListFilters: () => ({ query: {} }), quickCounts: async () => null, contentIdsMatching: async () => ({ ids: [], more: false }) }));

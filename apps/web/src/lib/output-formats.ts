@@ -1,4 +1,4 @@
-import { CLEAN_REELS_ID, HIGHLIGHT_ID, IMAGE_DESIGNS, MUSIC_LAYOUTS, REELS_CARD_ID, REELS_DESIGNS, isReelsCoverTemplate } from "@mokusocial/template-engine";
+import { CLEAN_REELS_ID, HIGHLIGHT_ID, IMAGE_DESIGNS, MUSIC_LAYOUTS, REELS_CARD_ID, REELS_DESIGNS, isReelsCoverTemplate } from "@ngomten/template-engine";
 
 /** Output formats a new content can start with ("Buat juga" on /content/new). */
 export type OutputFormat = "video" | "carousel" | "single";

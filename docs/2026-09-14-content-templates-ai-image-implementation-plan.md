@@ -253,7 +253,7 @@ Implemented the reference-driven design update:
 Verification:
 
 - Focused template/upload/render-contract tests: 14 passing, 0 failing, 157 assertions.
-- Reference visual capture passed with Chrome available and produced samples under `/tmp/mokusocial-editorial-zwb0ee`. The sandbox-only run skips capture because Chrome exits with a restricted `SIGTRAP`.
+- Reference visual capture passed with Chrome available and produced samples under `/tmp/ngomten-editorial-zwb0ee`. The sandbox-only run skips capture because Chrome exits with a restricted `SIGTRAP`.
 - Existing database-backed render tests remain blocked by MySQL refusal at `127.0.0.1:3306`.
 - Web build still reaches the existing SvelteKit guard failure while loading `apps/web/src/hooks.server.ts`; this is recorded as an environment/toolchain blocker rather than a template failure.
 

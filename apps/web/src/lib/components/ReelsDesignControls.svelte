@@ -1,7 +1,7 @@
 <script lang="ts">
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { createEventDispatcher } from "svelte";
-  import { REELS_DESIGN_FIELDS, reelsDesignKind, resolveReelsDesign } from "@mokusocial/template-engine";
+  import { REELS_DESIGN_FIELDS, reelsDesignKind, resolveReelsDesign } from "@ngomten/template-engine";
   import { reelsDesignPartForGroup, reelsDesignSelection } from "$lib/reels-design-edit";
   import { taskForGroup } from "$lib/editor-tasks";
   import DesignField from "./DesignField.svelte";

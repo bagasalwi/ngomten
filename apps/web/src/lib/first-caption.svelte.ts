@@ -4,7 +4,7 @@
  * suggestion. Which runs were settled by "Tetap pakai ini" is remembered on this device; picking
  * another option needs no memory (the caption is then no longer the automatic pick).
  */
-const KEY = "mokusocial:first-caption-reviewed";
+const KEY = "ngomten:first-caption-reviewed";
 const KEEP = 200;
 
 let reviewed = $state<string[]>([]);

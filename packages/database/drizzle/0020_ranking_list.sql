@@ -9,7 +9,7 @@
 -- content, the format and look in the page style, and title logos are ordinary branding uploads.
 --
 -- Run with the web app and worker stopped, after a backup (scripts/deploy-0020-ranking-list.sh):
---   mysql mokusocial < packages/database/drizzle/0020_ranking_list.sql
+--   mysql ngomten < packages/database/drizzle/0020_ranking_list.sql
 --
 -- Rollback (no output can use the template before this code, so nothing else refers to it;
 -- outputs created with it afterwards must be deleted or moved to another template first):

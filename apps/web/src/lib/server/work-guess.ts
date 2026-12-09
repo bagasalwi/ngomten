@@ -5,8 +5,8 @@
  * an anime or film and shows its studio and date (without it the suggestion says it is unconfirmed). Nothing is saved here: the person presses
  * "Pakai", and only the next caption looks the work up. A guess never becomes a fact by itself.
  */
-import { extractJson } from "@mokusocial/lyrics";
-import { isWorkIdentityType, type WorkIdentityType } from "@mokusocial/shared/src/work-identity";
+import { extractJson } from "@ngomten/lyrics";
+import { isWorkIdentityType, type WorkIdentityType } from "@ngomten/shared/src/work-identity";
 import type { ChatFn } from "./reels-ai";
 
 export interface WorkGuessMaterial {

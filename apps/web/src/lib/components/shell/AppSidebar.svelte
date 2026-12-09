@@ -50,9 +50,9 @@
   <Sidebar.Header>
     <Sidebar.Menu>
       <Sidebar.MenuItem>
-        <Sidebar.MenuButton size="lg" tooltipContent="Mokusocial">
+        <Sidebar.MenuButton size="lg" tooltipContent="Ngomten">
           {#snippet child({ props })}
-            <a href="/dashboard" {...props} aria-label="Mokusocial dashboard">
+            <a href="/dashboard" {...props} aria-label="Ngomten dashboard">
               <!-- Folded to icons, the sidebar keeps the mark alone. -->
               <span class="hidden size-8 items-center justify-center group-data-[collapsible=icon]:flex"><BrandMark class="size-7" /></span>
               <Wordmark class="px-1 text-xl group-data-[collapsible=icon]:hidden" />

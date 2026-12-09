@@ -1,8 +1,8 @@
 import { error } from "@sveltejs/kit";
 import type { PageServerLoad } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, asc, eq } from "drizzle-orm";
-import { isExtraBinding, normalizeLayerDoc } from "@mokusocial/template-engine";
+import { isExtraBinding, normalizeLayerDoc } from "@ngomten/template-engine";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { isRenderedRole } from "$lib/asset-roles";
 

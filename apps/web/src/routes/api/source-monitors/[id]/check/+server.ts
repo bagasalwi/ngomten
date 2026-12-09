@@ -1,7 +1,7 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema, isSourceMonitorsPaused } from "@mokusocial/database";
-import { getSourceMonitor } from "@mokusocial/content-engine";
+import { db, schema, isSourceMonitorsPaused } from "@ngomten/database";
+import { getSourceMonitor } from "@ngomten/content-engine";
 import { eq } from "drizzle-orm";
 import { requireWorkspaceAdmin } from "$lib/server/workspace";
 import { requestSourceMonitorPoll } from "$lib/server/source-monitors";

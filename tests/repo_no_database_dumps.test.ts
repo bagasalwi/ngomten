@@ -17,7 +17,7 @@ describe("database dumps stay out of Git", () => {
 
   test("the sanitized exporter's folder is ignored", () => {
     // deploy/export-sanitized-db.ts writes here by default.
-    expect(git("check-ignore", "-q", "packages/database/snapshots/mokusocial.sanitized.sql.gz").status).toBe(0);
-    expect(git("check-ignore", "-q", "packages/database/snapshots/mokusocial.sanitized.sql.gz.json").status).toBe(0);
+    expect(git("check-ignore", "-q", "packages/database/snapshots/ngomten.sanitized.sql.gz").status).toBe(0);
+    expect(git("check-ignore", "-q", "packages/database/snapshots/ngomten.sanitized.sql.gz.json").status).toBe(0);
   });
 });

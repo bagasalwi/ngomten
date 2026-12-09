@@ -58,9 +58,9 @@ async function storageUrl(assetId: string): Promise<string> {
 async function open(outputId: string, width: number, height: number, options: { easy?: boolean; touch?: boolean } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, ...(options.touch ? { hasTouch: true, isMobile: true } : {}) });
   await ctx.addCookies([
-    { name: "mokusocial_session", value: fx.session, url: BASE },
-    { name: "mokusocial_workspace", value: fx.workspaceId, url: BASE },
-    ...(options.easy ? [{ name: "mokusocial_editor_mode", value: `${fx.userId}:easy`, url: BASE }] : []),
+    { name: "ngomten_session", value: fx.session, url: BASE },
+    { name: "ngomten_workspace", value: fx.workspaceId, url: BASE },
+    ...(options.easy ? [{ name: "ngomten_editor_mode", value: `${fx.userId}:easy`, url: BASE }] : []),
   ]);
   const page = await ctx.newPage();
   const errors: string[] = [];

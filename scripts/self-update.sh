@@ -12,7 +12,7 @@
 # the browser. By hand: `bash scripts/self-update.sh`; `CHECK_ONLY=1` stops after the pre-checks.
 #
 # Settings, read from .env (never printed):
-#   SELF_UPDATE_SERVICES    units to stop and start        (default "mokusocial-web mokusocial-worker")
+#   SELF_UPDATE_SERVICES    units to stop and start        (default "ngomten-web ngomten-worker")
 #   SELF_UPDATE_SYSTEMCTL   how to reach them              (default "systemctl --user")
 #   SELF_UPDATE_HEALTH_URL  answers 2xx/3xx when web is up (default http://127.0.0.1:$PORT/login)
 #   SELF_UPDATE_BUN         the bun binary                 (default: bun on PATH, ~/.bun/bin/bun)
@@ -52,7 +52,7 @@ for line in lines:
 EOF
   }
 
-  SERVICES=$(env_value SELF_UPDATE_SERVICES); SERVICES=${SERVICES:-mokusocial-web mokusocial-worker}
+  SERVICES=$(env_value SELF_UPDATE_SERVICES); SERVICES=${SERVICES:-ngomten-web ngomten-worker}
   SYSTEMCTL=$(env_value SELF_UPDATE_SYSTEMCTL); SYSTEMCTL=${SYSTEMCTL:-systemctl --user}
   PORT_VALUE=$(env_value PORT); PORT_VALUE=${PORT_VALUE:-3000}
   HEALTH_URL=$(env_value SELF_UPDATE_HEALTH_URL); HEALTH_URL=${HEALTH_URL:-http://127.0.0.1:$PORT_VALUE/login}
@@ -172,7 +172,7 @@ EOF
   if [ -n "$PENDING" ]; then
     step backup "Mencadangkan database"
     mkdir -p backups
-    BACKUP="backups/mokusocial-before-update-$STAMP.sql.gz"
+    BACKUP="backups/ngomten-before-update-$STAMP.sql.gz"
     mysqldump --defaults-extra-file="$CNF" --single-transaction --routines --triggers --no-tablespaces "$DATABASE" | gzip > "$BACKUP"
     [ "${PIPESTATUS[0]}" = 0 ] && [ -s "$BACKUP" ] || { BACKUP=""; fail "Cadangan database gagal dibuat, jadi tidak ada yang diubah."; }
     ls -la "$BACKUP"

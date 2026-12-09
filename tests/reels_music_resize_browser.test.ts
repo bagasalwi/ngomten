@@ -38,7 +38,7 @@ async function withEditor(kind: Kind, body: (page: any, stored: () => Promise<Re
       assets: [{ id: 'fixture', storageKey: 'resize-fixture.svg', type: 'image', width: 1920, height: 1080 }], captions: [],
       templates: [{ id: '${templateId}', name: '${name}', defaultConfig: {} }],
       onSave: async (config: any) => { localStorage.setItem('resize-config', JSON.stringify(config)); }, onRender: async () => {},
-    }, context: new Map([[Symbol.for('mokusocial.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
+    }, context: new Map([[Symbol.for('ngomten.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
   `);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", `resize-${kind}.vite.ts`, "--port", String(PORT)], { cwd: root, stdout: "ignore", stderr: "ignore" });
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });

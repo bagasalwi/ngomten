@@ -3,7 +3,7 @@
   import Icon from "$lib/components/Icon.svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
-  import type { ContentBrief } from "@mokusocial/shared";
+  import type { ContentBrief } from "@ngomten/shared";
 
   type Brief = { status: string; sourceUrl: string | null; siteName: string | null; error: string | null; updatedAt: string | Date; data: ContentBrief | Record<string, any> | null } | null;
 

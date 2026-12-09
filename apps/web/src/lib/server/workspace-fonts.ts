@@ -1,8 +1,8 @@
 import { error } from "@sveltejs/kit";
 import { createHash } from "node:crypto";
-import { db, schema } from "@mokusocial/database";
-import { getStorageProvider } from "@mokusocial/storage";
-import { CUSTOM_FONT_TYPES, customFontId, customFontStorageKey, sniffFontExt } from "@mokusocial/template-engine";
+import { db, schema } from "@ngomten/database";
+import { getStorageProvider } from "@ngomten/storage";
+import { CUSTOM_FONT_TYPES, customFontId, customFontStorageKey, sniffFontExt } from "@ngomten/template-engine";
 import { and, asc, count, eq, sql, type AnyColumn } from "drizzle-orm";
 
 /**

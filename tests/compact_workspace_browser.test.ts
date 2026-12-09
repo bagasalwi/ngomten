@@ -51,14 +51,14 @@ test("Desktop content workspace fits viewport and keeps controls reachable", asy
       if(req.headers().referer?.includes('mode=video')) return route.fulfill({json:{...fixture,outputs:[{id:'video',type:'video',name:'Reels',status:'rendered',templateId:'tmpl_mokultur_reels_card',config:{layoutStyle:'mokultur-reels-card',headline:'Cerita di balik layar',mediaAssetId:'image'}}],assets:[...fixture.assets,{id:'render',outputId:'video',role:'render',type:'video',mimeType:'video/mp4',storageKey:'render.mp4'}]}});
       return route.fulfill({json:fixture});
     });
-    await mkdir('/tmp/mokusocial-layout-validation/screenshots', {recursive:true});
+    await mkdir('/tmp/ngomten-layout-validation/screenshots', {recursive:true});
     const failures: string[] = [];
     const check = (condition: boolean, message: string) => { if(!condition) failures.push(message); };
     for (const mode of ['', 'video']) {
       for (const [width,height] of [[1440,900],[1366,768],[1280,720],[1024,600],[390,844]]) {
         await page.setViewportSize({width,height});
         await page.goto(`http://localhost:3142/${prefix}.html?mode=${mode}`);
-        await page.locator(mode ? '.canva-preview-panel iframe' : '.carousel-preview iframe').waitFor({timeout:10000}).catch(async e=>{await page.screenshot({path:'/tmp/mokusocial-layout-validation/screenshots/failure.png'});console.log(await page.locator('body').innerText());throw e;});
+        await page.locator(mode ? '.canva-preview-panel iframe' : '.carousel-preview iframe').waitFor({timeout:10000}).catch(async e=>{await page.screenshot({path:'/tmp/ngomten-layout-validation/screenshots/failure.png'});console.log(await page.locator('body').innerText());throw e;});
         await page.waitForTimeout(800);
         const geometry = await page.evaluate(() => ({width:innerWidth,height:innerHeight,scrollWidth:document.documentElement.scrollWidth,scrollHeight:document.documentElement.scrollHeight,panels:Array.from(document.querySelectorAll('.editor-page,.outputs-workspace,.studio,.studio-body,.canva-preview-panel,.carousel-workspace,.carousel-artboard')).map(el=>({class:el.className,top:el.getBoundingClientRect().top,height:el.getBoundingClientRect().height,bottom:el.getBoundingClientRect().bottom}))}));
         console.log(mode || 'carousel',JSON.stringify(geometry));
@@ -86,7 +86,7 @@ test("Desktop content workspace fits viewport and keeps controls reachable", asy
               const enlarged = await panel.locator('iframe').first().boundingBox();
               // The editor already fills the window edge to edge: full screen only drops the browser's own bars, so the canvas never shrinks.
               expect(enlarged!.height).toBeGreaterThanOrEqual(canvas!.height);
-              await page.screenshot({path:'/tmp/mokusocial-layout-validation/screenshots/video-fullscreen.png'});
+              await page.screenshot({path:'/tmp/ngomten-layout-validation/screenshots/video-fullscreen.png'});
               await page.getByRole('button',{name:'Opsi studio reels',exact:true}).click();
               await page.getByRole('menuitem',{name:'Keluar layar penuh'}).click();
               await page.waitForFunction(() => !document.fullscreenElement);
@@ -100,7 +100,7 @@ test("Desktop content workspace fits viewport and keeps controls reachable", asy
             expect(await page.getByRole('button',{name:'Pilih halaman 2',exact:true}).getAttribute('aria-pressed')).toBe('true');
           }
         }
-        await page.screenshot({path:`/tmp/mokusocial-layout-validation/screenshots/${mode || 'carousel'}-${width}.png`,fullPage:true});
+        await page.screenshot({path:`/tmp/ngomten-layout-validation/screenshots/${mode || 'carousel'}-${width}.png`,fullPage:true});
       }
     }
     console.log("Layout findings",JSON.stringify(failures));

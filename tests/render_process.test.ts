@@ -20,6 +20,6 @@ test("timeout kills and reaps a running process before returning", async () => {
 });
 
 test("missing executable rejects and excessive stdout stops the process", async () => {
-  await expect(runRenderProcess("/nonexistent/mokusocial-command", [], { timeoutMs: 1000 })).rejects.toThrow();
+  await expect(runRenderProcess("/nonexistent/ngomten-command", [], { timeoutMs: 1000 })).rejects.toThrow();
   await expect(runRenderProcess(process.execPath, ["-e", "process.stdout.write('x'.repeat(100000))"], { timeoutMs: 5000, maxStdoutBytes: 1000 })).rejects.toThrow("output limit");
 });

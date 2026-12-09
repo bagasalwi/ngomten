@@ -1,0 +1,26 @@
+[Unit]
+Description=Ngomten background worker
+After=network.target mariadb.service
+Wants=mariadb.service
+
+[Service]
+Type=simple
+# Never root. "ngomten" is a placeholder for an unprivileged account that owns
+# /var/www/ngomten and its storage, e.g. `useradd --system --home /var/www/ngomten ngomten`.
+# Production does not use this file; adapt it before installing.
+User=ngomten
+Group=ngomten
+WorkingDirectory=/var/www/ngomten
+EnvironmentFile=/var/www/ngomten/.env
+Environment=YT_DLP_PATH=/var/www/ngomten/.tools/yt-dlp-2026.08.19
+# bun installed where that account can run it (not under /root).
+ExecStart=/usr/local/bin/bun apps/worker/src/index.ts
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ngomten-worker
+
+[Install]
+WantedBy=multi-user.target

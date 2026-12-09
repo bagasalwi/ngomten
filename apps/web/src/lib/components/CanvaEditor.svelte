@@ -12,28 +12,28 @@
   import { onMount, onDestroy } from "svelte";
   import { EditHistory, historyKey, outsideTextInput } from "$lib/editor-history";
   import { workspaceHeight } from "$lib/workspace-height";
-  import { REELS_CARD_DEFAULTS, TWEET_THEMES, isReelsCard, isReelsCoverTemplate, validateReelsCard, resolveReelsCard } from "@mokusocial/template-engine";
+  import { REELS_CARD_DEFAULTS, TWEET_THEMES, isReelsCard, isReelsCoverTemplate, validateReelsCard, resolveReelsCard } from "@ngomten/template-engine";
   import ReelsCardControls from "./ReelsCardControls.svelte";
   import ReelsInsertsPanel from "./ReelsInsertsPanel.svelte";
   import ReelsTrimControls from "./ReelsTrimControls.svelte";
   import TweetCardFields from "./TweetCardFields.svelte";
   import ReelsCardPreview from "./ReelsCardPreview.svelte";
   import ReelsTimeline from "./ReelsTimeline.svelte";
-  import { videoTrimRange } from "@mokusocial/template-engine";
+  import { videoTrimRange } from "@ngomten/template-engine";
   import { reelsPreviewSeek, reelsPreviewTime } from "$lib/card-reels-edit";
-  import { MUSIC_LYRICS_DEFAULTS, isMusicLyrics, validateMusicLyrics, resolveMusicLyrics } from "@mokusocial/template-engine";
+  import { MUSIC_LYRICS_DEFAULTS, isMusicLyrics, validateMusicLyrics, resolveMusicLyrics } from "@ngomten/template-engine";
   import MusicLyricsPanel from "./MusicLyricsPanel.svelte";
   import MusicLyricsControls from "./MusicLyricsControls.svelte";
   import MusicLyricsPreview from "./MusicLyricsPreview.svelte";
-  import { MUSIC_LAYOUTS, MUSIC_LAYOUT_DEFAULTS, MUSIC_OUTPUT_KEYS, isMusicLayout, musicLayoutOf, resolveMusicLayout, validateMusicLayout } from "@mokusocial/template-engine";
+  import { MUSIC_LAYOUTS, MUSIC_LAYOUT_DEFAULTS, MUSIC_OUTPUT_KEYS, isMusicLayout, musicLayoutOf, resolveMusicLayout, validateMusicLayout } from "@ngomten/template-engine";
   import MusicLayoutPanel from "./MusicLayoutPanel.svelte";
   import MusicLayoutControls from "./MusicLayoutControls.svelte";
   import MusicLayoutPreview from "./MusicLayoutPreview.svelte";
-  import { HIGHLIGHT_DEFAULTS, isHighlight, validateHighlight, resolveHighlight } from "@mokusocial/template-engine";
+  import { HIGHLIGHT_DEFAULTS, isHighlight, validateHighlight, resolveHighlight } from "@ngomten/template-engine";
   import HighlightPanel from "./HighlightPanel.svelte";
   import HighlightControls from "./HighlightControls.svelte";
   import HighlightPreview from "./HighlightPreview.svelte";
-  import { REELS_DESIGNS, REELS_DESIGN_DEFAULTS, REELS_OUTPUT_KEYS, REELS_TEXT_LIMITS, isReelsCompare, isReelsDesign, reelsDesignOf, resolveReelsDesign, validateReelsDesign } from "@mokusocial/template-engine";
+  import { REELS_DESIGNS, REELS_DESIGN_DEFAULTS, REELS_OUTPUT_KEYS, REELS_TEXT_LIMITS, isReelsCompare, isReelsDesign, reelsDesignOf, resolveReelsDesign, validateReelsDesign } from "@ngomten/template-engine";
   import ReelsDesignPanel from "./ReelsDesignPanel.svelte";
   import ReelsDesignControls from "./ReelsDesignControls.svelte";
   import ReelsDesignPreview from "./ReelsDesignPreview.svelte";
@@ -46,8 +46,8 @@
   import LayersReelPreview from "./builder/LayersReelPreview.svelte";
   import CleanReelPreview from "./CleanReelPreview.svelte";
   import CleanReelPanel from "./CleanReelPanel.svelte";
-  import { CLEAN_REELS_ID, CLEAN_REELS_SLUG, CLEAN_REEL_DEFAULTS, CLEAN_REEL_FORMATS, isCleanReel } from "@mokusocial/template-engine";
-  import { LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, isExtraBinding, isLayersReel, layersOfTask, layersReelCard, layerDocExtraFields, layerDocPages, layerDocSize, normalizeLayerDoc, type LayerDoc } from "@mokusocial/template-engine";
+  import { CLEAN_REELS_ID, CLEAN_REELS_SLUG, CLEAN_REEL_DEFAULTS, CLEAN_REEL_FORMATS, isCleanReel } from "@ngomten/template-engine";
+  import { LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, isExtraBinding, isLayersReel, layersOfTask, layersReelCard, layerDocExtraFields, layerDocPages, layerDocSize, normalizeLayerDoc, type LayerDoc } from "@ngomten/template-engine";
   import { toast } from "svelte-sonner";
   import { confirmAction } from "$lib/confirm.svelte";
   import HexColorControl from "./HexColorControl.svelte";
@@ -66,12 +66,12 @@
   import LayerList from "./builder/LayerList.svelte";
   import { PREVIEW_LAYER_EVENT } from "$lib/preview-tasks";
   import SelectionBar from "./SelectionBar.svelte";
-  import { CLASSIC_WHITE_FORMATS, CLASSIC_WHITE_LAYOUT_KEYS, classicWhiteCopyTop, classicWhiteFrame, classicWhiteMediaBox, classicWhiteOffset, classicWhiteSourceType, type ClassicWhitePart } from "@mokusocial/template-engine";
+  import { CLASSIC_WHITE_FORMATS, CLASSIC_WHITE_LAYOUT_KEYS, classicWhiteCopyTop, classicWhiteFrame, classicWhiteMediaBox, classicWhiteOffset, classicWhiteSourceType, type ClassicWhitePart } from "@ngomten/template-engine";
   import { classicWhiteMoved, classicWhiteResetPositions, classicWhiteSelection, classicWhiteShownSize, classicWhiteSizeSpec, classicWhiteStepPatch } from "$lib/classic-white-edit";
   import { reelsCardSelection } from "$lib/card-reels-edit";
   import { displaySize } from "$lib/element-edit";
   import Icon from "$lib/components/Icon.svelte";
-  import { CLASSIC_WHITE_VARIANTS, POP_CULTURE_REELS, getBuiltInTemplateDefaults, isPopCultureReel, templateIdForSlug } from "@mokusocial/template-engine";
+  import { CLASSIC_WHITE_VARIANTS, POP_CULTURE_REELS, getBuiltInTemplateDefaults, isPopCultureReel, templateIdForSlug } from "@ngomten/template-engine";
   import EditorialPreview from "./EditorialPreview.svelte";
   import ScaledPreview from "./ScaledPreview.svelte";
   import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
@@ -82,11 +82,11 @@
   import StudioShell from "./StudioShell.svelte";
   import MoreMenu from "./MoreMenu.svelte";
   import BrandKitApply from "./BrandKitApply.svelte";
-  import { applyBrandKit, revertBrandKit, type BrandKitRecord } from "@mokusocial/template-engine";
+  import { applyBrandKit, revertBrandKit, type BrandKitRecord } from "@ngomten/template-engine";
   import {
     REELS_CARD_ID, MUSIC_LYRICS_ID, HIGHLIGHT_ID, LOGO_CHOICE_LABELS, FOOTER_CHOICE_LABELS, brandAssets, brandCategory, brandGaps,
     brandHandleLine, brandLabel, brandLogos, brandSocialFooterHtml, brandTemplateDefaults, resolveTemplateConfig,
-  } from "@mokusocial/template-engine";
+  } from "@ngomten/template-engine";
   import { get } from "svelte/store";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import type { OutputRenderState } from "$lib/workflow";
@@ -467,7 +467,7 @@
     triggerAutoSave();
   }
   /** "Cari gambar dengan AI" in the inset picker: the picked picture joins the content and fills the inset. */
-  async function useWebInset(image: import("@mokusocial/shared").FoundImage) {
+  async function useWebInset(image: import("@ngomten/shared").FoundImage) {
     const asset = await importWebImage(content.id, image);
     addedAssets = [...addedAssets.filter((a) => a.id !== asset.id), asset];
     config.secondaryImage = asset.id;
@@ -1245,7 +1245,7 @@
     {#if renderMessage}<p role="status" class="studio-notice studio-render-message" aria-live="polite">{renderMessage}</p>{/if}
     {#if pendingRender}
       <div class="studio-notice" data-tone="error" aria-live="polite">
-        <span>Hasil render belum tersimpan ke Mokusocial. Unduh file ini agar tidak hilang.</span>
+        <span>Hasil render belum tersimpan ke Ngomten. Unduh file ini agar tidak hilang.</span>
         <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => onDownloadPendingRender?.()} disabled={isRendering || !onDownloadPendingRender}><Icon name="download" size={14} />Unduh ke perangkat</button>
       </div>
     {/if}

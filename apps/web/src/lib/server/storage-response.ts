@@ -1,4 +1,4 @@
-import { LocalStorageProvider, type StorageProvider } from "@mokusocial/storage";
+import { LocalStorageProvider, type StorageProvider } from "@ngomten/storage";
 import { parseByteRange } from "../http-range";
 
 /**

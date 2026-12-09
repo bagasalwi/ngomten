@@ -11,7 +11,7 @@ afterEach(async () => {
 });
 
 async function createStorage() {
-  const baseDir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-rendered-storage-"));
+  const baseDir = await fs.mkdtemp(path.join(os.tmpdir(), "ngomten-rendered-storage-"));
   temporaryDirectories.push(baseDir);
   return { baseDir, storage: new LocalStorageProvider(baseDir) };
 }

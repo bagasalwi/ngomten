@@ -2,7 +2,7 @@
 // Usage: bun --env-file=../../.env scripts/ui-screenshots.ts [route,route]   (SHOTS_DIR, PREVIEW_URL override defaults)
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { eq, desc } from "drizzle-orm";
 import { createSessionToken } from "../src/lib/server/auth";
 const S = process.env.SHOTS_DIR || "docs/validation/tabler", B = process.env.PREVIEW_URL || "http://127.0.0.1:3006";
@@ -18,7 +18,7 @@ for (const [w, h] of [[1440, 900], [375, 812]]) {
   for (const theme of ["light", "dark"]) {
     if (theme === "dark" && w === 375) continue;
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
-    await ctx.addCookies([{ name: "mokusocial_session", value: token, url: B }]);
+    await ctx.addCookies([{ name: "ngomten_session", value: token, url: B }]);
     await ctx.addInitScript((t: string) => { try { if (window === window.top) localStorage.setItem("theme", t); } catch {} }, theme);
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errors.push(`${w}/${theme} ${page.url()}: ${e.message}`));

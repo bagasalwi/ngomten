@@ -1,8 +1,8 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema } from "@mokusocial/database";
-import { listSourceMonitors } from "@mokusocial/content-engine";
-import { MonitorInputError } from "@mokusocial/source-adapters";
+import { db, schema } from "@ngomten/database";
+import { listSourceMonitors } from "@ngomten/content-engine";
+import { MonitorInputError } from "@ngomten/source-adapters";
 import { and, eq } from "drizzle-orm";
 import { requireWorkspaceAdmin } from "$lib/server/workspace";
 import { assertMonitorOutputsEnabled, errorMessage, monitorKinds, parseMonitorInput, previewMonitor, requestSourceMonitorPoll } from "$lib/server/source-monitors";

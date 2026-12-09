@@ -10,7 +10,7 @@
  */
 import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { eq } from "drizzle-orm";
 import {
   WEEKLY_RELEASE_CREATOR,
@@ -37,9 +37,9 @@ import {
   type WeeklyReleaseSettings,
   type WeeklyReleaseStartedBy,
   type WeeklyReleaseStore,
-} from "@mokusocial/content-engine";
-import { fetchAiringWeek, fetchAnilistCover, groupShows, selectShows, type AiringEpisode, type MonitorFetchDeps, type WeeklyShow } from "@mokusocial/source-adapters";
-import { getStorageProvider, StoragePath } from "@mokusocial/storage";
+} from "@ngomten/content-engine";
+import { fetchAiringWeek, fetchAnilistCover, groupShows, selectShows, type AiringEpisode, type MonitorFetchDeps, type WeeklyShow } from "@ngomten/source-adapters";
+import { getStorageProvider, StoragePath } from "@ngomten/storage";
 
 export interface WeeklyDraftInput {
   workspaceId: string;

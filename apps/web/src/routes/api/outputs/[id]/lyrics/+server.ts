@@ -2,10 +2,10 @@ import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { aiAssistLimited } from "$lib/server/rate-limit";
-import { db, schema } from "@mokusocial/database";
-import { contentEngine } from "@mokusocial/content-engine";
-import { JobType, type LyricsResolvePayload } from "@mokusocial/shared";
-import { isMusicTemplate, type MusicLyricsState } from "@mokusocial/template-engine";
+import { db, schema } from "@ngomten/database";
+import { contentEngine } from "@ngomten/content-engine";
+import { JobType, type LyricsResolvePayload } from "@ngomten/shared";
+import { isMusicTemplate, type MusicLyricsState } from "@ngomten/template-engine";
 import { eq } from "drizzle-orm";
 
 async function loadMusicOutput(id: string) {

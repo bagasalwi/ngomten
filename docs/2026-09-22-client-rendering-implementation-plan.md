@@ -11,7 +11,7 @@ Execution record (2026-09-22):
 - Added browser PNG rendering through the existing template HTML in an isolated iframe and canvas export; carousel artifacts upload one slide at a time.
 - Changed download and publishing selection to use the output's active completed render.
 - Added a browser-native video export path using canvas capture and `MediaRecorder`; the server accepts verified MP4 or WebM artifacts. Browser support and output quality still need device fixture validation before claiming MP4 parity with the native FFmpeg renderer.
-- Changed the editor flow so completed local artifacts remain in browser memory until the user chooses `Download ke perangkat` or `Upload ke Mokusocial`; upload and activation happen only after that choice.
+- Changed the editor flow so completed local artifacts remain in browser memory until the user chooses `Download ke perangkat` or `Upload ke Ngomten`; upload and activation happen only after that choice.
 - Web build passes. The existing browser visual tests pass. Database migration could not be applied in this environment because the configured MySQL root account has no usable password; run migration `0005_client_render_attempts.sql` with deployment credentials before enabling the client path.
 
 ## Objective and scope

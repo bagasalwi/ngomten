@@ -1,7 +1,7 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { isSourceMonitorsPaused, setSourceMonitorsPaused } from "@mokusocial/database";
-import { nextPollForAllWorkspaces } from "@mokusocial/content-engine";
+import { isSourceMonitorsPaused, setSourceMonitorsPaused } from "@ngomten/database";
+import { nextPollForAllWorkspaces } from "@ngomten/content-engine";
 import { requireWorkspaceAdmin } from "$lib/server/workspace";
 import { isSameOrigin } from "$lib/server/users";
 import { requestSourceMonitorPoll } from "$lib/server/source-monitors";

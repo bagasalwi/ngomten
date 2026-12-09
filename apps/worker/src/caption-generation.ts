@@ -1,4 +1,4 @@
-import { db, schema, getAiConfig } from "@mokusocial/database";
+import { db, schema, getAiConfig } from "@ngomten/database";
 import { and, eq, inArray } from "drizzle-orm";
 import {
   captionEngine,
@@ -29,10 +29,10 @@ import {
   type VerifiedFacts,
   type WorkKindId,
   type WorkKindPreset,
-} from "@mokusocial/caption-engine";
-import { chooseGenerationVariant, contentEngine, jsonValue, workspaceBrand, workspaceCaptionProfile, workspaceCaptionRules } from "@mokusocial/content-engine";
-import { JobType, type CaptionGenerationInput } from "@mokusocial/shared";
-import { contentOriginFromMetadata, sourcePostFromMetadata, type ContentOrigin, type SourcePost } from "@mokusocial/shared/src/source-post";
+} from "@ngomten/caption-engine";
+import { chooseGenerationVariant, contentEngine, jsonValue, workspaceBrand, workspaceCaptionProfile, workspaceCaptionRules } from "@ngomten/content-engine";
+import { JobType, type CaptionGenerationInput } from "@ngomten/shared";
+import { contentOriginFromMetadata, sourcePostFromMetadata, type ContentOrigin, type SourcePost } from "@ngomten/shared/src/source-post";
 
 /**
  * "Buat 3 pilihan" in the worker (caption.generate with a generationId): web research and one AI

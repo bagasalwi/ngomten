@@ -9,10 +9,10 @@ import path from "node:path";
 import { createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { db, schema } from "@mokusocial/database";
-import { getStorageProvider, LocalStorageProvider, type StorageProvider } from "@mokusocial/storage";
-import { browserPreviewArgs, browserPreviewKey, mediaProcessingService, needsBrowserPreview, type BrowserPreviewState } from "@mokusocial/media-processing";
-import { forThisMachine, removeDir, spawnTool, toolPath } from "@mokusocial/shared/src/platform";
+import { db, schema } from "@ngomten/database";
+import { getStorageProvider, LocalStorageProvider, type StorageProvider } from "@ngomten/storage";
+import { browserPreviewArgs, browserPreviewKey, mediaProcessingService, needsBrowserPreview, type BrowserPreviewState } from "@ngomten/media-processing";
+import { forThisMachine, removeDir, spawnTool, toolPath } from "@ngomten/shared/src/platform";
 
 type Asset = { id: string; storageKey: string; metadata: any };
 
@@ -30,7 +30,7 @@ export async function ensureBrowserPreview(asset: Asset, deps: BrowserPreviewDep
   const source = await deps.materialize(asset);
   let state: BrowserPreviewState;
   let codec: string | undefined;
-  const workDir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-preview-"));
+  const workDir = await fs.mkdtemp(path.join(os.tmpdir(), "ngomten-preview-"));
   try {
     codec = await deps.probeCodec(source.filePath);
     if (!needsBrowserPreview(codec)) {
@@ -70,7 +70,7 @@ export function defaultBrowserPreviewDeps(storage: StorageProvider = getStorageP
     transcode: (input, output) => runFfmpeg(browserPreviewArgs(input, output)),
     async materialize(asset) {
       if (storage instanceof LocalStorageProvider) return { filePath: storage.getAbsoluteFilePath(asset.storageKey), cleanup: async () => {} };
-      const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-preview-src-"));
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), "ngomten-preview-src-"));
       const filePath = path.join(dir, path.basename(asset.storageKey) || "source.mp4");
       const { body } = await storage.getStream(asset.storageKey);
       await pipeline(body, createWriteStream(filePath));

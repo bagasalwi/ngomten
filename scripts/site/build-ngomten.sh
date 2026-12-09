@@ -4,7 +4,7 @@
 #
 #   scripts/site/build-ngomten.sh <out-dir>
 #
-# On the Mokusocial server the page is served by Caddy at https://mokusocial.mokultur.com/ngomten/
+# On the Ngomten server the page is served by Caddy at https://mokusocial.mokultur.com/ngomten/
 # from /var/www/ngomten (see site/ngomten/README.md):
 #   scripts/site/build-ngomten.sh /tmp/ngomten-site && sudo rsync -a --delete /tmp/ngomten-site/ /var/www/ngomten/
 set -euo pipefail

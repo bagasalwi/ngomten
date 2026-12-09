@@ -1,4 +1,4 @@
-import { DESIGN_PRESETS, GLASS_FORMATS, makeLayer, type LayerDoc } from "@mokusocial/template-engine";
+import { DESIGN_PRESETS, GLASS_FORMATS, makeLayer, type LayerDoc } from "@ngomten/template-engine";
 
 /** Starting points in the builder: a full design to adjust instead of an empty canvas. */
 export const LAYER_PRESETS: Array<{ name: string; note: string; make: () => LayerDoc }> = [

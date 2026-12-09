@@ -14,7 +14,7 @@ test("reference templates capture at full size and preview scale without headlin
     console.warn("Skipping visual capture: Chrome is unavailable in this sandbox.");
     return;
   }
-  const directory = await mkdtemp(join(tmpdir(), "mokusocial-editorial-"));
+  const directory = await mkdtemp(join(tmpdir(), "ngomten-editorial-"));
   const png = async (file: string) => `data:image/png;base64,${(await readFile(file)).toString('base64')}`;
   const logoUrl = await png("apps/web/static/logos/logo-mokultur.png");
   const footerUrl = await png("apps/web/static/logos/footer-mokultur.png");

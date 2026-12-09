@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { buildSourceKey } from "./index";
-import { IMAGE_DESIGNS } from "@mokusocial/template-engine";
+import { IMAGE_DESIGNS } from "@ngomten/template-engine";
 
 export type ImageMode = "single" | "carousel";
 export type ImageVariant = "classic" | "headline-first" | "photo-focus" | "editorial-summary";

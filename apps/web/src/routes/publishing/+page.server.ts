@@ -1,5 +1,5 @@
 import type { PageServerLoad } from "./$types";
-import { secretsConfigured } from "@mokusocial/publishing";
+import { secretsConfigured } from "@ngomten/publishing";
 import { requireWorkspaceAdminPage } from "$lib/server/workspace";
 import { listSocialAccounts } from "$lib/server/social-accounts";
 import { heldCounts } from "$lib/server/social-posts";

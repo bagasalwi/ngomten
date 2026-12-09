@@ -2,7 +2,7 @@
   import { requestPartTask, taskForPart } from "$lib/editor-tasks";
   import { requestInlineEdit } from "$lib/inline-edit";
   import { onMount, createEventDispatcher } from "svelte";
-  import { CLASSIC_WHITE_SIZES, classicWhiteMediaBox, type ClassicWhitePart } from "@mokusocial/template-engine";
+  import { CLASSIC_WHITE_SIZES, classicWhiteMediaBox, type ClassicWhitePart } from "@ngomten/template-engine";
   import { nudgeStep, sizeClamp, sizeKeyDirection, union, type Box } from "$lib/element-edit";
   import { onCentreLine, pressStart, pressTravel, type Pressed } from "$lib/press-drag";
   import CentreGuide from "./CentreGuide.svelte";

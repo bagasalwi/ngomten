@@ -16,7 +16,7 @@ describe("publication summary text", () => {
       { contentId: "b", platform: "instagram", status: "published", scheduledAt: null, publishedAt: at("2026-10-02T10:00:00Z"), settings: {} },
     ]);
     expect(map.get("a")).toMatchObject({ published: 2, platforms: ["instagram", "tiktok"], manual: ["instagram"] });
-    // Instagram also went out from Mokusocial: no "(manual)".
+    // Instagram also went out from Ngomten: no "(manual)".
     expect(map.get("b")?.manual).toEqual([]);
     expect(publicationState(map.get("a"), NOW)).toEqual({ tone: "success", label: "Tayang", detail: "Instagram (manual), TikTok · 28 Okt 19.40" });
     expect(publicationState(null, NOW)).toBeNull();

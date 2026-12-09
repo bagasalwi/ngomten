@@ -4,7 +4,7 @@
  * every sentence that starts like a note or repeats one (eight words in a row, or the whole note)
  * is taken out of the caption before anyone sees it.
  */
-import type { StructuredCaption } from "@mokusocial/shared";
+import type { StructuredCaption } from "@ngomten/shared";
 
 const NOTE_LABEL = /^\s*(?:[-*•]\s*)?(?:catatan(?:\s+(?:kurasi|khusus|gaya|redaksi|tambahan))?|instruksi(?:\s+gaya)?|style\s+notes?)\s*:/i;
 

@@ -20,7 +20,7 @@ const run = async (args: string[]) => {
  * synthetic one; HIGHLIGHT_EVIDENCE copies the MP4 and two frames there. Drawn with Mokultur's brand.
  */
 test("actual MP4: white canvas, three logos, per-line headline boxes, 16:9 frame and the label, with audio", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "mokusocial-highlight-"));
+  const directory = await mkdtemp(join(tmpdir(), "ngomten-highlight-"));
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
   const partnerKey = "branding/logo_test_partner.png";
   const partnerPath = join(directory, "partner.png");

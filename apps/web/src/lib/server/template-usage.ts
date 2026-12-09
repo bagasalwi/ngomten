@@ -1,4 +1,4 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, count, eq, gt, isNotNull } from "drizzle-orm";
 import { TEMPLATE_USAGE_DAYS, type TemplateUsage } from "$lib/template-usage";
 

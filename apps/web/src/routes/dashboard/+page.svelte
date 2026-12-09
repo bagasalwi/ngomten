@@ -79,7 +79,7 @@
     { key: "account", done: data.setup.accountConnected, label: "Hubungkan akun publikasi", hint: "Instagram atau TikTok, supaya hasil render bisa langsung diposting.", href: "/publishing", action: "Hubungkan" },
     { key: "content", done: data.setup.hasContent, label: "Buat konten pertama", hint: "Tempel link, unggah media, atau tulis naskah.", href: "/content/new", action: "Buat konten" },
   ] : []);
-  const setupKey = $derived(`mokusocial_setup_hidden_${data.workspaceId}`);
+  const setupKey = $derived(`ngomten_setup_hidden_${data.workspaceId}`);
   let setupHidden = $state(true);
   $effect(() => { try { setupHidden = localStorage.getItem(setupKey) === "1"; } catch { setupHidden = false; } });
   function hideSetup() { setupHidden = true; try { localStorage.setItem(setupKey, "1"); } catch { /* stays hidden until the page closes */ } }
@@ -89,7 +89,7 @@
 </script>
 
 <svelte:head>
-  <title>Dashboard · Mokusocial</title>
+  <title>Dashboard · Ngomten</title>
 </svelte:head>
 
 <div data-slot="page" class="grid gap-8">

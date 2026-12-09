@@ -1,5 +1,5 @@
-import { imageDesignForTemplate, mergeSlideStyle, normalizeBrand, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml } from "@mokusocial/template-engine";
-import type { ClientRenderManifest, ClientRenderProgress, ClientRenderSlide, ClientRenderSource } from "@mokusocial/shared";
+import { imageDesignForTemplate, mergeSlideStyle, normalizeBrand, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml } from "@ngomten/template-engine";
+import type { ClientRenderManifest, ClientRenderProgress, ClientRenderSlide, ClientRenderSource } from "@ngomten/shared";
 
 export type RenderProgressHandler = (progress: ClientRenderProgress) => void;
 

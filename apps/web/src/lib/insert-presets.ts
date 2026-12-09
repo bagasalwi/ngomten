@@ -1,4 +1,4 @@
-import { REELS_CAPTION_ZONE, type ReelsInsert } from "@mokusocial/template-engine";
+import { REELS_CAPTION_ZONE, type ReelsInsert } from "@ngomten/template-engine";
 
 /**
  * Ready sizes and places for a Sisipan gambar (Reels Card): one click sets the width, the place

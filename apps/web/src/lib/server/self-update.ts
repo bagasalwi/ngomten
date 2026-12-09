@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { count, eq } from "drizzle-orm";
 import { migrationFiles, parseCommits, readRun, updateBlocker, type UpdateInfo } from "$lib/self-update";
 
@@ -86,7 +86,7 @@ export async function startUpdate(): Promise<string | null> {
   const blocker = updateBlocker(info);
   if (blocker) return blocker;
   const root = repoRoot()!;
-  const unit = `mokusocial-update-${Date.now().toString(36)}`;
+  const unit = `ngomten-update-${Date.now().toString(36)}`;
   // systemd-run returns once the unit started; the unit outlives the web service the script stops.
   return new Promise((resolve) => {
     const child = spawn("systemd-run", ["--user", "--collect", `--unit=${unit}`, `--working-directory=${root}`, `--setenv=PATH=${process.env.PATH || "/usr/local/bin:/usr/bin:/bin"}`, `--setenv=HOME=${process.env.HOME || ""}`, "/bin/bash", join(root, UPDATE_SCRIPT)], { cwd: root, stdio: "ignore" });

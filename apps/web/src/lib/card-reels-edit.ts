@@ -1,5 +1,5 @@
 import { writable } from "svelte/store";
-import { MUSIC_LYRICS_FIELDS, REELS_CARD_FIELDS } from "@mokusocial/template-engine";
+import { MUSIC_LYRICS_FIELDS, REELS_CARD_FIELDS } from "@ngomten/template-engine";
 import { createSelection, sizeClamp, type Box, type SizeSpec } from "./element-edit";
 
 /**

@@ -1,7 +1,7 @@
 <script lang="ts">
   import PlaybackBar from "./PlaybackBar.svelte";
   import { untrack } from "svelte";
-  import { brandEditorialInput, cleanReelFrame, cleanReelVideoBox, linkEmbeddedFonts, renderCleanReelHtml, resolveCleanReel, validateCleanReel } from "@mokusocial/template-engine";
+  import { brandEditorialInput, cleanReelFrame, cleanReelVideoBox, linkEmbeddedFonts, renderCleanReelHtml, resolveCleanReel, validateCleanReel } from "@ngomten/template-engine";
   import { liveDocument, withLiveBody } from "$lib/live-document";
   import { previewTasks, withPreviewTasks } from "$lib/preview-tasks";
   import { playableVideoSrc } from "$lib/playable-video";

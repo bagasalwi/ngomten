@@ -1,6 +1,6 @@
-import { contentEngine, isTemplateEnabledInWorkspace, markSourceDraftCreated, sourceDraftDuplicates, sourceDraftsInWorkspace } from "@mokusocial/content-engine";
-import { itemToContentRequest } from "@mokusocial/source-adapters";
-import { JobType, siteNameFromUrl } from "@mokusocial/shared";
+import { contentEngine, isTemplateEnabledInWorkspace, markSourceDraftCreated, sourceDraftDuplicates, sourceDraftsInWorkspace } from "@ngomten/content-engine";
+import { itemToContentRequest } from "@ngomten/source-adapters";
+import { JobType, siteNameFromUrl } from "@ngomten/shared";
 import { parseOutputRequests, type OutputRequest } from "$lib/output-formats";
 import { buildRequestedOutputInputs, withSourceCredit } from "./output-plan";
 

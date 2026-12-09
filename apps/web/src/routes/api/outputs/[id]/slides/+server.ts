@@ -1,9 +1,9 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
-import { contentEngine } from "@mokusocial/content-engine";
-import { db, schema } from "@mokusocial/database";
-import { LAYERS_TEMPLATE_ID, RANKING_LIST_ID, validateSlideImageReferences } from "@mokusocial/template-engine";
+import { contentEngine } from "@ngomten/content-engine";
+import { db, schema } from "@ngomten/database";
+import { LAYERS_TEMPLATE_ID, RANKING_LIST_ID, validateSlideImageReferences } from "@ngomten/template-engine";
 import { eq } from "drizzle-orm";
 
 export const POST: RequestHandler = async ({ params, request, locals }) => {

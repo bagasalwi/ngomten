@@ -1,6 +1,6 @@
 import type { PageServerLoad } from "./$types";
-import { REELS_CARD_ID, brandKitFromWorkspace } from "@mokusocial/template-engine";
-import { workspaceBrand, workspaceTemplateDefaults } from "@mokusocial/content-engine";
+import { REELS_CARD_ID, brandKitFromWorkspace } from "@ngomten/template-engine";
+import { workspaceBrand, workspaceTemplateDefaults } from "@ngomten/content-engine";
 import { brandKitService, databaseBrandKitStore } from "$lib/server/brand-kits";
 import { requireWorkspaceAdminPage } from "$lib/server/workspace";
 import { listWorkspaceFonts } from "$lib/server/workspace-fonts";

@@ -6,9 +6,9 @@
 //   2. Run:  bun --env-file=../../.env scripts/social-rotate-key.ts
 //   3. Remove SOCIAL_SECRETS_KEY_OLD from .env and restart again.
 // Prints counts only, never a secret.
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { eq, isNotNull } from "drizzle-orm";
-import { decryptSecret, encryptSecret } from "@mokusocial/publishing";
+import { decryptSecret, encryptSecret } from "@ngomten/publishing";
 
 const rows = await db.select({ id: schema.socialAccounts.id, secretData: schema.socialAccounts.secretData }).from(schema.socialAccounts).where(isNotNull(schema.socialAccounts.secretData));
 let rotated = 0, failed = 0;

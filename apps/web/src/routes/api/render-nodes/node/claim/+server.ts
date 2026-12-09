@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { claimTask } from "@mokusocial/video-renderer/src/render-nodes";
+import { claimTask } from "@ngomten/video-renderer/src/render-nodes";
 import { requireNode } from "$lib/server/render-nodes";
 
 /** POST — the oldest waiting encode, now this node's (204 when there is none). */

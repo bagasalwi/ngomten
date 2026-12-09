@@ -1,4 +1,4 @@
-import { sliceTimedLines, type SongInfo, type TimedLine } from "@mokusocial/shared";
+import { sliceTimedLines, type SongInfo, type TimedLine } from "@ngomten/shared";
 import type { LyricsAiConfig } from "./ai";
 import { alignClipToSong, timePlainLyrics, LOW_CONFIDENCE } from "./align";
 import { cleanSongTitle, guessSongFromTitle, identifySong, type SongContext, type SongIdentification } from "./identify";

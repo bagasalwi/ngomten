@@ -1,4 +1,4 @@
-import { REELS_DESIGN_FIELDS, reelsClips, reelsDesignParts, type ReelsDesignConfig, type ReelsDesignKind, type ReelsDesignPart } from "@mokusocial/template-engine";
+import { REELS_DESIGN_FIELDS, reelsClips, reelsDesignParts, type ReelsDesignConfig, type ReelsDesignKind, type ReelsDesignPart } from "@ngomten/template-engine";
 import { SNAP, createSelection, sizeClamp, type SizeSpec } from "./element-edit";
 
 /**

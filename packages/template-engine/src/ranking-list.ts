@@ -357,10 +357,10 @@ export function validateRankingContent(input: unknown): string | null {
       const value = row[key];
       if (value === undefined || value === "") continue;
       if (typeof value !== "string" || value.length > 300 || value.includes("..")) return `Gambar baris ${n} tidak valid.`;
-      // A content image (asset id) or a Mokusocial file; logos also from the branding upload.
+      // A content image (asset id) or a Ngomten file; logos also from the branding upload.
       const ok = /^[A-Za-z0-9_-]+$/.test(value) || /^\/api\/storage\/[A-Za-z0-9_./-]+$/.test(value);
-      if (!ok) return `Gambar baris ${n} harus gambar dari konten ini atau unggahan Mokusocial.`;
-      if (key === "titleLogo" && value.startsWith("/api/storage/") && !validReelsBrandUrl(value)) return `Logo judul baris ${n} harus diunggah lewat Mokusocial.`;
+      if (!ok) return `Gambar baris ${n} harus gambar dari konten ini atau unggahan Ngomten.`;
+      if (key === "titleLogo" && value.startsWith("/api/storage/") && !validReelsBrandUrl(value)) return `Logo judul baris ${n} harus diunggah lewat Ngomten.`;
     }
   }
   return null;
@@ -481,7 +481,7 @@ export function parseRankingSlot(slot: string): { index: number; part: "still" |
 }
 
 /** The layout-issue message type a ranking document posts to its parent (the editor preview). */
-export const RANKING_LAYOUT_MESSAGE = "mokusocial:layout-issue";
+export const RANKING_LAYOUT_MESSAGE = "ngomten:layout-issue";
 
 const cq = (px: number) => `${Math.round((px / 10.8) * 10000) / 10000}cqw`;
 const rgb = (hex: string) => `${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)}`;

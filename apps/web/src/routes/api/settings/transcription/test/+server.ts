@@ -3,11 +3,11 @@ import type { RequestHandler } from "./$types";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { getTranscriptionConfig, mergeTranscriptionConfig, originOf, validateTranscriptionConfig } from "@mokusocial/database";
-import { runBoundedProcess, transcribeMedia } from "@mokusocial/transcription";
+import { getTranscriptionConfig, mergeTranscriptionConfig, originOf, validateTranscriptionConfig } from "@ngomten/database";
+import { runBoundedProcess, transcribeMedia } from "@ngomten/transcription";
 import { transcriptionUpdateFromBody } from "$lib/server/transcription";
 import { adminGuard } from "$lib/server/auth";
-import { toolPath } from "@mokusocial/shared/src/platform";
+import { toolPath } from "@ngomten/shared/src/platform";
 
 /**
  * Runs the configured engine (or unsaved form values) on a short generated clip, proving the
@@ -26,7 +26,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     return json({ success: false, error: "Masukkan API key untuk endpoint baru sebelum menguji." }, { status: 400 });
   }
 
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-transcribe-test-"));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "ngomten-transcribe-test-"));
   const started = Date.now();
   try {
     const sample = path.join(dir, "sample.wav");

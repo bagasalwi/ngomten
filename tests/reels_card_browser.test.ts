@@ -33,7 +33,7 @@ test("Reels editor persists customization and scrubs the card independently of t
       templates: [{ id: 'tmpl_mokultur_reels_card', name: 'Mokultur Reels Card', defaultConfig: {} }, { id: 'tmpl_mokultur_white_reels', name: 'Mokultur Classic White', defaultConfig: {} }],
       onSave: async (config: any, templateId: string) => { localStorage.setItem('reels-config', JSON.stringify(config)); (window as any).savedTemplate = templateId; },
       onRender: async () => { (window as any).renderRequested = true; },
-    }, context: new Map([[Symbol.for('mokusocial.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
+    }, context: new Map([[Symbol.for('ngomten.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
   `);
   const server = Bun.spawn(["bun", "x", "vite", "--config", "reels-validation.vite.ts", "--port", "3137"], { cwd: root, stdout: "ignore", stderr: "ignore" });
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });

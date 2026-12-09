@@ -132,7 +132,7 @@ export function imagesReady(doc: Document): Promise<unknown> {
 // Sandboxed frames that run their own scripts (allow-scripts without allow-same-origin): the parent
 // cannot reach their document, so the document itself takes body updates by message.
 
-const LIVE_BODY = "mokusocial:live-body";
+const LIVE_BODY = "ngomten:live-body";
 /**
  * Script for a sandboxed preview document: it takes { type, body, attributes } from the parent
  * window only, waits until the document's own layout scripts are done (body[data-layout-ready]

@@ -1,12 +1,12 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { appDataDir, exeName, isWindows } from "@mokusocial/shared/src/platform";
+import { appDataDir, exeName, isWindows } from "@ngomten/shared/src/platform";
 import { parseWhisperCppJson, type ParsedTranscript } from "./parse";
 import { runBoundedProcess } from "./process";
 
 /**
- * Where whisper.cpp and its models live: ~/.local/share/mokusocial on the server
- * (scripts/setup-whisper.sh builds it there), %LOCALAPPDATA%\Mokusocial on Windows, where the
+ * Where whisper.cpp and its models live: ~/.local/share/ngomten on the server
+ * (scripts/setup-whisper.sh builds it there), %LOCALAPPDATA%\Ngomten on Windows, where the
  * desktop app unpacks its Vulkan build to tools\whisper.
  */
 export const WHISPER_DATA_DIR = appDataDir();
@@ -52,7 +52,7 @@ export async function listLocalWhisperModels(env: Record<string, string | undefi
 export async function resolveWhisperLocal(localModel: string, env: Record<string, string | undefined> = process.env): Promise<WhisperLocalSetup> {
   const bin = env.WHISPER_CPP_BIN || DEFAULT_WHISPER_BIN;
   if (!(await exists(bin))) {
-    throw new Error(`whisper.cpp belum terpasang (${bin} tidak ditemukan). ${isWindows ? "Pasang lewat Mokusocial Desktop → Diagnostik" : "Jalankan scripts/setup-whisper.sh"} atau set WHISPER_CPP_BIN.`);
+    throw new Error(`whisper.cpp belum terpasang (${bin} tidak ditemukan). ${isWindows ? "Pasang lewat Ngomten Desktop → Diagnostik" : "Jalankan scripts/setup-whisper.sh"} atau set WHISPER_CPP_BIN.`);
   }
   const requestedThreads = Number(env.WHISPER_THREADS ?? 2);
   const threads = Number.isInteger(requestedThreads) && requestedThreads >= 1 ? Math.min(requestedThreads, 16) : 2;

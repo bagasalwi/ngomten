@@ -4,8 +4,8 @@
 -- renders through; content_outputs.template_id points at it). Nothing existing is changed.
 -- Re-running is a no-op (CREATE TABLE IF NOT EXISTS, INSERT IGNORE). Safe with the app running;
 -- take a backup first anyway:
---   mysqldump --single-transaction --routines --triggers mokusocial | gzip > backups/mokusocial-before-0022-$(date +%Y%m%d-%H%M%S).sql.gz
---   mysql mokusocial < packages/database/drizzle/0022_layer_templates.sql
+--   mysqldump --single-transaction --routines --triggers ngomten | gzip > backups/ngomten-before-0022-$(date +%Y%m%d-%H%M%S).sql.gz
+--   mysql ngomten < packages/database/drizzle/0022_layer_templates.sql
 --
 -- Rollback (the designs are lost; outputs made from them must be deleted first because of the
 -- content_outputs foreign key):

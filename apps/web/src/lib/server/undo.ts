@@ -1,6 +1,6 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, desc, eq } from "drizzle-orm";
-import { applyContentType, contentEngine, newCaptionId, restoreContent, syncContentTitle, workspaceBrand, workspaceCaptionRules } from "@mokusocial/content-engine";
+import { applyContentType, contentEngine, newCaptionId, restoreContent, syncContentTitle, workspaceBrand, workspaceCaptionRules } from "@ngomten/content-engine";
 import { activityDetails, isUndoable } from "../activity";
 import { actorDetails, type Actor } from "./actor";
 import { setContentOrigin } from "./agent-api";

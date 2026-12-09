@@ -1,9 +1,9 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { eq } from "drizzle-orm";
-import { purgeAssetTrash } from "@mokusocial/content-engine";
-import { getStorageProvider } from "@mokusocial/storage";
+import { purgeAssetTrash } from "@ngomten/content-engine";
+import { getStorageProvider } from "@ngomten/storage";
 import { requireWorkspaceAdmin } from "$lib/server/workspace";
 import { isSameOrigin } from "$lib/server/users";
 

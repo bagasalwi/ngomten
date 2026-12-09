@@ -1,9 +1,9 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { and, eq, inArray } from "drizzle-orm";
-import { db, schema } from "@mokusocial/database";
-import { ACTIVE_RENDER_STATUSES, expireStaleClientRenders } from "@mokusocial/content-engine";
-import { getStorageProvider, LocalStorageProvider } from "@mokusocial/storage";
+import { db, schema } from "@ngomten/database";
+import { ACTIVE_RENDER_STATUSES, expireStaleClientRenders } from "@ngomten/content-engine";
+import { getStorageProvider, LocalStorageProvider } from "@ngomten/storage";
 import { requireAdmin } from "$lib/server/auth";
 import { isSameOrigin } from "$lib/server/users";
 import { invalidateAssetInventory } from "$lib/server/asset-inventory";

@@ -8,7 +8,7 @@
   import CategoryThemePicker from "./CategoryThemePicker.svelte";
   import { CATEGORY_THEMES, type CategoryTheme } from "$lib/category-themes";
   import { createEventDispatcher } from "svelte";
-  import { EDITORIAL_FONT_OPTIONS, LOGO_CHOICE_LABELS, type EditorialStyleOverrides } from "@mokusocial/template-engine";
+  import { EDITORIAL_FONT_OPTIONS, LOGO_CHOICE_LABELS, type EditorialStyleOverrides } from "@ngomten/template-engine";
   import WorkspaceFontOptions from "$lib/components/WorkspaceFontOptions.svelte";
 
   export let value: EditorialStyleOverrides | Record<string, any> = {};

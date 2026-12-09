@@ -120,7 +120,7 @@ describe("POST /api/content/<id>/downloads", () => {
   });
 });
 
-// Tandai sudah diunduh: renders taken before downloads were recorded (7 Nov 2026) or outside Mokusocial.
+// Tandai sudah diunduh: renders taken before downloads were recorded (7 Nov 2026) or outside Ngomten.
 describe("Tandai sudah diunduh", () => {
   test("a manual download per rendered output, with its render, and one activity entry", async () => {
     const result = await markDownloaded({ workspaceId: "ws_mokultur", contentIds: ["cnt_1"], actor, note: "lama" });

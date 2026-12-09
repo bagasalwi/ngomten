@@ -1,6 +1,6 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { inArray } from "drizzle-orm";
-import { JobType } from "@mokusocial/shared";
+import { JobType } from "@ngomten/shared";
 import {
   WEEKLY_RELEASE_KIND,
   WEEKLY_RUN_STALE_MS,
@@ -19,7 +19,7 @@ import {
   weeklyReleaseTemplateChoices,
   type WeeklyReleaseSettings,
   type WeeklyReleaseStore,
-} from "@mokusocial/content-engine";
+} from "@ngomten/content-engine";
 
 /**
  * Rilis minggu ini on the web: the card on /sources (workspace admins) reads and saves the

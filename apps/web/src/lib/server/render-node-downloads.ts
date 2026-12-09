@@ -4,11 +4,11 @@ import path from "node:path";
 /**
  * The render node program (apps/render-node, `bun build --compile` for each OS) offered on the
  * Mesin render page, from a folder on the server (RENDER_NODE_DOWNLOADS_DIR, default
- * /var/lib/mokusocial/downloads): mokusocial-render-node-<version>-<os>-<arch>[.exe] and
+ * /var/lib/ngomten/downloads): ngomten-render-node-<version>-<os>-<arch>[.exe] and
  * SHA256SUMS.txt. Built on the server itself (GitHub Actions is not available for this repo), so
  * no GitHub release is needed. ffmpeg is not bundled: the node uses the one on the computer's PATH.
  */
-export const RENDER_NODE_DOWNLOADS_DIR = process.env.RENDER_NODE_DOWNLOADS_DIR || "/var/lib/mokusocial/downloads";
+export const RENDER_NODE_DOWNLOADS_DIR = process.env.RENDER_NODE_DOWNLOADS_DIR || "/var/lib/ngomten/downloads";
 
 export type NodeOs = "windows" | "linux" | "macos";
 export type NodeArch = "x64" | "arm64";
@@ -23,7 +23,7 @@ export interface RenderNodeDownload {
   size: number;
 }
 
-const NAME = /^mokusocial-render-node-(\d+\.\d+\.\d+)-(windows|linux|macos)-(x64|arm64)(\.exe)?$/;
+const NAME = /^ngomten-render-node-(\d+\.\d+\.\d+)-(windows|linux|macos)-(x64|arm64)(\.exe)?$/;
 export const CHECKSUMS_FILE = "SHA256SUMS.txt";
 
 const OS_LABEL: Record<NodeOs, string> = { windows: "Windows", linux: "Linux", macos: "macOS" };

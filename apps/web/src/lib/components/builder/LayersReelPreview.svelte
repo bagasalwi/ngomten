@@ -5,7 +5,7 @@
   import { requestPartTask } from "$lib/editor-tasks";
   import { applyLayerCardTiming, layerCardClips } from "$lib/reels-timeline";
   import { untrack } from "svelte";
-  import { brandEditorialInput, isExtraBinding, layersReelCard, layersReelCardWindow, layersReelEffects, layersReelVideoBox, linkEmbeddedFonts, normalizeLayerDoc, renderLayersHtml, resolveEditorialAsset, type LayerDoc } from "@mokusocial/template-engine";
+  import { brandEditorialInput, isExtraBinding, layersReelCard, layersReelCardWindow, layersReelEffects, layersReelVideoBox, linkEmbeddedFonts, normalizeLayerDoc, renderLayersHtml, resolveEditorialAsset, type LayerDoc } from "@ngomten/template-engine";
   import { liveDocument, withLiveBody } from "$lib/live-document";
   import { previewTasks, withPreviewTasks } from "$lib/preview-tasks";
   import { playableVideoSrc } from "$lib/playable-video";

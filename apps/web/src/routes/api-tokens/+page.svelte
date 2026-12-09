@@ -85,7 +85,7 @@
   }
 </script>
 
-<svelte:head><title>Token API · Mokusocial</title></svelte:head>
+<svelte:head><title>Token API · Ngomten</title></svelte:head>
 
 <div data-slot="page" class="grid gap-6">
   <PageHeader title="Token API" description={`Untuk agen otomatis (misalnya OpenBot) yang bekerja di ${workspaceName} lewat API, tanpa login di browser. Setiap aksi tercatat dengan nama tokennya.`}>

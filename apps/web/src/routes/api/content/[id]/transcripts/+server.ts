@@ -1,10 +1,10 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
-import { db, schema } from "@mokusocial/database";
-import { contentEngine } from "@mokusocial/content-engine";
-import { JobType, type MediaTranscribePayload } from "@mokusocial/shared";
-import { speechTranscriptId } from "@mokusocial/transcription";
+import { db, schema } from "@ngomten/database";
+import { contentEngine } from "@ngomten/content-engine";
+import { JobType, type MediaTranscribePayload } from "@ngomten/shared";
+import { speechTranscriptId } from "@ngomten/transcription";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { publicTranscript } from "$lib/server/transcription";
 

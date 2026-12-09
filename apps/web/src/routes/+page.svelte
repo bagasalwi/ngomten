@@ -292,9 +292,9 @@
 </script>
 
 <svelte:head>
-  <title>Mokusocial · Manage your content in one space</title>
-  <meta name="description" content="Mokusocial turns links, news articles, photos and videos into Reels, carousels and posts. Trim on a timeline, pick one of three AI captions, render and publish to Instagram and TikTok in one space. Coming soon." />
-  <meta property="og:title" content="Mokusocial" />
+  <title>Ngomten · Manage your content in one space</title>
+  <meta name="description" content="Ngomten turns links, news articles, photos and videos into Reels, carousels and posts. Trim on a timeline, pick one of three AI captions, render and publish to Instagram and TikTok in one space. Coming soon." />
+  <meta property="og:title" content="Ngomten" />
   <meta property="og:image" content="/brand/og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -307,7 +307,7 @@
   <a class="skip" href="#main">Skip to content</a>
   <header class="nav">
     <div class="wrap nav__row">
-      <a href="#top" class="logo" aria-label="Mokusocial home"><BrandMark tight class="logo__mark" /><span class="logo__moku">Mokusocial</span></a>
+      <a href="#top" class="logo" aria-label="Ngomten home"><BrandMark tight class="logo__mark" /><span class="logo__name">ngomten</span></a>
       <nav class="nav__links" aria-label="Sections">
         <a href="#formats">Formats</a>
         <a href="#editor">Editor</a>
@@ -330,7 +330,7 @@
           <a href="#try" class="btn btn--dark">Get early access</a>
           <a href="#formats" class="btn btn--line">See what you can make</a>
         </div>
-        <ul class="facts" aria-label="Mokusocial at a glance">
+        <ul class="facts" aria-label="Ngomten at a glance">
           <li><strong>{TEMPLATE_COUNT}</strong><span>templates</span></li>
           <li><strong>{liveFormats}</strong><span>formats</span></li>
           <li><strong>4</strong><span>sizes, 9:16 to 1:1</span></li>
@@ -571,7 +571,7 @@
           <li class="tile tile--phone">
             <span class="tile__icon"><SmartphoneIcon size={18} aria-hidden="true" /></span>
             <h3>An app on your phone</h3>
-            <p class="muted">Install Mokusocial from your browser. On Android, share a link from another app straight into a new content. A notification tells you when a render is done or a post is live.</p>
+            <p class="muted">Install Ngomten from your browser. On Android, share a link from another app straight into a new content. A notification tells you when a render is done or a post is live.</p>
             <div class="phone" aria-hidden="true">
               <span class="phone__notch"></span>
               {#each notifications as note (note.title)}
@@ -631,14 +631,14 @@
         <div class="try">
           <span class="eyebrow">Coming soon</span>
           <h2>Want to <em>try</em> it?</h2>
-          <p class="muted">Mokusocial is opening to new teams soon. Leave your email and we will write when your access is ready.</p>
+          <p class="muted">Ngomten is opening to new teams soon. Leave your email and we will write when your access is ready.</p>
           <ul class="try__gets" aria-label="What early access includes">
             {#each earlyAccess as item (item)}
               <li><span class="tick"><CheckIcon size={12} strokeWidth={3} aria-hidden="true" /></span>{item}</li>
             {/each}
           </ul>
           {#if joined}
-            <p class="done" role="status">Thanks. We will email <strong>{email}</strong> when Mokusocial is ready for you.</p>
+            <p class="done" role="status">Thanks. We will email <strong>{email}</strong> when Ngomten is ready for you.</p>
           {:else}
             <form class="try__form" onsubmit={join} novalidate>
               <label for="try-email" class="try__label">Work email</label>
@@ -658,7 +658,7 @@
 
   <footer class="band">
     <div class="wrap footer">
-      <span class="row row--tight footer__brand"><span class="logo logo--sm"><BrandMark tight class="logo__mark" /><span class="logo__moku">Mokusocial</span></span><span class="muted">© 2026 · Powered by <a href="https://mokultur.com" class="footer__mokultur">Mokultur</a></span></span>
+      <span class="row row--tight footer__brand"><span class="logo logo--sm"><BrandMark tight class="logo__mark" /><span class="logo__name">ngomten</span></span><span class="muted">© 2026 · Powered by <a href="https://mokultur.com" class="footer__mokultur">Mokultur</a></span></span>
       <nav class="row" aria-label="Footer">
         <a href="#formats">Formats</a><a href="#editor">Editor</a><a href="#captions">Captions</a><a href="#publish">Publishing</a><a href="#features">Features</a><a href="#templates">Templates</a><a href="/login">Team sign in</a>
       </nav>
@@ -672,7 +672,7 @@
     --ink: #0b0b0c; --paper: #ffffff; --soft: #fafafa; --wash: #f4f4f5; --line: #e4e4e7; --line-strong: #d4d4d8;
     --muted: #52525b; --faint: #67676f; --serif: "Newsreader", Georgia, "Times New Roman", serif;
     --sans: "Inter", system-ui, "Segoe UI", Helvetica, Arial, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace;
-    --ease: cubic-bezier(.2, .7, .2, 1); --brand: #e5482d;
+    --ease: cubic-bezier(.2, .7, .2, 1); --brand: #ff7a45;
     color-scheme: light; min-height: 100dvh; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
@@ -708,11 +708,11 @@
   .btn--line:hover { border-color: var(--ink); }
 
   .logo { display: inline-flex; align-items: center; gap: .38em; font-family: var(--sans); font-size: 22px; font-weight: 400; line-height: 1; letter-spacing: -.01em; text-decoration: none; }
-  .logo :global(.logo__mark) { width: auto; height: .9em; flex: none; }
-  /* Merah pena: the editor's red line. Once in the hero, and the timeline's playhead; nowhere else. */
+  .logo :global(.logo__mark) { width: auto; height: 1.05em; flex: none; }
+  /* Oranye, the logo's middle card. Once in the hero, and the timeline's playhead; nowhere else. */
   .pen { background: linear-gradient(var(--brand), var(--brand)) 0 100% / 100% .07em no-repeat; padding-bottom: .05em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .logo--sm { font-size: 16px; color: var(--ink); }
-  .logo__moku { font-family: var(--serif); font-style: italic; font-weight: 600; }
+  .logo__name { font-family: var(--serif); font-style: italic; font-weight: 600; }
 
   .nav { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--line); background: rgb(255 255 255 / .92); backdrop-filter: blur(8px); }
   .nav__row { display: flex; height: 64px; align-items: center; justify-content: space-between; gap: 16px; }

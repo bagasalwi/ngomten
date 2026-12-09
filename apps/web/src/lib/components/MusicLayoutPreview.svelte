@@ -7,7 +7,7 @@
   import {
     brandRenderAssets, creditsOpacity, effectiveLyricLines, musicLayoutKind, musicLayoutLayers, musicLayoutLyricsHtml, musicLayoutOverflow, nowPlayingElapsedHtml,
     nowPlayingPlayer, nowPlayingProgress, renderMusicLayoutHtml, resolveMusicLayout, validateMusicLayout, vinylAngle, vinylLabelBox, type MusicLayoutPart, type MusicTextMeasure,
-  } from "@mokusocial/template-engine";
+  } from "@ngomten/template-engine";
   import { previewMuted } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { musicPlayhead, musicSeek } from "$lib/music-playhead";

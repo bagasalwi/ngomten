@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { toolPath } from "@mokusocial/shared/src/platform";
+import { toolPath } from "@ngomten/shared/src/platform";
 
 const run = promisify(execFile);
 

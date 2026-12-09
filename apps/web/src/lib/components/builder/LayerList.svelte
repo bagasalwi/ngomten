@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { patchLayers, type Layer, type LayerDoc } from "@mokusocial/template-engine";
+  import { patchLayers, type Layer, type LayerDoc } from "@ngomten/template-engine";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { layerOrderList, moveLayerOrder } from "$lib/layer-canvas";
   import { PREVIEW_LAYER_EVENT } from "$lib/preview-tasks";

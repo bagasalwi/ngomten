@@ -11,11 +11,11 @@
  * SvelteKit errors with a JSON body `{ error, message }` (status 401, 403 or 404).
  */
 import { error, redirect } from "@sveltejs/kit";
-import { db, schema, isWorkspaceRole, type WorkspaceRole } from "@mokusocial/database";
+import { db, schema, isWorkspaceRole, type WorkspaceRole } from "@ngomten/database";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { AuthUser } from "./auth";
 
-export const WORKSPACE_COOKIE = "mokusocial_workspace";
+export const WORKSPACE_COOKIE = "ngomten_workspace";
 /** Friendly page for a signed-in user who belongs to no workspace yet. */
 export const NO_WORKSPACE_PATH = "/tanpa-workspace";
 

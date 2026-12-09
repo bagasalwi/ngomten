@@ -1,5 +1,5 @@
 import type { PageServerLoad } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { inArray } from "drizzle-orm";
 import { requireWorkspaceAdminPage } from "$lib/server/workspace";
 import { API_SCOPES, DEFAULT_SCOPES, SCOPE_LABEL, listApiTokens } from "$lib/server/api-tokens";

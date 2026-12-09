@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { sha256File } from "../apps/worker/src/media-file";
 
 test("file hashing preserves source deduplication without loading the whole file", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "mokusocial-hash-"));
+  const directory = await mkdtemp(join(tmpdir(), "ngomten-hash-"));
   try {
     const file = join(directory, "source");
     await writeFile(file, "abc");

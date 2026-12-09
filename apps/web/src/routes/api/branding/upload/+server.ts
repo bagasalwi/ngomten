@@ -1,6 +1,6 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { getStorageProvider } from "@mokusocial/storage";
+import { getStorageProvider } from "@ngomten/storage";
 import path from "node:path";
 import { requireWorkspace } from "$lib/server/workspace";
 import { isSameOrigin } from "$lib/server/users";

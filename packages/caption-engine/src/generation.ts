@@ -1,4 +1,4 @@
-import type { StructuredCaption } from "@mokusocial/shared";
+import type { StructuredCaption } from "@ngomten/shared";
 import { isEmptyCaptionStyle, normalizeCaptionStyle, type CaptionStyle } from "./style";
 import { CAPTION_MODES, isCaptionModeId, type CaptionModeId } from "./modes";
 import type { EditorialVariantRecord } from "./editorial-rules";

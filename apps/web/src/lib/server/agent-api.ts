@@ -1,9 +1,9 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, desc, eq } from "drizzle-orm";
-import { applyCaptionEdit, captionFromStored } from "@mokusocial/caption-engine";
-import { contentEngine, newCaptionId, syncContentTitle } from "@mokusocial/content-engine";
-import { ContentType, JobType } from "@mokusocial/shared";
-import { CONTENT_ORIGIN_KEY, isContentOrigin } from "@mokusocial/shared/src/source-post";
+import { applyCaptionEdit, captionFromStored } from "@ngomten/caption-engine";
+import { contentEngine, newCaptionId, syncContentTitle } from "@ngomten/content-engine";
+import { ContentType, JobType } from "@ngomten/shared";
+import { CONTENT_ORIGIN_KEY, isContentOrigin } from "@ngomten/shared/src/source-post";
 import { actorDetails, type Actor } from "./actor";
 import { recordChange } from "./audit-trail";
 

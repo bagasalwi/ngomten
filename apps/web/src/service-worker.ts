@@ -4,7 +4,7 @@
 /// <reference lib="webworker" />
 
 /**
- * Mokusocial's service worker: push notifications and nothing else. It has no fetch handler and
+ * Ngomten's service worker: push notifications and nothing else. It has no fetch handler and
  * caches nothing, so pages, scripts and API answers always come from the network (an old build is
  * never served after a deploy). It exists for the installable app (share target) and Web Push.
  * Registered once by the root layout ($lib/pwa).
@@ -31,7 +31,7 @@ sw.addEventListener("push", (event) => {
     renotify: Boolean(data.tag),
     data: { url: data.url || "/dashboard", workspaceId: data.workspaceId || null },
   };
-  event.waitUntil(sw.registration.showNotification(data.title || "Mokusocial", options));
+  event.waitUntil(sw.registration.showNotification(data.title || "Ngomten", options));
 });
 
 sw.addEventListener("notificationclick", (event) => {

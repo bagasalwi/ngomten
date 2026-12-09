@@ -3,11 +3,11 @@
  * it (outputs, assets, captions, slides, renders, publications), belongs to the workspace in
  * contents.workspace_id; template defaults come from workspace_templates.
  */
-import { db, schema, getActiveCaptionProfile, getWorkspaceBrandRow, type CaptionProfileRow } from "@mokusocial/database";
-import { readCaptionRules, readContentTypePresets, readWorkKindPresets } from "@mokusocial/database";
-import { mergeContentTypePresets, mergeWorkKindPresets, normalizeStyleRules, type CaptionStyleRules, type ContentTypeId, type ContentTypePreset, type WorkKindId, type WorkKindPreset } from "@mokusocial/caption-engine";
-import { normalizeBrand, type WorkspaceBrand } from "@mokusocial/template-engine";
-import { STARTER_CAPTION_PROFILE, type CaptionProfileInput } from "@mokusocial/caption-engine";
+import { db, schema, getActiveCaptionProfile, getWorkspaceBrandRow, type CaptionProfileRow } from "@ngomten/database";
+import { readCaptionRules, readContentTypePresets, readWorkKindPresets } from "@ngomten/database";
+import { mergeContentTypePresets, mergeWorkKindPresets, normalizeStyleRules, type CaptionStyleRules, type ContentTypeId, type ContentTypePreset, type WorkKindId, type WorkKindPreset } from "@ngomten/caption-engine";
+import { normalizeBrand, type WorkspaceBrand } from "@ngomten/template-engine";
+import { STARTER_CAPTION_PROFILE, type CaptionProfileInput } from "@ngomten/caption-engine";
 import { and, eq } from "drizzle-orm";
 
 export type TemplateRow = typeof schema.templates.$inferSelect;

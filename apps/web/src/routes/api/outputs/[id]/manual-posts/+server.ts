@@ -17,7 +17,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
   return json({ ...result, publications: await contentPublicationRows(output.contentId) });
 };
 
-/** Removes a manual mark (`?publication=<id>`); posts sent from Mokusocial stay. */
+/** Removes a manual mark (`?publication=<id>`); posts sent from Ngomten stay. */
 export const DELETE: RequestHandler = async ({ params, locals, url }) => {
   const { user, workspace } = requireWorkspace(locals);
   const output = await outputInWorkspace(params.id, workspace.id);

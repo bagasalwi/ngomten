@@ -43,13 +43,13 @@
 </script>
 
 <svelte:head>
-  <title>Masuk · Mokusocial</title>
+  <title>Masuk · Ngomten</title>
 </svelte:head>
 
 <main class="grid min-h-svh lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
   <!-- Brand panel: inverted, the same voice as the landing page. -->
-  <section class="bg-foreground text-background relative hidden flex-col justify-between overflow-hidden p-10 lg:flex" aria-label="Mokusocial">
-    <a href="/" class="text-background w-fit no-underline" aria-label="Mokusocial, halaman depan"><Wordmark class="text-2xl" /></a>
+  <section class="bg-foreground text-background relative hidden flex-col justify-between overflow-hidden p-10 lg:flex" aria-label="Ngomten">
+    <a href="/" class="text-background w-fit no-underline [--mark-n:var(--foreground)]" aria-label="Ngomten, halaman depan"><Wordmark class="text-2xl" /></a>
     <div class="relative z-10 grid max-w-xl gap-5">
       <span class="font-mono text-xs tracking-[.08em] uppercase opacity-60">Content studio</span>
       <p class="mb-4 font-serif text-5xl leading-[1.05] font-normal tracking-tight text-balance xl:text-6xl">Kelola kontenmu dalam <em class="pen-line font-semibold">satu ruang.</em></p>
@@ -66,7 +66,7 @@
 
   <section class="flex flex-col gap-10 p-6 md:p-10">
     <div class="flex items-center justify-between gap-4">
-      <a href="/" class="text-foreground no-underline lg:invisible" aria-label="Mokusocial, halaman depan"><Wordmark class="text-2xl" /></a>
+      <a href="/" class="text-foreground no-underline lg:invisible" aria-label="Ngomten, halaman depan"><Wordmark class="text-2xl" /></a>
       <a href="/" class="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm no-underline"><Icon name="arrow-left" size={15} />Halaman depan</a>
     </div>
 

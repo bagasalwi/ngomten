@@ -1,8 +1,8 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema, getAiConfig } from "@mokusocial/database";
-import { chatJson, type LyricsAiConfig } from "@mokusocial/lyrics";
-import type { TimedLine } from "@mokusocial/shared";
+import { db, schema, getAiConfig } from "@ngomten/database";
+import { chatJson, type LyricsAiConfig } from "@ngomten/lyrics";
+import type { TimedLine } from "@ngomten/shared";
 import { and, desc, eq } from "drizzle-orm";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { isSameOrigin } from "$lib/server/users";

@@ -7,7 +7,7 @@ import {
   LYRICS_CJK_FALLBACK, LOOPED_INPUTS, assFilter, lyricsFont, measureFromTable, musicLayoutAssDocument, musicLayoutInputs, musicLayoutKind, musicLayoutLayers, musicLayoutMaskHtml,
   musicLayoutMeasureRequests, musicLayoutMediaBox, musicLayoutOverflow, musicLayoutOverlayFonts, musicLayoutVideoFilter, renderMusicLayoutHtml, resolveMusicLayout, validateMusicLayout,
   vinylLabelBox, type BrandRenderAssets, type MusicLayoutAssets, type MusicLayoutConfig, type MusicLayoutInput, type MusicTextMeasure,
-} from "@mokusocial/template-engine";
+} from "@ngomten/template-engine";
 import { getLibassFontsDir } from "./libass-fonts";
 
 /** The WOFF2 lyric fonts the editor preview loads (built from the libass TTFs). */

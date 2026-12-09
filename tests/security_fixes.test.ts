@@ -83,12 +83,12 @@ describe("colours and images that reach renderer HTML", () => {
     expect(html).not.toContain("url('x')");
     const ok = renderSlideHtml("textImage", { slideNumber: 2, totalSlides: 2, data: { heading: "H", image: "/api/storage/content/c1/source/a.jpg" } });
     expect(ok).toContain('<img src="/api/storage/content/c1/source/a.jpg"');
-    const routed = renderSlideHtml("cover", { slideNumber: 1, totalSlides: 1, data: { image: "http://mokusocial-render.invalid/content/a.jpg" }, imageSources: { renderOrigin: "http://mokusocial-render.invalid" } });
-    expect(routed).toContain("url(&quot;http://mokusocial-render.invalid/content/a.jpg&quot;)");
-    for (const bad of ["javascript:alert(1)", "https://evil.example/x.png", "/api/storage/../.env", "data:text/html;base64,PHNjcmlwdD4="]) expect(engine.safeRenderImageSrc(bad, { renderOrigin: "http://mokusocial-render.invalid" })).toBe("");
+    const routed = renderSlideHtml("cover", { slideNumber: 1, totalSlides: 1, data: { image: "http://ngomten-render.invalid/content/a.jpg" }, imageSources: { renderOrigin: "http://ngomten-render.invalid" } });
+    expect(routed).toContain("url(&quot;http://ngomten-render.invalid/content/a.jpg&quot;)");
+    for (const bad of ["javascript:alert(1)", "https://evil.example/x.png", "/api/storage/../.env", "data:text/html;base64,PHNjcmlwdD4="]) expect(engine.safeRenderImageSrc(bad, { renderOrigin: "http://ngomten-render.invalid" })).toBe("");
   });
 
-  test("slide image slots hold content images or Mokusocial files", () => {
+  test("slide image slots hold content images or Ngomten files", () => {
     expect(engine.validateSlideImageReferences({ image: "ast_123_ab", secondaryImage: "/api/storage/content/c/source/a.png", tertiaryImage: "" })).toBeNull();
     for (const image of ["https://evil.example/a.png", "x');}</style>", "/api/storage/../x", "data:image/png;base64,AAAA", { src: "a" }]) {
       expect(engine.validateSlideImageReferences({ image })).toContain("Gambar slide");

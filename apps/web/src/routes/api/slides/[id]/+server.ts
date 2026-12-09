@@ -1,12 +1,12 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { requireWorkspace, slideInWorkspace } from "$lib/server/workspace";
-import { db, schema } from "@mokusocial/database";
-import { contentEngine, syncContentTitle, syncImageCredit } from "@mokusocial/content-engine";
+import { db, schema } from "@ngomten/database";
+import { contentEngine, syncContentTitle, syncImageCredit } from "@ngomten/content-engine";
 import { TRACKED_SLIDE_FIELDS, changedFields, recordChange } from "$lib/server/audit-trail";
 import { actorOf } from "$lib/server/actor";
 import { eq } from "drizzle-orm";
-import { RANKING_LIST_ID, validateEditorialStyleOverrides, validateRankingContent, validateSlideImageReferences } from "@mokusocial/template-engine";
+import { RANKING_LIST_ID, validateEditorialStyleOverrides, validateRankingContent, validateSlideImageReferences } from "@ngomten/template-engine";
 
 /** The images a page holds (asset ids in its slots), to tell when its pictures changed. */
 const pageImages = (content: unknown) => (JSON.stringify(content ?? {}).match(/ast_[A-Za-z0-9_]+/g) ?? []).sort().join(" ");
@@ -22,7 +22,7 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   for (const key of EDITABLE_SLIDE_FIELDS) if (raw[key] !== undefined) body[key] = raw[key];
   const styleError = validateEditorialStyleOverrides(body.styleOverrides);
   if (styleError) return json({ error: styleError }, { status: 400 });
-  // Image slots hold a content image (asset id) or a Mokusocial file, never a URL from elsewhere.
+  // Image slots hold a content image (asset id) or a Ngomten file, never a URL from elsewhere.
   const imageError = validateSlideImageReferences(body.content);
   if (imageError) return json({ error: imageError }, { status: 400 });
 

@@ -159,8 +159,8 @@ describe("gambar tetap", () => {
     expect(out).toContain(`<img src="/api/storage/${key}" alt="" style="object-fit:contain;object-position:50% 50%">`);
   });
   test("the render browsers load it from their asset origin", () => {
-    const out = renderLayersHtml({ doc: post([makeLayer("picture", { src: key }, "g")]), content: {}, images: {}, fontOrigin: "http://mokusocial-render.invalid" });
-    expect(out).toContain(`<img src="http://mokusocial-render.invalid/${key}"`);
+    const out = renderLayersHtml({ doc: post([makeLayer("picture", { src: key }, "g")]), content: {}, images: {}, fontOrigin: "http://ngomten-render.invalid" });
+    expect(out).toContain(`<img src="http://ngomten-render.invalid/${key}"`);
   });
   test("corners, a cut and a shadow that follows what is drawn", () => {
     const out = draw([makeLayer("picture", { src: key, radius: 40, shadow: 20, shape: "star", fit: "cover", fx: 20, fy: 80 }, "g")]);

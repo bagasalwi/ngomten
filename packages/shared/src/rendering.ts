@@ -41,7 +41,7 @@ export interface ClientRenderManifest {
   /** The workspace brand's second logo, for double-logo designs. */
   logoAltUrl?: string;
   footerUrl?: string;
-  /** The output's workspace brand (WorkspaceBrand in @mokusocial/template-engine): handles and texts. */
+  /** The output's workspace brand (WorkspaceBrand in @ngomten/template-engine): handles and texts. */
   brand?: Record<string, string>;
   limits: {
     maxArtifactBytes: number;

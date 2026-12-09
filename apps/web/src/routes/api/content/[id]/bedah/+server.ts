@@ -3,8 +3,8 @@ import type { RequestHandler } from "./$types";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { isSameOrigin } from "$lib/server/users";
 import { LIMITS, rateLimited } from "$lib/server/rate-limit";
-import { contentEngine } from "@mokusocial/content-engine";
-import { JobType } from "@mokusocial/shared";
+import { contentEngine } from "@ngomten/content-engine";
+import { JobType } from "@ngomten/shared";
 import { articleSourceFor } from "$lib/server/article-source";
 
 /** Bedah (again): read the content's source article; empty page fields are filled, written ones kept. */

@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema, isWorkspaceRole } from "@mokusocial/database";
+import { db, schema, isWorkspaceRole } from "@ngomten/database";
 import { eq } from "drizzle-orm";
 import { isSameOrigin } from "$lib/server/users";
 import { requireAppAdmin } from "$lib/server/workspace";

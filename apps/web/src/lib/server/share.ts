@@ -3,8 +3,8 @@
  * the workspace's usual reel template. Creating the content goes through POST /api/content, the
  * same path as Buat konten → Link.
  */
-import { listWorkspaceTemplates } from "@mokusocial/content-engine";
-import { DISABLED_VIDEO_PLATFORM_MESSAGE, articleLink, isVideoPlatformDisabled, parseVideoLink, siteNameFromUrl } from "@mokusocial/shared";
+import { listWorkspaceTemplates } from "@ngomten/content-engine";
+import { DISABLED_VIDEO_PLATFORM_MESSAGE, articleLink, isVideoPlatformDisabled, parseVideoLink, siteNameFromUrl } from "@ngomten/shared";
 import { listLayerTemplates } from "$lib/server/layer-templates";
 import { templateUsageCounts } from "$lib/server/template-usage";
 import { frequentTemplateIds, orderByUsage, type TemplateUsage } from "$lib/template-usage";

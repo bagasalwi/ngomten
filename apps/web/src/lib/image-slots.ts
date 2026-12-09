@@ -1,5 +1,5 @@
 import { writable, type Readable } from "svelte/store";
-import { IMAGE_SLOT_COMMAND, readImageSlotMessage, type ImageSlotInfo, type ImageSlotRect } from "@mokusocial/template-engine";
+import { IMAGE_SLOT_COMMAND, readImageSlotMessage, type ImageSlotInfo, type ImageSlotRect } from "@ngomten/template-engine";
 import { uploadLimitError } from "./upload-limits";
 
 /**

@@ -19,7 +19,7 @@ const DEFAULT_WORKSPACE = { id: "ws_mokultur", name: "Mokultur", slug: "mokultur
 import { eq } from "drizzle-orm";
 
 async function seed() {
-  console.log("Seeding Mokusocial database...");
+  console.log("Seeding Ngomten database...");
 
   const initialAdminPassword = process.env.INITIAL_ADMIN_PASSWORD;
   if (!initialAdminPassword || initialAdminPassword.length < 16) {

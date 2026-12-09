@@ -9,12 +9,12 @@
    * open above everything ("Pilih caption pertama") until one is picked or the suggestion kept.
    */
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
-  import { CONTENT_ORIGINS } from "@mokusocial/shared/src/source-post";
-  import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES } from "@mokusocial/caption-engine/src/content-types";
-  import { DEFAULT_WORK_KINDS, kindHasDataBlock } from "@mokusocial/caption-engine/src/work-kinds";
-  import type { WebSearchRoute } from "@mokusocial/caption-engine/src/web-search";
-  import { CAPTION_MODE_IDS, CAPTION_MODES } from "@mokusocial/caption-engine/src/modes";
-  import { describeReading } from "@mokusocial/caption-engine/src/reference";
+  import { CONTENT_ORIGINS } from "@ngomten/shared/src/source-post";
+  import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES } from "@ngomten/caption-engine/src/content-types";
+  import { DEFAULT_WORK_KINDS, kindHasDataBlock } from "@ngomten/caption-engine/src/work-kinds";
+  import type { WebSearchRoute } from "@ngomten/caption-engine/src/web-search";
+  import { CAPTION_MODE_IDS, CAPTION_MODES } from "@ngomten/caption-engine/src/modes";
+  import { describeReading } from "@ngomten/caption-engine/src/reference";
   import CaptionStyleFields from "$lib/components/caption/CaptionStyleFields.svelte";
   import CaptionVariantCard from "$lib/components/caption/CaptionVariantCard.svelte";
   import CaptionPartsEditor from "$lib/components/caption/CaptionPartsEditor.svelte";
@@ -23,9 +23,9 @@
   import { firstCaptionReviewed, markFirstCaptionReviewed } from "$lib/first-caption.svelte";
   import { requestJson } from "$lib/caption-generation";
   import { requestSource } from "$lib/source-suggestion";
-  import { captionFromStored } from "@mokusocial/caption-engine/src/parts";
-  import { describeCaptionStyle, type CaptionStyle } from "@mokusocial/caption-engine/src/style";
-  import type { CaptionGenerationView, StoredCaptionVariant } from "@mokusocial/caption-engine/src/generation";
+  import { captionFromStored } from "@ngomten/caption-engine/src/parts";
+  import { describeCaptionStyle, type CaptionStyle } from "@ngomten/caption-engine/src/style";
+  import type { CaptionGenerationView, StoredCaptionVariant } from "@ngomten/caption-engine/src/generation";
   import { toast } from "svelte-sonner";
   import { tick } from "svelte";
   import * as Alert from "$lib/components/ui/alert/index.js";

@@ -82,11 +82,11 @@
   }
 </script>
 
-<svelte:head><title>Mesin render · Mokusocial</title></svelte:head>
+<svelte:head><title>Mesin render · Ngomten</title></svelte:head>
 
 <div data-slot="page" class="grid gap-6">
   <PageHeader title="Mesin render">
-    {#snippet description()}Komputer yang meng-encode video untuk server lewat program Mokusocial Render (Windows, macOS, Linux). Selama ada mesin yang menyala, encode video diserahkan ke sana; kalau tidak ada yang mengambil dalam 20 detik, atau mesinnya berhenti, server yang mengerjakan. Hasilnya sama persis.{/snippet}
+    {#snippet description()}Komputer yang meng-encode video untuk server lewat program Ngomten Render (Windows, macOS, Linux). Selama ada mesin yang menyala, encode video diserahkan ke sana; kalau tidak ada yang mengambil dalam 20 detik, atau mesinnya berhenti, server yang mengerjakan. Hasilnya sama persis.{/snippet}
     {#snippet actions()}
       {#if mine}
         <Button variant="outline" href={`/api/render-nodes/download/${mine.file}`} download={mine.file} onclick={() => downloadStarted(mine)}><Icon name="download" />Unduh untuk {mine.os === "windows" ? "Windows" : "Linux"}</Button>
@@ -104,7 +104,7 @@
     </Card.Header>
     {#if !data.nodes.length}
       <Empty.Root class="py-10">
-        <Empty.Header><Empty.Title>Belum ada mesin</Empty.Title><Empty.Description>Tambah mesin, unduh program Mokusocial Render untuk komputernya, lalu hubungkan dengan alamat server dan tokennya.</Empty.Description></Empty.Header>
+        <Empty.Header><Empty.Title>Belum ada mesin</Empty.Title><Empty.Description>Tambah mesin, unduh program Ngomten Render untuk komputernya, lalu hubungkan dengan alamat server dan tokennya.</Empty.Description></Empty.Header>
       </Empty.Root>
     {:else}
       <Table.Root>
@@ -127,7 +127,7 @@
 
   <Card.Root id="unduh" class="gap-0 py-0" role="region" aria-labelledby="downloads-heading">
     <Card.Header class="border-b py-4">
-      <Card.Title id="downloads-heading" class="text-base">Program Mokusocial Render</Card.Title>
+      <Card.Title id="downloads-heading" class="text-base">Program Ngomten Render</Card.Title>
       <Card.Description>Satu file per sistem, dibangun di server ini. ffmpeg tidak ikut: pasang sendiri di komputer itu (perintahnya di bawah).</Card.Description>
     </Card.Header>
     {#if !data.downloads.length}
@@ -184,7 +184,7 @@
   <Dialog.Content class="sm:max-w-lg">
     <Dialog.Header>
       <Dialog.Title>{created ? `Mesin "${created.name}" dibuat` : "Tambah mesin render"}</Dialog.Title>
-      <Dialog.Description>{created ? "Salin token ini sekarang: ia hanya tampil sekali." : "Beri nama komputernya, lalu tempel alamat server dan token di aplikasi Mokusocial Render."}</Dialog.Description>
+      <Dialog.Description>{created ? "Salin token ini sekarang: ia hanya tampil sekali." : "Beri nama komputernya, lalu tempel alamat server dan token di aplikasi Ngomten Render."}</Dialog.Description>
     </Dialog.Header>
     {#if created}
       <div class="grid gap-3">
@@ -201,7 +201,7 @@
           </div>
         {/if}
         <ol class="text-muted-foreground list-decimal ps-5 text-sm">
-          <li>Pasang ffmpeg, unduh program Mokusocial Render (kartu "Program" di halaman ini).</li>
+          <li>Pasang ffmpeg, unduh program Ngomten Render (kartu "Program" di halaman ini).</li>
           <li>Jalankan perintah hubungkan di atas sekali; sesudahnya cukup jalankan programnya.</li>
           <li>Statusnya muncul di sini sebagai "Menyala".</li>
         </ol>

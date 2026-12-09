@@ -33,7 +33,7 @@ from .security import media_path
 CHALLENGE_WAIT_SECONDS = 10 * 60
 DELAY_RANGE = [1, 3]
 
-# --- error classes → what Mokusocial does with them ------------------------------------------
+# --- error classes → what Ngomten does with them ------------------------------------------
 NEEDS_LOGIN = (E.LoginRequired, E.ChallengeError, E.TwoFactorRequired, E.BadPassword, E.BadCredentials,
                E.ReloginAttemptExceeded, E.ClientLoginRequired, E.CaptchaChallengeRequired)
 RESTRICTED = (E.FeedbackRequired, E.PleaseWaitFewMinutes, E.RateLimitError, E.ClientThrottledError,

@@ -1,5 +1,5 @@
 import { gzipSync } from "node:zlib";
-import { joinWords, needsSpaceBetween, type TimedLine, type TimedWord } from "@mokusocial/shared";
+import { joinWords, needsSpaceBetween, type TimedLine, type TimedWord } from "@ngomten/shared";
 
 /**
  * Pure parsers that turn engine output into TimedLine[] (seconds on the media timeline).

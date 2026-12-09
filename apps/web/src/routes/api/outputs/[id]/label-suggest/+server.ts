@@ -2,10 +2,10 @@ import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { aiAssistLimited } from "$lib/server/rate-limit";
-import { db, schema, getAiConfig } from "@mokusocial/database";
-import { identifySong, type LyricsAiConfig } from "@mokusocial/lyrics";
-import { searchWebForCaption, formatSearchResultsForPrompt } from "@mokusocial/caption-engine";
-import { isHighlight, isMusicTemplate } from "@mokusocial/template-engine";
+import { db, schema, getAiConfig } from "@ngomten/database";
+import { identifySong, type LyricsAiConfig } from "@ngomten/lyrics";
+import { searchWebForCaption, formatSearchResultsForPrompt } from "@ngomten/caption-engine";
+import { isHighlight, isMusicTemplate } from "@ngomten/template-engine";
 import { and, desc, eq } from "drizzle-orm";
 import { suggestHighlightLabel, type KnownSong } from "$lib/server/label-suggest";
 

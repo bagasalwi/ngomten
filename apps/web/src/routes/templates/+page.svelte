@@ -3,10 +3,10 @@
   import { page } from "$app/stores";
   import { toast } from "svelte-sonner";
   import { confirmAction } from "$lib/confirm.svelte";
-  import { imageDesignForTemplate, easyImageTemplate, getBuiltInTemplateDefaults, isReelsCoverTemplate } from "@mokusocial/template-engine";
+  import { imageDesignForTemplate, easyImageTemplate, getBuiltInTemplateDefaults, isReelsCoverTemplate } from "@ngomten/template-engine";
   import TemplatePreview from "$lib/components/TemplatePreview.svelte";
   import LayerTemplatePreview from "$lib/components/builder/LayerTemplatePreview.svelte";
-  import { DESIGN_IMAGE_ACCEPT, LAYER_FORMATS, MAX_LAYER_PAGES, layerDocFromImages, resizeLayerDoc, type LayerDoc, type LayerFormat } from "@mokusocial/template-engine";
+  import { DESIGN_IMAGE_ACCEPT, LAYER_FORMATS, MAX_LAYER_PAGES, layerDocFromImages, resizeLayerDoc, type LayerDoc, type LayerFormat } from "@ngomten/template-engine";
   import { designNameFromFile, uploadDesignImages } from "$lib/design-images";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
@@ -142,7 +142,7 @@
   const formatLabel = (template: Row) => (isReelsCoverTemplate(template.id) ? "Cover Reels" : template.type === "carousel" ? "Gambar & carousel" : "Video & reels");
 </script>
 
-<svelte:head><title>Template · Mokusocial</title></svelte:head>
+<svelte:head><title>Template · Ngomten</title></svelte:head>
 
 <div data-slot="page" class="grid gap-6">
   <PageHeader title="Template" description={`Template yang dipakai ${$page.data.workspace?.name || "workspace ini"}. Creator hanya melihat template di daftar ini, dengan urutan dan nama di sini. Default template disimpan dari editor (menu ⋯ → “Jadikan default template”) dan bisa dikembalikan ke bawaan dari menu ⋯ kartunya di sini.`}>

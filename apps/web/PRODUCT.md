@@ -8,7 +8,7 @@ web
 
 ## Product Purpose
 
-Mokusocial's requested experience supports creating, editing, generating, rendering, and downloading content from a phone. The user confirmed the full mobile workflow on 2026-09-20.
+Ngomten's requested experience supports creating, editing, generating, rendering, and downloading content from a phone. The user confirmed the full mobile workflow on 2026-09-20.
 
 ## Capabilities and Constraints
 

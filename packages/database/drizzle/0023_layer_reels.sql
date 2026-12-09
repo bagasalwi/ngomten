@@ -2,7 +2,7 @@
 -- builder design around the source video (the design travels in each output's config).
 --
 -- Additive only: one row. Re-running is a no-op (INSERT IGNORE). Safe with the app running:
---   mysql mokusocial < packages/database/drizzle/0023_layer_reels.sql
+--   mysql ngomten < packages/database/drizzle/0023_layer_reels.sql
 --
 -- Rollback (delete reels made from designs first, because of the content_outputs foreign key):
 --   DELETE FROM templates WHERE id = 'tmpl_layers_reel';

@@ -4,7 +4,7 @@
   import { ui } from "$lib/ui-classes";
   import { highlightSelection } from "$lib/highlight-selection";
   import { createEventDispatcher } from "svelte";
-  import { HIGHLIGHT_TEXT_LIMITS } from "@mokusocial/template-engine";
+  import { HIGHLIGHT_TEXT_LIMITS } from "@ngomten/template-engine";
   import Icon from "./Icon.svelte";
 
   /** Teks tab of the Highlight template: headline (one box per line) and the artist/song label. */

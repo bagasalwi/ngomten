@@ -1,7 +1,7 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { contentEngine } from "@mokusocial/content-engine";
-import { JobType } from "@mokusocial/shared";
+import { contentEngine } from "@ngomten/content-engine";
+import { JobType } from "@ngomten/shared";
 import { assetInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { queuedSlimAssetIds } from "$lib/server/heavy-videos";
 import { isRenderedRole } from "$lib/asset-roles";

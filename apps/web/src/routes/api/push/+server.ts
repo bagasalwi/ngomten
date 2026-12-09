@@ -1,7 +1,7 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { requireWorkspace } from "$lib/server/workspace";
-import { listPushDevices, parsePushSubscription, pushConfig, savePushSubscription } from "@mokusocial/content-engine/src/push";
+import { listPushDevices, parsePushSubscription, pushConfig, savePushSubscription } from "@ngomten/content-engine/src/push";
 
 /**
  * Push notifications of the signed-in account. GET: whether the server has them (and the key the

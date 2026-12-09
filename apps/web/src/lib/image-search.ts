@@ -3,7 +3,7 @@
  * the web for the page being edited, and the picked one joining the content's images (the server
  * downloads it and keeps where it came from; the caption credits it once a design uses it).
  */
-import type { FoundImage } from "@mokusocial/shared";
+import type { FoundImage } from "@ngomten/shared";
 
 export interface ImageSearchAnswer { query: string; byAI: boolean; images: FoundImage[]; message?: string }
 

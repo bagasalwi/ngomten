@@ -1,19 +1,19 @@
 #!/bin/bash
 # Deploy the Ranking List image template (migration 0020, insert-only) to production.
 # Run as the ubuntu user (works before the branch is merged):
-#   git -C ~/mokusocial show feat/ranking-list:scripts/deploy-0020-ranking-list.sh | bash
+#   git -C ~/ngomten show feat/ranking-list:scripts/deploy-0020-ranking-list.sh | bash
 # Credentials are read from the env file into a private temp file and never printed.
 # CHECK_ONLY=1 runs the pre-checks only; VERIFY_ONLY=1 only the post-migration checks of step 7;
-# ENV_FILE picks another env file (e.g. .env.preview); REPO another checkout (default ~/mokusocial).
+# ENV_FILE picks another env file (e.g. .env.preview); REPO another checkout (default ~/ngomten).
 #
 # Rollback (prints the commit to return to at the start):
-#   systemctl --user stop mokusocial-web mokusocial-worker
-#   either restore the backup:   gunzip -c backups/mokusocial-before-0020-<stamp>.sql.gz | mysql mokusocial
+#   systemctl --user stop ngomten-web ngomten-worker
+#   either restore the backup:   gunzip -c backups/ngomten-before-0020-<stamp>.sql.gz | mysql ngomten
 #   or run the rollback SQL in the header of packages/database/drizzle/0020_ranking_list.sql
 #   git reset --hard <previous commit>; (cd apps/web && bun run build)
-#   systemctl --user start mokusocial-web mokusocial-worker
+#   systemctl --user start ngomten-web ngomten-worker
 set -euo pipefail
-cd "${REPO:-$HOME/mokusocial}"
+cd "${REPO:-$HOME/ngomten}"
 BUN=~/.bun/bin/bun
 STAMP=$(date +%Y%m%d-%H%M%S)
 ENV_FILE=${ENV_FILE:-.env}
@@ -62,12 +62,12 @@ echo "   contents/outputs/assets/captions/users/workspaces before: $BEFORE; temp
 [ "$ENV_FILE" = .env ] || { echo "Refusing to deploy with ENV_FILE=$ENV_FILE."; exit 1; }
 
 echo "2/9 Stop services"
-systemctl --user stop mokusocial-web mokusocial-worker
+systemctl --user stop ngomten-web ngomten-worker
 
 echo "3/9 Backup"
 mkdir -p backups
-mysqldump --defaults-extra-file="$CNF" --single-transaction --routines --triggers --no-tablespaces "$(q 'SELECT DATABASE()')" | gzip > "backups/mokusocial-before-0020-$STAMP.sql.gz"
-ls -la "backups/mokusocial-before-0020-$STAMP.sql.gz"
+mysqldump --defaults-extra-file="$CNF" --single-transaction --routines --triggers --no-tablespaces "$(q 'SELECT DATABASE()')" | gzip > "backups/ngomten-before-0020-$STAMP.sql.gz"
+ls -la "backups/ngomten-before-0020-$STAMP.sql.gz"
 
 echo "4/9 Merge code"
 git merge --ff-only "$BRANCH"
@@ -87,10 +87,10 @@ echo "   contents/outputs/assets/captions/users/workspaces after:  $AFTER"
 verify_0020
 
 echo "8/9 Build and start"
-(cd apps/web && $BUN run build > /tmp/mokusocial-build-$STAMP.log 2>&1) || { tail -20 /tmp/mokusocial-build-$STAMP.log; exit 1; }
-systemctl --user start mokusocial-web mokusocial-worker
+(cd apps/web && $BUN run build > /tmp/ngomten-build-$STAMP.log 2>&1) || { tail -20 /tmp/ngomten-build-$STAMP.log; exit 1; }
+systemctl --user start ngomten-web ngomten-worker
 timeout 60 bash -c 'until curl -sf -o /dev/null http://127.0.0.1:3005/login; do sleep 1; done'
 
 echo "9/9 Smoke"
 (cd apps/web && SMOKE_URL=http://127.0.0.1:3005 $BUN --env-file=../../.env scripts/smoke.ts)
-echo "Done. Backup: backups/mokusocial-before-0020-$STAMP.sql.gz; previous commit: $PREVIOUS"
+echo "Done. Backup: backups/ngomten-before-0020-$STAMP.sql.gz; previous commit: $PREVIOUS"

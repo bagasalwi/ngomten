@@ -6,9 +6,9 @@
  */
 import { getContext, setContext } from "svelte";
 import { readable, writable, type Readable, type Writable } from "svelte/store";
-import { EMPTY_BRAND, type WorkspaceBrand } from "@mokusocial/template-engine";
+import { EMPTY_BRAND, type WorkspaceBrand } from "@ngomten/template-engine";
 
-export const WORKSPACE_BRAND_CONTEXT = Symbol.for("mokusocial.workspace-brand");
+export const WORKSPACE_BRAND_CONTEXT = Symbol.for("ngomten.workspace-brand");
 
 export function provideWorkspaceBrand(initial: WorkspaceBrand | null | undefined): Writable<WorkspaceBrand> {
   const store = writable(initial ?? EMPTY_BRAND);

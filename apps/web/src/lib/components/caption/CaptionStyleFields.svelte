@@ -6,7 +6,7 @@
    * the caller does with it (remember, save).
    */
   import type { Snippet } from "svelte";
-  import { CAPTION_LENGTHS, CAPTION_STYLE_NOTES_MAX, CAPTION_TONES, MAX_CAPTION_TONES, type CaptionStyle } from "@mokusocial/caption-engine/src/style";
+  import { CAPTION_LENGTHS, CAPTION_STYLE_NOTES_MAX, CAPTION_TONES, MAX_CAPTION_TONES, type CaptionStyle } from "@ngomten/caption-engine/src/style";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
   import { Textarea } from "$lib/components/ui/textarea/index.js";

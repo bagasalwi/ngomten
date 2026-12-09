@@ -1,5 +1,5 @@
-import { SUBTITLE_STYLE_DEFAULTS, type TimedTextStyle } from "@mokusocial/template-engine";
-import { joinWords, type TimedLine } from "@mokusocial/shared/src/timed-text";
+import { SUBTITLE_STYLE_DEFAULTS, type TimedTextStyle } from "@ngomten/template-engine";
+import { joinWords, type TimedLine } from "@ngomten/shared/src/timed-text";
 
 /** `subtitles` block of a video output config (see apps/video-renderer/src/subtitles.ts). */
 export interface SubtitleBlock {

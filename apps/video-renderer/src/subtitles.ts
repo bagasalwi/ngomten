@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { shiftTimedLines, type TimedLine } from "@mokusocial/shared";
-import { assFilter, buildAssDocument, SUBTITLE_STYLE_DEFAULTS, type TimedTextStyle } from "@mokusocial/template-engine";
+import { shiftTimedLines, type TimedLine } from "@ngomten/shared";
+import { assFilter, buildAssDocument, SUBTITLE_STYLE_DEFAULTS, type TimedTextStyle } from "@ngomten/template-engine";
 import { getLibassFontsDir } from "./libass-fonts";
 
 /**
@@ -101,7 +101,7 @@ export interface ApplySubtitlesContext {
 }
 
 async function loadReadySpeechLines(contentId: string, assetId?: string | null): Promise<TimedLine[] | null> {
-  const [{ db, schema }, { and, desc, eq }] = await Promise.all([import("@mokusocial/database"), import("drizzle-orm")]);
+  const [{ db, schema }, { and, desc, eq }] = await Promise.all([import("@ngomten/database"), import("drizzle-orm")]);
   const conditions = [eq(schema.transcripts.contentId, contentId), eq(schema.transcripts.kind, "speech"), eq(schema.transcripts.status, "ready")];
   if (assetId) conditions.push(eq(schema.transcripts.assetId, assetId));
   const [row] = await db.select({ lines: schema.transcripts.lines }).from(schema.transcripts).where(and(...conditions)).orderBy(desc(schema.transcripts.updatedAt)).limit(1);
@@ -127,7 +127,7 @@ export async function applySubtitles(args: string[], config: Record<string, any>
     width: ctx.width,
     height: ctx.height,
     karaoke: Boolean(subtitles.karaoke),
-    title: "Mokusocial subtitles",
+    title: "Ngomten subtitles",
   });
   await fs.writeFile(assPath, document, "utf8");
   return withSubtitleFilter(args, assFilter(assPath, await getLibassFontsDir()));

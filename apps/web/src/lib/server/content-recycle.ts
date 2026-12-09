@@ -1,6 +1,6 @@
-import { db, schema } from "@mokusocial/database";
-import { copyStoredFile, getStorageProvider } from "@mokusocial/storage";
-import { contentEngine } from "@mokusocial/content-engine";
+import { db, schema } from "@ngomten/database";
+import { copyStoredFile, getStorageProvider } from "@ngomten/storage";
+import { contentEngine } from "@ngomten/content-engine";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 
 /**

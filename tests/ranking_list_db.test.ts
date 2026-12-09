@@ -150,7 +150,7 @@ describe.skipIf(!allowed)("ranking list (database)", () => {
     const tooMany = await call(mods.slide, "PATCH", { id: cover.id }, { content: { ...cover.content, rows: Array.from({ length: 9 }, () => rows[0]) } });
     expect([tooMany.status, tooMany.body.error]).toEqual([400, "Ranking List memuat maksimal 8 baris."]);
     const foreignLogo = await call(mods.slide, "PATCH", { id: cover.id }, { content: { ...cover.content, rows: [{ ...rows[1], titleLogo: "/api/storage/content/x.png" }, rows[0]] } });
-    expect([foreignLogo.status, foreignLogo.body.error]).toEqual([400, "Logo judul baris 1 harus diunggah lewat Mokusocial."]);
+    expect([foreignLogo.status, foreignLogo.body.error]).toEqual([400, "Logo judul baris 1 harus diunggah lewat Ngomten."]);
     const badStyle = await call(mods.slide, "PATCH", { id: cover.id }, { styleOverrides: { rankingFormat: "1:1" } });
     expect([badStyle.status, badStyle.body.error]).toEqual([400, "Format Ranking List harus 4:5 atau 9:16."]);
     const saved = await call(mods.slide, "PATCH", { id: cover.id }, { content: { ...cover.content, subtitle: "WEEK 3 • SPRING • IMDb", rows } });

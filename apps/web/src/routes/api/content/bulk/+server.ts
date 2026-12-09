@@ -1,13 +1,13 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
-import { applyContentType, chooseGenerationVariant, GenerationChoiceError, workspaceBrand, workspaceCaptionRules } from "@mokusocial/content-engine";
-import { isContentTypeId } from "@mokusocial/caption-engine";
+import { applyContentType, chooseGenerationVariant, GenerationChoiceError, workspaceBrand, workspaceCaptionRules } from "@ngomten/content-engine";
+import { isContentTypeId } from "@ngomten/caption-engine";
 import { requireWorkspace } from "$lib/server/workspace";
 import { currentCaptionId, enqueueServerRender, latestReadyGeneration, patchOutputFields } from "$lib/server/agent-api";
 import { actorDetails, actorOf } from "$lib/server/actor";
-import { contentEngine } from "@mokusocial/content-engine";
+import { contentEngine } from "@ngomten/content-engine";
 
 const BULK_MAX = 100;
 const ACTIONS = ["render", "set-category", "set-type", "apply-caption-option"] as const;

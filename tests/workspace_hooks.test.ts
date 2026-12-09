@@ -37,7 +37,7 @@ async function request(pathname: string, cookies: Record<string, string> = {}) {
 }
 
 describe("workspace resolution in hooks", () => {
-  const session = () => ({ mokusocial_session: createSessionToken(editor) });
+  const session = () => ({ ngomten_session: createSessionToken(editor) });
 
   test("a member lands in their workspace; the cookie is set", async () => {
     users = [editor];
@@ -47,7 +47,7 @@ describe("workspace resolution in hooks", () => {
     expect(result.resolved).toBe(true);
     expect(result.locals.workspace.id).toBe("ws_mokultur");
     expect(result.locals.membership).toEqual({ workspaceId: "ws_mokultur", role: "creator", viaAppAdmin: false });
-    expect(result.set.mokusocial_workspace).toBe("ws_mokultur");
+    expect(result.set.ngomten_workspace).toBe("ws_mokultur");
   });
 
   test("a user without a workspace is sent to the friendly page; APIs answer 403 NoWorkspace", async () => {

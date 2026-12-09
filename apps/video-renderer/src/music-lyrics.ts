@@ -5,7 +5,7 @@ import path from "node:path";
 import {
   assFilter, buildAssDocument, effectiveLyricLines, musicLyricsAssOptions, musicLyricsAssStyle, musicLyricsOverflow,
   musicLyricsVideoFilter, renderMusicLyricsHtml, validateMusicLyrics, type MusicLyricsAssets, type MusicLyricsConfig,
-} from "@mokusocial/template-engine";
+} from "@ngomten/template-engine";
 import { getLibassFontsDir } from "./libass-fonts";
 import { runRenderProcess } from "./process";
 

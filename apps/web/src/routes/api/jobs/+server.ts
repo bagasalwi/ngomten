@@ -1,8 +1,8 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { desc, eq } from "drizzle-orm";
-import { JobStatus } from "@mokusocial/shared";
+import { JobStatus } from "@ngomten/shared";
 import { isAppAdmin, jobInScope, requireWorkspaceOrAppAdmin } from "$lib/server/workspace";
 
 /** The App Admin sees every job (all workspaces and system jobs); others see their workspace's. */

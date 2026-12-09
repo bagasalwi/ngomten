@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { desc, eq } from "drizzle-orm";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { aiAssistLimited } from "$lib/server/rate-limit";

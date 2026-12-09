@@ -7,8 +7,8 @@
 | `ngomten-icon.svg`, `ngomten-icon-512.png`, `ngomten-icon-180.png`, `favicon-32.png` | App icon and favicons |
 | `ngomten-social.svg` / `ngomten-social.png` | 1280 × 640 preview for GitHub and link cards |
 
-The wordmark is Newsreader Italic Semibold (SIL Open Font License), the font of the Mokusocial
-wordmark, converted to paths. All files are built by `scripts/brand/ngomten-logo.py`; change that
+The wordmark is Newsreader Italic Semibold (SIL Open Font License), the serif the app uses for
+headings, converted to paths. All files are built by `scripts/brand/ngomten-logo.py`; change that
 script rather than editing the SVGs by hand.
 
 The Ngomten name and logo are not covered by the AGPL — see "Trademarks" in the main README.

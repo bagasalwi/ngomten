@@ -1,11 +1,11 @@
 {
-  "name": "@mokusocial/publishing",
+  "name": "@ngomten/publishing",
   "version": "1.0.0",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "dependencies": {
-    "@mokusocial/shared": "workspace:*",
-    "@mokusocial/database": "workspace:*",
+    "@ngomten/shared": "workspace:*",
+    "@ngomten/database": "workspace:*",
     "drizzle-orm": "^0.38.3"
   }
 }

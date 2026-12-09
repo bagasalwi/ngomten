@@ -4,10 +4,10 @@
  * and turn the option a person picks into the content's current caption. The other options stay
  * on the generation row (offered again as "Pilihan lain"), never in the caption version list.
  */
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, desc, eq, gt, inArray, isNotNull, lte, ne, or, sql } from "drizzle-orm";
-import { contentEngine } from "@mokusocial/content-engine";
-import { JobStatus, JobType } from "@mokusocial/shared";
+import { contentEngine } from "@ngomten/content-engine";
+import { JobStatus, JobType } from "@ngomten/shared";
 import {
   factsFromMetadataRows,
   normalizeCaptionStyle,
@@ -19,11 +19,11 @@ import {
   type CaptionGenerationStatus,
   type CaptionGenerationView,
   type StoredCaptionVariant,
-} from "@mokusocial/caption-engine";
+} from "@ngomten/caption-engine";
 import { persistManualFacts } from "./caption-save";
-import { jsonValue } from "@mokusocial/content-engine";
+import { jsonValue } from "@ngomten/content-engine";
 // "Pakai yang ini" lives in content-engine (the worker applies a retried first caption the same way).
-export { chooseGenerationVariant, GenerationChoiceError, jsonValue } from "@mokusocial/content-engine";
+export { chooseGenerationVariant, GenerationChoiceError, jsonValue } from "@ngomten/content-engine";
 
 export type GenerationRow = typeof schema.captionGenerations.$inferSelect;
 type JobLike = { status: string } | null | undefined;

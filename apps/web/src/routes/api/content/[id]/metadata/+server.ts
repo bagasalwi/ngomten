@@ -1,8 +1,8 @@
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
-import { db, schema } from "@mokusocial/database";
-import { metadataResolver } from "@mokusocial/caption-engine";
+import { db, schema } from "@ngomten/database";
+import { metadataResolver } from "@ngomten/caption-engine";
 import { eq } from "drizzle-orm";
 
 export const GET: RequestHandler = async ({ params, locals }) => {

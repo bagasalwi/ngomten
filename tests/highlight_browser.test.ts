@@ -42,7 +42,7 @@ test("Mokultur Highlight editor: choose template, headline boxes per line, AI la
       templates: [{ id: 'tmpl_mokultur_white_reels', name: 'Mokultur Classic White', defaultConfig: {} }, { id: 'tmpl_mokultur_highlight', name: 'Mokultur Highlight', defaultConfig: {} }],
       onSave: async (config: any, templateId: string) => { localStorage.setItem('highlight-config', JSON.stringify(config)); localStorage.setItem('highlight-template', templateId); (window as any).savedTemplate = templateId; },
       onRender: async () => { (window as any).renderRequested = true; },
-    }, context: new Map([[Symbol.for('mokusocial.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
+    }, context: new Map([[Symbol.for('ngomten.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
   `);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", "highlight-validation.vite.ts", "--port", String(PORT)], { cwd: root, stdout: "ignore", stderr: "ignore" });
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });

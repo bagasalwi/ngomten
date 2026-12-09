@@ -1,21 +1,21 @@
 # systemd --user unit for the self-hosted Steel browser (TikTok login windows only).
 # Not enabled at boot: social-service starts it for a login and stops it afterwards (STEEL_ON_DEMAND=1),
 # because Steel + Chromium take about 1 GB. Native Node (no Docker, so no iptables changes).
-# Install: cp deploy/mokusocial-steel.service ~/.config/systemd/user/ && systemctl --user daemon-reload
-# Steel: https://github.com/steel-dev/steel-browser (Apache-2.0), built in ~/.local/share/mokusocial/steel-browser.
+# Install: cp deploy/ngomten-steel.service ~/.config/systemd/user/ && systemctl --user daemon-reload
+# Steel: https://github.com/steel-dev/steel-browser (Apache-2.0), built in ~/.local/share/ngomten/steel-browser.
 [Unit]
-Description=Mokusocial Steel browser (TikTok login windows)
+Description=Ngomten Steel browser (TikTok login windows)
 
 [Service]
 Type=simple
-WorkingDirectory=/home/ubuntu/.local/share/mokusocial/steel-browser
+WorkingDirectory=/home/ubuntu/.local/share/ngomten/steel-browser
 # Loopback only. DOMAIN is a placeholder the viewer gateway (social-service, /social-view/) rewrites.
 Environment=HOST=127.0.0.1
 Environment=PORT=3022
 Environment=DOMAIN=steel.invalid
 # NODE_ENV=development keeps Steel's file store under TMPDIR (production writes to /files).
 Environment=NODE_ENV=development
-Environment=TMPDIR=/home/ubuntu/.local/share/mokusocial/steel-tmp
+Environment=TMPDIR=/home/ubuntu/.local/share/ngomten/steel-tmp
 Environment=CHROME_EXECUTABLE_PATH=/home/ubuntu/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome
 # Ubuntu 24.04 blocks Chromium's user-namespace sandbox (AppArmor); the renderers run the same way.
 Environment=DISABLE_CHROME_SANDBOX=true
@@ -24,8 +24,8 @@ Environment=LOG_LEVEL=warn
 # A Chromium killed with the service leaves its profile lock behind; the profile is throwaway.
 # Every login starts from an empty browser profile and leaves none behind: tabs, cookies and
 # sessions from one person's login must never reach the next (another workspace).
-ExecStartPre=/bin/rm -rf /home/ubuntu/.local/share/mokusocial/steel-tmp/steel-chrome /home/ubuntu/.local/share/mokusocial/steel-tmp/files
-ExecStopPost=/bin/rm -rf /home/ubuntu/.local/share/mokusocial/steel-tmp/steel-chrome /home/ubuntu/.local/share/mokusocial/steel-tmp/files
+ExecStartPre=/bin/rm -rf /home/ubuntu/.local/share/ngomten/steel-tmp/steel-chrome /home/ubuntu/.local/share/ngomten/steel-tmp/files
+ExecStopPost=/bin/rm -rf /home/ubuntu/.local/share/ngomten/steel-tmp/steel-chrome /home/ubuntu/.local/share/ngomten/steel-tmp/files
 ExecStart=/usr/bin/node api/build/index.js
 # Stop Chromium with Node (the whole cgroup), so no browser outlives a login.
 KillMode=control-group
@@ -40,4 +40,4 @@ UMask=0077
 MemoryMax=1536M
 StandardOutput=journal
 StandardError=journal
-SyslogIdentifier=mokusocial-steel
+SyslogIdentifier=ngomten-steel

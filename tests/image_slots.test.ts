@@ -9,6 +9,7 @@ import {
  * Image slots (click to select, Ctrl+V paste): the editor preview marks each image slot and shows
  * placeholders; renders and exports (the flag off) stay byte for byte what they were before slots
  * existed. The hashes below were taken from 18b271d, before this feature.
+ * Retaken 9 Dec 2026 when the app's message names became ngomten:… (that was the only byte change).
  */
 const sha = (html: string) => createHash("sha256").update(html).digest("hex");
 const base = defaultRankingContent();
@@ -83,9 +84,9 @@ describe("image slot helpers", () => {
 
 describe("Ranking List image slots", () => {
   test("render HTML is unchanged without the preview flag (hashes from before slots)", () => {
-    expect(sha(direct())).toBe("f20e127f9f9e50e04d89e1faa6d2b8dc7eab7a2535dfc5f891f84135cb9234e6");
-    expect(sha(viaSlide())).toBe("f0cac9a5dda3f398fbdb9b82bb41a888b836fd2c85cadbb55484f8579f8dcadc");
-    expect(sha(renderRankingListHtml({ content: {} }))).toBe("c3d3be202313dd53a541a8cf21cd7cc259bd8c2a84d281f1a0983b5fb75a0005");
+    expect(sha(direct())).toBe("3de990829cd26369284f2c35d5492809957dbce4820cd9a4f43451287ffdddd1");
+    expect(sha(viaSlide())).toBe("9e53afdd5a911953507561cf6af1b4ea41909da9666fd6332d28d00dee1182f1");
+    expect(sha(renderRankingListHtml({ content: {} }))).toBe("ee20f0223004465a1b67ed1b189593cc0b9f9ab4abe78aedd8ee11addce202ff");
     expect(direct({ imageSlots: false })).toBe(direct());
     for (const html of [direct(), viaSlide()]) {
       expect(html).not.toContain("data-slot");

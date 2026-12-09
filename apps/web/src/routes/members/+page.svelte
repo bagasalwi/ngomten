@@ -146,7 +146,7 @@
   const joined = (value: string | Date) => new Date(value).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
 </script>
 
-<svelte:head><title>Anggota · Mokusocial</title></svelte:head>
+<svelte:head><title>Anggota · Ngomten</title></svelte:head>
 
 <div data-slot="page" class="grid gap-6">
   <PageHeader title="Anggota" description={`Siapa saja yang bisa masuk ke ${workspaceName}, dan apa yang boleh mereka lakukan.`}>

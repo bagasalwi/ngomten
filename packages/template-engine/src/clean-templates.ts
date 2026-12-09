@@ -77,7 +77,7 @@ export const PHOTO_SPLIT = { min: 20, max: 80, fallback: 50 } as const;
  */
 export type CleanPhotoArrange = "rows" | "grid" | "mosaic";
 /** What the editor preview posts to the editor when a person drags the line between pictures. */
-export const PHOTO_SPLIT_MESSAGE = "mokusocial:photo-split";
+export const PHOTO_SPLIT_MESSAGE = "ngomten:photo-split";
 
 export function photoSplitOf(value: unknown): number {
   const n = Number(value);

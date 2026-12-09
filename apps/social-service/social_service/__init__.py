@@ -1,4 +1,4 @@
-"""Mokusocial social-service: logs in to and publishes on Instagram and TikTok.
+"""Ngomten social-service: logs in to and publishes on Instagram and TikTok.
 
 Internal only (127.0.0.1, X-Internal-Token). Stateless for credentials: the caller (the web app or
 the worker) sends the decrypted session per request and stores the updated one, encrypted, itself.

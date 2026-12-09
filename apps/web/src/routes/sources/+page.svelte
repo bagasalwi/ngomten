@@ -260,7 +260,7 @@
 </script>
 
 <svelte:head>
-  <title>Sumber otomatis · Mokusocial</title>
+  <title>Sumber otomatis · Ngomten</title>
 </svelte:head>
 
 <div data-slot="page" class="grid gap-6">

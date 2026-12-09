@@ -7,10 +7,10 @@
  * the sites it last followed are kept in its `generationMetadata.imageCreditSites`, so a line the
  * person reworded or removed stays until another web picture is used or the last one is taken out.
  */
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { desc, eq, inArray } from "drizzle-orm";
-import { captionFromStored, sanitizeStructuredCaption } from "@mokusocial/caption-engine";
-import { imageCreditLine, imageSourceOf, isImageCreditLine, nextImageCredit, usedImageSites, withImageCredit } from "@mokusocial/shared";
+import { captionFromStored, sanitizeStructuredCaption } from "@ngomten/caption-engine";
+import { imageCreditLine, imageSourceOf, isImageCreditLine, nextImageCredit, usedImageSites, withImageCredit } from "@ngomten/shared";
 
 type CaptionInsert = typeof schema.captions.$inferInsert;
 export type CaptionSelect = typeof schema.captions.$inferSelect;

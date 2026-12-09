@@ -97,7 +97,7 @@ const clip = (value: string, max: number) => {
 /** The JSON the service worker receives (well under the 3.9 KB a message may carry). */
 export function pushPayload(message: PushMessage): string {
   return JSON.stringify({
-    title: clip(message.title, 80) || "Mokusocial",
+    title: clip(message.title, 80) || "Ngomten",
     body: clip(message.body, 180),
     url: message.url.startsWith("/") && !message.url.startsWith("//") ? message.url : "/dashboard",
     tag: clip(message.tag, 64),
@@ -238,7 +238,7 @@ export function accountNeedsLoginEvent(account: { id: string; workspaceId: strin
 export function testEvent(workspaceId: string, userId: string): PushEvent {
   return {
     type: "content", workspaceId, userIds: [userId],
-    message: { title: "Tes notifikasi", body: "Notifikasi Mokusocial sudah jalan di perangkat ini.", url: "/notifications", tag: "push-test" },
+    message: { title: "Tes notifikasi", body: "Notifikasi Ngomten sudah jalan di perangkat ini.", url: "/notifications", tag: "push-test" },
     ttl: 600,
   };
 }

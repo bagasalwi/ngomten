@@ -1,7 +1,7 @@
 import { error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { getStorageProvider } from "@mokusocial/storage";
-import { db, schema } from "@mokusocial/database";
+import { getStorageProvider } from "@ngomten/storage";
+import { db, schema } from "@ngomten/database";
 import { and, eq } from "drizzle-orm";
 import { normalizeStorageKey, storageResponse } from "$lib/server/storage-response";
 import path from "node:path";

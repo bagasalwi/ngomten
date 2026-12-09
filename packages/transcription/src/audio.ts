@@ -1,5 +1,5 @@
 import fs from "node:fs/promises";
-import { toolPath } from "@mokusocial/shared/src/platform";
+import { toolPath } from "@ngomten/shared/src/platform";
 import { runBoundedProcess, type BoundedProcessOptions } from "./process";
 
 /** ffmpeg binary (FFMPEG_PATH, else the desktop app's copy, else PATH). */

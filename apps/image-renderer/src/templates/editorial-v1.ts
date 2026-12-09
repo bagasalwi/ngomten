@@ -1,4 +1,4 @@
-import { EMPTY_BRAND, brandLabel, safeCssColor, safeRenderImageSrc, type WorkspaceBrand } from "@mokusocial/template-engine";
+import { EMPTY_BRAND, brandLabel, safeCssColor, safeRenderImageSrc, type WorkspaceBrand } from "@ngomten/template-engine";
 
 /** The first carousel template ("Editorial V1"), drawn without the editorial composition. */
 export interface SlideRenderContext {

@@ -4,7 +4,7 @@
   import { ui } from "$lib/ui-classes";
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { createEventDispatcher } from "svelte";
-  import { CLEAN_REEL_LIMITS, CLEAN_REEL_SHAPES, LOGO_CHOICE_LABELS, cleanReelFrame, resolveCleanReel, type CleanReelShape } from "@mokusocial/template-engine";
+  import { CLEAN_REEL_LIMITS, CLEAN_REEL_SHAPES, LOGO_CHOICE_LABELS, cleanReelFrame, resolveCleanReel, type CleanReelShape } from "@ngomten/template-engine";
 
   /**
    * Kutipan + Gambar as a reel (clean-reels.ts): its texts (category, quote with or without curly

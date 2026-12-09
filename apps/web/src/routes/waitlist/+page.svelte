@@ -24,7 +24,7 @@
   }
 </script>
 
-<svelte:head><title>Waitlist · Mokusocial</title></svelte:head>
+<svelte:head><title>Waitlist · Ngomten</title></svelte:head>
 
 <div data-slot="page" class="grid gap-6">
   <PageHeader title="Waitlist">

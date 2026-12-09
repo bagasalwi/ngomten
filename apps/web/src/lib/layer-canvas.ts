@@ -1,7 +1,7 @@
 import {
   isExtraBinding, layerDocPage, layerDocSize, moveLayers, partOfLayer, patchLayers, scaleLayers, stretchLayer,
   type Layer, type LayerDoc,
-} from "@mokusocial/template-engine";
+} from "@ngomten/template-engine";
 
 /**
  * The canvas of a builder design inside the content editors (LayerCanvas.svelte): what can be

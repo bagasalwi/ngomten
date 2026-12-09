@@ -1,4 +1,4 @@
--- 0044 Unduhan: who took a render out of Mokusocial, when, and which render it was.
+-- 0044 Unduhan: who took a render out of Ngomten, when, and which render it was.
 --
 -- One row per download of an output's render: "Download MP4" / "Unduh cover" in the editor, the
 -- Konten list's Download (one file or a ZIP), the bulk ZIP, Simpan / Bagikan (channel share) and

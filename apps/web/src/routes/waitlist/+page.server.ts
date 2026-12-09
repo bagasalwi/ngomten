@@ -1,6 +1,6 @@
 import type { PageServerLoad } from "./$types";
 import { redirect } from "@sveltejs/kit";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { count, desc } from "drizzle-orm";
 import { requireAdmin } from "$lib/server/auth";
 import { markWaitlistSeen, waitlistSeenAt } from "$lib/server/waitlist";

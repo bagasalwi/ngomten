@@ -13,7 +13,7 @@
   import ScaledPreview from "$lib/components/ScaledPreview.svelte";
   import EditorialPreview from "$lib/components/EditorialPreview.svelte";
   import { templatesForFormat } from "$lib/output-formats";
-  import { imageDesignForTemplate, resolveTemplateConfig, templatePreviewSample } from "@mokusocial/template-engine";
+  import { imageDesignForTemplate, resolveTemplateConfig, templatePreviewSample } from "@ngomten/template-engine";
 
   type Draft = { id: string; monitorId: string; url: string | null; title: string | null; summary: string | null; publishedAt: string | null; status: string; contentId: string | null; createdAt: string; source: string; kind: string; others?: Array<{ id: string; url: string | null; title: string | null; source: string }> };
   type Status = "inbox" | "created" | "dismissed";
@@ -151,7 +151,7 @@
   }
 </script>
 
-<svelte:head><title>Draft sumber · Mokusocial</title></svelte:head>
+<svelte:head><title>Draft sumber · Ngomten</title></svelte:head>
 
 <div data-slot="page" class="grid gap-4">
   <PageHeader title="Draft sumber" description="Artikel terbaru dari sumber otomatis. Pilih yang menarik untuk dijadikan konten; yang lain abaikan saja. Berita yang sama dari beberapa media digabung; draft lebih dari 3 hari otomatis diabaikan.">

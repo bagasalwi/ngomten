@@ -1,5 +1,5 @@
 /**
- * Render nodes: computers running the Mokusocial render app (Windows or Linux) that take over the
+ * Render nodes: computers running the Ngomten render app (Windows or Linux) that take over the
  * ffmpeg encode of a server render. The server keeps everything else (finding the media, capturing
  * the overlays, subtitles, the cover, storing the result): only the encode command — the slow
  * part — is offered, unchanged except for its paths, so a node's file is the server's file.
@@ -16,7 +16,7 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, asc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 
 export const CLAIM_WINDOW_MS = 20_000;

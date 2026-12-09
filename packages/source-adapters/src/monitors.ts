@@ -6,8 +6,8 @@
 import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import { parseVideoLink } from "@mokusocial/shared";
-import { isInternalHostname, isPrivateAddress } from "@mokusocial/shared/src/public-fetch";
+import { parseVideoLink } from "@ngomten/shared";
+import { isInternalHostname, isPrivateAddress } from "@ngomten/shared/src/public-fetch";
 
 export type MonitorKind = "youtube" | "rss" | "x" | "tiktok";
 export const MONITOR_KINDS: MonitorKind[] = ["youtube", "rss", "x", "tiktok"];
@@ -467,14 +467,14 @@ export interface MonitorLike {
   options: Record<string, any> | null;
 }
 
-const USER_AGENT = "Mozilla/5.0 (compatible; Mokusocial source monitor; +https://mokultur.com)";
+const USER_AGENT = "Mozilla/5.0 (compatible; Ngomten source monitor; +https://mokultur.com)";
 // Some feeds carry whole articles (PC Gamer: about 3.3 MB for 50 items).
 const MAX_FEED_BYTES = 8 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 20_000;
 
 /**
  * Feed URLs come from editors; refuse loopback/private targets so the worker cannot be pointed
- * inward (the ranges, IPv4-in-IPv6 forms included, are in @mokusocial/shared/src/public-fetch).
+ * inward (the ranges, IPv4-in-IPv6 forms included, are in @ngomten/shared/src/public-fetch).
  * Production passes publicFetch as `deps.fetch`, which checks again and pins the address it checked.
  */
 export async function assertPublicUrl(rawUrl: string, resolveHost?: (host: string) => Promise<string[]>): Promise<URL> {

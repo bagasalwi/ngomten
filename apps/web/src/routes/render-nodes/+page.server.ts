@@ -1,8 +1,8 @@
 import type { PageServerLoad } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { desc, inArray } from "drizzle-orm";
-import { BENCH_ID, NODE_ONLINE_MS, parseEncodeReport } from "@mokusocial/video-renderer/src/render-nodes";
-import { ENCODER_LABEL, isVideoEncoderId } from "@mokusocial/shared/src/video-encoder";
+import { BENCH_ID, NODE_ONLINE_MS, parseEncodeReport } from "@ngomten/video-renderer/src/render-nodes";
+import { ENCODER_LABEL, isVideoEncoderId } from "@ngomten/shared/src/video-encoder";
 import { nodeGpu } from "$lib/server/render-nodes";
 import { requireAppAdminPage } from "$lib/server/workspace";
 import { FFMPEG_INSTALL, listRenderNodeDownloads } from "$lib/server/render-node-downloads";

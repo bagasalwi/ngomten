@@ -4,11 +4,11 @@ import { acquireRenderBrowser } from "./browser";
 export { resetRenderBrowser as closeBrowser } from "./browser";
 import { renderSlideHtml } from "./templates/editorial-v1";
 import { renderClassicWhiteSlideHtml } from "./templates/classic-white-slide";
-import { getStorageProvider } from "@mokusocial/storage";
-import { db, schema } from "@mokusocial/database";
+import { getStorageProvider } from "@ngomten/storage";
+import { db, schema } from "@ngomten/database";
 import { eq, asc } from "drizzle-orm";
 import { RENDER_ASSET_ORIGIN, renderAssetUrl, routeRenderAssets } from "./asset-route";
-import { cleanPageNeedsPhoto, imageDesignForTemplate, isCleanPhotoPage, isExtraPageType, mediaLayoutOf, mergeSlideStyle, PAGE_LAYOUT_DESIGNS, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl, layerDocSize, normalizeLayerDoc } from "@mokusocial/template-engine";
+import { cleanPageNeedsPhoto, imageDesignForTemplate, isCleanPhotoPage, isExtraPageType, mediaLayoutOf, mergeSlideStyle, PAGE_LAYOUT_DESIGNS, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl, layerDocSize, normalizeLayerDoc } from "@ngomten/template-engine";
 
 export interface RenderCarouselResult {
   renderId: string;

@@ -5,7 +5,7 @@
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
   import { uploadBrandingImage } from "$lib/brand-kits";
-  import { BRAND_LIMITS, brandSocialFooterHtml, type WorkspaceBrand } from "@mokusocial/template-engine";
+  import { BRAND_LIMITS, brandSocialFooterHtml, type WorkspaceBrand } from "@ngomten/template-engine";
 
   /**
    * "Identitas" on /brand: who the workspace is. Logos, social accounts, the social footer and the

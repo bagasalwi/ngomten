@@ -1,4 +1,4 @@
-// Mokusocial Render: a tray app around the render node (mokusocial-render-node, a sidecar next to
+// Ngomten Render: a tray app around the render node (ngomten-render-node, a sidecar next to
 // this program, with ffmpeg beside it). The node does the work; this app starts it, restarts it if
 // it stops, shows its status in the tray and the window, and passes on "connect", "pause" and
 // "resume" through its stdin.
@@ -99,7 +99,7 @@ fn on_status(app: &AppHandle, line: &str) {
         }
     }
     if let Some(tray) = app.tray_by_id("main") {
-        let _ = tray.set_tooltip(Some(format!("Mokusocial Render · {label}")));
+        let _ = tray.set_tooltip(Some(format!("Ngomten Render · {label}")));
     }
     let _ = app.emit("node-status", value);
 }
@@ -108,7 +108,7 @@ fn on_status(app: &AppHandle, line: &str) {
 fn spawn_node(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         loop {
-            let command = match app.shell().sidecar("mokusocial-render-node") {
+            let command = match app.shell().sidecar("ngomten-render-node") {
                 Ok(command) => command,
                 Err(error) => {
                     eprintln!("sidecar: {error}");
@@ -167,7 +167,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![connect, set_paused, last_status])
         .setup(|app| {
             let status = MenuItem::with_id(app, "status", "Status: Menghubungkan…", false, None::<&str>)?;
-            let open = MenuItem::with_id(app, "open", "Buka Mokusocial Render…", true, None::<&str>)?;
+            let open = MenuItem::with_id(app, "open", "Buka Ngomten Render…", true, None::<&str>)?;
             let pause = MenuItem::with_id(app, "pause", "Jeda", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Keluar", true, None::<&str>)?;
             let separator = PredefinedMenuItem::separator(app)?;
@@ -179,7 +179,7 @@ fn main() {
             }
             TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().unwrap().clone())
-                .tooltip("Mokusocial Render")
+                .tooltip("Ngomten Render")
                 .menu(&menu)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "open" => show_window(app),
@@ -205,5 +205,5 @@ fn main() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("Mokusocial Render failed to start");
+        .expect("Ngomten Render failed to start");
 }

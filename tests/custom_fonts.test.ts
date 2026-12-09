@@ -8,7 +8,7 @@ import {
 // Font sendiri (0048): a workspace's uploaded face is a font choice like the built-in ones. Its id
 // says where the file is, so every document that names it declares it, on the right origin.
 const ID = customFontId("ws_mokultur", "0123456789abcdef0123", "woff2");
-const RENDER_ORIGIN = "http://mokusocial-render.invalid";
+const RENDER_ORIGIN = "http://ngomten-render.invalid";
 
 describe("font id", () => {
   test("carries the workspace, the file's digest and its format", () => {

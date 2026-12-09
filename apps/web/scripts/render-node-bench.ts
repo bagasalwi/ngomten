@@ -8,13 +8,13 @@
  * Without a source it takes the video of the most recent node encode. The named node (1.1.0+) must
  * be online: it claims the task within 20 s. The script waits for the results and prints them.
  */
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, desc, eq, isNull, ne } from "drizzle-orm";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { BENCH_ID, createBenchTask, sha256File } from "@mokusocial/video-renderer/src/render-nodes";
-import { translateEncodeArgs } from "@mokusocial/shared/src/video-encoder";
+import { BENCH_ID, createBenchTask, sha256File } from "@ngomten/video-renderer/src/render-nodes";
+import { translateEncodeArgs } from "@ngomten/shared/src/video-encoder";
 
 /** The heavy part of a reel (blurred backdrop + scaled foreground), like reels-card / overlay reels. */
 export function reelGraph(): string {

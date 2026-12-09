@@ -2,8 +2,8 @@ import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { aiAssistLimited } from "$lib/server/rate-limit";
-import { db, schema } from "@mokusocial/database";
-import { isJapaneseLine, romanizeJapaneseParts, type RomajiPart } from "@mokusocial/lyrics";
+import { db, schema } from "@ngomten/database";
+import { isJapaneseLine, romanizeJapaneseParts, type RomajiPart } from "@ngomten/lyrics";
 import { eq } from "drizzle-orm";
 
 /**

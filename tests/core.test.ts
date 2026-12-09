@@ -174,11 +174,11 @@ describe("Storage Path & Provider (Section 11)", () => {
   it("can write and read with LocalStorageProvider", async () => {
     const storage = new LocalStorageProvider("./storage/test_uploads");
     const testKey = "test/sample.txt";
-    await storage.put(testKey, Buffer.from("Hello Mokusocial"));
+    await storage.put(testKey, Buffer.from("Hello Ngomten"));
     expect(await storage.exists(testKey)).toBe(true);
 
     const data = await storage.get(testKey);
-    expect(data.toString()).toBe("Hello Mokusocial");
+    expect(data.toString()).toBe("Hello Ngomten");
 
     await storage.delete(testKey);
     expect(await storage.exists(testKey)).toBe(false);

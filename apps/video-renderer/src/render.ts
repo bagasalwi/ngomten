@@ -1,18 +1,18 @@
 import { captureReelsCard, reelsCardFfmpegArgs } from "./reels-card";
-import { reelsCardRange, videoTrimInputArgs, videoTrimOutputArgs, videoTrimRange } from "@mokusocial/template-engine";
-import { isReelsCard, resolveReelsCard, validateReelsCard, isMusicLyrics, resolveMusicLyrics, validateMusicLyrics } from "@mokusocial/template-engine";
+import { reelsCardRange, videoTrimInputArgs, videoTrimOutputArgs, videoTrimRange } from "@ngomten/template-engine";
+import { isReelsCard, resolveReelsCard, validateReelsCard, isMusicLyrics, resolveMusicLyrics, validateMusicLyrics } from "@ngomten/template-engine";
 import { captureMusicLyrics, musicLyricsDuration, prepareMusicLyricsRender } from "./music-lyrics";
-import { isMusicLayout, resolveMusicLayout, validateMusicLayout } from "@mokusocial/template-engine";
+import { isMusicLayout, resolveMusicLayout, validateMusicLayout } from "@ngomten/template-engine";
 import { captureMusicLayout, prepareMusicLayoutRender, type MusicLayoutCapture } from "./music-layouts";
-import { isHighlight, resolveHighlight, validateHighlight } from "@mokusocial/template-engine";
+import { isHighlight, resolveHighlight, validateHighlight } from "@ngomten/template-engine";
 import { captureHighlight, highlightDuration, highlightFfmpegArgs } from "./highlight";
-import { isReelsDesign, reelsDesignDuration, reelsDesignKind, resolveReelsDesign, validateReelsDesign, type ReelsDesignPlan } from "@mokusocial/template-engine";
+import { isReelsDesign, reelsDesignDuration, reelsDesignKind, resolveReelsDesign, validateReelsDesign, type ReelsDesignPlan } from "@ngomten/template-engine";
 import { captureReelsDesign, probeReelsMedia, reelsDesignFfmpegArgs, type ReelsDesignCapture } from "./reels-designs";
-import { isLayersReel } from "@mokusocial/template-engine";
-import { blurBackdropFilter } from "@mokusocial/template-engine";
+import { isLayersReel } from "@ngomten/template-engine";
+import { blurBackdropFilter } from "@ngomten/template-engine";
 import { captureLayersReel, layersReelDoc, layersReelFfmpegArgs, type LayersReelCapture } from "./layers-reel";
 import { captureCleanReel, cleanReelFfmpegArgs, type CleanReelCapture } from "./clean-reel";
-import { isCleanReel, resolveCleanReel, validateCleanReel } from "@mokusocial/template-engine";
+import { isCleanReel, resolveCleanReel, validateCleanReel } from "@ngomten/template-engine";
 import { RenderCancelledError, runRenderProcess } from "./process";
 import { watchRenderCancel } from "./render-cancel";
 import { encodeOnRenderNode } from "./render-nodes";
@@ -27,15 +27,15 @@ import os from "node:os";
 import type { BrowserContext } from "playwright";
 import { acquireRenderBrowser, renderBrowserPool, withBrowserContext } from "../../image-renderer/src/browser";
 import { applyFfmpegResourceLimits } from "../../../packages/media-processing/src/quality";
-import { getStorageProvider, StoragePath, LocalStorageProvider } from "@mokusocial/storage";
+import { getStorageProvider, StoragePath, LocalStorageProvider } from "@ngomten/storage";
 import { RENDER_ASSET_ORIGIN, renderAssetUrl, routeRenderAssets } from "../../image-renderer/src/asset-route";
-import { resolveVideoExportQuality } from "@mokusocial/media-processing";
-import { db, schema } from "@mokusocial/database";
+import { resolveVideoExportQuality } from "@ngomten/media-processing";
+import { db, schema } from "@ngomten/database";
 import { eq, desc } from "drizzle-orm";
 import { isPopCultureReel, renderEditorialHtml, editorialVideoFilter, resolveEditorialAsset } from "../../../packages/template-engine/src/index";
 import { resolveNewsRender, newsOverlayOptions, generateNewsOverlayHtml, classicWhiteFilter } from "./news-overlay";
 import { loadWorkspaceBrand, resolveBrandRenderAssets } from "../../image-renderer/src/brand-assets";
-import { removeDir } from "@mokusocial/shared/src/platform";
+import { removeDir } from "@ngomten/shared/src/platform";
 
 function sanitizeVideoFilename(title: string, fallback = "video"): string {
   const cleaned = title.replace(/\.mp4$/i, "")
@@ -571,7 +571,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       if (!isMusicLyrics(layoutStyle) && !isMusicLayout(layoutStyle)) args = await applySubtitles(args, rawConfig, { tmpDir, width, height, contentId: output.contentId, assetId: targetAsset?.id, sourceStartSeconds: reelsSourceStart });
       const encodeArgs = isReelsCard(layoutStyle) || isMusicLyrics(layoutStyle) || isMusicLayout(layoutStyle) || isHighlight(layoutStyle) || isReelsDesign(layoutStyle) || isLayersReel(layoutStyle) || isCleanReel(layoutStyle) ? args : applyFfmpegResourceLimits(args);
       const totalSeconds = encodedSeconds(encodeArgs, mediaDuration);
-      // A render node (the Mokusocial render app) may encode it with the very same command; else here.
+      // A render node (the Ngomten render app) may encode it with the very same command; else here.
       const byNode = await encodeOnRenderNode(encodeArgs, {
         tmpDir, output: tmpOut, renderId, outputId, duration: totalSeconds, fontsDir: await getLibassFontsDir(),
         externals: [tmpMediaInput ? { path: tmpMediaInput, as: "media" } : null, reelsSecondaryInput ? { path: reelsSecondaryInput, as: "secondary" } : null].filter((item): item is { path: string; as: string } => Boolean(item)),

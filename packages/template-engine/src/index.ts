@@ -39,7 +39,7 @@ import { REELS_DESIGNS } from "./reels-designs";
 export * from "./highlight";
 import { HIGHLIGHT_ID, HIGHLIGHT_SLUG } from "./highlight";
 import { REELS_CARD_ID, REELS_CARD_SLUG } from "./reels-card";
-import type { CarouselSlide } from "@mokusocial/shared";
+import type { CarouselSlide } from "@ngomten/shared";
 export * from "./classic-white";
 export * from "./classic-white-layout";
 export * from "./classic-white-reels";

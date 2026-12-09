@@ -5,14 +5,14 @@
  *
  * This module holds what the web app and the worker share: the week in WIB, the settings, the
  * pages, the run bookkeeping (one draft per workspace per week) and the self-rescheduling poll job.
- * AniList itself is read in @mokusocial/source-adapters (anilist.ts); the worker runs the job
+ * AniList itself is read in @ngomten/source-adapters (anilist.ts); the worker runs the job
  * (apps/worker/src/weekly-releases.ts). Database access goes through WeeklyReleaseStore so the
  * rules are tested without a database.
  */
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, desc, eq, inArray, lt } from "drizzle-orm";
-import { JobStatus, JobType } from "@mokusocial/shared";
-import { IMAGE_DESIGNS, imageDesignForTemplate, mokulturKitLayoutFor, ngobrolinLayoutFor } from "@mokusocial/template-engine";
+import { JobStatus, JobType } from "@ngomten/shared";
+import { IMAGE_DESIGNS, imageDesignForTemplate, mokulturKitLayoutFor, ngobrolinLayoutFor } from "@ngomten/template-engine";
 import { planPollJobs, type PendingPollJob, type PollJobPlan } from "./source-monitors";
 
 export const WEEKLY_RELEASE_KIND = "anime";
@@ -195,7 +195,7 @@ export function resolveWeeklyReleaseTemplate(preferred: string, usableTemplateId
 
 // --- the pages ------------------------------------------------------------------------------------
 
-/** What a page needs of an anime (a WeeklyShow from @mokusocial/source-adapters fits). */
+/** What a page needs of an anime (a WeeklyShow from @ngomten/source-adapters fits). */
 export interface ReleaseShow {
   airingAt: number;
   episodes: number[];

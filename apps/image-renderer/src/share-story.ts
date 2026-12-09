@@ -1,6 +1,6 @@
 import type { Browser } from "playwright";
-import { getStorageProvider } from "@mokusocial/storage";
-import { renderShareStoryHtml, shareStoryLayout, type StorySticker } from "@mokusocial/template-engine";
+import { getStorageProvider } from "@ngomten/storage";
+import { renderShareStoryHtml, shareStoryLayout, type StorySticker } from "@ngomten/template-engine";
 import { acquireRenderBrowser } from "./browser";
 import { RENDER_ASSET_ORIGIN, renderAssetUrl, routeRenderAssets } from "./asset-route";
 import { loadWorkspaceBrand, resolveBrandAssets } from "./brand-assets";

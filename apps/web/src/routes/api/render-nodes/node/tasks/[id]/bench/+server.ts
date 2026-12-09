@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { completeBench } from "@mokusocial/video-renderer/src/render-nodes";
+import { completeBench } from "@ngomten/video-renderer/src/render-nodes";
 import { requireNode } from "$lib/server/render-nodes";
 
 /** POST { results, gpu, encoders, version } — a bench task's measurements (scripts/render-node-bench.ts reads them). */

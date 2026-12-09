@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { WorkIdentity } from "@mokusocial/shared";
-  import { SEASON_IDENTITY_TYPES, WORK_IDENTITY_TYPES } from "@mokusocial/shared/src/work-identity";
-  import { DEFAULT_WORK_KINDS } from "@mokusocial/caption-engine/src/work-kinds";
+  import type { WorkIdentity } from "@ngomten/shared";
+  import { SEASON_IDENTITY_TYPES, WORK_IDENTITY_TYPES } from "@ngomten/shared/src/work-identity";
+  import { DEFAULT_WORK_KINDS } from "@ngomten/caption-engine/src/work-kinds";
   import * as Field from "$lib/components/ui/field/index.js";
   import * as NativeSelect from "$lib/components/ui/native-select/index.js";
   import { Input } from "$lib/components/ui/input/index.js";

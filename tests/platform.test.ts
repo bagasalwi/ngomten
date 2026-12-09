@@ -7,13 +7,13 @@ import { ytDlpJsRuntime } from "../packages/media-processing/src/index";
 
 describe("platform layer (docs/windows-desktop.md)", () => {
   test("data dir: env override, else the per-OS default", () => {
-    expect(appDataDir({ MOKUSOCIAL_DATA_DIR: "/x/y" })).toBe("/x/y");
-    if (!isWindows) expect(appDataDir({})).toBe(path.join(os.homedir(), ".local", "share", "mokusocial"));
+    expect(appDataDir({ NGOMTEN_DATA_DIR: "/x/y" })).toBe("/x/y");
+    if (!isWindows) expect(appDataDir({})).toBe(path.join(os.homedir(), ".local", "share", "ngomten"));
   });
 
   test("tools: env override first, else the bare name when nothing is bundled", () => {
     expect(toolPath("ffmpeg", { FFMPEG_PATH: "/opt/ff/ffmpeg" })).toBe("/opt/ff/ffmpeg");
-    expect(toolPath("ffprobe", { MOKUSOCIAL_DATA_DIR: "/nonexistent" })).toBe("ffprobe");
+    expect(toolPath("ffprobe", { NGOMTEN_DATA_DIR: "/nonexistent" })).toBe("ffprobe");
     expect(toolPath("yt-dlp", { YT_DLP_PATH: "C:\\tools\\yt-dlp.exe" })).toBe("C:\\tools\\yt-dlp.exe");
     expect(exeName("ffmpeg")).toBe(isWindows ? "ffmpeg.exe" : "ffmpeg");
   });
@@ -30,8 +30,8 @@ describe("platform layer (docs/windows-desktop.md)", () => {
 
   test("ass filter: POSIX paths escaped as before, Windows paths get forward slashes", () => {
     expect(assFilter("/tmp/a:b/x.ass", "/fonts")).toBe("ass='/tmp/a\\:b/x.ass':fontsdir='/fonts'");
-    expect(assFilter("C:\\Users\\Bagas\\AppData\\Local\\Temp\\r1\\subtitles.ass", "C:\\Mokusocial\\fonts"))
-      .toBe("ass='C\\:/Users/Bagas/AppData/Local/Temp/r1/subtitles.ass':fontsdir='C\\:/Mokusocial/fonts'");
+    expect(assFilter("C:\\Users\\Bagas\\AppData\\Local\\Temp\\r1\\subtitles.ass", "C:\\Ngomten\\fonts"))
+      .toBe("ass='C\\:/Users/Bagas/AppData/Local/Temp/r1/subtitles.ass':fontsdir='C\\:/Ngomten/fonts'");
   });
 
   test("yt-dlp JS runtime: env override, else the server's node", () => {

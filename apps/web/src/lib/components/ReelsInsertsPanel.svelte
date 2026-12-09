@@ -7,7 +7,7 @@
   import { ui } from "$lib/ui-classes";
   import { createEventDispatcher, onMount } from "svelte";
   import { toast } from "svelte-sonner";
-  import { REELS_CAPTION_ZONE, REELS_INSERT_MAX, newReelsInsert, reelsInserts, resolveReelsCard, validateReelsInsert, type ReelsInsert } from "@mokusocial/template-engine";
+  import { REELS_CAPTION_ZONE, REELS_INSERT_MAX, newReelsInsert, reelsInserts, resolveReelsCard, validateReelsInsert, type ReelsInsert } from "@ngomten/template-engine";
   import FocusPad from "./editor/FocusPad.svelte";
   import { uploadContentAsset } from "$lib/upload";
   import { uploadLimitError } from "$lib/upload-limits";
@@ -44,7 +44,7 @@
   let searching = false;
   const webSearch = {
     find: (query: string | null) => findWebImages(contentId, { query: query || undefined, title: String(value?.headline || ""), subtitle: String(value?.source || "") }),
-    use: async (image: import("@mokusocial/shared").FoundImage) => {
+    use: async (image: import("@ngomten/shared").FoundImage) => {
       const asset = await importWebImage(contentId, image);
       dispatch("asset", asset);
       choose(asset);

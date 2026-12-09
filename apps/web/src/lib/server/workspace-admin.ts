@@ -1,7 +1,7 @@
 /** App Admin operations on workspaces and memberships (routes under /api/workspaces). */
-import { db, schema, isWorkspaceRole, type WorkspaceRole } from "@mokusocial/database";
+import { db, schema, isWorkspaceRole, type WorkspaceRole } from "@ngomten/database";
 import { and, asc, count, eq, inArray } from "drizzle-orm";
-import { contentEngine } from "@mokusocial/content-engine";
+import { contentEngine } from "@ngomten/content-engine";
 import { starterCaptionProfileRow } from "./caption-profiles";
 
 export interface WorkspaceMemberRow {

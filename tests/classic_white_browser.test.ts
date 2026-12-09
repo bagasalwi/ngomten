@@ -45,7 +45,7 @@ test("Classic White: drag, select-to-resize, inspector focus selects, persists",
       onSave: async (config: any, templateId: string) => { localStorage.setItem('classic-config', JSON.stringify(config)); (window as any).savedTemplate = templateId; },
       onRender: async () => { (window as any).renderRequested = true; },
     }, // The content page's header (title, ⋯ menus): the studio menu lives there.
-    context: new Map<any, any>([[Symbol.for('mokusocial.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})], ['editor-chrome', writable({ title: 'Bleach TYBW', subtitle: 'Reels', backHref: '/content', onCaption: null, items: [] })]]) });
+    context: new Map<any, any>([[Symbol.for('ngomten.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})], ['editor-chrome', writable({ title: 'Bleach TYBW', subtitle: 'Reels', backHref: '/content', onCaption: null, items: [] })]]) });
   `);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", "classic-validation.vite.ts", "--port", String(PORT)], { cwd: root, stdout: "ignore", stderr: "ignore" });
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });

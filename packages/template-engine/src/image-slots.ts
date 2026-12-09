@@ -21,9 +21,9 @@
  */
 
 /** Frame → editor messages (select, rect, slots, paste, drop, escape). */
-export const IMAGE_SLOT_MESSAGE = "mokusocial:image-slot";
+export const IMAGE_SLOT_MESSAGE = "ngomten:image-slot";
 /** Editor → frame commands ({ action: "select", slot }). */
-export const IMAGE_SLOT_COMMAND = "mokusocial:image-slot-command";
+export const IMAGE_SLOT_COMMAND = "ngomten:image-slot-command";
 /** The placeholder text in an empty slot. */
 export const IMAGE_SLOT_PLACEHOLDER = "Klik atau Ctrl+V untuk menempel gambar";
 /** The same on a touch screen (no Ctrl+V, no click); the frame shows the one that fits the device. */

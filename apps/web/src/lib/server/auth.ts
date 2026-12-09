@@ -1,9 +1,9 @@
 import { json } from "@sveltejs/kit";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { eq, or } from "drizzle-orm";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export const SESSION_COOKIE_NAME = "mokusocial_session";
+export const SESSION_COOKIE_NAME = "ngomten_session";
 
 /**
  * The key that signs sessions: SESSION_SECRET only. There is no built-in fallback (a key in the

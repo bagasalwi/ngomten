@@ -1,8 +1,8 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema, readCaptionRules, writeCaptionRules } from "@mokusocial/database";
-import { MAX_CAPTION_EXAMPLES, isWorkKindId, normalizeStyleRules } from "@mokusocial/caption-engine";
-import { contentTypeOf, workKindOf } from "@mokusocial/content-engine";
+import { db, schema, readCaptionRules, writeCaptionRules } from "@ngomten/database";
+import { MAX_CAPTION_EXAMPLES, isWorkKindId, normalizeStyleRules } from "@ngomten/caption-engine";
+import { contentTypeOf, workKindOf } from "@ngomten/content-engine";
 import { and, eq } from "drizzle-orm";
 import { requireWorkspace, requireWorkspaceAdmin } from "$lib/server/workspace";
 import { isSameOrigin } from "$lib/server/users";

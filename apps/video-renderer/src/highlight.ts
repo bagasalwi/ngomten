@@ -1,7 +1,7 @@
 import { applyFfmpegResourceLimits } from "../../../packages/media-processing/src/quality";
 import type { Browser } from "playwright";
-import type { StorageProvider } from "@mokusocial/storage";
-import { highlightOverflow, highlightVideoFilter, renderHighlightHtml, validateHighlight, type BrandRenderAssets, type HighlightAssets, type HighlightConfig } from "@mokusocial/template-engine";
+import type { StorageProvider } from "@ngomten/storage";
+import { highlightOverflow, highlightVideoFilter, renderHighlightHtml, validateHighlight, type BrandRenderAssets, type HighlightAssets, type HighlightConfig } from "@ngomten/template-engine";
 import { runRenderProcess } from "./process";
 
 /** Clip length: the probed video stream (≤ 180 s), or the configured photo duration. */

@@ -1,4 +1,4 @@
-import type { StoredTranscriptionConfig } from "@mokusocial/database";
+import type { StoredTranscriptionConfig } from "@ngomten/database";
 
 /** Pick only known fields from a settings request body; the key is only replaced when a new one is typed. */
 export function transcriptionUpdateFromBody(body: Record<string, unknown>): Partial<StoredTranscriptionConfig> {

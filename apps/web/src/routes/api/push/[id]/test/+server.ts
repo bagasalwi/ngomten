@@ -1,7 +1,7 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { requireWorkspace } from "$lib/server/workspace";
-import { deletePushSubscription, findPushDevice, pushConfig, pushPayload, sendWebPush, testEvent } from "@mokusocial/content-engine/src/push";
+import { deletePushSubscription, findPushDevice, pushConfig, pushPayload, sendWebPush, testEvent } from "@ngomten/content-engine/src/push";
 
 /** "Kirim tes": one notification to this device now, and what the push service answered. */
 export const POST: RequestHandler = async ({ locals, params }) => {

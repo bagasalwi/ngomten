@@ -6,7 +6,7 @@
  * template (12 Nov 2026: a Reels Card stayed captioned "Classic White Reel"). A name a person or
  * another flow gave is kept.
  */
-import { IMAGE_DESIGNS } from "@mokusocial/template-engine";
+import { IMAGE_DESIGNS } from "@ngomten/template-engine";
 
 /** The name the importer gives every reel it makes (apps/worker). */
 export const IMPORTED_REEL_NAME = "Classic White Reel";

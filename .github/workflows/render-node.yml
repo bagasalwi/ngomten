@@ -1,7 +1,7 @@
-# Mokusocial Render (desktop): the tray app with the render node and ffmpeg, for Windows and Linux.
+# Ngomten Render (desktop): the tray app with the render node and ffmpeg, for Windows and Linux.
 # Runs on pushes to the render-node branch, on "render-node-v*" tags (which also publish a release)
 # and by hand. See apps/render-node-desktop/README.md.
-name: Mokusocial Render
+name: Ngomten Render
 
 on:
   push:
@@ -59,7 +59,7 @@ jobs:
         run: |
           mkdir -p apps/render-node-desktop/src-tauri/binaries
           bun build --compile --target=${{ matrix.bun_target }} apps/render-node/src/main.ts \
-            --outfile apps/render-node-desktop/src-tauri/binaries/mokusocial-render-node-${{ matrix.triple }}${{ matrix.ext }}
+            --outfile apps/render-node-desktop/src-tauri/binaries/ngomten-render-node-${{ matrix.triple }}${{ matrix.ext }}
 
       - name: ffmpeg (BtbN GPL build, libx264 + libass)
         run: |
@@ -68,16 +68,16 @@ jobs:
           mkdir ffmpeg-dist
           if [[ "${{ matrix.ffmpeg_asset }}" == *.zip ]]; then unzip -q ffmpeg-archive -d ffmpeg-dist; else tar -xf ffmpeg-archive -C ffmpeg-dist; fi
           bin=$(find ffmpeg-dist -type f -name "ffmpeg${{ matrix.ext }}" -print -quit)
-          cp "$bin" apps/render-node-desktop/src-tauri/binaries/mokusocial-ffmpeg-${{ matrix.triple }}${{ matrix.ext }}
+          cp "$bin" apps/render-node-desktop/src-tauri/binaries/ngomten-ffmpeg-${{ matrix.triple }}${{ matrix.ext }}
           chmod +x apps/render-node-desktop/src-tauri/binaries/*
 
       - name: Check the binaries
         run: |
           cd apps/render-node-desktop/src-tauri/binaries
-          ./mokusocial-render-node-${{ matrix.triple }}${{ matrix.ext }} --version
-          ./mokusocial-ffmpeg-${{ matrix.triple }}${{ matrix.ext }} -hide_banner -version | sed -n 1p
-          ./mokusocial-ffmpeg-${{ matrix.triple }}${{ matrix.ext }} -hide_banner -filters | grep -E "^ ... ass " 
-          ./mokusocial-ffmpeg-${{ matrix.triple }}${{ matrix.ext }} -hide_banner -encoders | grep libx264
+          ./ngomten-render-node-${{ matrix.triple }}${{ matrix.ext }} --version
+          ./ngomten-ffmpeg-${{ matrix.triple }}${{ matrix.ext }} -hide_banner -version | sed -n 1p
+          ./ngomten-ffmpeg-${{ matrix.triple }}${{ matrix.ext }} -hide_banner -filters | grep -E "^ ... ass " 
+          ./ngomten-ffmpeg-${{ matrix.triple }}${{ matrix.ext }} -hide_banner -encoders | grep libx264
 
       - name: Build the app
         working-directory: apps/render-node-desktop
@@ -91,7 +91,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: mokusocial-render-${{ matrix.triple }}
+          name: ngomten-render-${{ matrix.triple }}
           path: out/*
           if-no-files-found: error
 
@@ -110,5 +110,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "${GITHUB_REF_NAME}" dist/* --repo "${GITHUB_REPOSITORY}" \
-            --title "Mokusocial Render ${GITHUB_REF_NAME#render-node-v}" \
-            --notes "Aplikasi tray Mokusocial Render untuk Windows (installer .exe) dan Linux (.deb, AppImage). Pasang, lalu tempel alamat server dan token dari Mokusocial → Mesin render."
+            --title "Ngomten Render ${GITHUB_REF_NAME#render-node-v}" \
+            --notes "Aplikasi tray Ngomten Render untuk Windows (installer .exe) dan Linux (.deb, AppImage). Pasang, lalu tempel alamat server dan token dari Ngomten → Mesin render."

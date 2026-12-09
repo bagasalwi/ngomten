@@ -2,7 +2,7 @@
  * The caption panel's requests: JSON calls that turn any failure into an Indonesian message, and
  * the poll of a "Buat 3 pilihan" run until it ends. No Svelte here, so tests drive it directly.
  */
-import { CAPTION_GENERATION_STAGES, isOpenGeneration, type CaptionGenerationView } from "@mokusocial/caption-engine/src/generation";
+import { CAPTION_GENERATION_STAGES, isOpenGeneration, type CaptionGenerationView } from "@ngomten/caption-engine/src/generation";
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 

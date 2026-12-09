@@ -30,7 +30,7 @@ let storageDir = "";
 const previousStorageDir = process.env.STORAGE_LOCAL_DIR;
 beforeAll(async () => {
   // Delete-all removes <storage>/content/<id>; point it at a throwaway directory.
-  storageDir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-admin-routes-"));
+  storageDir = await fs.mkdtemp(path.join(os.tmpdir(), "ngomten-admin-routes-"));
   process.env.STORAGE_LOCAL_DIR = storageDir;
 });
 afterAll(async () => {

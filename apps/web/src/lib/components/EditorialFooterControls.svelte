@@ -7,7 +7,7 @@
    * none) with size and position. Emits `change` with a patch of the editorial footer keys.
    */
   import { createEventDispatcher } from "svelte";
-  import { FOOTER_CHOICE_LABELS } from "@mokusocial/template-engine";
+  import { FOOTER_CHOICE_LABELS } from "@ngomten/template-engine";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { uploadBrandingImage } from "$lib/upload";
   // A text footer without its own text shows the workspace brand's Instagram handle.

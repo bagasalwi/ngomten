@@ -23,8 +23,8 @@
 --
 -- Run ONCE, on a backed-up database, with the web app and worker stopped
 -- (scripts/deploy-0017-workspace-brand.sh does all of this):
---   mysqldump --single-transaction --routines --triggers mokusocial | gzip > backups/mokusocial-before-0017-$(date +%Y%m%d-%H%M%S).sql.gz
---   mysql mokusocial < packages/database/drizzle/0017_workspace_brand.sql
+--   mysqldump --single-transaction --routines --triggers ngomten | gzip > backups/ngomten-before-0017-$(date +%Y%m%d-%H%M%S).sql.gz
+--   mysql ngomten < packages/database/drizzle/0017_workspace_brand.sql
 -- MariaDB commits each ALTER TABLE implicitly; the guard at the top makes a second run stop before
 -- changing anything (duplicate column).
 --

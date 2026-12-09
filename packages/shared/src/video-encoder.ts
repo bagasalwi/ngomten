@@ -2,7 +2,7 @@
  * GPU video encoding (docs/windows-desktop.md, stage 2). Every encode command in the app is built
  * for libx264 (`-c:v libx264 -preset P -crf C`); on a machine with a GPU encoder the same command is
  * translated here, just before ffmpeg runs: on the render node (a PC with AMD/NVIDIA/Intel) and on
- * Mokusocial Desktop. The server has no GPU and keeps x264 (VIDEO_ENCODER unset).
+ * Ngomten Desktop. The server has no GPU and keeps x264 (VIDEO_ENCODER unset).
  *
  * Pure (no node imports): the render node, the worker and tests share it.
  */

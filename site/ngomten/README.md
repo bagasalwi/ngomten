@@ -6,7 +6,7 @@ source release. Logo files come from `docs/brand/`, fonts from `apps/web/static/
 
 It lives at <https://mokusocial.mokultur.com/ngomten/> until Ngomten has its own domain: Caddy
 serves `/var/www/ngomten` there (`handle_path /ngomten/*` in the `mokusocial.mokultur.com` block),
-in front of the Mokusocial app. To update it on the server:
+in front of the Ngomten app. To update it on the server:
 
 ```bash
 scripts/site/build-ngomten.sh /tmp/ngomten-site

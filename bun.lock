@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "mokusocial",
+      "name": "ngomten",
       "devDependencies": {
         "@ffmpeg-installer/ffmpeg": "^1.1.0",
         "@ffprobe-installer/ffprobe": "^2.1.2",
@@ -12,25 +12,25 @@
       },
     },
     "apps/image-renderer": {
-      "name": "@mokusocial/image-renderer",
+      "name": "@ngomten/image-renderer",
       "version": "1.0.0",
       "dependencies": {
-        "@mokusocial/database": "workspace:*",
-        "@mokusocial/shared": "workspace:*",
-        "@mokusocial/storage": "workspace:*",
-        "@mokusocial/template-engine": "workspace:*",
+        "@ngomten/database": "workspace:*",
+        "@ngomten/shared": "workspace:*",
+        "@ngomten/storage": "workspace:*",
+        "@ngomten/template-engine": "workspace:*",
         "playwright": "^1.49.1",
       },
     },
     "apps/video-renderer": {
-      "name": "@mokusocial/video-renderer",
+      "name": "@ngomten/video-renderer",
       "version": "1.0.0",
       "dependencies": {
-        "@mokusocial/database": "workspace:*",
-        "@mokusocial/media-processing": "workspace:*",
-        "@mokusocial/shared": "workspace:*",
-        "@mokusocial/storage": "workspace:*",
-        "@mokusocial/template-engine": "workspace:*",
+        "@ngomten/database": "workspace:*",
+        "@ngomten/media-processing": "workspace:*",
+        "@ngomten/shared": "workspace:*",
+        "@ngomten/storage": "workspace:*",
+        "@ngomten/template-engine": "workspace:*",
         "playwright": "^1.49.1",
       },
     },
@@ -39,18 +39,18 @@
       "version": "1.0.0",
       "dependencies": {
         "@lucide/svelte": "^1.59.0",
-        "@mokusocial/caption-engine": "workspace:*",
-        "@mokusocial/content-engine": "workspace:*",
-        "@mokusocial/database": "workspace:*",
-        "@mokusocial/image-renderer": "workspace:*",
-        "@mokusocial/lyrics": "workspace:*",
-        "@mokusocial/publishing": "workspace:*",
-        "@mokusocial/shared": "workspace:*",
-        "@mokusocial/source-adapters": "workspace:*",
-        "@mokusocial/storage": "workspace:*",
-        "@mokusocial/template-engine": "workspace:*",
-        "@mokusocial/transcription": "workspace:*",
-        "@mokusocial/video-renderer": "workspace:*",
+        "@ngomten/caption-engine": "workspace:*",
+        "@ngomten/content-engine": "workspace:*",
+        "@ngomten/database": "workspace:*",
+        "@ngomten/image-renderer": "workspace:*",
+        "@ngomten/lyrics": "workspace:*",
+        "@ngomten/publishing": "workspace:*",
+        "@ngomten/shared": "workspace:*",
+        "@ngomten/source-adapters": "workspace:*",
+        "@ngomten/storage": "workspace:*",
+        "@ngomten/template-engine": "workspace:*",
+        "@ngomten/transcription": "workspace:*",
+        "@ngomten/video-renderer": "workspace:*",
         "clsx": "^2.1.1",
         "drizzle-orm": "^0.38.3",
         "kuromoji": "0.1.2",
@@ -80,46 +80,46 @@
       },
     },
     "apps/worker": {
-      "name": "@mokusocial/worker",
+      "name": "@ngomten/worker",
       "version": "1.0.0",
       "dependencies": {
-        "@mokusocial/caption-engine": "workspace:*",
-        "@mokusocial/content-engine": "workspace:*",
-        "@mokusocial/database": "workspace:*",
-        "@mokusocial/image-renderer": "workspace:*",
-        "@mokusocial/lyrics": "workspace:*",
-        "@mokusocial/media-processing": "workspace:*",
-        "@mokusocial/publishing": "workspace:*",
-        "@mokusocial/shared": "workspace:*",
-        "@mokusocial/source-adapters": "workspace:*",
-        "@mokusocial/storage": "workspace:*",
-        "@mokusocial/transcription": "workspace:*",
-        "@mokusocial/video-renderer": "workspace:*",
+        "@ngomten/caption-engine": "workspace:*",
+        "@ngomten/content-engine": "workspace:*",
+        "@ngomten/database": "workspace:*",
+        "@ngomten/image-renderer": "workspace:*",
+        "@ngomten/lyrics": "workspace:*",
+        "@ngomten/media-processing": "workspace:*",
+        "@ngomten/publishing": "workspace:*",
+        "@ngomten/shared": "workspace:*",
+        "@ngomten/source-adapters": "workspace:*",
+        "@ngomten/storage": "workspace:*",
+        "@ngomten/transcription": "workspace:*",
+        "@ngomten/video-renderer": "workspace:*",
       },
     },
     "packages/caption-engine": {
-      "name": "@mokusocial/caption-engine",
+      "name": "@ngomten/caption-engine",
       "version": "1.0.0",
       "dependencies": {
-        "@mokusocial/shared": "workspace:*",
+        "@ngomten/shared": "workspace:*",
       },
     },
     "packages/content-engine": {
-      "name": "@mokusocial/content-engine",
+      "name": "@ngomten/content-engine",
       "version": "1.0.0",
       "dependencies": {
-        "@mokusocial/caption-engine": "workspace:*",
-        "@mokusocial/database": "workspace:*",
-        "@mokusocial/shared": "workspace:*",
-        "@mokusocial/template-engine": "workspace:*",
+        "@ngomten/caption-engine": "workspace:*",
+        "@ngomten/database": "workspace:*",
+        "@ngomten/shared": "workspace:*",
+        "@ngomten/template-engine": "workspace:*",
         "drizzle-orm": "^0.38.3",
       },
     },
     "packages/database": {
-      "name": "@mokusocial/database",
+      "name": "@ngomten/database",
       "version": "1.0.0",
       "dependencies": {
-        "@mokusocial/shared": "workspace:*",
+        "@ngomten/shared": "workspace:*",
         "drizzle-orm": "^0.38.3",
         "mysql2": "^3.11.5",
       },
@@ -128,66 +128,66 @@
       },
     },
     "packages/lyrics": {
-      "name": "@mokusocial/lyrics",
+      "name": "@ngomten/lyrics",
       "version": "1.0.0",
       "dependencies": {
-        "@mokusocial/shared": "workspace:*",
+        "@ngomten/shared": "workspace:*",
         "kuromoji": "0.1.2",
         "wanakana": "5.3.1",
       },
     },
     "packages/media-processing": {
-      "name": "@mokusocial/media-processing",
+      "name": "@ngomten/media-processing",
       "version": "1.0.0",
       "dependencies": {
         "@ffprobe-installer/ffprobe": "^2.1.2",
-        "@mokusocial/shared": "workspace:*",
-        "@mokusocial/storage": "workspace:*",
+        "@ngomten/shared": "workspace:*",
+        "@ngomten/storage": "workspace:*",
       },
     },
     "packages/publishing": {
-      "name": "@mokusocial/publishing",
+      "name": "@ngomten/publishing",
       "version": "1.0.0",
       "dependencies": {
-        "@mokusocial/database": "workspace:*",
-        "@mokusocial/shared": "workspace:*",
+        "@ngomten/database": "workspace:*",
+        "@ngomten/shared": "workspace:*",
         "drizzle-orm": "^0.38.3",
       },
     },
     "packages/shared": {
-      "name": "@mokusocial/shared",
+      "name": "@ngomten/shared",
       "version": "1.0.0",
       "dependencies": {
         "zod": "^3.23.8",
       },
     },
     "packages/source-adapters": {
-      "name": "@mokusocial/source-adapters",
+      "name": "@ngomten/source-adapters",
       "version": "1.0.0",
       "dependencies": {
-        "@mokusocial/shared": "workspace:*",
+        "@ngomten/shared": "workspace:*",
       },
     },
     "packages/storage": {
-      "name": "@mokusocial/storage",
+      "name": "@ngomten/storage",
       "version": "1.0.0",
       "dependencies": {
         "@aws-sdk/client-s3": "^3.654.0",
       },
     },
     "packages/template-engine": {
-      "name": "@mokusocial/template-engine",
+      "name": "@ngomten/template-engine",
       "version": "1.0.0",
       "dependencies": {
-        "@mokusocial/shared": "workspace:*",
+        "@ngomten/shared": "workspace:*",
       },
     },
     "packages/transcription": {
-      "name": "@mokusocial/transcription",
+      "name": "@ngomten/transcription",
       "version": "1.0.0",
       "dependencies": {
-        "@mokusocial/database": "workspace:*",
-        "@mokusocial/shared": "workspace:*",
+        "@ngomten/database": "workspace:*",
+        "@ngomten/shared": "workspace:*",
       },
     },
   },
@@ -342,33 +342,33 @@
 
     "@lucide/svelte": ["@lucide/svelte@1.59.0", "", { "peerDependencies": { "svelte": "^5" } }, "sha512-ga9IrEsFJBkt/34VnRFcQ2HLs8eOpOovXZ62XzwfC7f0zBfo4y116FBIDroZkD0gInYYY2hSSAcsQEm/Vm+AoA=="],
 
-    "@mokusocial/caption-engine": ["@mokusocial/caption-engine@workspace:packages/caption-engine"],
+    "@ngomten/caption-engine": ["@ngomten/caption-engine@workspace:packages/caption-engine"],
 
-    "@mokusocial/content-engine": ["@mokusocial/content-engine@workspace:packages/content-engine"],
+    "@ngomten/content-engine": ["@ngomten/content-engine@workspace:packages/content-engine"],
 
-    "@mokusocial/database": ["@mokusocial/database@workspace:packages/database"],
+    "@ngomten/database": ["@ngomten/database@workspace:packages/database"],
 
-    "@mokusocial/image-renderer": ["@mokusocial/image-renderer@workspace:apps/image-renderer"],
+    "@ngomten/image-renderer": ["@ngomten/image-renderer@workspace:apps/image-renderer"],
 
-    "@mokusocial/lyrics": ["@mokusocial/lyrics@workspace:packages/lyrics"],
+    "@ngomten/lyrics": ["@ngomten/lyrics@workspace:packages/lyrics"],
 
-    "@mokusocial/media-processing": ["@mokusocial/media-processing@workspace:packages/media-processing"],
+    "@ngomten/media-processing": ["@ngomten/media-processing@workspace:packages/media-processing"],
 
-    "@mokusocial/publishing": ["@mokusocial/publishing@workspace:packages/publishing"],
+    "@ngomten/publishing": ["@ngomten/publishing@workspace:packages/publishing"],
 
-    "@mokusocial/shared": ["@mokusocial/shared@workspace:packages/shared"],
+    "@ngomten/shared": ["@ngomten/shared@workspace:packages/shared"],
 
-    "@mokusocial/source-adapters": ["@mokusocial/source-adapters@workspace:packages/source-adapters"],
+    "@ngomten/source-adapters": ["@ngomten/source-adapters@workspace:packages/source-adapters"],
 
-    "@mokusocial/storage": ["@mokusocial/storage@workspace:packages/storage"],
+    "@ngomten/storage": ["@ngomten/storage@workspace:packages/storage"],
 
-    "@mokusocial/template-engine": ["@mokusocial/template-engine@workspace:packages/template-engine"],
+    "@ngomten/template-engine": ["@ngomten/template-engine@workspace:packages/template-engine"],
 
-    "@mokusocial/transcription": ["@mokusocial/transcription@workspace:packages/transcription"],
+    "@ngomten/transcription": ["@ngomten/transcription@workspace:packages/transcription"],
 
-    "@mokusocial/video-renderer": ["@mokusocial/video-renderer@workspace:apps/video-renderer"],
+    "@ngomten/video-renderer": ["@ngomten/video-renderer@workspace:apps/video-renderer"],
 
-    "@mokusocial/worker": ["@mokusocial/worker@workspace:apps/worker"],
+    "@ngomten/worker": ["@ngomten/worker@workspace:apps/worker"],
 
     "@napi-rs/lzma-linux-x64-gnu": ["@napi-rs/lzma-linux-x64-gnu@1.5.1", "", { "os": "linux", "cpu": "x64" }, "sha512-oTXEIha4SsuXdTA4Iyskj0kpdx2yVXdhd75c2v3xGrHFfVMsbhTPZU/nMPL4sWKo4pBHm3aucLaqGlF696dTyQ=="],
 

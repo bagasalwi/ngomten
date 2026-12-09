@@ -7,7 +7,7 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import PostComposer from "$lib/components/publish/PostComposer.svelte";
   import { uploadSocialMedia } from "$lib/upload";
-  import type { MediaFacts } from "@mokusocial/shared/src/social-limits";
+  import type { MediaFacts } from "@ngomten/shared/src/social-limits";
 
   type Facts = MediaFacts & { storageKey: string; name?: string };
   let { data } = $props();
@@ -43,7 +43,7 @@
   const factText = (file: Facts) => [file.width && file.height ? `${file.width}×${file.height}` : "", file.duration ? `${Math.round(file.duration)} dtk` : "", sizeText(file.bytes)].filter(Boolean).join(" · ");
 </script>
 
-<svelte:head><title>Buat post · Mokusocial</title></svelte:head>
+<svelte:head><title>Buat post · Ngomten</title></svelte:head>
 
 {#snippet mediaCard()}
           <div class="bg-muted grid h-9 grid-cols-2 rounded-lg p-[3px] sm:w-80" role="radiogroup" aria-label="Sumber media">

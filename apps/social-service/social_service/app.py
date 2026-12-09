@@ -13,7 +13,7 @@ from .viewer import router as viewer_router
 from .log import get_logger, log
 
 get_logger()
-app = FastAPI(title="mokusocial-social", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="ngomten-social", docs_url=None, redoc_url=None, openapi_url=None)
 # The TikTok login window (the only routes the reverse proxy forwards: /social-view/*).
 app.include_router(viewer_router)
 

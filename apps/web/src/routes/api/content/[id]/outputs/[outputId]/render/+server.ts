@@ -1,6 +1,6 @@
 import { error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { and, eq } from "drizzle-orm";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { POST as renderOutput } from "../../../../../outputs/[id]/render/+server";

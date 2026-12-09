@@ -24,7 +24,7 @@
   import { workflowStageLabel } from "$lib/workflow";
   import { freshnessMessage, type DownloadFreshness } from "$lib/downloads";
   import { DATE_FIELDS, DATE_FIELD_LABEL, DATE_FIELD_SHORT, DATE_PRESETS, DATE_PRESET_LABEL, DOWNLOAD_FILTERS, DOWNLOAD_FILTER_HINT, DOWNLOAD_FILTER_LABEL, dateFilterLabel, dateParams, downloadParam, isDatePreset, type DateField, type DateFilter, type DownloadFilterKey } from "$lib/content-filters";
-  import { DEFAULT_WORK_KINDS, WORK_KIND_IDS } from "@mokusocial/caption-engine/src/work-kinds";
+  import { DEFAULT_WORK_KINDS, WORK_KIND_IDS } from "@ngomten/caption-engine/src/work-kinds";
 
   let { data } = $props();
 
@@ -138,7 +138,7 @@
 
   // --- Publikasi: went live, has a post waiting, or neither. ---
   const postedOptions = [
-    { key: "yes", label: "Sudah tayang", hint: "Tayang lewat Mokusocial atau ditandai sudah diposting" },
+    { key: "yes", label: "Sudah tayang", hint: "Tayang lewat Ngomten atau ditandai sudah diposting" },
     { key: "scheduled", label: "Terjadwal", hint: "Ada post yang menunggu jadwal atau sedang dikirim" },
     { key: "no", label: "Belum dipublikasikan", hint: "Belum tayang dan belum dijadwalkan" },
   ] as const;
@@ -149,7 +149,7 @@
 
   // --- Tampilan tersimpan: a named set of filters, kept in this browser per workspace. ---
   type SavedView = { name: string; query: string };
-  const savedKey = $derived(`mokusocial_content_views_${data.workspaceId}`);
+  const savedKey = $derived(`ngomten_content_views_${data.workspaceId}`);
   let savedViews = $state<SavedView[]>([]);
   let saveViewOpen = $state(false);
   let saveViewName = $state("");
@@ -228,7 +228,7 @@
 
   function setView(next: "table" | "grid") {
     view = next;
-    document.cookie = `mokusocial_content_view=${next}; path=/content; max-age=31536000; samesite=lax`;
+    document.cookie = `ngomten_content_view=${next}; path=/content; max-age=31536000; samesite=lax`;
   }
 
   /** "18 Okt" this year, "18 Okt 2025" before: the year only when it says something. */
@@ -390,7 +390,7 @@
   /** Rendered (something to download), never downloaded, and not posted: "Belum diunduh". */
   const waitingDownload = (content: any) => Boolean(content.downloads?.length) && !content.downloaded && !publicationState(content.publication);
 
-  // --- Tandai sudah diunduh: files taken before downloads were recorded, or outside Mokusocial. ---
+  // --- Tandai sudah diunduh: files taken before downloads were recorded, or outside Ngomten. ---
   let marking = $state(false);
   async function postJson(url: string, body: unknown) {
     const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -435,7 +435,7 @@
   async function markAllListed() {
     const confirmed = await confirmAction({
       title: `Tandai ${data.total} konten sudah diunduh?`,
-      description: "Untuk hasil render yang sudah Anda unduh sebelum unduhan dicatat, atau di luar Mokusocial. Bisa diurungkan dari notifikasinya.",
+      description: "Untuk hasil render yang sudah Anda unduh sebelum unduhan dicatat, atau di luar Ngomten. Bisa diurungkan dari notifikasinya.",
       confirmLabel: "Tandai sudah diunduh",
     });
     if (confirmed) await markDownloaded({ query: listParams().toString() });
@@ -514,7 +514,7 @@
 </script>
 
 <svelte:head>
-  <title>Konten · Mokusocial</title>
+  <title>Konten · Ngomten</title>
 </svelte:head>
 
 {#snippet downloadButton(content: any, compact = false)}
@@ -806,7 +806,7 @@
     <!-- Downloads are recorded since 7 Nov 2026: older renders that were taken out can be marked. -->
     <div class="bg-muted/40 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2.5 text-sm" data-testid="ready-notice">
       <Icon name="info" size={16} class="text-muted-foreground shrink-0 max-sm:hidden" />
-      <p class="text-muted-foreground min-w-0 flex-1 basis-64">Unduhan dicatat sejak 7 Nov 2026. Hasil render yang sudah Anda unduh sebelum itu, atau di luar Mokusocial, bisa ditandai agar tidak tercampur.</p>
+      <p class="text-muted-foreground min-w-0 flex-1 basis-64">Unduhan dicatat sejak 7 Nov 2026. Hasil render yang sudah Anda unduh sebelum itu, atau di luar Ngomten, bisa ditandai agar tidak tercampur.</p>
       <Button variant="outline" size="sm" data-testid="mark-all-downloaded" disabled={marking} onclick={() => void markAllListed()}><Icon name="check-circle" size={15} />Tandai {data.total} sudah diunduh</Button>
     </div>
   {/if}
@@ -822,7 +822,7 @@
           {#if data.canPurge}<Button variant="outline" size="sm" class="text-destructive hover:text-destructive" onclick={() => void purgeContents([...selectedIds])}><Icon name="trash" size={15} />Hapus permanen</Button>{/if}
         {:else if selectedDownloadable.length}
           {#if selectedMarkable.length}
-            <Button variant="outline" size="sm" data-testid="bulk-mark-downloaded" disabled={marking} onclick={() => void markDownloaded({ ids: selectedMarkable.map((content) => content.id) })} title="Untuk yang sudah diunduh sebelumnya atau di luar Mokusocial">
+            <Button variant="outline" size="sm" data-testid="bulk-mark-downloaded" disabled={marking} onclick={() => void markDownloaded({ ids: selectedMarkable.map((content) => content.id) })} title="Untuk yang sudah diunduh sebelumnya atau di luar Ngomten">
               <Icon name="check-circle" size={15} />Tandai diunduh{#if selectedMarkable.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedMarkable.length}</span>{/if}
             </Button>
           {/if}

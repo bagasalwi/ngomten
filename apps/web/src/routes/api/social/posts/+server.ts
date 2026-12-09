@@ -5,10 +5,10 @@ import { requireWorkspace } from "$lib/server/workspace";
 import { LIMITS, rateLimited } from "$lib/server/rate-limit";
 import { requireSecrets } from "$lib/server/social-logins";
 import { createPost, listPosts, PostInputError } from "$lib/server/social-posts";
-import { SOCIAL_PLATFORMS, type SocialPlatform } from "@mokusocial/publishing/src/rules";
-import { db, schema } from "@mokusocial/database";
+import { SOCIAL_PLATFORMS, type SocialPlatform } from "@ngomten/publishing/src/rules";
+import { db, schema } from "@ngomten/database";
 import { eq } from "drizzle-orm";
-import { isPlaceholderCaption } from "@mokusocial/shared";
+import { isPlaceholderCaption } from "@ngomten/shared";
 import { blockingIssues, publishReadiness } from "$lib/output-readiness";
 import { originInfoFor } from "$lib/server/output-origin";
 

@@ -9,7 +9,7 @@
 --
 -- Both tables were empty when this was written (publishing was switched off). Additive apart from
 -- the NOT NULL → NULL changes. Run with the app running:
---   mysql mokusocial < packages/database/drizzle/0024_social_publishing.sql
+--   mysql ngomten < packages/database/drizzle/0024_social_publishing.sql
 --
 -- Rollback:
 --   ALTER TABLE publications DROP FOREIGN KEY publications_post_id_fk, DROP INDEX publications_post_idx,

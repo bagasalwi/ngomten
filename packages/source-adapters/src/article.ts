@@ -116,7 +116,7 @@ export async function fetchImage(rawUrl: string, deps: MonitorFetchDeps): Promis
   let current = rawUrl;
   for (let hop = 0; hop < 4; hop++) {
     const url = await assertPublicUrl(current, deps.resolveHost);
-    const response = await deps.fetch(url.toString(), { redirect: "manual", signal: AbortSignal.timeout(20_000), headers: { "User-Agent": "Mozilla/5.0 (compatible; Mokusocial Bedah; +https://mokultur.com)", Accept: "image/jpeg,image/webp,image/png;q=0.9,image/*;q=0.5" } });
+    const response = await deps.fetch(url.toString(), { redirect: "manual", signal: AbortSignal.timeout(20_000), headers: { "User-Agent": "Mozilla/5.0 (compatible; Ngomten Bedah; +https://mokultur.com)", Accept: "image/jpeg,image/webp,image/png;q=0.9,image/*;q=0.5" } });
     if (response.status >= 300 && response.status < 400 && response.headers.get("location")) { current = new URL(response.headers.get("location")!, url).toString(); continue; }
     if (!response.ok) throw new Error(`Gambar merespons ${response.status}.`);
     const mimeType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();

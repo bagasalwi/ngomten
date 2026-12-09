@@ -6,7 +6,7 @@
  * column. One source for every editor's "Ruler caption" overlay.
  */
 import { writable } from "svelte/store";
-import { REELS_CAPTION_ZONE } from "@mokusocial/template-engine";
+import { REELS_CAPTION_ZONE } from "@ngomten/template-engine";
 
 export const REELS_EXPORT = { width: 1080, height: 1920 } as const;
 
@@ -40,7 +40,7 @@ export const SAFE_ZONES: Record<SafeZonePlatform, { label: string; zone: Zone; b
   tiktok: { label: "TikTok", zone: { top: 160, right: 120, bottom: 480, left: 60 }, bands: { top: "Tab atas", bottom: "Akun, caption & musik", right: "Tombol" }, estimate: true },
 };
 
-const ZONE_KEY = "mokusocial:safe-zone";
+const ZONE_KEY = "ngomten:safe-zone";
 /** The guide the ruler shows, remembered on this device. */
 export const safeZonePlatform = writable<SafeZonePlatform>("instagram");
 export function loadSafeZonePlatform() {

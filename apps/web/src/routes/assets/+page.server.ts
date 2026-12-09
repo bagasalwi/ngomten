@@ -1,7 +1,7 @@
 import type { PageServerLoad } from "./$types";
-import { db, schema } from "@mokusocial/database";
-import { getStorageProvider } from "@mokusocial/storage";
-import { TRASH_DAYS } from "@mokusocial/content-engine";
+import { db, schema } from "@ngomten/database";
+import { getStorageProvider } from "@ngomten/storage";
+import { TRASH_DAYS } from "@ngomten/content-engine";
 import { and, asc, count, desc, eq, getTableColumns, inArray, notInArray, isNull, sum } from "drizzle-orm";
 import { RENDERED_ASSET_ROLES } from "$lib/asset-roles";
 import { getAssetInventory, getRenderedInventory, inspectAssets } from "$lib/server/asset-inventory";

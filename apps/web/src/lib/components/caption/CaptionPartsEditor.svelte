@@ -5,8 +5,8 @@
    * AI call each, with Kembalikan), the copy-paste text rendered live underneath, and "Teks penuh"
    * for the whole caption in one field. The state lives in CaptionPanelState (survives tasks).
    */
-  import { REWRITE_PRESETS, REWRITE_INSTRUCTION_MAX, captionPartNotes, partLabel, type CaptionFieldKey, type RewritablePart } from "@mokusocial/caption-engine/src/parts";
-  import { SOCIAL_LIMITS } from "@mokusocial/shared/src/social-limits";
+  import { REWRITE_PRESETS, REWRITE_INSTRUCTION_MAX, captionPartNotes, partLabel, type CaptionFieldKey, type RewritablePart } from "@ngomten/caption-engine/src/parts";
+  import { SOCIAL_LIMITS } from "@ngomten/shared/src/social-limits";
   import type { CaptionPanelState } from "$lib/caption-panel.svelte";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import { Button } from "$lib/components/ui/button/index.js";

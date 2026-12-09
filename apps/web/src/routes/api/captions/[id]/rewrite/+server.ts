@@ -3,10 +3,10 @@ import type { RequestHandler } from "./$types";
 import { captionInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { isSameOrigin } from "$lib/server/users";
 import { aiAssistLimited } from "$lib/server/rate-limit";
-import { db, schema, getAiConfig } from "@mokusocial/database";
-import { workspaceCaptionProfile, workspaceCaptionRules } from "@mokusocial/content-engine";
-import { CaptionRewriteError, captionFromStored, contentTypeFromMetadata, isRewritablePart, sanitizeStructuredCaption } from "@mokusocial/caption-engine";
-import { sourcePostFromMetadata } from "@mokusocial/shared/src/source-post";
+import { db, schema, getAiConfig } from "@ngomten/database";
+import { workspaceCaptionProfile, workspaceCaptionRules } from "@ngomten/content-engine";
+import { CaptionRewriteError, captionFromStored, contentTypeFromMetadata, isRewritablePart, sanitizeStructuredCaption } from "@ngomten/caption-engine";
+import { sourcePostFromMetadata } from "@ngomten/shared/src/source-post";
 import { eq } from "drizzle-orm";
 import { captionChatFor, rewritePartWithProfile } from "$lib/server/caption-rewrite";
 

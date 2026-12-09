@@ -2,19 +2,19 @@
 // the tab's renderer memory (RSS, native included) grows. Run against a build served on its own port
 // with the preview database (never production):
 //
-//   cd apps/web && MOKUSOCIAL_BUILD_DIR=build-memtest bun run build
-//   PORT=3180 HOST=127.0.0.1 ORIGIN=http://127.0.0.1:3180 bun --env-file=/home/ubuntu/mokusocial/.env.preview build-memtest/index.js &
-//   bun --env-file=/home/ubuntu/mokusocial/.env.preview scripts/preview-memory.ts seed      # once: Now Playing, Quote, Compare, Facts outputs
-//   bun --env-file=/home/ubuntu/mokusocial/.env.preview scripts/preview-memory.ts [--json out.json] [template ids…]
-//   bun --env-file=/home/ubuntu/mokusocial/.env.preview scripts/preview-memory.ts cleanup   # removes the seeded outputs
+//   cd apps/web && NGOMTEN_BUILD_DIR=build-memtest bun run build
+//   PORT=3180 HOST=127.0.0.1 ORIGIN=http://127.0.0.1:3180 bun --env-file=/home/ubuntu/ngomten/.env.preview build-memtest/index.js &
+//   bun --env-file=/home/ubuntu/ngomten/.env.preview scripts/preview-memory.ts seed      # once: Now Playing, Quote, Compare, Facts outputs
+//   bun --env-file=/home/ubuntu/ngomten/.env.preview scripts/preview-memory.ts [--json out.json] [template ids…]
+//   bun --env-file=/home/ubuntu/ngomten/.env.preview scripts/preview-memory.ts cleanup   # removes the seeded outputs
 //
 // Classic White (inline DOM, no iframe) runs as the reference. Per template: a fresh persistent Chromium profile (unique user-data-dir), every non-GET request
 // aborted (nothing saves), the editor page of the newest output of that template, one text field
 // focused, 60 characters typed 150 ms apart, deleted again 100 ms apart, 2 s wait. RSS is the sum
 // over the `--type=renderer` processes whose command line names that profile directory.
 // Target: under 60 MB growth per template after the 120 edits.
-import { db, schema } from "@mokusocial/database";
-import { contentEngine } from "@mokusocial/content-engine";
+import { db, schema } from "@ngomten/database";
+import { contentEngine } from "@ngomten/content-engine";
 import { and, desc, eq, inArray, like } from "drizzle-orm";
 import { createRequire } from "node:module";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -70,7 +70,7 @@ async function seed() {
       .where(and(eq(schema.workspaceTemplates.workspaceId, WORKSPACE), eq(schema.workspaceTemplates.templateId, templateId)));
     const output = await contentEngine.createOutput({
       contentId: video.contentId, workspaceId: WORKSPACE, type: "video" as any, name: `${SEED_PREFIX}${templateId}`, templateId,
-      config: { ...(defaultConfig as Record<string, unknown> || {}), mediaAssetId: video.id, ...(templateId === "tmpl_reels_compare" ? { secondaryAssetId: video.id } : {}), songTitle: "Memtest", songArtist: "Mokusocial" },
+      config: { ...(defaultConfig as Record<string, unknown> || {}), mediaAssetId: video.id, ...(templateId === "tmpl_reels_compare" ? { secondaryAssetId: video.id } : {}), songTitle: "Memtest", songArtist: "Ngomten" },
     });
     console.log(`[memory] ${templateId}: ${output.id} (created on ${video.contentId})`);
   }
@@ -92,7 +92,7 @@ async function rendererRss(profile: string): Promise<number> {
 }
 
 async function measure(template: (typeof TEMPLATES)[number], output: { id: string; contentId: string }, cookie: Array<{ name: string; value: string }>) {
-  const profile = await mkdtemp(resolve(tmpdir(), "mokusocial-memtest-"));
+  const profile = await mkdtemp(resolve(tmpdir(), "ngomten-memtest-"));
   const context = await chromium.launchPersistentContext(profile, {
     headless: true, viewport: { width: 1440, height: 1000 }, args: ["--no-sandbox"],
     ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
@@ -178,7 +178,7 @@ const only = args.filter((arg, i) => !arg.startsWith("--") && (jsonAt < 0 || i !
 const [admin] = await db.select().from(schema.users).where(eq(schema.users.role, "admin")).limit(1);
 if (!admin) throw new Error("No admin user to sign the session with.");
 const token = createSessionToken({ id: admin.id, username: admin.username || admin.email.split("@")[0], name: admin.name, email: admin.email, role: admin.role, sessionVersion: admin.sessionVersion }, 0.05);
-const cookies = [{ name: "mokusocial_session", value: token }, { name: "mokusocial_workspace", value: WORKSPACE }];
+const cookies = [{ name: "ngomten_session", value: token }, { name: "ngomten_workspace", value: WORKSPACE }];
 
 const results: any[] = [];
 for (const template of TEMPLATES.filter((t) => !only.length || only.includes(t.id) || only.includes(t.label))) {

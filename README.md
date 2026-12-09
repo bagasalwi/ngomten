@@ -10,10 +10,8 @@ media teams. Paste a link, upload a clip or type a story, and it turns it into r
 **Reels, carousels and single images**, with an AI-written caption, brand templates, a timeline
 editor, server-side rendering and publishing to Instagram and TikTok.
 
-Ngomten is the open source release of **Mokusocial**, the tool a small Indonesian pop-culture
-newsroom (Mokultur) uses every day. The app still calls itself Mokusocial in its interface, its
-package names (`@mokusocial/*`) and its docs. The interface is in **Bahasa Indonesia**; the code,
-comments and most technical docs are in English.
+Ngomten is built and used every day by a small Indonesian pop-culture newsroom (Mokultur). The
+interface is in **Bahasa Indonesia**; the code, comments and most technical docs are in English.
 
 > **Status:** works in production, but it is a young project with one main maintainer. Expect rough
 > edges, Indonesian-only UI copy and docs that assume a single Linux server.
@@ -110,7 +108,7 @@ when running the full suite. CI runs the checks that need none of them
 
 ## Responsible use
 
-Mokusocial can download media from public links and publish through unofficial Instagram
+Ngomten can download media from public links and publish through unofficial Instagram
 (`instagrapi`) and TikTok (`autotok`) clients. Those platforms' terms may not allow this, accounts
 can be limited, and the content you download belongs to its owners. You are responsible for how you
 use it. YouTube imports are currently disabled (`DISABLED_VIDEO_PLATFORMS` in
@@ -129,7 +127,7 @@ them its source code.
 
 Bundled fonts keep their own licences (SIL Open Font License; see the licence files next to them).
 
-**Trademarks:** the names and logos of Ngomten, Mokusocial, Mokultur and Ngobrolin Kultur, and the brand
+**Trademarks:** the names and logos of Ngomten, Mokultur and Ngobrolin Kultur, and the brand
 assets used by the example workspaces, are not covered by the AGPL. You may use them to refer to the
 project, but please replace them with your own branding if you run a public service or a fork.
 
@@ -140,13 +138,12 @@ project, but please replace them with your own branding if you run a public serv
 **Ngomten** (dari *ngonten*) adalah studio konten media sosial yang di-host sendiri: tempel link,
 unggah video, atau tulis teks, lalu Ngomten menyiapkan Reels, carousel, atau post gambar lengkap
 dengan caption AI, template brand, editor timeline, render di server, dan publikasi ke Instagram
-serta TikTok. Ngomten adalah versi open source dari **Mokusocial**, alat yang dipakai redaksi
-Mokultur setiap hari; di dalam aplikasi namanya masih tampil sebagai Mokusocial.
+serta TikTok. Ngomten dibuat dan dipakai setiap hari oleh redaksi Mokultur.
 
 - **Mulai di local:** ikuti [panduan pull dan run](docs/local-pull-and-run.md).
 - **Pasang di VPS:** ikuti [PRODUCTION.md](PRODUCTION.md).
 - **Lisensi:** AGPL-3.0 — boleh dipakai, diubah dan dibagikan; kalau versi yang diubah dijalankan
   sebagai layanan untuk orang lain, kode sumbernya wajib ikut dibuka.
-- **Merek:** nama dan logo Ngomten, Mokusocial, Mokultur dan Ngobrolin Kultur tidak termasuk lisensi; ganti
+- **Merek:** nama dan logo Ngomten, Mokultur dan Ngobrolin Kultur tidak termasuk lisensi; ganti
   dengan brand Anda sendiri bila menjalankan layanan publik atau fork.
 - **Kontribusi:** issue dan pull request boleh dalam bahasa Indonesia atau Inggris.

@@ -6,7 +6,7 @@
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import PostComposer from "./PostComposer.svelte";
-  import type { MediaFacts } from "@mokusocial/shared/src/social-limits";
+  import type { MediaFacts } from "@ngomten/shared/src/social-limits";
 
   type Facts = MediaFacts & { storageKey: string };
   type Selection = { outputId: string; name: string; kind: string; stale: boolean; caption: string; files: Facts[] };

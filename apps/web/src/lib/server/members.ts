@@ -5,7 +5,7 @@
  * an account this workspace created that belongs to no other workspace. The App Admin's own pages
  * (/users, /workspaces) keep the global view.
  */
-import { db, schema, isWorkspaceRole, type WorkspaceRole } from "@mokusocial/database";
+import { db, schema, isWorkspaceRole, type WorkspaceRole } from "@ngomten/database";
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { normalizeEmail } from "./users";
 

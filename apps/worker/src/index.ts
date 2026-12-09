@@ -1,15 +1,15 @@
-import { contentTypeFromMetadata, taglineForContentType, withoutUnverifiedClaims, firstCaptionSetup, readReference, referenceIdentity, EDITORIAL_PRIMARY_INSTRUCTION } from "@mokusocial/caption-engine";
-import { contentOriginFromMetadata, sourcePostFromMetadata } from "@mokusocial/shared/src/source-post";
-import { db, schema, getAiConfig, poolConnection } from "@mokusocial/database";
+import { contentTypeFromMetadata, taglineForContentType, withoutUnverifiedClaims, firstCaptionSetup, readReference, referenceIdentity, EDITORIAL_PRIMARY_INSTRUCTION } from "@ngomten/caption-engine";
+import { contentOriginFromMetadata, sourcePostFromMetadata } from "@ngomten/shared/src/source-post";
+import { db, schema, getAiConfig, poolConnection } from "@ngomten/database";
 import { eq, and, lte, sql, inArray, notInArray } from "drizzle-orm";
-import { JobType, JobStatus, ContentStatus } from "@mokusocial/shared";
-import { isWorkIdentityType } from "@mokusocial/shared/src/work-identity";
-import { parseTweetUrl, sourceAdapters } from "@mokusocial/source-adapters";
-import { mediaProcessingService, VideoImportRejection } from "@mokusocial/media-processing";
+import { JobType, JobStatus, ContentStatus } from "@ngomten/shared";
+import { isWorkIdentityType } from "@ngomten/shared/src/work-identity";
+import { parseTweetUrl, sourceAdapters } from "@ngomten/source-adapters";
+import { mediaProcessingService, VideoImportRejection } from "@ngomten/media-processing";
 import { sweepBrowserPreviews } from "./browser-preview";
-import { getStorageProvider, StoragePath } from "@mokusocial/storage";
-import { renderCarousel } from "@mokusocial/image-renderer";
-import { renderVideo } from "@mokusocial/video-renderer";
+import { getStorageProvider, StoragePath } from "@ngomten/storage";
+import { renderCarousel } from "@ngomten/image-renderer";
+import { renderVideo } from "@ngomten/video-renderer";
 import {
   captionEngine,
   renderStructuredCaption,
@@ -17,8 +17,8 @@ import {
   factsFromMetadataRows,
   formatCaptionCategory,
   workspaceHashtag,
-} from "@mokusocial/caption-engine";
-import { aiTitleUpdate, purgeTrash, purgeAssetTrash, suggestWorkKind, syncContentTitle, workspaceCaptionRules, captionSyncedConfig, contentEngine, enabledTemplateIds, expireStaleClientRenders, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@mokusocial/content-engine";
+} from "@ngomten/caption-engine";
+import { aiTitleUpdate, purgeTrash, purgeAssetTrash, suggestWorkKind, syncContentTitle, workspaceCaptionRules, captionSyncedConfig, contentEngine, enabledTemplateIds, expireStaleClientRenders, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@ngomten/content-engine";
 import { imageDesignForTemplate, resolveTemplateConfig } from "../../../packages/template-engine/src/index";
 import { closeRenderBrowser } from "../../image-renderer/src/browser";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -32,10 +32,10 @@ import { importLinkedMedia } from "./media-import";
 import { defaultBedahDeps, runBedah } from "./bedah";
 import { fillTweetOutputs } from "./tweet-fill";
 import { createWeeklyReleaseDeps, runWeeklyRelease, runWeeklyReleasesPoll } from "./weekly-releases";
-import { bootstrapWeeklyReleasesPoll } from "@mokusocial/content-engine";
+import { bootstrapWeeklyReleasesPoll } from "@ngomten/content-engine";
 import { notifyAfterJob } from "./push-events";
 import { bestOfThreeCaption, workspaceCaptionStyle } from "./caption-generation";
-import { STOP_SIGNALS } from "@mokusocial/shared/src/platform";
+import { STOP_SIGNALS } from "@ngomten/shared/src/platform";
 
 export class JobWorker {
   private isRunning: boolean = false;

@@ -4,7 +4,7 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { b64url, type PushSubscriptionKeys } from "./web-push";
 import { normalizePushPreferences, type PushPreferences, type PushStore, type StoredPushSubscription } from "./notify";
 

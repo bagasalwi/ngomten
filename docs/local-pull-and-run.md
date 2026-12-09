@@ -1,6 +1,6 @@
-# Mokusocial — Pull dan Run di Local
+# Ngomten — Pull dan Run di Local
 
-Panduan ini untuk mengambil versi terbaru Mokusocial dari GitHub lalu menjalankan web app dan worker di mesin local.
+Panduan ini untuk mengambil versi terbaru Ngomten dari GitHub lalu menjalankan web app dan worker di mesin local.
 
 > Jangan commit `.env`, API key, password, token, dump database, atau file credential apa pun. Snapshot database, termasuk yang sudah disamarkan, tidak disimpan di Git: folder `packages/database/snapshots/` diabaikan. Lihat [snapshot tersamarkan](ops/sanitized-snapshot.md).
 
@@ -31,14 +31,14 @@ bunx playwright install chromium
 Jika repository belum ada:
 
 ```bash
-git clone https://github.com/bagasalwi/mokusocial.git
-cd mokusocial
+git clone https://github.com/bagasalwi/ngomten.git
+cd ngomten
 ```
 
 Jika repository sudah ada:
 
 ```bash
-cd /path/ke/mokusocial
+cd /path/ke/ngomten
 git fetch origin
 git checkout main
 git pull --ff-only origin main
@@ -74,7 +74,7 @@ PORT=3000
 PUBLIC_APP_URL=http://localhost:3000
 SESSION_SECRET=ganti-dengan-secret-local-minimal-32-karakter
 
-DATABASE_URL=mysql://mokusocial_local:password@127.0.0.1:3306/mokusocial_local
+DATABASE_URL=mysql://ngomten_local:password@127.0.0.1:3306/ngomten_local
 
 AI_API_BASE=https://ai.sumopod.com/v1
 AI_API_KEY=isi-api-key-jika-ingin-generate-ai
@@ -92,9 +92,9 @@ Jangan menyalin `.env` production ke local dan jangan memasukkan `.env` ke Git.
 Contoh menggunakan MariaDB/MySQL:
 
 ```sql
-CREATE DATABASE mokusocial_local CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'mokusocial_local'@'127.0.0.1' IDENTIFIED BY 'password';
-GRANT ALL PRIVILEGES ON mokusocial_local.* TO 'mokusocial_local'@'127.0.0.1';
+CREATE DATABASE ngomten_local CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'ngomten_local'@'127.0.0.1' IDENTIFIED BY 'password';
+GRANT ALL PRIVILEGES ON ngomten_local.* TO 'ngomten_local'@'127.0.0.1';
 FLUSH PRIVILEGES;
 ```
 
@@ -144,7 +144,7 @@ Isi template berasal dari `packages/database/seeds/templates.json`. Berkas itu d
 `db:push` hanya dipakai untuk database kosong. Pada MariaDB, menjalankannya lagi di database yang sudah berisi tabel gagal dengan galat `Cannot read properties of undefined (reading 'checkConstraint')` dari drizzle-kit. Jika sebuah pull membawa berkas baru di `packages/database/drizzle/`, jalankan berkas itu ke database local:
 
 ```bash
-mysql -u mokusocial_local -p mokusocial_local < packages/database/drizzle/00NN_nama.sql
+mysql -u ngomten_local -p ngomten_local < packages/database/drizzle/00NN_nama.sql
 ```
 
 Atau, kalau data local tidak penting, hapus database local, buat lagi, lalu ulangi `db:push` dan `db:seed`.

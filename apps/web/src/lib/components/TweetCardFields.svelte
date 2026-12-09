@@ -3,7 +3,7 @@
   import Icon from "$lib/components/Icon.svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import { ui } from "$lib/ui-classes";
-  import { parseTweetUrl } from "@mokusocial/source-adapters/src/tweet";
+  import { parseTweetUrl } from "@ngomten/source-adapters/src/tweet";
 
   /**
    * The Tweet template's page fields: "Ambil tweet" fills the account (name, username, avatar,

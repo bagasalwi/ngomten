@@ -1,4 +1,4 @@
-import { editorialFontCss, EMPTY_BRAND, getClassicWhiteLayout, getClassicWhiteVariant, resolveEditorialStyles, type ClassicWhiteVariant, type EditorialStyleOverrides, type WorkspaceBrand } from "@mokusocial/template-engine";
+import { editorialFontCss, EMPTY_BRAND, getClassicWhiteLayout, getClassicWhiteVariant, resolveEditorialStyles, type ClassicWhiteVariant, type EditorialStyleOverrides, type WorkspaceBrand } from "@ngomten/template-engine";
 
 export interface ClassicWhiteSlideInput {
   width: number;

@@ -1,4 +1,4 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { eq, and, asc, inArray } from "drizzle-orm";
 import {
   WorkIdentitySchema, workIdentityValues, WORK_IDENTITY_KEYS, type WorkIdentity,
@@ -11,9 +11,9 @@ import {
   parseVideoLink,
   isVideoPlatformDisabled,
   DISABLED_VIDEO_PLATFORM_MESSAGE,
-} from "@mokusocial/shared";
-import { identityWithReference } from "@mokusocial/caption-engine/src/reference";
-import { templateRegistry, imageDesignForTemplate, ngobrolinCarouselSlides, ngobrolinLayoutFor, mokulturKitCarouselSlides, mokulturKitLayoutFor, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicTemplate, isMusicLayout, validateMusicLayout, isReelsDesign, validateReelsDesign, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, normalizeBrandKit, validateBrandKit, type BrandKit } from "@mokusocial/template-engine";
+} from "@ngomten/shared";
+import { identityWithReference } from "@ngomten/caption-engine/src/reference";
+import { templateRegistry, imageDesignForTemplate, ngobrolinCarouselSlides, ngobrolinLayoutFor, mokulturKitCarouselSlides, mokulturKitLayoutFor, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicTemplate, isMusicLayout, validateMusicLayout, isReelsDesign, validateReelsDesign, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, normalizeBrandKit, validateBrandKit, type BrandKit } from "@ngomten/template-engine";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";

@@ -142,7 +142,7 @@
   const created = (value: string | Date) => new Date(value).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
 </script>
 
-<svelte:head><title>Pengguna · Mokusocial</title></svelte:head>
+<svelte:head><title>Pengguna · Ngomten</title></svelte:head>
 
 {#snippet fieldError(key: string)}
   {#if fieldErrors[key]}<p id={`user-${key}-error`} class="text-destructive text-xs">{fieldErrors[key]}</p>{/if}

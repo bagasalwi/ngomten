@@ -3,8 +3,8 @@
 
   import CaptionPanel from "$lib/components/caption/CaptionPanel.svelte";
   import { blockingIssues, publishReadiness, type ReadinessIssue } from "$lib/output-readiness";
-  import { contentOriginFromMetadata, sourceCreditSuggestion, sourcePostFromMetadata } from "@mokusocial/shared/src/source-post";
-  import { IMAGE_DESIGNS, isReelsCoverTemplate, otherRatio, type LayerDoc, type OutputRatio } from "@mokusocial/template-engine";
+  import { contentOriginFromMetadata, sourceCreditSuggestion, sourcePostFromMetadata } from "@ngomten/shared/src/source-post";
+  import { IMAGE_DESIGNS, isReelsCoverTemplate, otherRatio, type LayerDoc, type OutputRatio } from "@ngomten/template-engine";
   import { templateDefaultTarget } from "$lib/template-default-target";
   import { afterNavigate, goto, invalidateAll, replaceState } from "$app/navigation";
   import { page, updated } from "$app/stores";
@@ -27,9 +27,9 @@
   import { downloadLabel, freshnessMessage, type DownloadEntry } from "$lib/downloads";
   import { activityDetails, activityOf, actorLabel, changeLines, isUndoable } from "$lib/activity";
   import { confirmAction } from "$lib/confirm.svelte";
-  import { displayTitle } from "@mokusocial/shared/src/content-title";
+  import { displayTitle } from "@ngomten/shared/src/content-title";
   import { shareStem } from "$lib/share-render";
-  import { INSTAGRAM_CAROUSELS_PAUSED } from "@mokusocial/shared/src/social-limits";
+  import { INSTAGRAM_CAROUSELS_PAUSED } from "@ngomten/shared/src/social-limits";
   import ContentBriefCard from "$lib/components/ContentBriefCard.svelte";
   import ContentHeader from "$lib/components/ContentHeader.svelte";
   import * as Alert from "$lib/components/ui/alert/index.js";
@@ -48,7 +48,7 @@
   const RENDER_TONE: Record<string, StatusTone> = { rendered: "success", stale: "warning", rendering: "info", idle: "info", failed: "danger" };
   import { getOutputRenderState, getWorkflowProgress, isContentProcessing, outputStatusLabel, workflowStageLabel, type WorkflowStage } from "$lib/workflow";
   import { renderClientCarousel, renderClientVideo } from "$lib/client-renderer";
-  import type { ClientRenderManifest } from "@mokusocial/shared";
+  import type { ClientRenderManifest } from "@ngomten/shared";
 
   let { data = $bindable() } = $props();
   // The full-page editor's header: title, output, and this content's menu.
@@ -294,8 +294,8 @@
     // Images and client videos are drawn by this tab's code: after a deploy, an old tab would draw
     // with the previous renderer (a fix would not apply). Reload first.
     if (await appIsOutdated()) {
-      renderStatusMessage = "Mokusocial baru saja diperbarui. Muat ulang halaman ini, lalu render lagi.";
-      toast.error("Mokusocial baru saja diperbarui. Muat ulang halaman ini dulu supaya render memakai versi terbaru.", { action: { label: "Muat ulang", onClick: () => location.reload() }, duration: 15000 });
+      renderStatusMessage = "Ngomten baru saja diperbarui. Muat ulang halaman ini, lalu render lagi.";
+      toast.error("Ngomten baru saja diperbarui. Muat ulang halaman ini dulu supaya render memakai versi terbaru.", { action: { label: "Muat ulang", onClick: () => location.reload() }, duration: 15000 });
       return;
     }
     isRendering = true;
@@ -770,7 +770,7 @@
 </script>
 
 <svelte:head>
-  <title>{contentTitle || "Konten"} · Mokusocial</title>
+  <title>{contentTitle || "Konten"} · Ngomten</title>
 </svelte:head>
 
 <svelte:window onkeydown={onWindowKeydown} />

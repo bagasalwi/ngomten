@@ -11,7 +11,7 @@
 
   let copied = $state("");
   const loginUrl = typeof window === "undefined" ? "" : `${window.location.origin}/login`;
-  const message = $derived(`Halo${name ? ` ${name}` : ""}, ini akun Mokusocial Anda.\nMasuk: ${loginUrl}\nEmail: ${email}\nPassword sementara: ${password}\nSegera ganti password setelah masuk.`);
+  const message = $derived(`Halo${name ? ` ${name}` : ""}, ini akun Ngomten Anda.\nMasuk: ${loginUrl}\nEmail: ${email}\nPassword sementara: ${password}\nSegera ganti password setelah masuk.`);
 
   async function copy(text: string, what: string) {
     try { await navigator.clipboard.writeText(text); copied = what; setTimeout(() => (copied = ""), 2000); } catch { copied = ""; }

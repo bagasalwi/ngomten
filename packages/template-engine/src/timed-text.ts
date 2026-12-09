@@ -320,7 +320,7 @@ export function buildAssDocument(lines: TimedLine[], styleInput: Partial<TimedTe
   const outlineWidth = style.box ? Math.max(8, style.outlineWidth * 3) : style.outlineWidth;
   const header = [
     "[Script Info]",
-    `Title: ${escapeAssText(opts.title || "Mokusocial")}`,
+    `Title: ${escapeAssText(opts.title || "Ngomten")}`,
     "ScriptType: v4.00+",
     `PlayResX: ${width}`,
     `PlayResY: ${height}`,
@@ -343,7 +343,7 @@ export function buildAssDocument(lines: TimedLine[], styleInput: Partial<TimedTe
 
 /**
  * ffmpeg filter that burns an ASS file in; escape the path for the filtergraph. A Windows path
- * ("C:\\tmp\\x.ass", Mokusocial Desktop) gets forward slashes first, which ffmpeg accepts and which
+ * ("C:\\tmp\\x.ass", Ngomten Desktop) gets forward slashes first, which ffmpeg accepts and which
  * need no escaping; POSIX paths are only escaped. (Browser-safe: no node imports here.)
  */
 export function assFilter(assPath: string, fontsDir?: string): string {

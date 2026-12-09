@@ -1,4 +1,4 @@
-import { JobType } from "@mokusocial/shared";
+import { JobType } from "@ngomten/shared";
 
 /**
  * A lane claims only some job types, so a long transcription never holds up renders.

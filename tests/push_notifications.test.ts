@@ -100,7 +100,7 @@ describe("events", () => {
     expect(payload.body.length).toBeLessThanOrEqual(180);
     expect(payload.url).toBe("/dashboard");
     expect(payload.workspaceId).toBe("ws_a");
-    expect(JSON.parse(pushPayload({ title: "", body: "b", url: "/content/1?output=2", tag: "t" }))).toEqual({ title: "Mokusocial", body: "b", url: "/content/1?output=2", tag: "t" });
+    expect(JSON.parse(pushPayload({ title: "", body: "b", url: "/content/1?output=2", tag: "t" }))).toEqual({ title: "Ngomten", body: "b", url: "/content/1?output=2", tag: "t" });
   });
 });
 

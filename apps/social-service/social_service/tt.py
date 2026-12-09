@@ -36,9 +36,9 @@ def _bind_login_browser() -> None:
     """Login windows open in Steel; nothing else does (see module docstring)."""
     _, auth, _, open_browser = _autotok()
     provider = os.environ.get("SOCIAL_TIKTOK_LOGIN_BROWSER", "steel")
-    if getattr(auth.open_browser, "_mokusocial", None) != provider:
+    if getattr(auth.open_browser, "_ngomten", None) != provider:
         bound = functools.partial(open_browser, provider=provider)
-        bound._mokusocial = provider  # type: ignore[attr-defined]
+        bound._ngomten = provider  # type: ignore[attr-defined]
         auth.open_browser = bound
 
 

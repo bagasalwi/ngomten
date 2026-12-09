@@ -304,7 +304,7 @@
   ]);
 </script>
 
-<svelte:head><title>Aset · Mokusocial</title></svelte:head>
+<svelte:head><title>Aset · Ngomten</title></svelte:head>
 
 <input bind:this={fileInput} type="file" class="hidden" multiple accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm" onchange={(event) => void uploadFiles(event.currentTarget.files)} data-testid="library-file-input" />
 

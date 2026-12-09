@@ -1,6 +1,6 @@
-import { db, schema } from "@mokusocial/database";
+import { db, schema } from "@ngomten/database";
 import { eq } from "drizzle-orm";
-import { jsonObject } from "@mokusocial/publishing";
+import { jsonObject } from "@ngomten/publishing";
 
 /** The content's Bedah brief (content_briefs), or null; JSON columns can come back as strings. */
 export async function loadContentBrief(contentId: string) {

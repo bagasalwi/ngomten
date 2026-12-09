@@ -8,7 +8,7 @@
   let { data } = $props();
 </script>
 
-<svelte:head><title>Belum ada workspace · Mokusocial</title></svelte:head>
+<svelte:head><title>Belum ada workspace · Ngomten</title></svelte:head>
 
 <div data-slot="page" class="grid min-h-[60vh] place-items-center">
   {#if data.invites.length}
@@ -26,7 +26,7 @@
         <Empty.Media variant="icon"><Icon name="workspace" /></Empty.Media>
         <Empty.Title>Akun Anda belum tergabung di workspace</Empty.Title>
         <Empty.Description>
-          Halo{$page.data.user?.name ? `, ${$page.data.user.name}` : ""}. Untuk mulai membuat konten, minta admin Mokusocial menambahkan
+          Halo{$page.data.user?.name ? `, ${$page.data.user.name}` : ""}. Untuk mulai membuat konten, minta admin Ngomten menambahkan
           akun <span class="font-mono">@{$page.data.user?.username}</span> ke workspace media Anda. Setelah itu muat ulang halaman ini.
         </Empty.Description>
       </Empty.Header>

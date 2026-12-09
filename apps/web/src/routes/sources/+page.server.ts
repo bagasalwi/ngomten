@@ -1,7 +1,7 @@
 import type { PageServerLoad } from "./$types";
-import { listSourceMonitors, listWorkspaceTemplates, nextPollForAllWorkspaces } from "@mokusocial/content-engine";
+import { listSourceMonitors, listWorkspaceTemplates, nextPollForAllWorkspaces } from "@ngomten/content-engine";
 import { monitorKinds, requestSourceMonitorPoll } from "$lib/server/source-monitors";
-import { isSourceMonitorsPaused } from "@mokusocial/database";
+import { isSourceMonitorsPaused } from "@ngomten/database";
 import { healWeeklyReleasesPoll, weeklyReleaseOverview, type WeeklyReleaseOverview } from "$lib/server/weekly-releases";
 import { requireWorkspaceAdminPage } from "$lib/server/workspace";
 

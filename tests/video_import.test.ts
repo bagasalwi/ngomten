@@ -15,7 +15,7 @@ afterEach(async () => {
 });
 
 test("imports video metadata and a playable media asset", async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-import-test-"));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "ngomten-import-test-"));
   workDirs.push(dir);
   const fixture = path.join(dir, "fixture.mp4");
   const ffmpeg = spawnSync("ffmpeg", [
@@ -53,7 +53,7 @@ printf '%s\\n' "$target"
 });
 
 test("rejects a long video before download", async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mokusocial-import-limit-test-"));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "ngomten-import-limit-test-"));
   workDirs.push(dir);
   const binary = path.join(dir, "fake-yt-dlp");
   await fs.writeFile(binary, `#!/bin/sh
