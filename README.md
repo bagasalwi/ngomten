@@ -18,7 +18,7 @@ comments and most technical docs are in English.
 > **Status:** works in production, but it is a young project with one main maintainer. Expect rough
 > edges, Indonesian-only UI copy and docs that assume a single Linux server.
 
-**Ringkasan (Bahasa Indonesia)** — lihat [di bawah](#bahasa-indonesia).
+**Website:** <https://mokusocial.mokultur.com/ngomten/> · **Ringkasan (Bahasa Indonesia)** — lihat [di bawah](#bahasa-indonesia).
 
 ## Features
 

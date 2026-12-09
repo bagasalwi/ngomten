@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ngomten — studio konten media sosial open source</title>
+<meta name="description" content="Ngomten: studio konten media sosial yang di-host sendiri. Dari link, video, atau teks jadi Reels, carousel, dan post dengan caption AI, template brand, render di server, dan publikasi ke Instagram dan TikTok. Open source, AGPL-3.0.">
+<meta name="theme-color" content="#FFF6E5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="assets/brand/ngomten-icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/brand/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/brand/ngomten-icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Ngomten — studio konten media sosial open source">
+<meta property="og:description" content="Dari link, video, atau teks jadi Reels, carousel, dan post siap tayang. Di-host sendiri, AGPL-3.0.">
+<meta property="og:image" content="https://mokusocial.mokultur.com/ngomten/assets/brand/ngomten-social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/newsreader-italic.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: "Inter"; src: url(assets/fonts/inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Newsreader"; font-style: italic; src: url(assets/fonts/newsreader-italic.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+:root {
+  --bg: #FFF6E5; --surface: #FFFBF3; --raised: #FFFFFF; --text: #1A1A1A; --muted: #5E554A; --faint: #8A7D6B;
+  --line: #EADFCB; --yellow: #FFC53D; --orange: #FF7A45; --accent-ink: #B8431A; --code-bg: #1A1A1A; --code-text: #FFF6E5;
+  --card-front: #1A1A1A; --card-front-text: #FFF6E5;
+  --serif: "Newsreader", Georgia, "Times New Roman", serif; --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius: 14px; --wrap: 1120px; color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121212; --surface: #1A1917; --raised: #211F1C; --text: #FFF6E5; --muted: #C9BEAD; --faint: #9A8F7F;
+    --line: #2F2B26; --accent-ink: #FF9A70; --code-bg: #0B0B0B; --code-text: #FFF6E5;
+    --card-front: #FFF6E5; --card-front-text: #1A1A1A; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121212; --surface: #1A1917; --raised: #211F1C; --text: #FFF6E5; --muted: #C9BEAD; --faint: #9A8F7F;
+  --line: #2F2B26; --accent-ink: #FF9A70; --code-bg: #0B0B0B; --code-text: #FFF6E5;
+  --card-front: #FFF6E5; --card-front-text: #1A1A1A; color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; } }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+img, svg { display: block; max-width: 100%; }
+:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; border-radius: 6px; }
+.wrap { width: 100%; max-width: var(--wrap); margin: 0 auto; padding: 0 16px; }
+.wrap > * { min-width: 0; }
+@media (min-width: 720px) { .wrap { padding: 0 32px; } }
+.skip { position: absolute; left: -999px; top: 8px; background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 8px; z-index: 10; }
+.skip:focus { left: 8px; }
+[data-l="en"] { display: none; }
+html[lang="en"] [data-l="id"] { display: none; }
+html[lang="en"] [data-l="en"] { display: revert; }
+
+/* Header */
+.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid transparent; }
+.top.scrolled { border-bottom-color: var(--line); }
+.top .wrap { display: flex; align-items: center; gap: 16px; height: 64px; }
+.brand { display: inline-flex; text-decoration: none; }
+.brand img { height: 30px; width: auto; }
+.logo-dark { display: none !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .logo-light { display: none !important; } :root:not([data-theme="light"]) .logo-dark { display: block !important; } }
+:root[data-theme="dark"] .logo-light { display: none !important; }
+:root[data-theme="dark"] .logo-dark { display: block !important; }
+.nav { display: none; gap: 24px; margin-left: auto; font-size: 15px; }
+.nav a { text-decoration: none; color: var(--muted); }
+.nav a:hover { color: var(--text); }
+@media (min-width: 860px) { .nav { display: flex; } }
+.tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+@media (min-width: 860px) { .tools { margin-left: 8px; } }
+.lang { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--surface); }
+.lang button { font: 500 13px var(--sans); border: 0; background: transparent; color: var(--muted); padding: 6px 10px; border-radius: 999px; cursor: pointer; min-height: 32px; }
+.lang button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 12px 20px; border-radius: 999px; font: 600 15px var(--sans); text-decoration: none; border: 1.5px solid var(--text); transition: transform .15s ease, background .15s ease; }
+.btn:hover { transform: translateY(-1px); }
+.btn-primary { background: var(--text); color: var(--bg); }
+.btn-ghost { background: transparent; color: var(--text); }
+.btn-small { min-height: 40px; padding: 8px 14px; font-size: 14px; }
+.btn svg { width: 18px; height: 18px; flex: none; }
+
+/* Hero */
+.hero { padding: 40px 0 56px; }
+.hero .wrap { display: grid; gap: 40px; align-items: center; }
+@media (min-width: 960px) { .hero { padding: 72px 0 88px; } .hero .wrap { grid-template-columns: 1.05fr .95fr; gap: 56px; } }
+.eyebrow { display: inline-flex; align-items: center; gap: 8px; font: 600 13px var(--sans); letter-spacing: .02em; color: var(--accent-ink); background: color-mix(in srgb, var(--orange) 12%, transparent); padding: 6px 12px; border-radius: 999px; }
+.eyebrow i { width: 8px; height: 8px; border-radius: 2px; background: var(--orange); transform: rotate(-12deg); }
+h1, h2, h3 { margin: 0; line-height: 1.08; }
+h1 { font: 600 italic clamp(40px, 7vw, 72px)/1.02 var(--serif); letter-spacing: -0.025em; margin-top: 18px; text-wrap: balance; }
+h1 em { font-style: italic; color: var(--accent-ink); }
+.lead { font-size: clamp(17px, 2vw, 19px); color: var(--muted); max-width: 36em; margin: 20px 0 0; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.aside { margin-top: 18px; font-size: 14px; color: var(--faint); }
+.aside b { font: 600 italic 15px var(--serif); color: var(--muted); }
+
+/* Hero visual: three fanned cards, like the logo */
+.hero { overflow-x: clip; }
+.stack { position: relative; aspect-ratio: 23 / 24; max-width: 460px; width: 100%; margin: 0 auto; }
+.card { position: absolute; border-radius: 22px; padding: 22px; box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 18px 40px -18px rgba(60,40,10,.35); display: flex; flex-direction: column; transition: transform .35s ease; }
+.card .chip { align-self: flex-start; font: 600 11px var(--sans); letter-spacing: .06em; text-transform: uppercase; padding: 5px 9px; border-radius: 999px; }
+.card .ttl { font: 600 italic 26px/1.08 var(--serif); letter-spacing: -0.02em; margin-top: auto; }
+.card .bar { height: 7px; border-radius: 4px; margin-top: 10px; }
+.c-post { width: 62%; aspect-ratio: 1; left: 3%; top: 5%; background: var(--yellow); color: #1A1A1A; transform: rotate(-14deg); }
+.c-post .chip { background: rgba(26,26,26,.1); }
+.c-post .bar { background: rgba(26,26,26,.18); width: 34%; }
+.c-post .bar.short { width: 22%; margin-top: 8px; }
+.card .big { font: 600 italic clamp(44px, 9vw, 64px)/.9 var(--serif); letter-spacing: -0.03em; margin-top: auto; }
+.c-carousel .big { font-size: clamp(28px, 5.4vw, 40px); }
+.c-carousel { width: 58%; aspect-ratio: 4 / 5; left: 15%; top: 9%; background: var(--orange); color: #1A1A1A; transform: rotate(-5deg); }
+.c-carousel .chip { background: rgba(26,26,26,.12); }
+.c-carousel .dots { display: flex; gap: 5px; margin-top: 12px; }
+.c-carousel .dots span { width: 7px; height: 7px; border-radius: 50%; background: rgba(26,26,26,.25); }
+.c-carousel .dots span:first-child { width: 18px; border-radius: 4px; background: #1A1A1A; }
+.c-reels { width: 52%; aspect-ratio: 9 / 16; right: 5%; top: 2%; background: var(--card-front); color: var(--card-front-text); transform: rotate(6deg); }
+.c-reels .chip { background: color-mix(in srgb, var(--card-front-text) 14%, transparent); }
+.c-reels .play { width: 54px; height: 54px; border-radius: 50%; background: var(--orange); display: grid; place-items: center; margin: auto auto 0; }
+.c-reels .play svg { width: 20px; height: 20px; margin-left: 3px; }
+.c-reels .ttl { font-size: clamp(17px, 4.4vw, 24px); margin-top: 18px; }
+.c-reels .cap { margin-top: 10px; font-size: 12.5px; line-height: 1.45; opacity: .75; }
+.c-reels .prog { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--card-front-text) 20%, transparent); margin-top: 14px; overflow: hidden; }
+.c-reels .prog i { display: block; width: 38%; height: 100%; background: var(--yellow); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .stack:hover .c-post { transform: rotate(-19deg) translate(-12px, 4px); }
+  .stack:hover .c-carousel { transform: rotate(-8deg) translate(-6px, 0); }
+  .stack:hover .c-reels { transform: rotate(8deg) translate(8px, -4px); }
+}
+
+/* Sources strip */
+.sources { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); }
+.sources .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding-top: 18px; padding-bottom: 18px; }
+.sources .label { font: 600 italic 18px var(--serif); margin-right: 6px; }
+.pill { font-size: 14px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--raised); color: var(--muted); }
+
+/* Sections */
+section.block { padding: 72px 0; }
+@media (min-width: 960px) { section.block { padding: 104px 0; } }
+.head { max-width: 40em; margin-bottom: 40px; }
+.kicker { font: 600 13px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); }
+h2 { font: 600 italic clamp(32px, 5vw, 48px)/1.05 var(--serif); letter-spacing: -0.02em; margin-top: 10px; text-wrap: balance; }
+.head p { color: var(--muted); margin: 14px 0 0; font-size: 17px; }
+
+.grid { display: grid; gap: 16px; }
+@media (min-width: 640px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 960px) { .grid { grid-template-columns: repeat(3, 1fr); gap: 20px; } }
+.feat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
+.feat .tag { width: 30px; height: 38px; border-radius: 6px; position: relative; margin-bottom: 18px; }
+.feat .tag::before, .feat .tag::after { content: ""; position: absolute; inset: 0; border-radius: 6px; }
+.feat .tag::before { background: var(--yellow); transform: rotate(-16deg) translateX(-6px); }
+.feat .tag::after { background: var(--orange); transform: rotate(-6deg) translateX(-2px); }
+.feat .tag span { position: absolute; inset: 0; border-radius: 6px; background: var(--card-front); transform: rotate(6deg) translateX(3px); z-index: 1; }
+h3 { font: 600 19px/1.3 var(--sans); letter-spacing: -0.01em; }
+.feat p { margin: 8px 0 0; color: var(--muted); font-size: 15.5px; }
+
+/* Steps */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; counter-reset: s; }
+@media (min-width: 760px) { .steps { grid-template-columns: repeat(4, 1fr); } }
+.steps li { counter-increment: s; border-top: 2px solid var(--text); padding-top: 18px; }
+.steps li::before { content: counter(s, decimal-leading-zero); font: 600 italic 30px var(--serif); color: var(--accent-ink); display: block; margin-bottom: 8px; }
+.steps p { margin: 6px 0 0; color: var(--muted); font-size: 15.5px; }
+
+/* Self-host */
+.selfhost .wrap { display: grid; gap: 32px; }
+@media (min-width: 960px) { .selfhost .wrap { grid-template-columns: .9fr 1.1fr; gap: 56px; align-items: start; } }
+.reqs { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 10px; }
+.reqs li { position: relative; padding-left: 22px; font-size: 15.5px; }
+.reqs li::before { content: ""; position: absolute; left: 0; top: .5em; width: 9px; height: 11px; border-radius: 2px; background: var(--orange); transform: rotate(6deg); }
+.reqs .opt { color: var(--muted); }
+.reqs .opt::before { background: var(--line); }
+.code { background: var(--code-bg); color: var(--code-text); border-radius: var(--radius); overflow: hidden; }
+.code .bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 10px 18px; border-bottom: 1px solid rgba(255,246,229,.1); font: 500 13px var(--sans); color: rgba(255,246,229,.65); }
+.code .bar button { font: 600 13px var(--sans); color: #FFF6E5; background: rgba(255,246,229,.1); border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; min-height: 36px; }
+.code .bar button:hover { background: rgba(255,246,229,.18); }
+.code pre { margin: 0; padding: 18px; overflow-x: auto; font: 14px/1.7 var(--mono); }
+.code .c { color: rgba(255,246,229,.5); }
+.more { margin-top: 16px; font-size: 15px; color: var(--muted); }
+
+/* Open source */
+.oss { background: var(--surface); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.oss .wrap { display: grid; gap: 20px; }
+@media (min-width: 900px) { .oss .wrap { grid-template-columns: 1.2fr 1fr; gap: 56px; align-items: center; } }
+.oss p { color: var(--muted); font-size: 17px; margin: 14px 0 0; }
+.note { background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; font-size: 15px; color: var(--muted); }
+.note strong { color: var(--text); }
+.note p { font-size: 15px; margin: 8px 0 0; }
+.links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+
+/* Footer */
+footer { padding: 40px 0 56px; font-size: 14px; color: var(--muted); }
+footer .wrap { display: grid; gap: 16px; }
+@media (min-width: 760px) { footer .wrap { grid-template-columns: auto 1fr; align-items: center; } footer .fine { text-align: right; } }
+footer .row { display: flex; align-items: center; gap: 12px; }
+footer .row img { height: 28px; width: auto; }
+footer a { color: var(--text); }
+.fine { font-size: 13px; color: var(--faint); }
+</style>
+</head>
+<body>
+<a class="skip" href="#main"><span data-l="id">Langsung ke isi</span><span data-l="en">Skip to content</span></a>
+
+<header class="top" id="top">
+  <div class="wrap">
+    <a class="brand" href="#main" aria-label="Ngomten">
+      <img class="logo-light" src="assets/brand/ngomten-logo.svg" alt="Ngomten" width="133" height="30">
+      <img class="logo-dark" src="assets/brand/ngomten-logo-dark.svg" alt="Ngomten" width="133" height="30">
+    </a>
+    <nav class="nav" aria-label="Utama">
+      <a href="#fitur"><span data-l="id">Fitur</span><span data-l="en">Features</span></a>
+      <a href="#cara-kerja"><span data-l="id">Cara kerja</span><span data-l="en">How it works</span></a>
+      <a href="#pasang"><span data-l="id">Pasang sendiri</span><span data-l="en">Self-host</span></a>
+      <a href="#open-source">Open source</a>
+    </nav>
+    <div class="tools">
+      <div class="lang" role="group" aria-label="Bahasa / Language">
+        <button type="button" data-set-lang="id" aria-pressed="true">ID</button>
+        <button type="button" data-set-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <a class="btn btn-primary btn-small" href="https://github.com/bagasalwi/ngomten">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg>
+        GitHub
+      </a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <span class="eyebrow"><i aria-hidden="true"></i>Open source · AGPL-3.0</span>
+        <h1>
+          <span data-l="id">Tempel link, jadi konten <em>siap tayang.</em></span>
+          <span data-l="en">Paste a link, get a post <em>ready to publish.</em></span>
+        </h1>
+        <p class="lead" data-l="id">Ngomten adalah studio konten media sosial yang kamu pasang di server sendiri. Dari link, video, atau teks, Ngomten menyiapkan Reels, carousel, dan post gambar lengkap dengan caption AI, template brand, editor timeline, render di server, dan publikasi ke Instagram dan TikTok.</p>
+        <p class="lead" data-l="en">Ngomten is a social media content studio you run on your own server. From a link, a clip or plain text it prepares Reels, carousels and single images with an AI caption, brand templates, a timeline editor, server-side rendering and publishing to Instagram and TikTok.</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://github.com/bagasalwi/ngomten">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg>
+            <span data-l="id">Lihat di GitHub</span><span data-l="en">View on GitHub</span>
+          </a>
+          <a class="btn btn-ghost" href="#pasang"><span data-l="id">Pasang sendiri</span><span data-l="en">Self-host it</span></a>
+        </div>
+        <p class="aside" data-l="id"><b>ngomten</b> — slang Indonesia untuk <i>ngonten</i>, bikin konten.</p>
+        <p class="aside" data-l="en"><b>ngomten</b> — Indonesian slang for <i>ngonten</i>, making content.</p>
+      </div>
+
+      <div class="stack" aria-hidden="true">
+        <div class="card c-post">
+          <span class="chip">Post 1:1</span>
+          <div class="big">“</div>
+          <div class="bar"></div>
+          <div class="bar short"></div>
+        </div>
+        <div class="card c-carousel">
+          <span class="chip">Carousel 4:5</span>
+          <div class="big">1/5</div>
+          <div class="dots"><span></span><span></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="card c-reels">
+          <span class="chip">Reels 9:16</span>
+          <div class="play"><svg viewBox="0 0 20 20" fill="#1A1A1A"><path d="M5 3.5v13l11-6.5z"/></svg></div>
+          <div class="ttl">Dari link ke Reels dalam beberapa menit</div>
+          <div class="cap">Caption pertama sudah ditulis, tinggal kamu rapikan. #ngonten</div>
+          <div class="prog"><i></i></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="sources">
+    <div class="wrap">
+      <span class="label"><span data-l="id">Mulai dari mana saja</span><span data-l="en">Start from anything</span></span>
+      <span class="pill">Link X · TikTok · Instagram</span>
+      <span class="pill"><span data-l="id">Unggah video &amp; foto</span><span data-l="en">Video &amp; photo uploads</span></span>
+      <span class="pill"><span data-l="id">Teks biasa</span><span data-l="en">Plain text</span></span>
+      <span class="pill"><span data-l="id">RSS &amp; sumber berita</span><span data-l="en">RSS &amp; news sources</span></span>
+    </div>
+  </div>
+
+  <section class="block" id="fitur" aria-labelledby="fitur-h">
+    <div class="wrap">
+      <div class="head">
+        <span class="kicker"><span data-l="id">Fitur</span><span data-l="en">Features</span></span>
+        <h2 id="fitur-h"><span data-l="id">Satu tempat dari ide sampai tayang.</span><span data-l="en">One place from idea to published post.</span></h2>
+        <p data-l="id">Dibuat untuk tim kecil yang posting setiap hari: alur cepat untuk kasus biasa, editor lengkap saat butuh detail.</p>
+        <p data-l="en">Built for small teams that post every day: a fast path for the usual post, a full editor when the details matter.</p>
+      </div>
+      <div class="grid">
+        <article class="feat">
+          <div class="tag" aria-hidden="true"><span></span></div>
+          <h3><span data-l="id">Caption AI</span><span data-l="en">AI captions</span></h3>
+          <p data-l="id">Caption pertama langsung jadi sesuai gaya brand: aturan gaya, contoh, profil caption per workspace, plus cek fakta lewat pencarian web. Bisa pakai API apa saja yang kompatibel dengan OpenAI.</p>
+          <p data-l="en">A first caption in your brand's voice: style rules, examples and caption profiles per workspace, with web search for facts. Works with any OpenAI-compatible API.</p>
+        </article>
+        <article class="feat">
+          <div class="tag" aria-hidden="true"><span></span></div>
+          <h3><span data-l="id">Template brand</span><span data-l="en">Brand templates</span></h3>
+          <p data-l="id">Puluhan desain untuk post, carousel, dan Reels, plus builder untuk desain berlapis buatanmu sendiri. Logo, warna, dan font tersimpan di brand kit.</p>
+          <p data-l="en">Dozens of designs for posts, carousels and Reels, plus a builder for your own layered designs. Logos, colours and fonts live in a brand kit.</p>
+        </article>
+        <article class="feat">
+          <div class="tag" aria-hidden="true"><span></span></div>
+          <h3><span data-l="id">Editor timeline</span><span data-l="en">Timeline editor</span></h3>
+          <p data-l="id">Atur kartu, logo, sisipan gambar, subtitle, dan musik dengan lirik di timeline. Klik bagian mana pun di kanvas untuk mengubahnya.</p>
+          <p data-l="en">Arrange cards, logo, image inserts, subtitles and music with lyrics on a timeline. Click any part of the canvas to edit it.</p>
+        </article>
+        <article class="feat">
+          <div class="tag" aria-hidden="true"><span></span></div>
+          <h3><span data-l="id">Render di server</span><span data-l="en">Server-side rendering</span></h3>
+          <p data-l="id">Gambar dan video dirender di server dengan Chromium dan ffmpeg. PC di rumah bisa ikut membantu sebagai render node.</p>
+          <p data-l="en">Images and videos render on your server with Chromium and ffmpeg. A PC at home can help out as a render node.</p>
+        </article>
+        <article class="feat">
+          <div class="tag" aria-hidden="true"><span></span></div>
+          <h3><span data-l="id">Publikasi</span><span data-l="en">Publishing</span></h3>
+          <p data-l="id">Posting ke Instagram dan TikTok sekarang atau terjadwal, dengan batas per akun dan sesi login yang dienkripsi.</p>
+          <p data-l="en">Post to Instagram and TikTok now or on a schedule, with per-account limits and encrypted login sessions.</p>
+        </article>
+        <article class="feat">
+          <div class="tag" aria-hidden="true"><span></span></div>
+          <h3><span data-l="id">Tim &amp; otomasi</span><span data-l="en">Teams &amp; automation</span></h3>
+          <p data-l="id">Workspace, peran App Admin, admin, dan kreator, token API untuk agen otomatis, notifikasi push, dan halaman link-in-bio.</p>
+          <p data-l="en">Workspaces, App Admin, admin and creator roles, API tokens for automation agents, push notifications and a link-in-bio page.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="cara-kerja" aria-labelledby="cara-h" style="padding-top:0">
+    <div class="wrap">
+      <div class="head">
+        <span class="kicker"><span data-l="id">Cara kerja</span><span data-l="en">How it works</span></span>
+        <h2 id="cara-h"><span data-l="id">Empat langkah, satu layar.</span><span data-l="en">Four steps, one screen.</span></h2>
+      </div>
+      <ol class="steps">
+        <li>
+          <h3><span data-l="id">Tempel</span><span data-l="en">Paste</span></h3>
+          <p data-l="id">Link, video, foto, atau teks. Sumber RSS bisa masuk sendiri ke kotak masuk.</p>
+          <p data-l="en">A link, clip, photo or text. RSS sources can drop stories into an inbox.</p>
+        </li>
+        <li>
+          <h3><span data-l="id">Rapikan</span><span data-l="en">Shape</span></h3>
+          <p data-l="id">Caption, judul, dan template sudah terisi. Ubah apa saja di editor.</p>
+          <p data-l="en">Caption, title and template are filled in. Change anything in the editor.</p>
+        </li>
+        <li>
+          <h3>Render</h3>
+          <p data-l="id">Server menyiapkan gambar dan video siap unggah, 9:16 atau 4:5.</p>
+          <p data-l="en">The server renders upload-ready images and videos, 9:16 or 4:5.</p>
+        </li>
+        <li>
+          <h3><span data-l="id">Tayang</span><span data-l="en">Publish</span></h3>
+          <p data-l="id">Unduh, atau langsung posting ke Instagram dan TikTok.</p>
+          <p data-l="en">Download it, or post straight to Instagram and TikTok.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="block selfhost" id="pasang" aria-labelledby="pasang-h" style="padding-top:0">
+    <div class="wrap">
+      <div>
+        <span class="kicker"><span data-l="id">Pasang sendiri</span><span data-l="en">Self-host</span></span>
+        <h2 id="pasang-h"><span data-l="id">Servermu, datamu.</span><span data-l="en">Your server, your data.</span></h2>
+        <ul class="reqs">
+          <li>Bun 1.4+</li>
+          <li>MariaDB 10.11+ <span data-l="id">atau</span><span data-l="en">or</span> MySQL 8</li>
+          <li>ffmpeg 6.1+ <span data-l="id">dan</span><span data-l="en">and</span> Chromium Playwright</li>
+          <li class="opt"><span data-l="id">Opsional: yt-dlp, whisper.cpp, Python 3.12, API AI, S3/R2</span><span data-l="en">Optional: yt-dlp, whisper.cpp, Python 3.12, an AI API, S3/R2</span></li>
+        </ul>
+      </div>
+      <div>
+        <div class="code">
+          <div class="bar"><span>Terminal</span><button type="button" data-copy="quickstart"><span data-l="id">Salin</span><span data-l="en">Copy</span></button></div>
+<pre id="quickstart"><code>git clone https://github.com/bagasalwi/ngomten.git
+cd ngomten
+bun install --frozen-lockfile
+cp .env.example .env
+<span class="c"># set DATABASE_URL, SESSION_SECRET, PUBLIC_APP_URL</span>
+bun run db:push
+INITIAL_ADMIN_PASSWORD='choose-16-chars-or-more' \
+  bun run db:seed
+bun run dev       <span class="c"># and in a second terminal:</span>
+bun run worker</code></pre>
+        </div>
+        <p class="more" data-l="id">Buka <code>localhost:3000</code> dan masuk sebagai <code>admin</code>. Panduan lengkap: <a href="https://github.com/bagasalwi/ngomten/blob/main/docs/local-pull-and-run.md">jalankan di lokal</a> dan <a href="https://github.com/bagasalwi/ngomten/blob/main/PRODUCTION.md">pasang di VPS</a>.</p>
+        <p class="more" data-l="en">Open <code>localhost:3000</code> and sign in as <code>admin</code>. Full guides (in Indonesian): <a href="https://github.com/bagasalwi/ngomten/blob/main/docs/local-pull-and-run.md">local setup</a> and <a href="https://github.com/bagasalwi/ngomten/blob/main/PRODUCTION.md">production on a VPS</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block oss" id="open-source" aria-labelledby="oss-h">
+    <div class="wrap">
+      <div>
+        <span class="kicker">Open source</span>
+        <h2 id="oss-h"><span data-l="id">Dipakai setiap hari oleh redaksi Mokultur.</span><span data-l="en">Used every day by the Mokultur newsroom.</span></h2>
+        <p data-l="id">Ngomten adalah versi open source dari Mokusocial, alat yang dibuat dan dipakai setiap hari oleh Mokultur, media pop culture Indonesia. Di dalam aplikasi namanya masih tampil sebagai Mokusocial.</p>
+        <p data-l="en">Ngomten is the open source release of Mokusocial, the tool Mokultur, an Indonesian pop-culture outlet, builds and uses every day. Inside the app it still calls itself Mokusocial.</p>
+        <p data-l="id">Lisensinya AGPL-3.0: bebas dipakai, diubah, dan dibagikan. Kalau versi yang diubah dijalankan sebagai layanan untuk orang lain, kode sumbernya wajib ikut dibuka.</p>
+        <p data-l="en">It is licensed under the AGPL-3.0: use, change and share it freely. If you run a modified version as a service for other people, you must offer them its source code.</p>
+        <div class="links">
+          <a class="btn btn-ghost btn-small" href="https://github.com/bagasalwi/ngomten/blob/main/CONTRIBUTING.md"><span data-l="id">Panduan kontribusi</span><span data-l="en">Contributing guide</span></a>
+          <a class="btn btn-ghost btn-small" href="https://github.com/bagasalwi/ngomten/blob/main/LICENSE"><span data-l="id">Lisensi</span><span data-l="en">Licence</span></a>
+          <a class="btn btn-ghost btn-small" href="https://github.com/bagasalwi/ngomten/security"><span data-l="id">Laporkan celah keamanan</span><span data-l="en">Report a vulnerability</span></a>
+        </div>
+      </div>
+      <aside class="note">
+        <strong><span data-l="id">Sebelum memakai</span><span data-l="en">Before you start</span></strong>
+        <p data-l="id">Ini proyek muda: tampilannya berbahasa Indonesia dan dokumentasinya masih mengasumsikan satu server Linux. Unduhan media dan publikasi memakai klien Instagram dan TikTok tidak resmi; aturan platform mungkin tidak mengizinkannya, dan konten yang diunduh tetap milik pembuatnya. Pakai dengan tanggung jawab.</p>
+        <p data-l="en">This is a young project: the interface is in Indonesian and the docs still assume a single Linux server. Media downloads and publishing use unofficial Instagram and TikTok clients; the platforms' terms may not allow this, and downloaded content still belongs to its owners. Use it responsibly.</p>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="row">
+      <img class="logo-light" src="assets/brand/ngomten-mark.svg" alt="" width="27" height="28">
+      <img class="logo-dark" src="assets/brand/ngomten-mark-dark.svg" alt="" width="27" height="28">
+      <span>© 2026 Ngomten · <a href="https://github.com/bagasalwi/ngomten/blob/main/LICENSE">AGPL-3.0</a> · <span data-l="id">dibuat oleh</span><span data-l="en">made by</span> <a href="https://mokultur.com">Mokultur</a></span>
+    </div>
+    <p class="fine" data-l="id">Nama dan logo Ngomten, Mokusocial, Mokultur, dan Ngobrolin Kultur tidak termasuk lisensi AGPL.</p>
+    <p class="fine" data-l="en">The Ngomten, Mokusocial, Mokultur and Ngobrolin Kultur names and logos are not covered by the AGPL.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var titles = { id: "Ngomten — studio konten media sosial open source", en: "Ngomten — open source social media content studio" };
+  function setLang(lang, save) {
+    if (lang !== "en") lang = "id";
+    root.lang = lang;
+    document.title = titles[lang];
+    document.querySelectorAll("[data-set-lang]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.setLang === lang)); });
+    if (save) { try { localStorage.setItem("ngomten-lang", lang); } catch (e) {} }
+  }
+  var start = new URLSearchParams(location.search).get("lang");
+  if (!start) { try { start = localStorage.getItem("ngomten-lang"); } catch (e) {} }
+  if (!start && navigator.language && !/^id|^ms/i.test(navigator.language)) start = "en";
+  setLang(start || "id", false);
+  document.querySelectorAll("[data-set-lang]").forEach(function (b) { b.addEventListener("click", function () { setLang(b.dataset.setLang, true); }); });
+
+  document.querySelectorAll("[data-copy]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var text = document.getElementById(b.dataset.copy).innerText;
+      var done = function () { var old = b.innerHTML; b.textContent = root.lang === "en" ? "Copied" : "Tersalin"; setTimeout(function () { b.innerHTML = old; }, 1600); };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {});
+    });
+  });
+
+  var top = document.getElementById("top");
+  var onScroll = function () { top.classList.toggle("scrolled", window.scrollY > 8); };
+  window.addEventListener("scroll", onScroll, { passive: true }); onScroll();
+})();
+</script>
+</body>
+</html>
