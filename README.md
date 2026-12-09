@@ -1,4 +1,9 @@
-# Ngomten
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/ngomten-logo-dark.svg">
+    <img src="docs/brand/ngomten-logo.svg" alt="Ngomten" width="340">
+  </picture>
+</h1>
 
 **Ngomten** — Indonesian slang for *ngonten*, "making content" — is a self-hosted studio for social
 media teams. Paste a link, upload a clip or type a story, and it turns it into ready-to-post
@@ -124,7 +129,7 @@ them its source code.
 
 Bundled fonts keep their own licences (SIL Open Font License; see the licence files next to them).
 
-**Trademarks:** the names and logos of Mokusocial, Mokultur and Ngobrolin Kultur, and the brand
+**Trademarks:** the names and logos of Ngomten, Mokusocial, Mokultur and Ngobrolin Kultur, and the brand
 assets used by the example workspaces, are not covered by the AGPL. You may use them to refer to the
 project, but please replace them with your own branding if you run a public service or a fork.
 
@@ -142,6 +147,6 @@ Mokultur setiap hari; di dalam aplikasi namanya masih tampil sebagai Mokusocial.
 - **Pasang di VPS:** ikuti [PRODUCTION.md](PRODUCTION.md).
 - **Lisensi:** AGPL-3.0 — boleh dipakai, diubah dan dibagikan; kalau versi yang diubah dijalankan
   sebagai layanan untuk orang lain, kode sumbernya wajib ikut dibuka.
-- **Merek:** nama dan logo Mokusocial, Mokultur dan Ngobrolin Kultur tidak termasuk lisensi; ganti
+- **Merek:** nama dan logo Ngomten, Mokusocial, Mokultur dan Ngobrolin Kultur tidak termasuk lisensi; ganti
   dengan brand Anda sendiri bila menjalankan layanan publik atau fork.
 - **Kontribusi:** issue dan pull request boleh dalam bahasa Indonesia atau Inggris.
