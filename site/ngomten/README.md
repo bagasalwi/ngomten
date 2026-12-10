@@ -21,3 +21,5 @@ All links inside the page are relative, so the same folder also works at the roo
 demo instance with its own database (seeded with `db:seed`, the workspace renamed "Ngomten Demo",
 sample photos from Unsplash via Lorem Picsum, captions written by hand), taken with Playwright at
 1440 × 900 and a device scale of 2. Never take them from a real workspace.
+The build script adds `?v=<hash of the file>` to every screenshot URL, so a retaken shot gets a
+new URL past the CDN cache (Cloudflare keeps images for a week).

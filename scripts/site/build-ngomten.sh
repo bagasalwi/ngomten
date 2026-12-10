@@ -18,6 +18,13 @@ for f in ngomten-logo.svg ngomten-logo-dark.svg ngomten-mark.svg ngomten-mark-da
 done
 # App screenshots from a demo instance (site/ngomten/README.md says how they are made).
 cp "$root"/site/ngomten/shots/*.webp "$out/assets/shots/"
+# Each screenshot URL carries a hash of its file: Cloudflare keeps images for a week, so a
+# retaken shot needs a new URL to show up.
+for f in "$out"/assets/shots/*.webp; do
+  name="$(basename "$f")"
+  hash="$(sha256sum "$f" | cut -c1-10)"
+  sed -i "s#assets/shots/${name}#assets/shots/${name}?v=${hash}#g" "$out/index.html"
+done
 cp "$root/apps/web/static/fonts/InterVariable.woff2" "$out/assets/fonts/inter.woff2"
 cp "$root/apps/web/static/fonts/Inter-LICENSE.txt" "$out/assets/fonts/"
 cp "$root/apps/web/static/fonts/google/s/newsreader/v26/cY9CfjOCX1hbuyalUrK439vCjohC.woff2" "$out/assets/fonts/newsreader-italic.woff2"
