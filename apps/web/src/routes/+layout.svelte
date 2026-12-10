@@ -150,7 +150,7 @@
 
 <svelte:window onkeydown={handleShortcut} />
 <!-- "theme" (light/dark) was the storage key before mode-watcher; app.html carries it over once. -->
-<ModeWatcher defaultMode="system" themeColors={{ light: "#ffffff", dark: "#0a0a0a" }} />
+<ModeWatcher defaultMode="system" themeColors={{ light: "#fffbf3", dark: "#121212" }} />
 <Toaster richColors closeButton position="top-center" />
 <ConfirmHost />
 <UploadTray />

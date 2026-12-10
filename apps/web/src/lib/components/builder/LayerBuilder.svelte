@@ -1268,7 +1268,7 @@
   .swatch { width: 3.25rem; height: 3.25rem; padding: 0; border: 2px solid transparent; border-radius: .5rem; background: var(--muted) center / cover; color: var(--muted-foreground); font-size: .6875rem; font-weight: 600; cursor: pointer; }
   .swatch[aria-pressed="true"] { border-color: var(--foreground); }
 
-  .stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; touch-action: none; background-color: var(--muted); background-image: radial-gradient(color-mix(in srgb, var(--foreground) 14%, transparent) 1px, transparent 1px); background-size: 18px 18px; }
+  .stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; touch-action: none; background-color: var(--canvas); background-image: radial-gradient(color-mix(in srgb, var(--foreground) 14%, transparent) 1px, transparent 1px); background-size: 18px 18px; }
   .board { position: absolute; box-shadow: 0 1px 2px rgb(0 0 0 / .18), 0 12px 40px rgb(0 0 0 / .16); }
   .board iframe { display: block; width: 100%; height: 100%; border: 0; pointer-events: none; color-scheme: normal; }
   .grid-lay { position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(rgb(37 99 235 / .2) 1px, transparent 1px), linear-gradient(90deg, rgb(37 99 235 / .2) 1px, transparent 1px); }

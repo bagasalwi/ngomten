@@ -1,7 +1,7 @@
 ---
 name: Ngomten
-description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-12-10 (Siapkan workspace in six steps: Isi dari website, category and watermark, Versi latar gelap for logos (also on Brand), Desain and Caption steps, a browser draft to pick up later, Undang tim on the done card. Before: Default kit on new images: "Pakai juga untuk gambar dan carousel baru" in Siapkan workspace and the brand kit form, colours and fonts in the plain designs, each design keeping its light or dark. Before: Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
+description: Editorial content workbench on shadcn-svelte (Tailwind v4), paper-and-ink theme from the public page. Calm chrome, posts as the loudest thing on screen.
+updated: 2026-12-10 (Paper and ink: the app takes the public page's colours, a cream sidebar, warm page, white cards and warm near-black, with a neutral --canvas for the editor and builder stages. Before: Siapkan workspace in six steps: Isi dari website, category and watermark, Versi latar gelap for logos (also on Brand), Desain and Caption steps, a browser draft to pick up later, Undang tim on the done card. Before: Default kit on new images: "Pakai juga untuk gambar dan carousel baru" in Siapkan workspace and the brand kit form, colours and fonts in the plain designs, each design keeping its light or dark. Before: Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -65,11 +65,11 @@ breakpoints:
 ## 1. Direction
 
 **North star: "The quiet workbench."** Ngomten is where an editor turns a link, a clip or a
-note into a finished post, often on a phone. The chrome is calm, monochrome and predictable; the
-**post previews are the loudest thing on screen**. Colour in the UI means *state*, never decoration.
+note into a finished post, often on a phone. The chrome is calm, paper and ink, and predictable;
+the **post previews are the loudest thing on screen**. Colour in the UI means *state*, never decoration.
 
-- One visual language everywhere: **shadcn-svelte** (style *vega*, base colour *neutral*) on
-  **Tailwind v4**. No Bootstrap, no Tabler (removed 2026-10-18), no second component library.
+- One visual language everywhere: **shadcn-svelte** (style *vega*) on **Tailwind v4**, coloured
+  like the public page (`site/ngomten`): warm paper and ink. No Bootstrap, no Tabler (removed 2026-10-18), no second component library.
 - Light and dark from the same tokens (`.dark` class set by `mode-watcher`).
 - Phone first: every task in the content flow works at 375px wide.
 - Indonesian UI copy, short and concrete (see §9).
@@ -104,6 +104,18 @@ All UI colour comes from the shadcn tokens in `src/app.css` (`--background`, `--
 `--card`, `--muted`, `--muted-foreground`, `--primary`, `--border`, `--input`, `--ring`,
 `--destructive`, `--sidebar-*`), used through Tailwind classes (`bg-card`, `text-muted-foreground`,
 `border`, `ring-ring/50`, …).
+
+- **Paper and ink** (since 10 Dec 2026, the public page's palette). Light: sidebar cream `#FFF6E5`,
+  page `#FFFBF3`, cards and popovers white, muted/hover `#F6EEDF`, borders `#EADFCB`, ink
+  `#1A1A1A`, secondary text `#5E554A`, focus ring `#8A7D6B`. Dark: page `#121212`, cards and
+  sidebar `#1A1917`, popovers `#211F1C`, muted `#27241F`, borders `#332E28`, ink `#FFF6E5`,
+  secondary text `#C9BEAD`. Warm, but still neutral in use: the rules below are unchanged.
+- **`--canvas`** (`bg-canvas`) is a true grey for the ground a design sits on: the editor stage
+  (`.studio-stage`, `.studio-preview` in `StudioShell`) and the builder stage. A post's own
+  colours must read true there, so never put the warm tokens behind a design being edited, and
+  never use `--canvas` for chrome. Thumbnails in lists and pickers keep `bg-muted`.
+- The browser bar follows the page (`theme-color` `#FFFBF3` / `#121212` in `app.html`, the
+  ModeWatcher `themeColors` and the web manifest).
 
 - **Primary is ink** (near-black in light mode, near-white in dark). It marks the one main action
   of a view, the selected item of a group, and the active rail/sidebar entry.

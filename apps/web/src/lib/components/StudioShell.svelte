@@ -559,7 +559,7 @@
   .studio-preview {
     --preview-pad: .75rem;
     display: flex; min-width: 0; min-height: 0; flex-direction: column; align-items: stretch; gap: .5rem;
-    padding: var(--preview-pad); border: 1px solid var(--border); border-radius: 1rem; background: var(--muted);
+    padding: var(--preview-pad); border: 1px solid var(--border); border-radius: 1rem; background: var(--canvas);
     position: relative;
   }
   /* Room beside the canvas (ScaledPreview decides, and marks the panel): the tools leave their row
@@ -663,8 +663,8 @@
     .studio-rail { grid-area: rail; display: flex; min-height: 0; flex-direction: column; padding: .5rem .1875rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-right: 1px solid var(--border); background: var(--background); }
     .studio-rail::-webkit-scrollbar { display: none; }
 
-    /* The stage: one muted ground for the design and what plays or pages it (playback, timeline, filmstrip). */
-    .studio-stage { grid-area: stage; min-height: 0; gap: 0; background: var(--muted); }
+    /* The stage: one neutral ground (--canvas) for the design and what plays or pages it (playback, timeline, filmstrip). */
+    .studio-stage { grid-area: stage; min-height: 0; gap: 0; background: var(--canvas); }
     .studio-preview { --fit-bounded: 1; --tools-float: 1; flex: 1; min-height: 0; gap: 0; border: 0; border-radius: 0; background: transparent; }
     /* The canvas sits in the middle of the room between the tools and the dock. */
     .studio-preview > :global(.scaled-outer) { margin-block: auto; }
