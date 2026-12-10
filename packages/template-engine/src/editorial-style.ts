@@ -69,6 +69,14 @@ export function withOptionalFonts(html: string, fontOrigin?: string): string {
   if (html.includes("'wsf-")) faces += customFontFaces(html, fontOrigin ?? /url\(([^)'"]*)\/fonts-cors\//.exec(html)?.[1] ?? "");
   return faces ? html.replace("<style>", `<style>${faces}`) : html;
 }
+/**
+ * Every face of EDITORIAL_FONT_OPTIONS (Georgia, Arial and Trebuchet are the system's), for a page
+ * that shows each choice in its own face. In the browser bundle the files are links; on the
+ * server they are data URIs, so call it in the browser only.
+ */
+export function editorialFontFacesCss(fontOrigin = ""): string {
+  return editorialFontCss(fontOrigin) + SPACE_GROTESK_FONT_FACE + PLUS_JAKARTA_SANS_FONT_FACE + ARCHIVO_FONT_FACES;
+}
 /** The CSS stack of a font choice of the editorial templates: one of EDITORIAL_FONT_OPTIONS or an uploaded face. */
 export const fontStackOf = (id: unknown): string => fontStackIn(EDITORIAL_FONT_OPTIONS, id);
 /** Kept for callers from before Plus Jakarta Sans and Archivo were choices. */

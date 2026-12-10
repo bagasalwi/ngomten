@@ -75,7 +75,7 @@
   // Siapkan workspace (admins): three first steps; hidden for good with "Sembunyikan" (this browser).
   const brand = $derived(($page.data?.brand || {}) as Record<string, string>);
   const setupSteps = $derived(data.setup ? [
-    { key: "brand", done: Boolean(brand.primaryLogoUrl && (brand.instagram || brand.tiktok || brand.website)), label: "Lengkapi brand", hint: "Logo utama dan akun sosial dipakai di setiap template.", href: "/brand", action: "Buka Brand" },
+    { key: "brand", done: Boolean(brand.primaryLogoUrl && (brand.instagram || brand.tiktok || brand.website)), label: "Siapkan brand", hint: "Nama, logo, warna, dan font dalam empat langkah. Dipakai di setiap template.", href: "/brand/mulai", action: "Mulai" },
     { key: "account", done: data.setup.accountConnected, label: "Hubungkan akun publikasi", hint: "Instagram atau TikTok, supaya hasil render bisa langsung diposting.", href: "/publishing", action: "Hubungkan" },
     { key: "content", done: data.setup.hasContent, label: "Buat konten pertama", hint: "Tempel link, unggah media, atau tulis naskah.", href: "/content/new", action: "Buat konten" },
   ] : []);

@@ -1,7 +1,7 @@
 ---
 name: Ngomten
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-12-09 (Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
+updated: 2026-12-10 (Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -123,7 +123,8 @@ All UI colour comes from the shadcn tokens in `src/app.css` (`--background`, `--
 
 - **Inter** for everything (self-hosted, `/fonts`; nothing loads from Google at runtime).
   Hierarchy comes from size and weight, not from a second family.
-- **Newsreader** (`font-serif`) only for the wordmark, the landing page and the dashboard greeting.
+- **Newsreader** (`font-serif`) only for the wordmark, the landing page, the dashboard greeting and
+  the title of Siapkan workspace.
 - **JetBrains Mono** (`font-mono`) for ids, hex codes, storage paths.
 - Scale: page title `text-2xl font-semibold tracking-tight` (via `PageHeader`); section heading
   `text-base font-semibold`; card title `Card.Title`; body `text-sm`; hints and meta `text-xs
@@ -265,8 +266,9 @@ App-level building blocks:
 
 ### Dashboard (`/dashboard`)
 - The serif greeting, then one sentence that counts what waits ("2 hal menunggu dari 14 konten.").
-- **Siapkan workspace** (workspace admins, until done or hidden with "Sembunyikan"): Lengkapi
-  brand, Hubungkan akun publikasi, Buat konten pertama; a done step is struck through.
+- **Siapkan workspace** (workspace admins, until done or hidden with "Sembunyikan"): Siapkan
+  brand (opens the guided setup, `/brand/mulai`), Hubungkan akun publikasi, Buat konten pertama;
+  a done step is struck through.
 - **Perlu dikerjakan** (two thirds) beside **Lanjutkan** (the content touched last, with its
   thumbnail, stage and a full-width "Buka editor"). Perlu dikerjakan lists only what has
   something in it, most urgent first: render gagal, publikasi perlu dicek (danger), konten perlu
@@ -280,6 +282,30 @@ App-level building blocks:
   tooltip per bar; absent with no renders).
 - `WeekBars` is the only chart: one series, neutral ink, 2 px gaps, 4 px rounded tops, zero as a
   2 px line, the numbers repeated in the `aria-label`. Do not add a second series or a colour.
+
+### Siapkan workspace (`/brand/mulai`)
+The guided version of Brand for a new workspace (workspace admins). Opened from the dashboard's
+Siapkan brand step, from Brand's header ("Panduan singkat") and from the toast after the App Admin
+creates a workspace ("Siapkan brand" switches to it first). Running it again edits what is saved.
+- The dashboard's voice for the title ("Siapkan *Kabar Kota.*"), then a step bar: one thin bar per
+  step (`bg-primary` up to the current one), the short label under it, every step a button.
+- Steps: **Nama** (workspace name, App Admin only; Instagram, TikTok, website) · **Logo** (main
+  and second logo, each on a white and a dark tile) · **Warna** · **Font** · **Selesai** (a `dl`
+  of the choices with "Ubah" per row, and where each choice is used). Every step can be skipped
+  with Lanjut; nothing is saved before "Simpan dan selesai". Leaving with choices warns first.
+- Choices are cards in a `role="radiogroup"` (arrow keys move the choice): palettes as four
+  swatches (latar, judul, aksen, sorotan), with **Dari logo** first when the main logo has a vivid
+  colour (`$lib/logo-palette`, read on a canvas); font pairs drawn in their own faces
+  (`editorialFontFacesCss`, injected in the browser only). "Atur sendiri" under each group is the
+  plain control (`HexColorControl`, font `NativeSelect` with Font sendiri). A low-contrast headline
+  or a badge the colour of the background gets an amber "Periksa kontrasnya" alert, not a block.
+- Beside the steps (above them on phones, from the Logo step on), **Contoh** draws Classic White (Reel),
+  Reels Card and Classic White (Gambar) in the draft through `TemplatePreview`, with the draft brand
+  provided as the workspace brand context and the draft kit applied as each family would apply it.
+- Saving (`POST /api/workspace-setup`) writes the name, the identity keys (logos, accounts), the
+  brand colours, and the **default brand kit**: the existing default is updated (its name, logo,
+  footer and corners stay), else "Gaya <name>" is made. The done card says videos take it at once
+  and images through Brand kit in the editor; existing content does not change.
 
 ### Selectable cards as tabs
 For a page with two halves that need explaining (Brand: Identitas / Gaya), use cards as the tab

@@ -61,6 +61,7 @@ export * from "./editorial-style";
 export * from "./template-defaults";
 export * from "./brand-kit";
 export * from "./brand";
+export * from "./brand-setup";
 export * from "./css-safety";
 export * from "./output-frames";
 export * from "./glass-presets";

@@ -148,6 +148,13 @@
     createOpen = true;
   }
 
+  async function setUpBrand(workspaceId: string) {
+    const response = await fetch("/api/workspaces/active", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ workspaceId }) });
+    if (!response.ok) { toast.error("Workspace belum bisa dibuka. Coba lagi."); return; }
+    // A full load: the layout, the switcher and the brand all change with the active workspace.
+    window.location.href = "/brand/mulai";
+  }
+
   async function submitCreate(event: SubmitEvent) {
     event.preventDefault();
     busy = "create";
@@ -162,7 +169,12 @@
         return;
       }
       createOpen = false;
-      toast.success(`Workspace ${payload.workspace.name} dibuat. Tambahkan anggotanya di bawah.`);
+      // Siapkan workspace: switch to the new one and open the guided setup (name, logo, colours, fonts).
+      const created = payload.workspace as { id: string; name: string };
+      toast.success(`Workspace ${created.name} dibuat. Tambahkan anggotanya di bawah.`, {
+        duration: 10_000,
+        action: { label: "Siapkan brand", onClick: () => void setUpBrand(created.id) },
+      });
       await invalidateAll();
     } finally {
       busy = "";
@@ -290,12 +302,12 @@
       {#if createError}<Alert.Root variant="destructive"><Icon name="x-circle" /><Alert.Description>{createError}</Alert.Description></Alert.Root>{/if}
       <div class="grid gap-2">
         <Label for="ws-name">Nama media</Label>
-        <Input id="ws-name" bind:value={createName} maxlength={100} required placeholder="Seputarotaku" aria-invalid={Boolean(createFields.name)} />
+        <Input id="ws-name" bind:value={createName} maxlength={100} required placeholder="Kabar Kota" aria-invalid={Boolean(createFields.name)} />
         {#if createFields.name}<p class="text-destructive text-xs">{createFields.name}</p>{/if}
       </div>
       <div class="grid gap-2">
         <Label for="ws-slug">Slug (opsional)</Label>
-        <Input id="ws-slug" class="font-mono" bind:value={createSlug} maxlength={64} placeholder="seputarotaku" aria-invalid={Boolean(createFields.slug)} />
+        <Input id="ws-slug" class="font-mono" bind:value={createSlug} maxlength={64} placeholder="kabar-kota" aria-invalid={Boolean(createFields.slug)} />
         {#if createFields.slug}<p class="text-destructive text-xs">{createFields.slug}</p>{/if}
         <p class="text-muted-foreground text-xs">Semua template aktif dengan default bawaan. Atur default dan brand kit dari dalam workspace.</p>
       </div>

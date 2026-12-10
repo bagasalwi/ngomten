@@ -97,7 +97,12 @@
 <svelte:window onbeforeunload={(event) => { if (dirty) event.preventDefault(); }} />
 
 <div data-slot="page" class="grid gap-6">
-  <PageHeader title="Brand" description={`Identitas dan gaya visual ${workspaceName}. Semua template mengambil dari sini; bagian yang kosong tidak tampil di hasil render.`} />
+  <PageHeader title="Brand" description={`Identitas dan gaya visual ${workspaceName}. Semua template mengambil dari sini; bagian yang kosong tidak tampil di hasil render.`}>
+    {#snippet actions()}
+      <!-- The guided version of this page: name, logo, colours, fonts. -->
+      <Button variant="outline" href="/brand/mulai"><Icon name="sparkles" size={16} />Panduan singkat</Button>
+    {/snippet}
+  </PageHeader>
 
   <!-- The two tabs explain the two halves: who you are, and how posts look. -->
   <div class="grid gap-3 sm:grid-cols-2" role="tablist" aria-label="Bagian brand" tabindex="-1" onkeydown={tabKey}>
