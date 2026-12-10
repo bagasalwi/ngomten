@@ -61,6 +61,8 @@ export const PATCH: RequestHandler = async ({ locals, params, request, url }) =>
     if (passwordChanged) {
       updates.passwordHash = await Bun.password.hash(values.password, { algorithm: "argon2id" });
       updates.sessionVersion = sql.raw("session_version + 1");
+      // Someone else's password set by the App Admin is temporary; their own is not.
+      updates.mustChangePassword = target.id !== currentUser.id;
     }
 
     await db.update(schema.users).set(updates).where(eq(schema.users.id, target.id));

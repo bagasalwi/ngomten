@@ -73,6 +73,18 @@ STORAGE_LOCAL_DIR=/var/lib/ngomten/uploads
 WORKER_POLL_INTERVAL_MS=2000
 ```
 
+Email (opsional, untuk Lupa password, link undangan anggota baru, dan pemberitahuan masuk dari
+perangkat baru). Tanpa ini admin tetap membagikan password sementara. Uji lewat Pengaturan → Akun &
+keamanan → "Kirim email uji".
+
+```dotenv
+SMTP_HOST=mail.example.com
+SMTP_PORT=465
+SMTP_USER=no-reply@example.com
+SMTP_PASSWORD=<password-akun-email>
+MAIL_FROM="Ngomten <no-reply@example.com>"
+```
+
 `SESSION_SECRET`, `DATABASE_URL`, dan `AI_API_KEY` wajib diganti dari contoh. Jangan commit `.env` atau API key ke repository.
 
 ### S3/MinIO (opsional)

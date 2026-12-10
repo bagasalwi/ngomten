@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 import { db, schema } from "@ngomten/database";
-import { eq, or } from "drizzle-orm";
+import { and, eq, isNotNull, or, type SQL } from "drizzle-orm";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const SESSION_COOKIE_NAME = "ngomten_session";
@@ -35,11 +35,17 @@ export interface AuthUser {
   email: string;
   role: string;
   sessionVersion?: number;
+  /** 0050: signed in with a temporary password from an admin; must choose their own first. */
+  mustChangePassword?: boolean;
+  /** 0050: two-step verification is on for this account. */
+  twoFactor?: boolean;
 }
 
 export interface SessionPayload {
   user: AuthUser;
   exp: number;
+  /** Issued at (seconds); older sessions have none. */
+  iat?: number;
 }
 
 function base64UrlEncode(str: string): string {
@@ -62,14 +68,52 @@ function signString(data: string): string {
   return createHmac("sha256", sessionSecret()).update(data).digest("base64url");
 }
 
-export async function rehydrateUser(user: AuthUser | null): Promise<AuthUser | null> {
-  if (!user?.id) return null;
-  const [record] = await db.select({
-    id: schema.users.id, username: schema.users.username, name: schema.users.name, email: schema.users.email,
-    role: schema.users.role, sessionVersion: schema.users.sessionVersion,
-  }).from(schema.users).where(eq(schema.users.id, user.id)).limit(1);
-  if (!record) return null;
-  if (record.sessionVersion !== (user.sessionVersion ?? 1)) return null;
+/** A small signed value ("payload.signature"), e.g. the half-finished sign-in waiting for its code. */
+export function signValue(value: unknown): string {
+  const encoded = base64UrlEncode(JSON.stringify(value));
+  return `${encoded}.${signString(`v:${encoded}`)}`;
+}
+
+export function verifySignedValue<T>(token: string | undefined | null): T | null {
+  try {
+    const [encoded, signature] = String(token || "").split(".");
+    if (!encoded || !signature) return null;
+    const a = Buffer.from(signature);
+    const b = Buffer.from(signString(`v:${encoded}`));
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+    return JSON.parse(base64UrlDecode(encoded)) as T;
+  } catch {
+    return null;
+  }
+}
+
+const userColumns = {
+  id: schema.users.id, username: schema.users.username, name: schema.users.name, email: schema.users.email,
+  role: schema.users.role, sessionVersion: schema.users.sessionVersion,
+};
+
+/** Unknown column/table: the app runs before migration 0050 was applied. */
+const missingSchema = (error: any) => /ER_BAD_FIELD_ERROR|ER_NO_SUCH_TABLE|Unknown column|doesn't exist/i.test(`${error?.code ?? ""} ${error?.message ?? ""}`);
+
+/**
+ * The account row with its 0050 flags (must change password, two-step on); without 0050 the
+ * flags are off. Includes the password hash: it never leaves this module (toAuthUser drops it).
+ */
+async function loadAccount(where: SQL | undefined) {
+  try {
+    const [record] = await db.select({ ...userColumns, passwordHash: schema.users.passwordHash, mustChangePassword: schema.users.mustChangePassword, twoFactorSince: schema.userTwoFactor.enabledAt })
+      .from(schema.users)
+      .leftJoin(schema.userTwoFactor, and(eq(schema.userTwoFactor.userId, schema.users.id), isNotNull(schema.userTwoFactor.enabledAt)))
+      .where(where).limit(1);
+    return record;
+  } catch (error) {
+    if (!missingSchema(error)) throw error;
+    const [record] = await db.select({ ...userColumns, passwordHash: schema.users.passwordHash }).from(schema.users).where(where).limit(1);
+    return record ? { ...record, mustChangePassword: false, twoFactorSince: null as Date | null } : undefined;
+  }
+}
+
+function toAuthUser(record: { id: string; username: string | null; name: string; email: string; role: string; sessionVersion: number; mustChangePassword?: boolean | number | null; twoFactorSince?: Date | null }): AuthUser {
   return {
     id: record.id,
     username: record.username || record.email.split("@")[0],
@@ -77,7 +121,23 @@ export async function rehydrateUser(user: AuthUser | null): Promise<AuthUser | n
     email: record.email,
     role: record.role,
     sessionVersion: record.sessionVersion,
+    mustChangePassword: Boolean(record.mustChangePassword),
+    twoFactor: Boolean(record.twoFactorSince),
   };
+}
+
+/** The account as it is now, without a session check (password links, the code step of signing in). */
+export async function accountById(userId: string): Promise<AuthUser | null> {
+  const record = await loadAccount(eq(schema.users.id, userId));
+  return record ? toAuthUser(record) : null;
+}
+
+export async function rehydrateUser(user: AuthUser | null): Promise<AuthUser | null> {
+  if (!user?.id) return null;
+  const record = await loadAccount(eq(schema.users.id, user.id));
+  if (!record) return null;
+  if (record.sessionVersion !== (user.sessionVersion ?? 1)) return null;
+  return toAuthUser(record);
 }
 
 export async function requireAdmin(user: AuthUser | null): Promise<AuthUser> {
@@ -105,8 +165,11 @@ export async function adminGuard(locals: unknown): Promise<Response | null> {
 }
 
 export function createSessionToken(user: AuthUser, daysValid = 7): string {
-  const exp = Math.floor(Date.now() / 1000) + daysValid * 24 * 60 * 60;
-  const payload: SessionPayload = { user, exp };
+  const iat = Math.floor(Date.now() / 1000);
+  const exp = iat + daysValid * 24 * 60 * 60;
+  // Only what identifies the session: the flags are read fresh on every request.
+  const { mustChangePassword: _must, twoFactor: _twoFactor, ...identity } = user;
+  const payload: SessionPayload = { user: identity, exp, iat };
   const encodedPayload = base64UrlEncode(JSON.stringify(payload));
   const signature = signString(encodedPayload);
   return `${encodedPayload}.${signature}`;
@@ -137,6 +200,17 @@ export function verifySessionToken(token: string): AuthUser | null {
   }
 }
 
+/** When a (valid) session was issued, in ms; null for sessions made before this was recorded. */
+export function sessionIssuedAt(token: string | undefined): number | null {
+  if (!token || !verifySessionToken(token)) return null;
+  try {
+    const payload: SessionPayload = JSON.parse(base64UrlDecode(token.split(".")[0]));
+    return typeof payload.iat === "number" ? payload.iat * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function validateCredentials(
   usernameInput: string,
   passwordInput: string
@@ -147,20 +221,7 @@ export async function validateCredentials(
   if (!username || !password) return null;
 
   try {
-    const [user] = await db
-      .select({
-        id: schema.users.id, username: schema.users.username, name: schema.users.name, email: schema.users.email,
-        role: schema.users.role, sessionVersion: schema.users.sessionVersion, passwordHash: schema.users.passwordHash,
-      })
-      .from(schema.users)
-      .where(
-        or(
-          eq(schema.users.username, username),
-          eq(schema.users.email, username)
-        )
-      )
-      .limit(1);
-
+    const user = await loadAccount(or(eq(schema.users.username, username), eq(schema.users.email, username)));
     if (!user || !user.passwordHash) {
       return null;
     }
@@ -168,16 +229,17 @@ export async function validateCredentials(
     const isValid = await Bun.password.verify(password, user.passwordHash);
     if (!isValid) return null;
 
-    return {
-      id: user.id,
-      username: user.username || user.email.split("@")[0],
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      sessionVersion: user.sessionVersion,
-    };
+    return toAuthUser(user);
   } catch (err) {
     console.error("Authentication DB error:", err);
     return null;
   }
+}
+
+/** Whether `password` is this account's current password (the account page asks before changes). */
+export async function passwordMatches(userId: string, password: string): Promise<boolean> {
+  if (!password) return false;
+  const [record] = await db.select({ passwordHash: schema.users.passwordHash }).from(schema.users).where(eq(schema.users.id, userId)).limit(1);
+  if (!record?.passwordHash) return false;
+  return Bun.password.verify(password, record.passwordHash).catch(() => false);
 }

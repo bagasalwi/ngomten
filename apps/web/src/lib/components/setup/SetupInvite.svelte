@@ -30,7 +30,9 @@
       const label = role === "admin" ? "Admin" : "Creator";
       added = [...added, {
         email: email.trim().toLowerCase(), name: result.name || email.trim(), password: result.temporaryPassword,
-        note: result.invited ? `Diundang sebagai ${label}; bergabung setelah menerima.` : result.created ? `Akun baru, ${label}.` : `Ditambahkan sebagai ${label}.`,
+        note: result.invited ? `Diundang sebagai ${label}; bergabung setelah menerima.`
+          : result.created && result.emailed ? `Akun baru, ${label}. Link untuk membuat password dikirim ke emailnya.`
+          : result.created ? `Akun baru, ${label}.${result.emailError ? " Email gagal terkirim: bagikan password sementara ini." : ""}` : `Ditambahkan sebagai ${label}.`,
       }];
       email = "";
     } catch {

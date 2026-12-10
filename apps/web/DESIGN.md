@@ -1,7 +1,7 @@
 ---
 name: Ngomten
 description: Editorial content workbench on shadcn-svelte (Tailwind v4), paper-and-ink theme from the public page. Calm chrome, posts as the loudest thing on screen.
-updated: 2026-12-10 (Paper and ink: the app takes the public page's colours, a cream sidebar, warm page, white cards and warm near-black, with a neutral --canvas for the editor and builder stages. Before: Siapkan workspace in six steps: Isi dari website, category and watermark, Versi latar gelap for logos (also on Brand), Desain and Caption steps, a browser draft to pick up later, Undang tim on the done card. Before: Default kit on new images: "Pakai juga untuk gambar dan carousel baru" in Siapkan workspace and the brand kit form, colours and fonts in the plain designs, each design keeping its light or dark. Before: Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
+updated: 2026-12-10 (Akun & keamanan: Akun page, forced password change on /amankan-akun, Lupa password and password links by email, two-step verification with recovery codes, sign-in history, Keluar by POST. Before: Paper and ink: the app takes the public page's colours, a cream sidebar, warm page, white cards and warm near-black, with a neutral --canvas for the editor and builder stages. Before: Siapkan workspace in six steps: Isi dari website, category and watermark, Versi latar gelap for logos (also on Brand), Desain and Caption steps, a browser draft to pick up later, Undang tim on the done card. Before: Default kit on new images: "Pakai juga untuk gambar dan carousel baru" in Siapkan workspace and the brand kit form, colours and fonts in the plain designs, each design keeping its light or dark. Before: Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -356,6 +356,37 @@ creates a workspace ("Siapkan brand" switches to it first). Running it again edi
   Without a kit it starts on once the colours or fonts differ from Bawaan + Netral, so a workspace
   that keeps the templates' look keeps it on images too. The same checkbox sits under "Jadikan
   brand kit default" in the brand kit form; kits made before it stay off (images unchanged).
+
+### Masuk & akun (since 10 Dec 2026, migration 0050)
+- **Guest pages** (`/login`, `/lupa-password`, `/atur-password/<token>`, `/amankan-akun`) share
+  `components/shell/GuestShell.svelte`: the inverted brand panel on `lg`, one `max-w-sm` column,
+  a serif h1 with one italic word ("Masuk ke *workspace*", "Lupa *password*", "Buat *password*"),
+  `h-11` fields and a full-width primary button. The root layout draws no shell on them.
+- **Masuk** is two steps when two-step verification is on: password, then "Masukkan *kode*"
+  (6 digits, `inputmode="numeric"`, `autocomplete="one-time-code"`) with "HP tidak ada? Pakai kode
+  pemulihan" and "Masuk dengan akun lain". "Lupa password?" sits right of the Password label.
+- **Password fields**: `account/PasswordInput.svelte` (show/hide) and `NewPasswordFields.svelte`
+  ("Password baru" + "Ulangi", rule 12–128 characters as the hint, field errors in its place).
+  Forms that set a password carry a hidden `autocomplete="username"` input for password managers.
+- **Amankan akun** (`/amankan-akun`): hooks send an account here, and nowhere else opens, while it
+  signs in with a temporary password (admin-made: new member without email, "Reset password",
+  App Admin typing someone's password) or, with the App Admin rule on, an App Admin has no two-step
+  yet. "Langkah 1 dari 2" when both apply; "Keluar" stays available.
+- **Akun** (`/akun`, account menu → Akun, above Notifikasi): `max-w-2xl` page, four cards:
+  Profil (name, email; email change asks the current password; username read-only), Password
+  (other devices signed out), Verifikasi dua langkah (`StatusBadge` Aktif/Mati; setup inline:
+  password → QR image + key in groups of four → first code → recovery codes shown once with Salin /
+  Unduh .txt; "Buat kode pemulihan baru", "Matikan" behind the password), Riwayat masuk (last 15:
+  device icon, "Chrome · Windows", "Perangkat ini" chip, time WIB · address · method; outline
+  "Keluarkan perangkat lain" with `confirmAction`).
+- **Email** is optional (`SMTP_*`, `MAIL_FROM`; Pengaturan → Akun & keamanan shows the status and
+  "Kirim email uji"). With it: Lupa password links (30 min), "Buat password" links for new members
+  (7 days, toast instead of the one-time password dialog), invite notes, new-device notices. The
+  answer of Lupa password is the same whether or not the account exists.
+- **Keluar** is a POST (`fetch` from the account menu, a `<form method="POST">` elsewhere); never a
+  link. A new push type "Masuk dari perangkat baru" (Notifikasi) goes to the person only.
+- Pengaturan (App Admin) → "Wajibkan verifikasi dua langkah untuk App Admin" (`Switch`); Pengguna →
+  row menu "Matikan verifikasi dua langkah" for someone who lost phone and codes.
 
 ### Selectable cards as tabs
 For a page with two halves that need explaining (Brand: Identitas / Gaya), use cards as the tab

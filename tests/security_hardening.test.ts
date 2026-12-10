@@ -67,7 +67,7 @@ describe("login redirect stays on this site", () => {
       form.set("password", "a secure password");
       const url = new URL(`http://localhost/login?redirect=${encodeURIComponent(target)}`);
       let thrown: any = null;
-      try { await actions.default({ request: new Request(url, { method: "POST", body: form }), cookies: { set() {} }, url } as any); } catch (error) { thrown = error; }
+      try { await actions.default({ request: new Request(url, { method: "POST", body: form }), cookies: { set() {}, get() { return undefined; }, delete() {} }, url } as any); } catch (error) { thrown = error; }
       expect(thrown?.status).toBe(303);
       expect(thrown?.location).toBe(expected);
     });

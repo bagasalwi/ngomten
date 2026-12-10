@@ -33,8 +33,12 @@
   $effect.pre(() => { brandStore.set(data?.brand ?? EMPTY_BRAND); });
 
   const activePathname = $derived($page.url.pathname);
-  // The login page, public link-in-bio pages and, for visitors who are not signed in, the landing page draw their own layout.
-  const isAuthPage = $derived(activePathname === "/login" || activePathname.startsWith("/b/") || (activePathname === "/" && !data?.user));
+  // The sign-in pages (Masuk, Lupa password, password links, Amankan akun), public link-in-bio pages and,
+  // for visitors who are not signed in, the landing page draw their own layout.
+  const isAuthPage = $derived(
+    activePathname === "/login" || activePathname === "/lupa-password" || activePathname.startsWith("/atur-password/") || activePathname === "/amankan-akun"
+    || activePathname.startsWith("/b/") || (activePathname === "/" && !data?.user),
+  );
   const isContentWorkspace = $derived(/^\/content\/[^/]+$/.test(activePathname) && activePathname !== "/content/new");
   // The content editor is a page of its own: no sidebar, no app bar, its own header.
   const isFullEditor = $derived(isContentWorkspace);

@@ -3,6 +3,8 @@ import { getAiConfig, toPublicAiConfig } from "@ngomten/database";
 import { getTranscriptionConfig, toPublicTranscriptionConfig } from "@ngomten/database";
 import { listLocalWhisperModels } from "@ngomten/transcription";
 import { requireAppAdminPage } from "$lib/server/workspace";
+import { publicMailConfig } from "$lib/server/mail";
+import { getAuthSecuritySettings } from "$lib/server/two-factor";
 
 export const load: PageServerLoad = async ({ locals }) => {
   // AI, transcription and storage settings and "Hapus Semua Konten" belong to the App Admin.
@@ -15,6 +17,9 @@ export const load: PageServerLoad = async ({ locals }) => {
     aiConfig: toPublicAiConfig(aiConfig),
     transcriptionConfig: toPublicTranscriptionConfig(transcriptionConfig),
     whisperModels,
+    /** Akun & keamanan: email status (never the password) and the two-step rule for App Admins. */
+    mail: publicMailConfig(),
+    security: await getAuthSecuritySettings(0),
     envConfig: {
       storageDriver: process.env.STORAGE_DRIVER || "local",
       metaGraphApiVersion: process.env.META_GRAPH_API_VERSION || "v26.0",

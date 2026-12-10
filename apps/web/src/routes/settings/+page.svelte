@@ -7,6 +7,7 @@
   import StatusBadge from "$lib/components/StatusBadge.svelte";
   import AppUpdateCard from "$lib/components/AppUpdateCard.svelte";
   import TranscriptionSettingsCard from "$lib/components/TranscriptionSettingsCard.svelte";
+  import SecuritySettingsCard from "$lib/components/SecuritySettingsCard.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
@@ -301,6 +302,8 @@
     </div>
 
     <div class="grid min-w-0 gap-4">
+      <SecuritySettingsCard mail={data.mail} security={data.security} />
+
       <Card.Root class="gap-0 py-0" role="region" aria-labelledby="infra-title">
         <Card.Header class="flex flex-wrap items-start gap-3 border-b py-4">
           <div class="grid gap-1.5">

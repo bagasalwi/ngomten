@@ -11,18 +11,19 @@
  */
 import { checkVapidKeys, sendWebPush, type PushSubscriptionKeys, type VapidKeys, type WebPushResult } from "./web-push";
 
-export const PUSH_TYPES = ["content", "render", "publication", "account"] as const;
+export const PUSH_TYPES = ["content", "render", "publication", "account", "security"] as const;
 export type PushType = (typeof PUSH_TYPES)[number];
 export type PushPreferences = Record<PushType, boolean>;
 
 /** Everything on: who gets a type is decided by the event (creator, admins), not here. */
-export const DEFAULT_PUSH_PREFERENCES: PushPreferences = { content: true, render: true, publication: true, account: true };
+export const DEFAULT_PUSH_PREFERENCES: PushPreferences = { content: true, render: true, publication: true, account: true, security: true };
 
 export const PUSH_TYPE_COPY: Record<PushType, { label: string; hint: string }> = {
   content: { label: "Konten siap", hint: "Link atau file yang Anda kirim selesai diproses dan caption-nya sudah ditulis." },
   render: { label: "Render selesai atau gagal", hint: "Video dan carousel yang dirender di server." },
   publication: { label: "Post tayang atau gagal", hint: "Post Instagram dan TikTok yang Anda buat." },
   account: { label: "Akun perlu login ulang", hint: "Untuk admin workspace: akun publikasi yang sesinya berakhir." },
+  security: { label: "Masuk dari perangkat baru", hint: "Akun Ngomten Anda dipakai masuk dari browser atau perangkat yang belum pernah tercatat." },
 };
 
 export function normalizePushPreferences(raw: unknown): PushPreferences {
@@ -109,6 +110,8 @@ export function pushPayload(message: PushMessage): string {
 export async function recipientsFor(event: PushEvent, store: Pick<PushStore, "workspaceUsers" | "workspaceAdmins">): Promise<string[]> {
   const ordered: string[] = [];
   for (const id of event.userIds) if (id && !ordered.includes(id)) ordered.push(id);
+  // Account security notices belong to the person, not to a workspace.
+  if (event.type === "security") return ordered;
   if (event.workspaceAdmins) for (const id of await store.workspaceAdmins(event.workspaceId)) if (!ordered.includes(id)) ordered.push(id);
   if (!ordered.length) return [];
   const allowed = new Set(await store.workspaceUsers(event.workspaceId, ordered));

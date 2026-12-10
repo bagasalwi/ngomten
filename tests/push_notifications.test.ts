@@ -47,8 +47,8 @@ const content = { id: "cnt_1", title: "Michael Shannon kembali jadi Zod", worksp
 
 describe("preferences", () => {
   test("every type on unless the device turned it off; stored JSON strings are read too", () => {
-    expect(normalizePushPreferences(null)).toEqual({ content: true, render: true, publication: true, account: true });
-    expect(normalizePushPreferences({ render: false, extra: true })).toEqual({ content: true, render: false, publication: true, account: true });
+    expect(normalizePushPreferences(null)).toEqual({ content: true, render: true, publication: true, account: true, security: true });
+    expect(normalizePushPreferences({ render: false, extra: true })).toEqual({ content: true, render: false, publication: true, account: true, security: true });
     expect(normalizePushPreferences('{"account":false}').account).toBe(false);
     expect(normalizePushPreferences({ content: "no" }).content).toBe(true);
   });
@@ -210,7 +210,7 @@ describe("subscription storage", () => {
     expect(insert.table).toBe(fake.schema.pushSubscriptions);
     expect(insert.data).toMatchObject({
       userId: "usr_a", workspaceId: "ws_a", endpoint: subscription.endpoint, endpointHash: push.endpointHash(subscription.endpoint),
-      p256dh: key, auth: AUTH, userAgent: "Chrome · Android", preferences: { content: true, render: false, publication: true, account: true },
+      p256dh: key, auth: AUTH, userAgent: "Chrome · Android", preferences: { content: true, render: false, publication: true, account: true, security: true },
     });
     expect(String((insert.data as any).endpointHash)).toMatch(/^[0-9a-f]{64}$/);
     expect(device).toMatchObject({ id: "push_1", label: "Chrome · Android", preferences: { render: false, content: true } });

@@ -18,7 +18,7 @@
         <p class="text-muted-foreground text-sm">Terima undangan untuk mulai bekerja di workspace itu.</p>
       </div>
       <PendingInvites invites={data.invites} />
-      <Button variant="ghost" class="justify-self-center" href="/api/auth/logout"><Icon name="log-out" />Keluar</Button>
+      <form method="POST" action="/api/auth/logout" class="justify-self-center"><Button type="submit" variant="ghost"><Icon name="log-out" />Keluar</Button></form>
     </div>
   {:else}
     <Empty.Root class="max-w-lg">
@@ -32,7 +32,8 @@
       </Empty.Header>
       <Empty.Content class="flex-row flex-wrap justify-center">
         <Button variant="outline" href="/tanpa-workspace" data-sveltekit-reload><Icon name="refresh" />Muat ulang</Button>
-        <Button variant="ghost" href="/api/auth/logout"><Icon name="log-out" />Keluar</Button>
+        <form method="POST" action="/api/auth/logout"><Button type="submit" variant="ghost"><Icon name="log-out" />Keluar</Button></form>
+        <Button variant="ghost" href="/akun"><Icon name="user" />Akun</Button>
       </Empty.Content>
     </Empty.Root>
   {/if}

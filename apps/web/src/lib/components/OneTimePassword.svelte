@@ -11,7 +11,7 @@
 
   let copied = $state("");
   const loginUrl = typeof window === "undefined" ? "" : `${window.location.origin}/login`;
-  const message = $derived(`Halo${name ? ` ${name}` : ""}, ini akun Ngomten Anda.\nMasuk: ${loginUrl}\nEmail: ${email}\nPassword sementara: ${password}\nSegera ganti password setelah masuk.`);
+  const message = $derived(`Halo${name ? ` ${name}` : ""}, ini akun Ngomten Anda.\nMasuk: ${loginUrl}\nEmail: ${email}\nPassword sementara: ${password}\nSetelah masuk, Anda langsung diminta membuat password sendiri.`);
 
   async function copy(text: string, what: string) {
     try { await navigator.clipboard.writeText(text); copied = what; setTimeout(() => (copied = ""), 2000); } catch { copied = ""; }
@@ -22,7 +22,7 @@
   <Alert.Root class="border-amber-500/50">
     <Icon name="lock" />
     <Alert.Title>Password ini hanya ditampilkan sekali</Alert.Title>
-    <Alert.Description>Kirim lewat jalur pribadi (DM atau pesan langsung), bukan di grup.</Alert.Description>
+    <Alert.Description>Kirim lewat jalur pribadi (DM atau pesan langsung), bukan di grup. Saat masuk pertama kali, pemiliknya diminta membuat password sendiri.</Alert.Description>
   </Alert.Root>
   <div class="bg-muted grid gap-1 rounded-lg border p-3">
     <span class="text-muted-foreground text-xs">Email</span>

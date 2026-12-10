@@ -73,10 +73,13 @@
       const result = await request("/api/members", "POST", { email, name, role });
       await reload();
       addOpen = false;
-      if (result.created) {
+      if (result.created && result.emailed) {
+        toast.success(`Akun ${result.name} dibuat. Link untuk membuat password dikirim ke ${email.trim().toLowerCase()} (berlaku 7 hari).`);
+      } else if (result.created) {
         oneTime = { email: email.trim().toLowerCase(), password: result.temporaryPassword, name: result.name };
         oneTimeOpen = true;
-        toast.success(`Akun ${result.name} dibuat dan masuk ke ${workspaceName}.`);
+        if (result.emailError) toast.warning(`Email undangan gagal terkirim. Bagikan password sementara ini ke ${result.name}.`);
+        else toast.success(`Akun ${result.name} dibuat dan masuk ke ${workspaceName}.`);
       } else if (result.invited) {
         toast.success(`Undangan terkirim. ${result.name} masuk ke ${workspaceName} setelah menerimanya.`);
       } else {

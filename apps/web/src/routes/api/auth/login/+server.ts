@@ -1,8 +1,14 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { validateCredentials, createSessionToken, isHttpsRequest, SESSION_COOKIE_NAME } from "$lib/server/auth";
+import { validateCredentials } from "$lib/server/auth";
 import { clientAddress, loginSucceeded, loginThrottled } from "$lib/server/rate-limit";
+import { beginSignIn } from "$lib/server/sign-in";
 
+/**
+ * Sign in with username (or email) and password. With two-step verification on, the answer is
+ * { twoFactor: true } and a short cookie waits for the code (POST /api/auth/two-factor).
+ * `next` is where to go first when the account still has something to do (/amankan-akun).
+ */
 export const POST: RequestHandler = async ({ request, cookies, url, getClientAddress }) => {
   try {
     const body = await request.json().catch(() => null);
@@ -22,24 +28,12 @@ export const POST: RequestHandler = async ({ request, cookies, url, getClientAdd
     }
     loginSucceeded(username);
 
-    const token = createSessionToken(user, 7);
-
-    cookies.set(SESSION_COOKIE_NAME, token, {
-      path: "/",
-      httpOnly: true,
-      sameSite: "lax",
-      secure: isHttpsRequest(request, url),
-      maxAge: 60 * 60 * 24 * 7, // 7 days
-    });
-
+    const started = await beginSignIn({ cookies, request, url, getClientAddress }, user);
+    if (started.twoFactor) return json({ success: true, twoFactor: true });
     return json({
       success: true,
-      user: {
-        id: user.id,
-        username: user.username,
-        name: user.name,
-        role: user.role,
-      },
+      next: started.next,
+      user: { id: user.id, username: user.username, name: user.name, role: user.role },
     });
   } catch (err) {
     // The detail stays in the server log; the visitor gets a plain message.

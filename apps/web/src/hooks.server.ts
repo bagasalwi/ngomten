@@ -1,5 +1,6 @@
 import { redirect, json, type Handle, type ServerInit } from "@sveltejs/kit";
 import { verifySessionToken, rehydrateUser, isHttpsRequest, sessionSecret, SESSION_COOKIE_NAME, type AuthUser } from "$lib/server/auth";
+import { twoFactorSetupRequired } from "$lib/server/two-factor";
 import { NO_WORKSPACE_PATH, WORKSPACE_COOKIE, isAppAdmin, resolveWorkspace } from "$lib/server/workspace";
 import { requiredScope, resolveApiToken } from "$lib/server/api-tokens";
 import { db, schema } from "@ngomten/database";
@@ -19,9 +20,14 @@ export const init: ServerInit = () => {
   sessionSecret();
 };
 
+/** Where an account that still has something to do (temporary password, required two-step) is sent first. */
+const ACCOUNT_SETUP_PATH = "/amankan-akun";
+
 /** Paths a signed-in user without any workspace may still open (their invites included). */
 function allowedWithoutWorkspace(pathname: string, appAdmin: boolean): boolean {
   if (pathname === NO_WORKSPACE_PATH || pathname.startsWith("/api/auth/") || pathname === "/api/invites" || pathname.startsWith("/api/invites/")) return true;
+  // Everyone's own account (Akun, Amankan akun) works without a workspace.
+  if (pathname === "/akun" || pathname === ACCOUNT_SETUP_PATH || pathname.startsWith("/api/account/")) return true;
   // The App Admin creates the first workspace and its members.
   return appAdmin && ["/workspaces", "/users", "/settings", "/jobs", "/template-bank", "/api/workspaces", "/api/users", "/api/settings", "/api/jobs", "/api/template-bank"]
     .some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -64,6 +70,11 @@ async function handleApiToken(event: Parameters<Handle>[0]["event"], resolve: Pa
   return response;
 }
 
+/** What such an account may still open: that page, its APIs, signing out, and static files. */
+function allowedDuringAccountSetup(pathname: string): boolean {
+  return pathname === ACCOUNT_SETUP_PATH || pathname.startsWith("/api/account/") || pathname.startsWith("/api/auth/");
+}
+
 export const handle: Handle = async ({ event, resolve }) => {
   const authorization = event.request?.headers?.get("authorization") || "";
   if (/^Bearer\s+/i.test(authorization)) return handleApiToken(event, resolve, authorization.replace(/^Bearer\s+/i, "").trim());
@@ -85,6 +96,9 @@ export const handle: Handle = async ({ event, resolve }) => {
   // - static assets (logos, images, favicon)
   const isPublicRoute =
     pathname === "/login" ||
+    // Lupa password and the password links from email (reset, a new member's first password).
+    pathname === "/lupa-password" ||
+    pathname.startsWith("/atur-password/") ||
     // The landing page and its waitlist form (signed-in visitors go on to the dashboard).
     pathname === "/" ||
     pathname === "/api/waitlist" ||
@@ -114,6 +128,13 @@ export const handle: Handle = async ({ event, resolve }) => {
   // If user is already authenticated and visits /login, redirect to /
   if (user && pathname === "/login") {
     throw redirect(303, "/");
+  }
+
+  if (user && !isPublicRoute && (user.mustChangePassword || await twoFactorSetupRequired(user)) && !allowedDuringAccountSetup(pathname)) {
+    if (pathname.startsWith("/api/")) {
+      return json({ error: "AccountSetupRequired", message: "Amankan akun Anda dulu: buat password sendiri atau aktifkan verifikasi dua langkah." }, { status: 403 });
+    }
+    throw redirect(303, ACCOUNT_SETUP_PATH);
   }
 
   if (user && !isPublicRoute) {

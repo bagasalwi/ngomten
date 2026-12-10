@@ -8,6 +8,8 @@
 import { db, schema, isWorkspaceRole, type WorkspaceRole } from "@ngomten/database";
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { normalizeEmail } from "./users";
+import { appUrl, composeMail, mailEnabled, sendMail } from "./mail";
+import { authTokenPath, createAuthToken } from "./auth-tokens";
 
 export interface MemberRow {
   userId: string;
@@ -158,14 +160,23 @@ export async function respondToInvite(userId: string, workspaceId: string, accep
   return { status: 200, joined: accept, workspaceName: invite.workspaceName };
 }
 
+/** Who invites, into which workspace (the invite emails name both). */
+async function inviteContext(workspaceId: string, actorId: string) {
+  const [workspace] = await db.select({ name: schema.workspaces.name }).from(schema.workspaces).where(eq(schema.workspaces.id, workspaceId)).limit(1);
+  const [actor] = await db.select({ name: schema.users.name }).from(schema.users).where(eq(schema.users.id, actorId)).limit(1);
+  return { workspaceName: workspace?.name || "Ngomten", actorName: actor?.name || "Admin" };
+}
+
 /**
  * Adds `email` to the workspace. An existing account is invited: it joins only once its owner
- * accepts (its name and password stay its own). The App Admin, who manages every account anyway,
- * adds it straight away. A new address becomes an account of this workspace with a one-time
- * password, returned once.
+ * accepts (its name and password stay its own); with email on, the owner gets a note. The App
+ * Admin, who manages every account anyway, adds it straight away. A new address becomes an
+ * account of this workspace: with email on, it gets a "Buat password" link (7 days); without
+ * email (or when sending fails) a one-time password, returned once, that must be changed at the
+ * first sign-in.
  */
-export async function addMemberByEmail(workspaceId: string, input: { email: string; name: string; role: WorkspaceRole }, actor: { userId: string; appAdmin: boolean }):
-  Promise<{ status: 201; userId: string; name: string; created: boolean; invited: boolean; temporaryPassword?: string } | { status: 400 | 409; error: string }> {
+export async function addMemberByEmail(workspaceId: string, input: { email: string; name: string; role: WorkspaceRole }, actor: { userId: string; appAdmin: boolean }, options: { origin?: string } = {}):
+  Promise<{ status: 201; userId: string; name: string; created: boolean; invited: boolean; temporaryPassword?: string; emailed?: boolean; emailError?: string } | { status: 400 | 409; error: string }> {
   const email = normalizeEmail(input.email);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255) return { status: 400, error: "Masukkan alamat email yang valid." };
   const [existing] = await db.select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(eq(schema.users.email, email)).limit(1);
@@ -183,28 +194,57 @@ export async function addMemberByEmail(workspaceId: string, input: { email: stri
       .where(and(eq(schema.workspaceInvites.workspaceId, workspaceId), eq(schema.workspaceInvites.userId, existing.id))).limit(1);
     if (invite) return { status: 409, error: `${existing.name} sudah diundang dan belum menerima undangannya.` };
     await db.insert(schema.workspaceInvites).values({ workspaceId, userId: existing.id, role: input.role, invitedBy: actor.userId, createdAt: now });
-    return { status: 201, userId: existing.id, name: existing.name, created: false, invited: true };
+    let emailed = false;
+    if (mailEnabled()) {
+      const context = await inviteContext(workspaceId, actor.userId);
+      emailed = (await sendMail(composeMail({
+        to: email,
+        subject: `Ngomten: undangan ke ${context.workspaceName}`,
+        title: `${context.actorName} mengundang Anda ke ${context.workspaceName}`,
+        paragraphs: [`Halo ${existing.name}, masuk ke Ngomten lalu terima undangannya di dashboard. Anda bergabung sebagai ${input.role === "admin" ? "Admin" : "Creator"}.`],
+        button: { label: "Buka Ngomten", url: appUrl("/dashboard", options.origin) },
+      }))).ok;
+    }
+    return { status: 201, userId: existing.id, name: existing.name, created: false, invited: true, emailed };
   }
   const name = input.name.trim().slice(0, 255) || email.split("@")[0];
   let username = usernameFromEmail(email);
   for (let n = 2; (await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.username, username)).limit(1)).length; n++) {
     username = `${usernameFromEmail(email).slice(0, 58)}-${n}`;
   }
-  const password = temporaryPassword();
+  const byEmail = mailEnabled();
+  // With email the password is never seen by anyone: the member makes their own from the link.
+  const password = byEmail ? `${temporaryPassword(32)}!` : temporaryPassword();
   const id = `usr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const passwordHash = await Bun.password.hash(password, { algorithm: "argon2id" });
   await db.transaction(async (tx) => {
     // createdInWorkspaceId: this workspace's admins may later reset the password (member-rules).
-    await tx.insert(schema.users).values({ id, name, username, email, passwordHash, role: "editor", createdInWorkspaceId: workspaceId, createdAt: now });
+    await tx.insert(schema.users).values({ id, name, username, email, passwordHash, role: "editor", createdInWorkspaceId: workspaceId, mustChangePassword: !byEmail, createdAt: now });
     await tx.insert(schema.workspaceMembers).values({ workspaceId, userId: id, role: input.role, createdAt: now, updatedAt: now });
   });
-  return { status: 201, userId: id, name, created: true, invited: false, temporaryPassword: password };
+  if (!byEmail) return { status: 201, userId: id, name, created: true, invited: false, temporaryPassword: password };
+  const token = await createAuthToken(id, "invite", actor.userId, now);
+  const context = await inviteContext(workspaceId, actor.userId);
+  const sent = await sendMail(composeMail({
+    to: email,
+    subject: `Ngomten: ${context.actorName} mengundang Anda ke ${context.workspaceName}`,
+    title: `Bergabung dengan ${context.workspaceName}`,
+    paragraphs: [
+      `Halo ${name}, ${context.actorName} menambahkan Anda ke workspace ${context.workspaceName} di Ngomten sebagai ${input.role === "admin" ? "Admin" : "Creator"}.`,
+      `Buat password Anda lewat link di bawah (berlaku 7 hari). Username Anda: ${username}.`,
+    ],
+    button: { label: "Buat password", url: appUrl(authTokenPath(token), options.origin) },
+  }));
+  if (sent.ok) return { status: 201, userId: id, name, created: true, invited: false, emailed: true };
+  // Sending failed: fall back to a one-time password the admin passes on.
+  const fallback = await resetPassword(id);
+  return { status: 201, userId: id, name, created: true, invited: false, emailed: false, emailError: sent.error, temporaryPassword: fallback };
 }
 
-/** A new one-time password for the account; every session of it ends. */
+/** A new one-time password for the account; every session of it ends; the owner must change it at the next sign-in. */
 export async function resetPassword(userId: string): Promise<string> {
   const password = temporaryPassword();
   const passwordHash = await Bun.password.hash(password, { algorithm: "argon2id" });
-  await db.update(schema.users).set({ passwordHash, sessionVersion: sql.raw("session_version + 1"), updatedAt: new Date() }).where(eq(schema.users.id, userId));
+  await db.update(schema.users).set({ passwordHash, mustChangePassword: true, sessionVersion: sql.raw("session_version + 1"), updatedAt: new Date() }).where(eq(schema.users.id, userId));
   return password;
 }

@@ -37,6 +37,12 @@
   const sidebar = Sidebar.useSidebar();
   const initials = $derived(user?.username ? user.username.slice(0, 2).toUpperCase() : "MS");
 
+  /** Keluar is a POST (a link could be triggered from another site). */
+  async function signOut() {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    window.location.href = "/login";
+  }
+
   // The phone sheet closes on every navigation.
   $effect(() => {
     pathname;
@@ -133,6 +139,11 @@
                 <DropdownMenu.SubTrigger><ThemeIcon />Tema</DropdownMenu.SubTrigger>
                 <DropdownMenu.SubContent class="min-w-36"><ThemeRadio /></DropdownMenu.SubContent>
               </DropdownMenu.Sub>
+              <DropdownMenu.Item>
+                {#snippet child({ props })}
+                  <a href="/akun" {...props} data-testid="menu-account"><Icon name="user" />Akun</a>
+                {/snippet}
+              </DropdownMenu.Item>
               {#if page.data?.pushNotifications}
                 <DropdownMenu.Item>
                   {#snippet child({ props })}
@@ -142,11 +153,7 @@
               {/if}
               <DropdownMenu.Item onSelect={() => { sidebar.setOpenMobile(false); onShortcutHelp(); }}><Icon name="zap" />Pintasan keyboard</DropdownMenu.Item>
               <DropdownMenu.Separator />
-              <DropdownMenu.Item>
-                {#snippet child({ props })}
-                  <a href="/api/auth/logout" {...props}><Icon name="log-out" />Keluar</a>
-                {/snippet}
-              </DropdownMenu.Item>
+              <DropdownMenu.Item onSelect={signOut} data-testid="menu-sign-out"><Icon name="log-out" />Keluar</DropdownMenu.Item>
             </DropdownMenu.Content>
           </DropdownMenu.Root>
         {:else}

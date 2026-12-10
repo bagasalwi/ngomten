@@ -26,9 +26,56 @@ export const users = mysqlTable("users", {
   /** The workspace whose admin created this account (0036); only its admins may reset the password. */
   createdInWorkspaceId: varchar("created_in_workspace_id", { length: 128 }),
   sessionVersion: int("session_version").default(1).notNull(),
+  /** 0050: the password is a temporary one an admin handed out; the owner must choose their own first. */
+  mustChangePassword: boolean("must_change_password").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
+
+// 1a. Akun & keamanan (0050).
+/** One-time links sent by email: "reset" (Lupa password, 30 minutes) and "invite" (Buat password, 7 days). sha256 only. */
+export const authTokens = mysqlTable("auth_tokens", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  userId: varchar("user_id", { length: 128 }).references((): AnyMySqlColumn => users.id, { onDelete: "cascade" }).notNull(),
+  purpose: varchar("purpose", { length: 16 }).$type<"reset" | "invite">().notNull(),
+  tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  usedAt: timestamp("used_at"),
+  createdBy: varchar("created_by", { length: 128 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("auth_tokens_hash_idx").on(table.tokenHash),
+  index("auth_tokens_user_idx").on(table.userId, table.purpose),
+]);
+
+/** Two-step verification with an authenticator app (TOTP). secret is encrypted; recovery codes are sha256 hashes. */
+export const userTwoFactor = mysqlTable("user_two_factor", {
+  userId: varchar("user_id", { length: 128 }).primaryKey().references((): AnyMySqlColumn => users.id, { onDelete: "cascade" }),
+  secret: text("secret").notNull(),
+  /** null: set up started, not confirmed with a code yet. */
+  enabledAt: timestamp("enabled_at"),
+  recoveryCodes: json("recovery_codes").$type<string[]>().notNull(),
+  /** The last accepted 30-second step: the same code never works twice. */
+  lastStep: bigint("last_step", { mode: "number" }).default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+/** Every sign-in: shown on the account page; a device seen for the first time sends a notice. */
+export const loginEvents = mysqlTable("login_events", {
+  id: varchar("id", { length: 128 }).primaryKey(),
+  userId: varchar("user_id", { length: 128 }).references((): AnyMySqlColumn => users.id, { onDelete: "cascade" }).notNull(),
+  /** "password", "two_factor" (code from the app) or "recovery" (a recovery code). */
+  method: varchar("method", { length: 16 }).notNull(),
+  ip: varchar("ip", { length: 64 }),
+  userAgent: varchar("user_agent", { length: 255 }),
+  /** sha256 of the device cookie (ngomten_device). */
+  deviceHash: varchar("device_hash", { length: 64 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("login_events_user_idx").on(table.userId, table.createdAt),
+  index("login_events_device_idx").on(table.userId, table.deviceHash),
+]);
 
 // 1b. workspaces — one per media. The App Admin (users.role "admin")
 // can enter every workspace; other users only the ones they are members of.

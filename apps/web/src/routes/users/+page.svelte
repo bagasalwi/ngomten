@@ -22,6 +22,8 @@
   type Tier = "app-admin" | "workspace-admin" | "creator" | "none";
   type User = {
     id: string; name: string; username: string | null; email: string; role: string; createdAt: string | Date; tier: Tier;
+    /** Two-step verification on (0050). */
+    twoFactor?: boolean;
     memberships: Array<{ workspaceId: string; workspaceName: string; role: "admin" | "creator" }>;
   };
   let { data } = $props();
@@ -121,6 +123,20 @@
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) { toast.error(payload.error || "Peran gagal diubah."); return; }
     toast.success(appAdmin ? `${user.name} sekarang App Admin.` : `${user.name} bukan App Admin lagi.`);
+    await invalidateAll();
+  }
+
+  async function resetTwoFactor(user: User) {
+    const ok = await confirmAction({
+      title: `Matikan verifikasi dua langkah ${user.name}?`,
+      description: "Untuk orang yang kehilangan HP dan kode pemulihannya. Semua perangkatnya dikeluarkan; ia masuk lagi dengan password saja lalu bisa mengaktifkannya kembali di halaman Akun.",
+      confirmLabel: "Matikan", destructive: true,
+    });
+    if (!ok) return;
+    const response = await fetch(`/api/users/${user.id}/two-factor`, { method: "DELETE" });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) { toast.error(payload.error || "Gagal mematikan verifikasi dua langkah."); return; }
+    toast.success(`Verifikasi dua langkah ${user.name} dimatikan.`);
     await invalidateAll();
   }
 
@@ -240,6 +256,9 @@
                     <DropdownMenu.Item>{#snippet child({ props })}<a {...props} href="/workspaces"><Icon name="workspaces" />Atur workspace-nya</a>{/snippet}</DropdownMenu.Item>
                     {#if !self}
                       <DropdownMenu.Separator />
+                      {#if user.twoFactor}
+                        <DropdownMenu.Item onSelect={() => resetTwoFactor(user)}><Icon name="shield-check" />Matikan verifikasi dua langkah</DropdownMenu.Item>
+                      {/if}
                       {#if user.tier === "app-admin"}
                         <DropdownMenu.Item onSelect={() => setAppAdmin(user, false)}><Icon name="shield" />Cabut App Admin</DropdownMenu.Item>
                       {:else}

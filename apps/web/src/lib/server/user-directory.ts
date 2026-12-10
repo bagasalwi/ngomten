@@ -1,6 +1,6 @@
 /** The App Admin's user directory (/users): search, role filter with counts, pages. */
 import { db, schema } from "@ngomten/database";
-import { and, count, desc, eq, ne, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, ne, sql, type SQL } from "drizzle-orm";
 import { USER_PUBLIC_FIELDS } from "./users";
 import { membershipsByUser } from "./workspace-admin";
 
@@ -38,10 +38,15 @@ export async function listUsers({ q = "", tier = "all", page = 1, limit = 25 }: 
     return [key, Number(row?.total ?? 0)];
   }))) as Record<UserTier, number>;
   const memberships = await membershipsByUser(rows.map((row) => row.id));
+  // 0050: who has two-step verification on (the App Admin can turn it off for a locked-out person).
+  const twoFactor = new Set(rows.length
+    ? (await db.select({ userId: schema.userTwoFactor.userId }).from(schema.userTwoFactor)
+      .where(and(inArray(schema.userTwoFactor.userId, rows.map((row) => row.id)), isNotNull(schema.userTwoFactor.enabledAt))).catch(() => [])).map((row) => row.userId)
+    : []);
   const users = rows.map((row) => {
     const list = memberships.get(row.id) ?? [];
     const tier: UserTier = row.role === "admin" ? "app-admin" : list.some((m) => m.role === "admin") ? "workspace-admin" : list.length ? "creator" : "none";
-    return { ...row, memberships: list, tier };
+    return { ...row, memberships: list, tier, twoFactor: twoFactor.has(row.id) };
   });
   return { users, total: Number(total), page: safePage, limit: safeLimit, counts: { ...counts, all: USER_TIERS.reduce((sum, key) => sum + counts[key], 0) } };
 }

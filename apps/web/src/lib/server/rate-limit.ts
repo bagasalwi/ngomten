@@ -50,6 +50,15 @@ export function clientAddress(request: Request, peer?: () => string): string {
 export const LIMITS = {
   /** Sign-in: 10 tries per 15 minutes per account name and per address. */
   login: { windowMs: 15 * 60_000, max: 10 },
+  /** The code of two-step verification: 6 tries per 15 minutes per account and per address. */
+  twoFactor: { windowMs: 15 * 60_000, max: 6 },
+  /** Lupa password: 5 requests per 15 minutes per address, 3 emails per hour per account. */
+  forgotByAddress: { windowMs: 15 * 60_000, max: 5 },
+  forgotByAccount: { windowMs: 60 * 60_000, max: 3 },
+  /** Opening/using a password link: 20 per 15 minutes per address (tokens are long; this stops scans). */
+  passwordLink: { windowMs: 15 * 60_000, max: 20 },
+  /** The account page's current-password checks: 10 per 15 minutes per account. */
+  accountPassword: { windowMs: 15 * 60_000, max: 10 },
   /** Social account logins: 5 per 10 minutes per person and address. */
   socialLogin: { windowMs: 10 * 60_000, max: 5 },
   /** Login codes: 10 per 10 minutes. */
@@ -92,4 +101,16 @@ export function loginThrottled(username: string, address: string): string | null
 /** A correct password: that account's earlier tries no longer count (the address's still do). */
 export function loginSucceeded(username: string): void {
   clearRateLimit(loginUserKey(username));
+}
+
+/** Two-step code at sign-in: per account and per address. Indonesian message, or null. */
+export function twoFactorThrottled(userId: string, address: string): string | null {
+  const byAccount = rateLimited(`2fa-user:${userId}`, LIMITS.twoFactor);
+  const byAddress = rateLimited(`2fa-ip:${address}`, LIMITS.twoFactor);
+  return byAccount || byAddress ? "Terlalu banyak kode yang salah. Tunggu 15 menit lalu masuk lagi." : null;
+}
+
+/** The account page asks for the current password before changes: at most 10 tries per 15 minutes. */
+export function accountPasswordThrottled(userId: string): string | null {
+  return rateLimited(`account-password:${userId}`, LIMITS.accountPassword) ? "Terlalu banyak percobaan. Tunggu 15 menit lalu coba lagi." : null;
 }

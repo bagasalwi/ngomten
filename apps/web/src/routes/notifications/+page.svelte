@@ -152,7 +152,7 @@
 <svelte:head><title>Notifikasi · Ngomten</title></svelte:head>
 
 <div data-slot="page" class="mx-auto grid w-full max-w-2xl gap-6">
-  <PageHeader title="Notifikasi" description="Kabar di HP atau komputer ini saat konten siap, render selesai, post tayang, atau akun perlu login ulang." />
+  <PageHeader title="Notifikasi" description="Kabar di HP atau komputer ini saat konten siap, render selesai, post tayang, akun publikasi perlu login ulang, atau akun Anda dipakai masuk dari perangkat baru." />
 
   {#if !data.enabled}
     <Alert.Root>

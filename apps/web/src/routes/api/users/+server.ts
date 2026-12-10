@@ -60,7 +60,8 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
     const id = "usr_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
     const passwordHash = await Bun.password.hash(values.password, { algorithm: "argon2id" });
     const createdAt = new Date();
-    await db.insert(schema.users).values({ id, name: values.name, username: values.username, email: values.email, passwordHash, role: "editor", createdAt });
+    // A password the App Admin typed is a temporary one: the owner chooses their own at first sign-in.
+    await db.insert(schema.users).values({ id, name: values.name, username: values.username, email: values.email, passwordHash, role: "editor", mustChangePassword: true, createdAt });
     if (workspace && isWorkspaceRole(workspaceRole)) {
       await setMember(workspace.id, id, workspaceRole);
       await audit("workspace.member_added", workspace.id, actor.id, { userId: id, role: workspaceRole, created: true, byAppAdmin: true });
