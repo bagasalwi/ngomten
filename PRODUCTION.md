@@ -164,6 +164,10 @@ Build semua workspace:
 bun run build
 ```
 
+Build butuh sekitar 1,8 GB memori JavaScript, pas di batas bawaan Node pada server 4 GB. Kalau build
+berhenti dengan `JavaScript heap out of memory`, jalankan dengan
+`NODE_OPTIONS=--max-old-space-size=2560 bun run build` (tombol Pembaruan aplikasi sudah memakainya).
+
 Start web app hasil adapter-node:
 
 ```bash

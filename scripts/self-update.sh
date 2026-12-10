@@ -199,7 +199,8 @@ EOF
   fi
 
   step build "Membangun aplikasi"
-  (cd apps/web && "$BUN" run build) || fail "Build gagal."
+  # The bundle needs ~1.8 GB of JS heap, right at Node's default limit on a 4 GB server (10 Dec 2026).
+  (cd apps/web && NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=2560}" "$BUN" run build) || fail "Build gagal."
 
   step start "Menyalakan layanan"
   services start || fail "Layanan tidak bisa dinyalakan."
