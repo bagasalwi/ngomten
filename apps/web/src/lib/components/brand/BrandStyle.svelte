@@ -239,7 +239,7 @@
                 </DropdownMenu.Root>
               </div>
               <BrandKitSwatches kit={record.config} />
-              <p class="text-muted-foreground text-xs">Logo: {LOGO_LABELS[record.config.logo.variant]} · Footer: {FOOTER_LABELS[record.config.footer.type]}{record.config.footer.type === "text" && record.config.footer.text ? ` “${record.config.footer.text}”` : ""}</p>
+              <p class="text-muted-foreground text-xs">Logo: {LOGO_LABELS[record.config.logo.variant]} · Footer: {FOOTER_LABELS[record.config.footer.type]}{record.config.footer.type === "text" && record.config.footer.text ? ` “${record.config.footer.text}”` : ""}{record.isDefault ? (record.config.newImages ? " · Video dan gambar baru" : " · Video baru") : ""}</p>
             </div>
             <div class="border-t p-2"><Button variant="ghost" size="sm" class="w-full" onclick={() => openEditor(record)}><Icon name="edit" size={15} />Ubah brand kit</Button></div>
           </Card.Root>
@@ -350,9 +350,15 @@
               {/if}
             </fieldset>
 
+            <div class="grid gap-3">
             <div class="flex items-start gap-2">
               <Checkbox id="brand-kit-default" bind:checked={isDefault} class="mt-0.5" />
-              <Label for="brand-kit-default" class="grid gap-1 font-normal"><span>Jadikan brand kit default</span><span class="text-muted-foreground text-xs">Otomatis dipakai untuk setiap konten baru (kecuali Music). Output yang sudah ada tidak berubah.</span></Label>
+              <Label for="brand-kit-default" class="grid gap-1 font-normal"><span>Jadikan brand kit default</span><span class="text-muted-foreground text-xs">Otomatis dipakai untuk video baru. Output yang sudah ada tidak berubah.</span></Label>
+            </div>
+            <div class="flex items-start gap-2 ps-6">
+              <Checkbox id="brand-kit-new-images" checked={kit.newImages === true} disabled={!isDefault} onCheckedChange={(checked) => (kit = { ...kit, newImages: checked === true ? true : undefined })} class="mt-0.5" />
+              <Label for="brand-kit-new-images" class="grid gap-1 font-normal"><span>Pakai juga untuk gambar dan carousel baru</span><span class="text-muted-foreground text-xs">Warna dan font saja, di desain teks dan badge (Classic White, Cinema, Kartu Fakta, dan lainnya). Logo dan footer mengikuti template.</span></Label>
+            </div>
             </div>
           </div>
 

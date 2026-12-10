@@ -13,14 +13,15 @@
   import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
+  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import { uploadBrandingImage } from "$lib/brand-kits";
   import { provideWorkspaceBrand } from "$lib/workspace-brand";
   import { logoPalette } from "$lib/logo-palette";
   import { cn } from "$lib/utils.js";
   import {
     CLASSIC_WHITE_REELS_ID, EDITORIAL_FONT_OPTIONS, REELS_CARD_ID, SETUP_FONT_PAIRS, SETUP_PALETTES,
-    applyBrandKit, brandColorsFromSetup, brandKitFromSetup, customFontFaces, editorialFontFacesCss, fontStackOf,
-    getBuiltInTemplateDefaults, matchingFontPair, normalizeBrand, setupStyleWarnings, validateSetupStyle,
+    applyBrandKit, brandColorsFromSetup, brandKitForNewImage, brandKitFromSetup, customFontFaces, editorialFontFacesCss, fontStackOf,
+    getBuiltInTemplateDefaults, matchingFontPair, matchingPalette, normalizeBrand, setupStyleWarnings, validateSetupStyle,
     type BrandKit, type SetupPalette, type SetupStyle, type WorkspaceBrand,
   } from "@ngomten/template-engine";
 
@@ -45,8 +46,13 @@
   let name = $state(initialName);
   let brand = $state<WorkspaceBrand>(untrack(() => ({ ...data.savedBrand })));
   let style = $state<SetupStyle>(untrack(() => ({ ...data.style })));
-  const initial = untrack(() => JSON.stringify({ name: initialName, brand: data.savedBrand, style: data.style }));
-  const dirty = $derived(JSON.stringify({ name, brand, style }) !== initial);
+  // "Pakai juga untuk gambar baru": what the default kit has. Without a kit and until it is ticked
+  // or cleared, it is on once the colours or fonts differ from Bawaan + Netral, so a workspace that
+  // keeps the templates' look keeps it on images too.
+  const savedNewImages = untrack(() => (data.defaultKit ? data.defaultKit.config.newImages === true : null));
+  let newImagesChoice = $state<boolean | null>(savedNewImages);
+  const initial = untrack(() => JSON.stringify({ name: initialName, brand: data.savedBrand, style: data.style, newImages: savedNewImages }));
+  const dirty = $derived(JSON.stringify({ name, brand, style, newImages: newImagesChoice }) !== initial);
 
   let uploading = $state("");
   let saving = $state(false);
@@ -56,6 +62,7 @@
 
   const current = $derived(STEPS[step]);
   const fontPairId = $derived(matchingFontPair(style));
+  const newImages = $derived(newImagesChoice ?? !(matchingPalette(style) === "bawaan" && fontPairId === "netral"));
   const warnings = $derived(setupStyleWarnings(style));
   const kit = $derived(brandKitFromSetup(style, data.defaultKit?.config));
   const kitName = $derived(data.defaultKit?.name || `Gaya ${name.trim() || "workspace"}`);
@@ -64,8 +71,9 @@
     || ($page.data?.workspaceFonts || []).find((font: { id: string; name: string }) => font.id === id)?.name || id;
 
   // The previews draw the draft: the brand through the same context the editors read, and the
-  // designs dressed in the draft kit the way the default kit (videos) or the Brand kit action
-  // (images) dresses them. Updates wait a moment so dragging a colour does not redraw every frame.
+  // designs dressed in the draft kit the way the default kit dresses new content (the image only
+  // with "Pakai juga untuk gambar baru"). Updates wait a moment so dragging a colour does not
+  // redraw every frame.
   const draftBrand = provideWorkspaceBrand(untrack(() => normalizeBrand({ ...data.savedBrand }, initialName)));
   let previewKit = $state<BrandKit>(untrack(() => brandKitFromSetup(data.style, data.defaultKit?.config)));
   $effect(() => {
@@ -80,7 +88,7 @@
   const previews = $derived([
     { label: "Classic White", kind: "Reel", template: { id: CLASSIC_WHITE_REELS_ID, name: "Classic White", type: "video", defaultConfig: applyBrandKit("video", classicReelsBase, previewKit) } },
     { label: "Reels Card", kind: "Reel", template: { id: REELS_CARD_ID, name: "Reels Card", type: "video", defaultConfig: applyBrandKit("reels-card", reelsCardBase, previewKit) } },
-    { label: "Classic White", kind: "Gambar", template: { id: "tmpl_classic_white_images", name: "Classic White", type: "carousel", defaultConfig: { editorialStyle: applyBrandKit("editorial", classicImageStyle, previewKit, { design: "classic" }) } } },
+    { label: "Classic White", kind: "Gambar", template: { id: "tmpl_classic_white_images", name: "Classic White", type: "carousel", defaultConfig: { editorialStyle: (newImages && brandKitForNewImage(classicImageStyle, previewKit, "classic")) || classicImageStyle } } },
   ]);
 
   // The font cards show each face in itself: the editorial faces and the workspace's own fonts.
@@ -157,7 +165,7 @@
     try {
       const response = await fetch("/api/workspace-setup", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), brand, style }),
+        body: JSON.stringify({ name: name.trim(), brand, style, newImages }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -233,7 +241,7 @@
     <Card.Root role="region" aria-labelledby="setup-done-title" data-testid="setup-done">
       <Card.Header>
         <Card.Title id="setup-done-title" tabindex={-1} class="flex items-center gap-2 outline-none"><Icon name="check-circle" size={18} class="text-emerald-600 dark:text-emerald-400" />Workspace siap</Card.Title>
-        <Card.Description>Brand dan brand kit default “{kitName}” sudah disimpan. Video baru langsung memakainya; di gambar dan carousel, pilih Brand kit di editor.</Card.Description>
+        <Card.Description>Brand dan brand kit default “{kitName}” sudah disimpan. {newImages ? "Video, gambar, dan carousel baru langsung memakainya." : "Video baru langsung memakainya; di gambar dan carousel, pilih Brand kit di editor."}</Card.Description>
       </Card.Header>
       <Card.Footer class="flex flex-wrap gap-2">
         <Button href="/content/new"><Icon name="plus" size={16} />Buat konten pertama</Button>
@@ -381,12 +389,20 @@
                 </div>
               {/each}
             </dl>
+            <div class="flex items-start gap-2 rounded-lg border p-3">
+              <Checkbox id="setup-new-images" data-testid="setup-new-images" checked={newImages} onCheckedChange={(checked) => (newImagesChoice = checked === true)} class="mt-0.5" />
+              <Label for="setup-new-images" class="grid gap-1 font-normal">
+                <span>Pakai juga untuk gambar dan carousel baru</span>
+                <span class="text-muted-foreground text-xs">Warna dan font, di Classic White, Single Image, News New, Kartu Fakta, Editorial Notes, Cinema, Pop Culture Spotlight, dan News Poster. Desain gelap tetap gelap di warna terang (dan sebaliknya): hanya font dan badge yang ikut.</span>
+              </Label>
+            </div>
             <div class="grid gap-2 text-sm">
               <span class="font-medium">Di mana dipakai</span>
               <ul class="text-muted-foreground grid list-disc gap-1 ps-5">
                 <li>Logo dan akun: semua template yang menampilkannya.</li>
                 <li>Video baru (Reels Card, Classic White, Highlight): warna langsung terpakai lewat brand kit default “{kitName}”.</li>
-                <li>Gambar dan carousel: pilih Brand kit di editor untuk memakai warna dan font ini.</li>
+                {#if newImages}<li>Gambar dan carousel baru: warna dan font ikut otomatis di desain di atas.</li>
+                {:else}<li>Gambar dan carousel: pilih Brand kit di editor untuk memakai warna dan font ini.</li>{/if}
                 <li>Konten yang sudah ada tidak berubah.</li>
               </ul>
             </div>

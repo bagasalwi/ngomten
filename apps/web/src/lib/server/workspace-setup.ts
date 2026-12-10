@@ -69,6 +69,7 @@ export async function saveWorkspaceSetup(body: unknown, context: WorkspaceSetupC
   Object.assign(patch, brandColorsFromSetup(style));
   const brandIssue = validateBrand(patch);
   if (brandIssue) return { status: 400, error: brandIssue, field: "brand" };
+  if (body.newImages !== undefined && typeof body.newImages !== "boolean") return { status: 400, error: "Pilihan gambar baru tidak valid.", field: "newImages" };
 
   const service = brandKitService(stores.kits);
   const current = await stores.loadBrand();
@@ -76,6 +77,9 @@ export async function saveWorkspaceSetup(body: unknown, context: WorkspaceSetupC
   const kits = await service.list();
   const existing = kits.find((kit) => kit.isDefault);
   const config = brandKitFromSetup(style, existing?.config);
+  // "Pakai juga untuk gambar baru": the wizard's choice, else what the default kit had.
+  if (body.newImages === true) config.newImages = true;
+  else if (body.newImages === false) delete config.newImages;
 
   if (name !== context.workspaceName) await stores.rename(name);
   await stores.saveBrand(storedBrand(brand));

@@ -13,7 +13,7 @@ import {
   DISABLED_VIDEO_PLATFORM_MESSAGE,
 } from "@ngomten/shared";
 import { identityWithReference } from "@ngomten/caption-engine/src/reference";
-import { templateRegistry, imageDesignForTemplate, bincangCarouselSlides, bincangLayoutFor, stikerCarouselSlides, stikerLayoutFor, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicTemplate, isMusicLayout, validateMusicLayout, isReelsDesign, validateReelsDesign, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, normalizeBrandKit, validateBrandKit, type BrandKit } from "@ngomten/template-engine";
+import { templateRegistry, imageDesignForTemplate, bincangCarouselSlides, bincangLayoutFor, stikerCarouselSlides, stikerLayoutFor, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicTemplate, isMusicLayout, validateMusicLayout, isReelsDesign, validateReelsDesign, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, brandKitForNewImage, normalizeBrandKit, validateBrandKit, type BrandKit } from "@ngomten/template-engine";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -144,11 +144,7 @@ export class ContentEngine {
     if (isReelsDesign(output.templateId) || isReelsDesign(output.config?.layoutStyle)) return output.config;
     const family = brandKitFamilyFor(output);
     if (!family || !workspaceId) return output.config;
-    // Image outputs keep their template's look: a carousel's style lives in config.editorialStyle
-    // and slide overrides, and the kit used to land on config.headline/summary/source instead,
-    // where it changed nothing and broke code reading config.headline as text. The editor's
-    // "Brand kit" action still applies a kit to a carousel on purpose.
-    if (family === "editorial" || family === "easy-image") return output.config;
+    if (family === "easy-image") return output.config;
     let kit: BrandKit | null = null;
     try {
       // The default kit of the content's own workspace; another media's kit never applies.
@@ -156,6 +152,14 @@ export class ContentEngine {
         .where(and(eq(schema.brandKits.workspaceId, workspaceId), eq(schema.brandKits.isDefault, true))).limit(1);
       if (record && !validateBrandKit(record.config)) kit = normalizeBrandKit(record.config as BrandKit);
       if (!kit) return output.config;
+      // Images keep their template's look unless the kit says "Pakai juga untuk gambar baru". Then
+      // only colours and fonts go into config.editorialStyle, where a carousel's style lives (the
+      // kit once landed on config.headline/summary/source, which changed nothing and broke code
+      // reading config.headline as text). The editor's "Brand kit" action applies a whole kit.
+      if (family === "editorial") {
+        const editorialStyle = kit.newImages ? brandKitForNewImage(output.config.editorialStyle, kit, brandKitDesignFor(output.templateId)) : null;
+        return editorialStyle ? { ...output.config, editorialStyle, brandKitId: record.id } : output.config;
+      }
       return { ...applyBrandKit(family, output.config, kit, { design: brandKitDesignFor(output.templateId) }), brandKitId: record.id };
     } catch (error: any) {
       console.warn("[ContentEngine] Default brand kit not applied:", error?.message || error);

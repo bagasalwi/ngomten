@@ -1,7 +1,7 @@
 ---
 name: Ngomten
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-12-10 (Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
+updated: 2026-12-10 (Default kit on new images: "Pakai juga untuk gambar dan carousel baru" in Siapkan workspace and the brand kit form, colours and fonts in the plain designs, each design keeping its light or dark. Before: Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -304,8 +304,14 @@ creates a workspace ("Siapkan brand" switches to it first). Running it again edi
   provided as the workspace brand context and the draft kit applied as each family would apply it.
 - Saving (`POST /api/workspace-setup`) writes the name, the identity keys (logos, accounts), the
   brand colours, and the **default brand kit**: the existing default is updated (its name, logo,
-  footer and corners stay), else "Gaya <name>" is made. The done card says videos take it at once
-  and images through Brand kit in the editor; existing content does not change.
+  footer and corners stay), else "Gaya <name>" is made. Existing content does not change.
+- **Pakai juga untuk gambar dan carousel baru** (a checkbox on Selesai, saved as the kit's
+  `newImages`): the default kit also dresses new images, colours and fonts only, in the plain
+  text-and-badge designs (`NEW_IMAGE_KIT_DESIGNS`, `brandKitForNewImage`). A design keeps its own
+  light or dark: under a kit of the other tone it takes only the fonts and the badge colours.
+  Without a kit it starts on once the colours or fonts differ from Bawaan + Netral, so a workspace
+  that keeps the templates' look keeps it on images too. The same checkbox sits under "Jadikan
+  brand kit default" in the brand kit form; kits made before it stay off (images unchanged).
 
 ### Selectable cards as tabs
 For a page with two halves that need explaining (Brand: Identitas / Gaya), use cards as the tab

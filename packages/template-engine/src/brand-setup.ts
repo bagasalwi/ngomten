@@ -8,7 +8,7 @@
  */
 import { DEFAULT_BRAND_KIT, validateBrandKit, type BrandKit } from "./brand-kit";
 import type { WorkspaceBrand } from "./brand";
-import { EDITORIAL_FONT_OPTIONS, type EditorialFontId } from "./editorial-style";
+import { EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, type EditorialFontId } from "./editorial-style";
 import { isCustomFontId } from "./custom-fonts";
 
 /** What the wizard's colour and font steps choose. */
@@ -231,6 +231,42 @@ export function brandKitFromSetup(style: SetupStyle, base?: BrandKit | null): Br
     footer: { ...start.footer },
   };
   return kit;
+}
+
+/**
+ * Image designs the default kit may dress when they are made ("Pakai juga untuk gambar baru"):
+ * text and a badge on a plain page. Kutipan and Tweet draw their own boxes and themes, and Ranking
+ * List, Bincang, Stiker, Kaca and builder designs are picked for a look of their own.
+ */
+export const NEW_IMAGE_KIT_DESIGNS = ["classic", "news-new", "fact-card", "notes", "news-poster", "single-image", "cinema", "spotlight"] as const;
+
+const isDark = (hex: string) => readableOn(hex) === "#FFFFFF";
+
+/**
+ * A new image's editorialStyle in the kit's colours and fonts, or null for a design the kit leaves
+ * alone. Logo, footer and badge corners stay the template's. Each design keeps its own light or
+ * dark: a dark page under a light kit (Cinema under "Bawaan", say), or a light one under a dark
+ * kit, keeps its page, text and emphasis colours, so the headline and the logo stay readable, and
+ * takes the fonts and the badge colours.
+ */
+export function brandKitForNewImage(style: Record<string, any> | null | undefined, kit: BrandKit, design: string | undefined): Record<string, any> | null {
+  if (!design || !(NEW_IMAGE_KIT_DESIGNS as readonly string[]).includes(design)) return null;
+  const base: Record<string, any> = style && typeof style === "object" && !Array.isArray(style) ? style : {};
+  const sameTone = isDark(resolveEditorialStyles(base, design).backgroundColor ?? "#FFFFFF") === isDark(kit.background);
+  const next: Record<string, any> = { ...base };
+  const part = (key: string, patch: Record<string, unknown>) => {
+    const current = base[key];
+    next[key] = { ...(current && typeof current === "object" && !Array.isArray(current) ? current : {}), ...patch };
+  };
+  const box = base.headline?.emphasisBackgroundEnabled === true;
+  const emphasis = box ? { emphasisBackgroundColor: kit.accent } : { emphasisColor: kit.accent };
+  part("headline", { fontFamily: kit.headlineFont, ...(sameTone ? { color: kit.ink, ...emphasis } : {}) });
+  for (const key of design === "single-image" ? ["summary", "source", "byline"] : ["summary", "source"]) {
+    part(key, { fontFamily: kit.bodyFont, ...(sameTone ? { color: kit.mutedText } : {}) });
+  }
+  part("category", { fontFamily: kit.bodyFont, color: kit.categoryText, backgroundColor: kit.categoryBackground });
+  if (sameTone) next.backgroundColor = kit.background;
+  return next;
 }
 
 /** The brand colours the style sets (the rest of the brand is the identity step's). */

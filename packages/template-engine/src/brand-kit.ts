@@ -56,6 +56,11 @@ export interface BrandKit {
   bodyFont: EditorialFontId;
   logo: BrandKitLogo;
   footer: BrandKitFooter;
+  /**
+   * The default kit also dresses new images and carousels (colours and fonts only, see
+   * brandKitForNewImage). Off unless set, so kits made before it keep images as they were.
+   */
+  newImages?: boolean;
 }
 
 export interface BrandKitRecord {
@@ -122,6 +127,7 @@ export function validateBrandKit(input: unknown): string | null {
   if (footer.type === "custom" && !footer.customUrl) return "Unggah gambar footer terlebih dahulu.";
   if (footer.scale !== undefined && !inRange(footer.scale, BRAND_KIT_LIMITS.scaleMin, BRAND_KIT_LIMITS.scaleMax)) return `Ukuran footer harus ${BRAND_KIT_LIMITS.scaleMin}–${BRAND_KIT_LIMITS.scaleMax}.`;
   if (footer.align !== undefined && !BRAND_KIT_ALIGNMENTS.includes(footer.align)) return "Posisi footer tidak valid.";
+  if (input.newImages !== undefined && typeof input.newImages !== "boolean") return "Pilihan gambar baru tidak valid.";
   return null;
 }
 
@@ -140,6 +146,7 @@ export function normalizeBrandKit(input: BrandKit): BrandKit {
     accent: input.accent.toUpperCase(), ink: input.ink.toUpperCase(), background: input.background.toUpperCase(),
     mutedText: input.mutedText.toUpperCase(), categoryBackground: input.categoryBackground.toUpperCase(), categoryText: input.categoryText.toUpperCase(),
     categoryRadius: input.categoryRadius, headlineFont: input.headlineFont, bodyFont: input.bodyFont, logo, footer,
+    ...(input.newImages === true ? { newImages: true } : {}),
   };
 }
 

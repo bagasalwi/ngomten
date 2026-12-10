@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import {
   DEFAULT_BRAND_KIT, DEFAULT_SETUP_STYLE, EMPTY_BRAND, SETUP_FONT_PAIRS, SETUP_PALETTES,
-  brandKitFromSetup, contrastRatio, matchingFontPair, matchingPalette, normalizeBrand, paletteFromLogoPixels, readableOn,
+  NEW_IMAGE_KIT_DESIGNS, brandKitForNewImage, brandKitFromSetup, contrastRatio, getBuiltInTemplateDefaults, matchingFontPair, normalizeBrandKit, matchingPalette, normalizeBrand, paletteFromLogoPixels, readableOn,
   setupStyleFrom, setupStyleWarnings, validateBrandKit, validateSetupStyle,
   type BrandKit, type SetupStyle,
 } from "../packages/template-engine/src";
@@ -178,8 +178,73 @@ describe("Siapkan workspace: saving", () => {
     expect((await lib.saveWorkspaceSetup({ style: { ...style, ink: "black" } }, context(true), s)).status).toBe(400);
     expect((await lib.saveWorkspaceSetup({ style, brand: { primaryLogoUrl: "https://example.com/logo.png" } }, context(true), s)).status).toBe(400);
     expect((await lib.saveWorkspaceSetup({ name: " ", style }, context(true), s)).status).toBe(400);
+    expect((await lib.saveWorkspaceSetup({ style, newImages: "ya" }, context(true), s)).status).toBe(400);
     expect(state.kits.size).toBe(0);
     expect(state.brand).toEqual({});
     expect(state.renamed).toEqual([]);
+  });
+
+  test("Pakai juga untuk gambar baru: saved on the kit; left out, the kit keeps what it had", async () => {
+    const { state, stores: s } = stores({ kits: [{ id: "bk_1", name: "Rumah", isDefault: true, config: DEFAULT_BRAND_KIT }] });
+    await lib.saveWorkspaceSetup({ style }, context(false), s);
+    expect(state.kits.get("bk_1").config.newImages).toBeUndefined();
+    await lib.saveWorkspaceSetup({ style, newImages: true }, context(false), s);
+    expect(state.kits.get("bk_1").config.newImages).toBe(true);
+    await lib.saveWorkspaceSetup({ style }, context(false), s);
+    expect(state.kits.get("bk_1").config.newImages).toBe(true);
+    await lib.saveWorkspaceSetup({ style, newImages: false }, context(false), s);
+    expect(state.kits.get("bk_1").config.newImages).toBeUndefined();
+  });
+});
+
+describe("Default kit on new images (Pakai juga untuk gambar baru)", () => {
+  const kitOf = (paletteId: string, headlineFont = "archivo", bodyFont = "inter") =>
+    brandKitFromSetup({ ...SETUP_PALETTES.find((palette) => palette.id === paletteId)!.colors, headlineFont, bodyFont });
+  const styleOf = (templateId: string) => (getBuiltInTemplateDefaults(templateId).editorialStyle || {}) as Record<string, any>;
+
+  test("the flag is kept only when on, and only as a boolean", () => {
+    expect(normalizeBrandKit({ ...DEFAULT_BRAND_KIT, newImages: true }).newImages).toBe(true);
+    expect("newImages" in normalizeBrandKit({ ...DEFAULT_BRAND_KIT, newImages: false })).toBe(false);
+    expect(validateBrandKit({ ...DEFAULT_BRAND_KIT, newImages: "ya" })).toBe("Pilihan gambar baru tidak valid.");
+  });
+
+  test("designs with a look of their own are left alone", () => {
+    const kit = kitOf("malam");
+    for (const design of ["quote-card", "tweet-card", "ranking-list", "bincang", "stiker", "clean", "layers", undefined]) {
+      expect(brandKitForNewImage({}, kit, design)).toBeNull();
+    }
+    expect(NEW_IMAGE_KIT_DESIGNS).toContain("classic");
+  });
+
+  test("a light design under a light kit takes the colours and fonts; logo, footer and corners stay", () => {
+    const base = { ...styleOf("tmpl_notes_images"), logoScale: 1.2, footerType: "text", mediaRadius: 12 };
+    const next = brandKitForNewImage(base, kitOf("senja", "georgia", "nunito-sans"), "notes")!;
+    expect(next.backgroundColor).toBe("#FFF7ED");
+    expect(next.headline).toMatchObject({ color: "#2B1B12", fontFamily: "georgia", emphasisColor: "#E8590C" });
+    expect(next.summary).toMatchObject({ fontFamily: "nunito-sans" });
+    expect(next.category).toMatchObject({ backgroundColor: "#FFD166", fontFamily: "nunito-sans" });
+    expect(next.category.backgroundRadius).toBe(base.category?.backgroundRadius);
+    expect([next.logoScale, next.footerType, next.mediaRadius]).toEqual([1.2, "text", 12]);
+    // Keys the template set that the kit does not touch stay (Notes' headline size, for one).
+    for (const [key, value] of Object.entries(base.headline || {})) if (!["color", "fontFamily", "emphasisColor"].includes(key)) expect(next.headline[key]).toEqual(value);
+  });
+
+  test("a dark design under a light kit stays dark and readable: fonts and badge only", () => {
+    const base = styleOf("tmpl_cinema_images");
+    const next = brandKitForNewImage(base, DEFAULT_BRAND_KIT, "cinema")!;
+    expect(next.backgroundColor).toBe(base.backgroundColor);
+    expect(next.headline.color).toBe(base.headline?.color);
+    expect(next.headline.emphasisColor).toBe(base.headline?.emphasisColor);
+    expect(next.headline.fontFamily).toBe("inter");
+    expect(next.category).toMatchObject({ backgroundColor: DEFAULT_BRAND_KIT.categoryBackground, color: DEFAULT_BRAND_KIT.categoryText });
+  });
+
+  test("a light design under a dark kit stays light; a dark design under a dark kit takes it whole", () => {
+    const kit = kitOf("malam");
+    const classic = brandKitForNewImage(styleOf("tmpl_classic_white_images"), kit, "classic")!;
+    expect(classic.backgroundColor).toBeUndefined();
+    expect(classic.headline).toEqual({ fontFamily: "archivo" });
+    expect(classic.category).toMatchObject({ backgroundColor: "#FACC15" });
+    expect(brandKitForNewImage(styleOf("tmpl_single_image"), kit, "single-image")).toMatchObject({ backgroundColor: "#0F172A", headline: { color: "#F8FAFC" }, byline: { fontFamily: "inter" } });
   });
 });
