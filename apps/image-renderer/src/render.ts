@@ -150,7 +150,7 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
             logoAltUrl,
             footerUrl,
             customFooterUrl: customFooter,
-            brand,
+            brand: brandFiles?.brand ?? brand,
             style: slideStyle,
             // Fonts through the render route (routeRenderAssets), like the images.
             fontOrigin: RENDER_ASSET_ORIGIN,
@@ -170,14 +170,14 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
             style: slideStyle,
             slideNumber: slide.position,
             totalSlides: slides.length,
-            brand,
+            brand: brandFiles?.brand ?? brand,
             fontOrigin: RENDER_ASSET_ORIGIN,
           })
         : renderSlideHtml(slide.templateSlideType, {
             slideNumber: slide.position,
             totalSlides: slides.length,
             data: { ...slideData, image: sourceAssetMap.get(slideData.image) || slideData.image },
-            brand,
+            brand: brandFiles?.brand ?? brand,
             imageSources: { renderOrigin: RENDER_ASSET_ORIGIN, publicBase: process.env.STORAGE_PUBLIC_URL_BASE },
           });
 

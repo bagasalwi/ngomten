@@ -5,6 +5,7 @@
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
   import { uploadBrandingImage } from "$lib/brand-kits";
+  import LogoDarkVersion from "./LogoDarkVersion.svelte";
   import { BRAND_LIMITS, brandSocialFooterHtml, type WorkspaceBrand } from "@ngomten/template-engine";
 
   /**
@@ -19,9 +20,9 @@
   } = $props();
 
   type UrlKey = "primaryLogoUrl" | "secondaryLogoUrl" | "socialFooterUrl";
-  const LOGO_SLOTS: Array<{ key: UrlKey; nameKey: "primaryLogoName" | "secondaryLogoName"; label: string; hint: string }> = [
-    { key: "primaryLogoUrl", nameKey: "primaryLogoName", label: "Logo utama", hint: "Tampil di semua template." },
-    { key: "secondaryLogoUrl", nameKey: "secondaryLogoName", label: "Logo kedua", hint: "Opsional. Tampil di samping logo utama bila template memilih “Keduanya”." },
+  const LOGO_SLOTS: Array<{ key: UrlKey; nameKey: "primaryLogoName" | "secondaryLogoName"; darkKey: "primaryLogoDarkUrl" | "secondaryLogoDarkUrl"; label: string; hint: string }> = [
+    { key: "primaryLogoUrl", nameKey: "primaryLogoName", darkKey: "primaryLogoDarkUrl", label: "Logo utama", hint: "Tampil di semua template." },
+    { key: "secondaryLogoUrl", nameKey: "secondaryLogoName", darkKey: "secondaryLogoDarkUrl", label: "Logo kedua", hint: "Opsional. Tampil di samping logo utama bila template memilih “Keduanya”." },
   ];
   const HANDLES: Array<{ key: "instagram" | "website" | "tiktok" | "youtube" | "x"; label: string; icon: string; placeholder: string; optional?: boolean }> = [
     { key: "instagram", label: "Instagram", icon: "instagram", placeholder: "@namamedia" },
@@ -71,7 +72,7 @@
           <div class="grid grid-cols-2 gap-1.5 sm:grid-cols-1" aria-hidden={!url}>
             {#if url}
               <span class="flex h-12 items-center justify-center rounded-md border bg-white p-1.5"><img class="max-h-full max-w-full object-contain" src={url} alt={`${slot.label} di latar terang`} /></span>
-              <span class="flex h-12 items-center justify-center rounded-md border bg-neutral-900 p-1.5"><img class="max-h-full max-w-full object-contain" src={url} alt={`${slot.label} di latar gelap`} /></span>
+              <span class="flex h-12 items-center justify-center rounded-md border bg-neutral-900 p-1.5"><img class="max-h-full max-w-full object-contain" src={brand[slot.darkKey] || url} alt={`${slot.label} di latar gelap`} /></span>
             {:else}
               <span class="bg-muted text-muted-foreground col-span-2 flex h-12 items-center justify-center gap-1.5 rounded-md border border-dashed text-xs sm:col-span-1 sm:h-[6.375rem]"><Icon name="image" size={16} />Belum ada</span>
             {/if}
@@ -80,8 +81,9 @@
             <div class="grid gap-0.5"><span class="text-sm font-medium">{slot.label}</span><span class={hint}>{slot.hint}</span></div>
             <div class="flex flex-wrap gap-2">
               {@render uploadButton(slot.key, "Unggah", "Ganti")}
-              {#if url}<Button variant="ghost" size="sm" onclick={() => (brand = { ...brand, [slot.key]: "" })}>Hapus</Button>{/if}
+              {#if url}<Button variant="ghost" size="sm" onclick={() => (brand = { ...brand, [slot.key]: "", [slot.darkKey]: "" })}>Hapus</Button>{/if}
             </div>
+            {#if url}<LogoDarkVersion logoUrl={url} bind:darkUrl={brand[slot.darkKey]} label={slot.label} category={slot.key === "primaryLogoUrl" ? "logo-dark" : "logo-second-dark"} {onError} />{/if}
             <div class="grid gap-1.5 pt-1">
               <Label for={`brand-${slot.nameKey}`} class="text-xs">Nama logo (teks alternatif)</Label>
               <Input id={`brand-${slot.nameKey}`} maxlength={BRAND_LIMITS.name} placeholder={slot.key === "primaryLogoUrl" ? workspaceName : "Nama program atau mitra"} bind:value={brand[slot.nameKey]} />

@@ -3,7 +3,7 @@ import { renderCategoryBadges } from "./category-badges";
 import { CLASSIC_PAGE_SLIDE_TYPES, IMAGE_BASE_SLIDE_TYPES, CLASSIC_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText, type EditorialInput } from "./editorial-designs";
 import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, fontStackOf } from "./editorial-style";
-import { EMPTY_BRAND, brandLogos } from "./brand";
+import { EMPTY_BRAND, brandLogos, isDarkSurface } from "./brand";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 
 export const SINGLE_IMAGE = {
@@ -37,7 +37,7 @@ export function renderSingleImageHtml(input: EditorialInput): string {
   const bg = style.backgroundColor || "#13151B";
   const workspaceBrand = input.brand || EMPTY_BRAND;
   // logoVariant: main logo, second logo or both (brandLogos); a logo the brand lacks is left out.
-  const brandImages = brandLogos({ brand: workspaceBrand, primaryLogo: input.logoUrl || "", secondaryLogo: input.logoAltUrl || "", socialFooter: "" }, style.logoVariant)
+  const brandImages = brandLogos({ brand: workspaceBrand, primaryLogo: input.logoUrl || "", secondaryLogo: input.logoAltUrl || "", socialFooter: "" }, style.logoVariant, "", isDarkSurface(bg))
     .map((logo) => `<img class="brand" src="${esc(logo.src)}" alt="${esc(logo.alt)}">`).join("");
   const logos = !style.logoVisible || !brandImages ? "" : `<div class="logos">${brandImages}</div>`;
   const onTop = style.logoPlacement === "top";

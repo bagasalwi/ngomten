@@ -4,7 +4,7 @@ import { escapeEditorialText as esc } from "./editorial-designs";
 import { BADGE_PATH, LINK, TWEET_BADGE_COLORS, TWEET_THEMES, X_LOGO_PATH, formatTweetText, safeTweetAvatar, tweetIcon as icon, tweetThemeOf, tweetVerifiedOf } from "./tweet-parts";
 export * from "./tweet-parts";
 import { editorialHighlightScript, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, fontStackOf } from "./editorial-style";
-import { EMPTY_BRAND, brandLogos, type WorkspaceBrand } from "./brand";
+import { EMPTY_BRAND, brandLogos, isDarkSurface, type WorkspaceBrand } from "./brand";
 import { imageSlotAddRow, imageSlotHead, slideSlotAddButton, slideSlotAttrs, type SlideSlots } from "./image-slots";
 import type { TemplateDefinition } from "./index";
 
@@ -75,7 +75,7 @@ export function renderTweetCardHtml(input: TweetCardInput): string {
   const bg = style.backgroundColor || "#0F1419";
   const slots: SlideSlots = { on: input.imageSlots === true, slideId: input.slideId };
 
-  const brandImages = brandLogos({ brand: input.brand || EMPTY_BRAND, primaryLogo: input.logoUrl || "", secondaryLogo: input.logoAltUrl || "", socialFooter: "" }, style.logoVariant)
+  const brandImages = brandLogos({ brand: input.brand || EMPTY_BRAND, primaryLogo: input.logoUrl || "", secondaryLogo: input.logoAltUrl || "", socialFooter: "" }, style.logoVariant, "", isDarkSurface(bg))
     .map((logo) => `<img class="brand" src="${esc(logo.src)}" alt="${esc(logo.alt)}">`).join("");
   const logos = style.logoVisible && brandImages ? `<header class="top"><div class="logos">${brandImages}</div></header>` : "";
   const footer = editorialFooterHtml(style, { brand: input.brand, footerUrl: input.footerUrl, logoUrl: input.logoUrl, slots }, 3.2, isDark(bg) ? "#FFFFFF" : "#0F1419");

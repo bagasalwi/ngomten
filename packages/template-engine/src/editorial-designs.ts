@@ -119,7 +119,7 @@ export function adaptiveReelHeadlineScript(): string {
   return `<script>(()=>{const fit=async()=>{const headline=document.querySelector("[data-adaptive-reel-headline]");if(!headline||headline.dataset.autoFit!=="true")return;try{await document.fonts.ready;const canvas=document.querySelector("main");const width=canvas?.clientWidth||1080;const minimum=Math.max(18,width*(Number(headline.dataset.headlineMin)||34)/1080);let size=parseFloat(getComputedStyle(headline).fontSize);for(let i=0;i<48&&headline.scrollHeight>headline.clientHeight+1&&size>minimum;i++){size=Math.max(minimum,size*.94);headline.style.fontSize=size+"px";await new Promise(resolve=>requestAnimationFrame(resolve));}}finally{document.body.dataset.layoutReady="true";}};fit();})();</script>`;
 }
 import { editorialHighlightScript, editorialDecorationCss, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, resolveEmphasisWeight, type EditorialStyleOverrides, fontStackOf } from "./editorial-style";
-import { EMPTY_BRAND, brandHandleLine, brandLogos, primaryLogoName, type WorkspaceBrand } from "./brand";
+import { EMPTY_BRAND, brandHandleLine, brandLogos, isDarkSurface, primaryLogoName, type WorkspaceBrand } from "./brand";
 import { imageSlotAddRow, imageSlotHead, imageSlotPlaceholder, slideSlotAddButton, slideSlotAttrs, type SlideSlots } from "./image-slots";
 
 export interface EditorialInput {
@@ -242,7 +242,7 @@ export function renderEditorialHtml(input: EditorialInput): string {
     const weightPicked = rawStyle.headline?.fontWeight !== undefined || rawStyle.headlineWeight !== undefined;
     const headlineWeight = white && !weightPicked && /\*\*[^*]+\*\*/.test(headline) ? 400 : styles.headline.fontWeight;
     // Classic header: the brand logo(s) on one side, the carousel icon on the other (carousels only).
-    const headerLogos = white && styles.logoVisible ? brandLogos({ brand: workspaceBrand, primaryLogo: input.logoUrl || "", secondaryLogo: input.logoAltUrl || "", socialFooter: "" }, styles.logoVariant) : [];
+    const headerLogos = white && styles.logoVisible ? brandLogos({ brand: workspaceBrand, primaryLogo: input.logoUrl || "", secondaryLogo: input.logoAltUrl || "", socialFooter: "" }, styles.logoVariant, "", isDarkSurface(styles.backgroundColor)) : [];
     const headerLogoHeight = headerLogos.length > 1 ? 34 : 38;
     const headerLogoSide = styles.logoPosition === "right" ? "right:4.63cqw" : styles.logoPosition === "center" ? "left:0;right:0;justify-content:center" : "left:4.63cqw";
     const headerLogoMarkup = headerLogos.length ? `<div class="header-logo logo" style="${headerLogoSide}">${headerLogos.map((logo) => `<img src="${esc(logo.src)}" alt="${esc(logo.alt)}">`).join("")}</div>` : "";

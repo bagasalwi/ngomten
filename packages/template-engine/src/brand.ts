@@ -19,6 +19,12 @@ export interface WorkspaceBrand {
   /** Second logo ("Logo kedua"), drawn next to the main one when a template shows both. */
   secondaryLogoUrl: string;
   secondaryLogoName: string;
+  /**
+   * Optional versions of the two logos for dark backgrounds (a white logo, say). A design whose
+   * logo sits on a dark page draws these instead (brandLogos with onDark); empty: the logo itself.
+   */
+  primaryLogoDarkUrl: string;
+  secondaryLogoDarkUrl: string;
   /** Optional ready-made social footer image; without it the footer is drawn from the handles. */
   socialFooterUrl: string;
   instagram: string;
@@ -44,10 +50,10 @@ export interface WorkspaceBrand {
 
 export type BrandTextKey = Exclude<keyof WorkspaceBrand, "name">;
 export const BRAND_KEYS: BrandTextKey[] = [
-  "primaryLogoUrl", "primaryLogoName", "secondaryLogoUrl", "secondaryLogoName", "socialFooterUrl",
+  "primaryLogoUrl", "primaryLogoName", "secondaryLogoUrl", "secondaryLogoName", "primaryLogoDarkUrl", "secondaryLogoDarkUrl", "socialFooterUrl",
   "instagram", "website", "tiktok", "youtube", "x", "watermark", "byline", "tagline", "category", "accent", "ink", "highlight",
 ];
-export const BRAND_URL_KEYS = ["primaryLogoUrl", "secondaryLogoUrl", "socialFooterUrl"] as const;
+export const BRAND_URL_KEYS = ["primaryLogoUrl", "secondaryLogoUrl", "primaryLogoDarkUrl", "secondaryLogoDarkUrl", "socialFooterUrl"] as const;
 export const BRAND_HANDLE_KEYS = ["instagram", "website", "tiktok", "youtube", "x"] as const;
 export const BRAND_COLOR_KEYS = ["accent", "ink", "highlight"] as const;
 
@@ -55,7 +61,7 @@ export const BRAND_LIMITS = { name: 60, handle: 60, website: 100, watermark: 30,
 
 /** A workspace that has not entered its brand yet: no logos, no handles, no texts. */
 export const EMPTY_BRAND: WorkspaceBrand = Object.freeze({
-  name: "", primaryLogoUrl: "", primaryLogoName: "", secondaryLogoUrl: "", secondaryLogoName: "", socialFooterUrl: "",
+  name: "", primaryLogoUrl: "", primaryLogoName: "", secondaryLogoUrl: "", secondaryLogoName: "", primaryLogoDarkUrl: "", secondaryLogoDarkUrl: "", socialFooterUrl: "",
   instagram: "", website: "", tiktok: "", youtube: "", x: "",
   watermark: "", byline: "", tagline: "", category: "", accent: "", ink: "", highlight: "",
 }) as WorkspaceBrand;
@@ -73,6 +79,7 @@ export function validBrandAssetUrl(value: unknown): boolean {
 
 const LABELS: Record<BrandTextKey, string> = {
   primaryLogoUrl: "Logo utama", primaryLogoName: "Nama logo utama", secondaryLogoUrl: "Logo kedua", secondaryLogoName: "Nama logo kedua",
+  primaryLogoDarkUrl: "Logo utama untuk latar gelap", secondaryLogoDarkUrl: "Logo kedua untuk latar gelap",
   socialFooterUrl: "Gambar footer media sosial", instagram: "Instagram", website: "Website", tiktok: "TikTok", youtube: "YouTube", x: "X",
   watermark: "Watermark", byline: "Byline", tagline: "Tagline", category: "Kategori utama", accent: "Warna aksen", ink: "Warna tinta", highlight: "Warna sorotan",
 };
@@ -173,14 +180,36 @@ export interface BrandLogo { src: string; alt: string }
  * The logos for a stored logo choice, in drawing order; empty slots are skipped. `custom` is the
  * output's own upload (falling back to the main logo when there is none, as before).
  */
-export function brandLogos(assets: BrandAssets, choice: unknown, customUrl = ""): BrandLogo[] {
-  const primary = assets.primaryLogo ? [{ src: assets.primaryLogo, alt: primaryLogoName(assets.brand) }] : [];
-  const secondary = assets.secondaryLogo ? [{ src: assets.secondaryLogo, alt: secondaryLogoName(assets.brand) }] : [];
+export function brandLogos(assets: BrandAssets, choice: unknown, customUrl = "", onDark = false): BrandLogo[] {
+  // On a dark page a logo with a version for dark backgrounds draws that one (only when the logo
+  // itself is there, so a template without logos stays without).
+  const dark = (key: "primaryLogoDarkUrl" | "secondaryLogoDarkUrl") => (onDark && typeof assets.brand?.[key] === "string" ? assets.brand[key] : "");
+  const primarySrc = assets.primaryLogo ? dark("primaryLogoDarkUrl") || assets.primaryLogo : "";
+  const secondarySrc = assets.secondaryLogo ? dark("secondaryLogoDarkUrl") || assets.secondaryLogo : "";
+  const primary = primarySrc ? [{ src: primarySrc, alt: primaryLogoName(assets.brand) }] : [];
+  const secondary = secondarySrc ? [{ src: secondarySrc, alt: secondaryLogoName(assets.brand) }] : [];
   if (choice === "none") return [];
   if (choice === "dual") return [...primary, ...secondary];
   if (choice === "ngobrolin") return secondary;
   if (choice === "custom" && customUrl) return [{ src: customUrl, alt: "Logo" }];
   return primary;
+}
+
+/**
+ * Whether a page colour is dark enough that a logo on it should be its dark-background version:
+ * white text reads better on it than black. Anything that is not a hex colour counts as light.
+ */
+export function isDarkSurface(color: unknown): boolean {
+  const raw = typeof color === "string" ? color.trim() : "";
+  const hex = /^#[0-9a-f]{3}$/i.test(raw) ? `#${[...raw.slice(1)].map((c) => c + c).join("")}` : raw;
+  if (!HEX.test(hex)) return false;
+  const channel = (offset: number) => {
+    const value = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  const lum = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+  // Contrast with white beats contrast with black below ~0.179.
+  return (1.05 / (lum + 0.05)) > ((lum + 0.05) / 0.05);
 }
 
 // ---------------------------------------------------------------------------------------------

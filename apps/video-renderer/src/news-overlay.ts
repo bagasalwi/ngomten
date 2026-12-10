@@ -311,8 +311,9 @@ export function generateNewsOverlayHtml(input: {
     .join(" ");
 
   // Helper 3: Logo Resolver (brandLogos maps logoType onto the brand; missing logos are skipped)
-  const resolveLogoHtml = (pos: "center" | "left" | "right" = "center", extraCss: string = "") => {
-    const logos = brandLogos(assets, logoType, customLogoDataUri);
+  // onDark: the logo sits in a dark glass box, so it draws the brand's dark-background version.
+  const resolveLogoHtml = (pos: "center" | "left" | "right" = "center", extraCss: string = "", onDark = false) => {
+    const logos = brandLogos(assets, logoType, customLogoDataUri, onDark);
     if (!logos.length) return "";
     const logoH = Math.round(48 * (logoScale || 0.8));
     const justify = pos === "center" ? "center" : pos === "left" ? "flex-start" : "flex-end";
@@ -448,7 +449,7 @@ export function generateNewsOverlayHtml(input: {
     bodyContent = `
       <!-- Top Logo / Watermark -->
       <div style="position: absolute; top: 70px; right: 50px;">
-        ${resolveLogoHtml("right", "background: rgba(0,0,0,0.65); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 8px 16px;") || (watermark ? `<div style="background: rgba(0,0,0,0.65); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 10px 20px; color: #FFFFFF; font-weight: 900; font-size: 20px; letter-spacing: 2px;">${escapeHtml(watermark)}</div>` : '')}
+        ${resolveLogoHtml("right", "background: rgba(0,0,0,0.65); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 8px 16px;", true) || (watermark ? `<div style="background: rgba(0,0,0,0.65); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 10px 20px; color: #FFFFFF; font-weight: 900; font-size: 20px; letter-spacing: 2px;">${escapeHtml(watermark)}</div>` : '')}
       </div>
 
       <!-- Bottom Breaking News Bar -->
@@ -505,7 +506,7 @@ export function generateNewsOverlayHtml(input: {
   } else if (layoutStyle === "cinematic") {
     bodyContent = `
       <div style="position: absolute; top: 70px; right: 50px;">
-        ${resolveLogoHtml("right", "background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); border-radius: 8px; padding: 8px 18px;") || (watermark ? `<div style="background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); border-radius: 8px; padding: 8px 18px; color: #FFFFFF; font-weight: 900; font-size: 20px; letter-spacing: 2px;">${escapeHtml(watermark)}</div>` : '')}
+        ${resolveLogoHtml("right", "background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); border-radius: 8px; padding: 8px 18px;", true) || (watermark ? `<div style="background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); border-radius: 8px; padding: 8px 18px; color: #FFFFFF; font-weight: 900; font-size: 20px; letter-spacing: 2px;">${escapeHtml(watermark)}</div>` : '')}
       </div>
 
       <div style="position: absolute; bottom: 0; left: 0; right: 0; height: 600px; background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.65) 60%, transparent 100%); pointer-events: none;"></div>

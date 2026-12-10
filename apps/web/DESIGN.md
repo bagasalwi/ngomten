@@ -1,7 +1,7 @@
 ---
 name: Ngomten
 description: Editorial content workbench on shadcn-svelte (Tailwind v4, neutral theme). Calm monochrome chrome, posts as the loudest thing on screen.
-updated: 2026-12-10 (Default kit on new images: "Pakai juga untuk gambar dan carousel baru" in Siapkan workspace and the brand kit form, colours and fonts in the plain designs, each design keeping its light or dark. Before: Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
+updated: 2026-12-10 (Siapkan workspace in six steps: Isi dari website, category and watermark, Versi latar gelap for logos (also on Brand), Desain and Caption steps, a browser draft to pick up later, Undang tim on the done card. Before: Default kit on new images: "Pakai juga untuk gambar dan carousel baru" in Siapkan workspace and the brand kit form, colours and fonts in the plain designs, each design keeping its light or dark. Before: Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -289,10 +289,41 @@ Siapkan brand step, from Brand's header ("Panduan singkat") and from the toast a
 creates a workspace ("Siapkan brand" switches to it first). Running it again edits what is saved.
 - The dashboard's voice for the title ("Siapkan *Kabar Kota.*"), then a step bar: one thin bar per
   step (`bg-primary` up to the current one), the short label under it, every step a button.
-- Steps: **Nama** (workspace name, App Admin only; Instagram, TikTok, website) · **Logo** (main
-  and second logo, each on a white and a dark tile) · **Warna** · **Font** · **Selesai** (a `dl`
-  of the choices with "Ubah" per row, and where each choice is used). Every step can be skipped
-  with Lanjut; nothing is saved before "Simpan dan selesai". Leaving with choices warns first.
+- Steps: **Nama** (website with **Isi dari website**, workspace name for the App Admin, Instagram,
+  TikTok, YouTube, X, then "Label di desain": Kategori utama and Watermark) · **Logo** (main and
+  second logo, each on a white and a dark tile, with **Versi latar gelap** under each) · **Warna** ·
+  **Font** · **Desain** · **Caption** · **Selesai** (a `dl` of the choices with "Ubah" per row, and
+  where each choice is used). Every step can be skipped with Lanjut; nothing is saved before
+  "Simpan dan selesai". Leaving with choices warns first. On phones the step bar names only the
+  current step (seven bars do not fit seven labels at 375).
+- **Isi dari website** (`POST /api/workspace-setup/website`, `$lib/server/website-brand`): reads the
+  homepage through `publicFetch` (public addresses only, 10 s, 1.5 MB) and fills only empty
+  fields: accounts from social links, the logo (a "logo" image on the page, else the biggest app
+  icon; SVGs with scripts, handlers or outside links are refused), the theme colour as a
+  **Dari website** palette on Warna, and the site name as an offer ("Pakai nama ini"). It says
+  what it found in one line; nothing is saved until the end.
+- **Versi latar gelap** (`LogoDarkVersion`, also under each logo on Brand → Identitas): the logo a
+  design with a dark page draws instead (`brandLogos(…, onDark)`, `isDarkSurface`; the server
+  embeds it like the logo, or drops it when it cannot be read). "Buat versi terang" makes it in one
+  click (the logo's dark parts turn white, other colours and transparency stay, `lightLogoFile`); a logo that would disappear
+  on a dark page (transparent, mostly dark) gets an amber box and the button as the primary one.
+  The dark tile shows the dark version. A new logo clears its old dark version.
+- **Desain** (`SetupDesignStep`, `$lib/setup-templates`): the well-known designs per format as
+  cards with a `TemplatePreview` in the draft brand and kit, ticked when the workspace uses them;
+  Classic White (reel and image) is locked on (new uploads start there); a design turned off in
+  the bank is shown greyed. "Pilih semua" / "Kosongkan" per group; 2 to 6 columns by width. Sent only when changed; it
+  turns the offered designs on or off like Tambah dari bank. Desain and Caption take the full
+  width (no Contoh column).
+- **Caption** (`SetupCaptionStep`, `$lib/caption-voice`): tone cards (Santai, Netral, Formal, plus
+  "Seperti sekarang" when the profile's style was written by hand), a sapaan pill group, fixed
+  hashtags, language, closing line and one optional example caption, with a fixed sample in the
+  chosen voice ("Contoh gaya, bukan hasil AI"), beside the fields on wide screens. Each choice is a fixed sentence in the active
+  caption profile, so it reads back as the same choice; a new version is made like on Profil
+  caption. A footer written by hand stays unless hashtags are typed. Sent only when changed.
+- **Draft**: an unsaved run is kept in this browser (`localStorage`, per workspace) and offered on
+  the next visit in an alert ("Lanjutkan draf" / "Mulai dari yang tersimpan"); saving clears it.
+- **Undang tim** on the done card (`SetupInvite`): email + Creator/Admin, like Anggota; a new
+  account's one-time password shows once there with Salin.
 - Choices are cards in a `role="radiogroup"` (arrow keys move the choice): palettes as four
   swatches (latar, judul, aksen, sorotan), with **Dari logo** first when the main logo has a vivid
   colour (`$lib/logo-palette`, read on a canvas); font pairs drawn in their own faces
@@ -302,8 +333,9 @@ creates a workspace ("Siapkan brand" switches to it first). Running it again edi
 - Beside the steps (above them on phones, from the Logo step on), **Contoh** draws Classic White (Reel),
   Reels Card and Classic White (Gambar) in the draft through `TemplatePreview`, with the draft brand
   provided as the workspace brand context and the draft kit applied as each family would apply it.
-- Saving (`POST /api/workspace-setup`) writes the name, the identity keys (logos, accounts), the
-  brand colours, and the **default brand kit**: the existing default is updated (its name, logo,
+- Saving (`POST /api/workspace-setup`) writes the name, the identity keys (logos and their dark
+  versions, accounts, category, watermark), the brand colours, the designs and caption voice when
+  changed, and the **default brand kit**: the existing default is updated (its name, logo,
   footer and corners stay), else "Gaya <name>" is made. Existing content does not change.
 - **Pakai juga untuk gambar dan carousel baru** (a checkbox on Selesai, saved as the kit's
   `newImages`): the default kit also dresses new images, colours and fonts only, in the plain

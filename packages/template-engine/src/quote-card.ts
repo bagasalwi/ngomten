@@ -2,7 +2,7 @@ import { editorialFooterHtml } from "./editorial-footer";
 import { IMAGE_BASE_SLIDE_TYPES, CLASSIC_WHITE_IMAGES } from "./classic-white";
 import { escapeEditorialText as esc, formatEditorialText, type EditorialInput } from "./editorial-designs";
 import { editorialHighlightScript, editorialFontCss, EDITORIAL_FONT_OPTIONS, resolveEditorialStyles, withSpaceGrotesk, fontStackOf } from "./editorial-style";
-import { EMPTY_BRAND, brandLogos } from "./brand";
+import { EMPTY_BRAND, brandLogos, isDarkSurface } from "./brand";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 
 export const QUOTE_CARD = {
@@ -35,7 +35,7 @@ export function renderQuoteCardHtml(input: EditorialInput): string {
   const fade = photo * 0.5 * style.gradientStrength / 100;
   const justify = style.logoPosition === "right" ? "flex-end" : style.logoPosition === "left" ? "flex-start" : "center";
   const workspaceBrand = input.brand || EMPTY_BRAND;
-  const brandImages = brandLogos({ brand: workspaceBrand, primaryLogo: input.logoUrl || "", secondaryLogo: input.logoAltUrl || "", socialFooter: "" }, style.logoVariant)
+  const brandImages = brandLogos({ brand: workspaceBrand, primaryLogo: input.logoUrl || "", secondaryLogo: input.logoAltUrl || "", socialFooter: "" }, style.logoVariant, "", isDarkSurface(bg))
     .map((logo) => `<img class="brand" src="${esc(logo.src)}" alt="${esc(logo.alt)}">`).join("");
   const logos = style.logoVisible && brandImages ? `<div class="top-logos"><div class="logos">${brandImages}</div></div>` : "";
   const slots: SlideSlots = { on: input.imageSlots === true, slideId: input.slideId };

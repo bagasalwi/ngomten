@@ -361,7 +361,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     } else {
     const overlayHtml = isPopCultureReel(layoutStyle) ? renderEditorialHtml({
       design: layoutStyle, headline, category, summary: subtitle, source, secondaryImageUrl,
-      logoUrl: brandFiles.primaryLogo, brand, overlay: true,
+      logoUrl: brandFiles.primaryLogo, brand: brandFiles.brand, overlay: true,
       secondaryCropX: config.secondaryCropX as number, secondaryCropY: config.secondaryCropY as number,
       style: { ...config, ...(config.editorialStyle || {}) }, fontOrigin: RENDER_ASSET_ORIGIN,
     }) : generateNewsOverlayHtml({ ...newsOverlayOptions(news, customLogoDataUri, customFooterDataUri, brandFiles), fontOrigin: RENDER_ASSET_ORIGIN });

@@ -111,13 +111,15 @@ describe("Siapkan workspace: saving", () => {
   beforeAll(async () => { lib = await import("../apps/web/src/lib/server/workspace-setup"); });
 
   function stores(initial: { brand?: Record<string, string>; kits?: any[] } = {}) {
-    const state = { name: "", brand: initial.brand ?? {}, kits: new Map<string, any>((initial.kits ?? []).map((kit) => [kit.id, kit])), renamed: [] as string[] };
+    const state = { name: "", brand: initial.brand ?? {}, kits: new Map<string, any>((initial.kits ?? []).map((kit) => [kit.id, kit])), renamed: [] as string[], templates: null as string[] | null, caption: null as any };
     return {
       state,
       stores: {
         async loadBrand() { return normalizeBrand(state.brand, "Workspace saya"); },
         async saveBrand(stored: Record<string, string>) { state.brand = stored; },
         async rename(name: string) { state.renamed.push(name); },
+        async setTemplates(enabled: string[]) { state.templates = enabled; },
+        async saveCaption(voice: any) { state.caption = voice; },
         kits: {
           async list() { return [...state.kits.values()]; },
           async get(id: string) { return state.kits.get(id) ?? null; },
@@ -139,11 +141,11 @@ describe("Siapkan workspace: saving", () => {
     const { state, stores: s } = stores();
     const result = await lib.saveWorkspaceSetup({
       name: "Kabar Kota", style,
-      brand: { primaryLogoUrl: "/api/storage/branding/logo.png", instagram: "@kabarkota", watermark: "NOT FROM THE WIZARD" },
+      brand: { primaryLogoUrl: "/api/storage/branding/logo.png", instagram: "@kabarkota", byline: "NOT FROM THE WIZARD" },
     }, context(true), s);
     expect(result.status).toBe(200);
     expect(state.renamed).toEqual(["Kabar Kota"]);
-    expect(state.brand).toMatchObject({ primaryLogoUrl: "/api/storage/branding/logo.png", instagram: "@kabarkota", accent: "#E8590C", ink: "#2B1B12", highlight: "#FFD166", watermark: "" });
+    expect(state.brand).toMatchObject({ primaryLogoUrl: "/api/storage/branding/logo.png", instagram: "@kabarkota", accent: "#E8590C", ink: "#2B1B12", highlight: "#FFD166", byline: "" });
     const kits = [...state.kits.values()];
     expect(kits).toHaveLength(1);
     expect(kits[0]).toMatchObject({ name: "Gaya Kabar Kota", isDefault: true });
@@ -194,6 +196,40 @@ describe("Siapkan workspace: saving", () => {
     expect(state.kits.get("bk_1").config.newImages).toBe(true);
     await lib.saveWorkspaceSetup({ style, newImages: false }, context(false), s);
     expect(state.kits.get("bk_1").config.newImages).toBeUndefined();
+  });
+
+  test("category, watermark and the dark-background logos are saved with the identity", async () => {
+    const { state, stores: s } = stores();
+    const result = await lib.saveWorkspaceSetup({ style, brand: {
+      category: "Info Kota", watermark: "KABAR", primaryLogoUrl: "/api/storage/branding/ws/logo.png", primaryLogoDarkUrl: "/api/storage/branding/ws/logo-dark.png",
+    } }, context(false), s);
+    expect(result.status).toBe(200);
+    expect(state.brand).toMatchObject({ category: "Info Kota", watermark: "KABAR", primaryLogoDarkUrl: "/api/storage/branding/ws/logo-dark.png", secondaryLogoDarkUrl: "" });
+    expect((await lib.saveWorkspaceSetup({ style, brand: { primaryLogoDarkUrl: "https://example.com/x.png" } }, context(false), s)).status).toBe(400);
+  });
+
+  test("designs: only the offered ones, Classic White always on; left out, nothing changes", async () => {
+    const { state, stores: s } = stores();
+    await lib.saveWorkspaceSetup({ style }, context(false), s);
+    expect(state.templates).toBeNull();
+    expect((await lib.saveWorkspaceSetup({ style, templates: ["tmpl_bincang_kabar"] }, context(false), s)).status).toBe(400);
+    expect((await lib.saveWorkspaceSetup({ style, templates: "tmpl_reels_card" }, context(false), s)).status).toBe(400);
+    expect(state.templates).toBeNull();
+    await lib.saveWorkspaceSetup({ style, templates: ["tmpl_reels_card", "tmpl_reels_card"] }, context(false), s);
+    expect([...(state.templates ?? [])].sort()).toEqual(["tmpl_classic_white_images", "tmpl_classic_white_reels", "tmpl_reels_card"]);
+  });
+
+  test("caption: checked before anything is written, then handed to the caption store", async () => {
+    const { state, stores: s } = stores();
+    const voice = { tone: "formal", address: "anda", hashtags: ["#kabarkota"], closing: "Sumber: rilis resmi.", language: "id", example: "" };
+    expect((await lib.saveWorkspaceSetup({ style, caption: { ...voice, tone: "lucu" } }, context(false), s)).status).toBe(400);
+    expect((await lib.saveWorkspaceSetup({ style, caption: { ...voice, hashtags: ["kabar kota"] } }, context(false), s)).status).toBe(400);
+    expect((await lib.saveWorkspaceSetup({ style, caption: { ...voice, language: "xx" } }, context(false), s)).status).toBe(400);
+    expect(state.kits.size).toBe(0);
+    expect(state.caption).toBeNull();
+    expect((await lib.saveWorkspaceSetup({ style, caption: voice }, context(false), s)).status).toBe(200);
+    expect(state.caption).toEqual(voice);
+    expect((await lib.saveWorkspaceSetup({ style, caption: { ...voice, tone: null, hashtags: null } }, context(false), s)).status).toBe(200);
   });
 });
 

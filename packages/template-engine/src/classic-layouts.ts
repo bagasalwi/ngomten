@@ -5,7 +5,7 @@
  */
 import { EDITORIAL_FONT_OPTIONS, editorialDecorationCss, editorialFontCss, editorialHighlightScript, resolveEditorialStyles, resolveEmphasisWeight, fontStackOf } from "./editorial-style";
 import { editorialFooterHtml } from "./editorial-footer";
-import { EMPTY_BRAND, brandLogos, type WorkspaceBrand } from "./brand";
+import { EMPTY_BRAND, brandLogos, isDarkSurface, type WorkspaceBrand } from "./brand";
 import { renderCategoryBadges } from "./category-badges";
 import { escapeEditorialText as esc, formatEditorialText } from "./editorial-designs";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlotKey, type SlideSlots } from "./image-slots";
@@ -76,7 +76,8 @@ export function renderClassicPageHtml(input: ClassicPageInput): string {
   };
 
   // Header and footer follow the page's own switches (logo, footer type), like the other pages.
-  const headerLogos = styles.logoVisible ? brandLogos({ brand, primaryLogo: input.logoUrl || "", secondaryLogo: input.logoAltUrl || "", socialFooter: "" }, styles.logoVariant) : [];
+  const onDark = isDarkSurface(styles.backgroundColor);
+  const headerLogos = styles.logoVisible ? brandLogos({ brand, primaryLogo: input.logoUrl || "", secondaryLogo: input.logoAltUrl || "", socialFooter: "" }, styles.logoVariant, "", onDark) : [];
   const logoHeight = headerLogos.length > 1 ? 34 : 38;
   const logoSide = styles.logoPosition === "right" ? "right:4.63cqw" : styles.logoPosition === "center" ? "left:0;right:0;justify-content:center" : "left:4.63cqw";
   const header = type === "closing" ? "" : `${headerLogos.length ? `<div class="header-logo" style="${logoSide}">${headerLogos.map((logo) => `<img src="${esc(logo.src)}" alt="${esc(logo.alt)}">`).join("")}</div>` : ""}${styles.carouselIcon && raw.imageMode !== "single" ? `<svg class="carousel-icon" style="${styles.logoPosition === "right" ? "left:4.63cqw" : "right:4.63cqw"}" viewBox="0 0 46 30" aria-hidden="true"><rect x="0" y="4.5" width="10.5" height="21" rx="3"/><rect x="13" y="0" width="20" height="30" rx="3.5"/><rect x="35.5" y="4.5" width="10.5" height="21" rx="3"/></svg>` : ""}`;
@@ -105,7 +106,7 @@ export function renderClassicPageHtml(input: ClassicPageInput): string {
   } else {
     const cta = text(c.cta) || "Ikuti untuk kabar berikutnya";
     const handle = text(c.handle);
-    const logos = brandLogos({ brand, primaryLogo: input.logoUrl || "", secondaryLogo: input.logoAltUrl || "", socialFooter: "" }, styles.logoVariant);
+    const logos = brandLogos({ brand, primaryLogo: input.logoUrl || "", secondaryLogo: input.logoAltUrl || "", socialFooter: "" }, styles.logoVariant, "", onDark);
     body = `<div class="closing">${styles.logoVisible && logos.length ? `<div class="closing-logo">${logos.map((logo) => `<img src="${esc(logo.src)}" alt="${esc(logo.alt)}">`).join("")}</div>` : ""}<h1 class="headline" style="font-size:${cq(headlineSize(64))}"><span>${formatEditorialText(cta)}</span></h1>${handle ? `<div class="closing-handle">${esc(handle)}</div>` : ""}</div>`;
   }
 
