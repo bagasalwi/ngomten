@@ -1,6 +1,8 @@
 package com.ngomten.app.ui.content
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,9 +46,9 @@ import com.ngomten.app.ui.theme.NgomtenTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ContentListScreen(onOpen: (String) -> Unit) {
+fun ContentListScreen(notDownloaded: Boolean, onOpen: (String) -> Unit) {
     val session = LocalSession.current
-    val vm: ContentListViewModel = viewModel { ContentListViewModel(session) }
+    val vm: ContentListViewModel = viewModel(key = "contents:$notDownloaded") { ContentListViewModel(session, notDownloaded) }
     val state by vm.state.collectAsState()
     val list = rememberLazyListState()
 
@@ -56,7 +58,7 @@ fun ContentListScreen(onOpen: (String) -> Unit) {
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Text("Konten", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp))
-        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Kind.entries.forEach { kind ->
                 FilterChip(
                     selected = state.kind == kind,
@@ -70,12 +72,24 @@ fun ContentListScreen(onOpen: (String) -> Unit) {
                     border = FilterChipDefaults.filterChipBorder(enabled = true, selected = state.kind == kind, borderColor = NgomtenTheme.colors.border),
                 )
             }
+            FilterChip(
+                selected = state.notDownloaded,
+                onClick = vm::toggleNotDownloaded,
+                label = { Text("Belum diunduh") },
+                shape = RoundedCornerShape(10.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = NgomtenTheme.colors.selected,
+                    selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+                ),
+                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = state.notDownloaded, borderColor = NgomtenTheme.colors.border),
+            )
         }
         PullToRefreshBox(isRefreshing = state.loading && state.items.isNotEmpty(), onRefresh = { vm.load() }, modifier = Modifier.fillMaxSize()) {
             when {
                 state.loading && state.items.isEmpty() -> LoadingBox()
                 state.error != null && state.items.isEmpty() -> MessageBox("Gagal memuat", state.error, "Coba lagi", { vm.load() })
-                state.items.isEmpty() -> MessageBox("Belum ada konten", "Tekan + untuk membuat konten pertama.")
+                state.items.isEmpty() -> if (state.notDownloaded) MessageBox("Semua sudah diunduh", "Render baru yang belum diunduh muncul di sini.")
+                else MessageBox("Belum ada konten", "Tekan + untuk membuat konten pertama.")
                 else -> LazyColumn(state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
                     items(state.items, key = { it.id }) { content ->
                         ContentRow(content) { onOpen(content.id) }

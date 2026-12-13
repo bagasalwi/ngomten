@@ -108,12 +108,37 @@ data class CaptionDto(
 )
 
 @Serializable
+data class DownloadByDto(val name: String = "", val username: String? = null, val token: String? = null)
+
+/** One recorded download (GET /api/content/:id → downloads[], newest first). */
+@Serializable
+data class DownloadDto(
+    val id: String,
+    val outputId: String? = null,
+    val channel: String = "",
+    val kind: String = "",
+    val downloadedAt: String? = null,
+    /** current | edited | rerendered | unknown */
+    val freshness: String = "unknown",
+    val by: DownloadByDto = DownloadByDto(),
+)
+
+@Serializable
 data class ContentDetailResponse(
     val content: ContentDto,
     val outputs: List<OutputDto> = emptyList(),
     val renderProgress: Map<String, Int> = emptyMap(),
     val captions: List<CaptionDto> = emptyList(),
+    val downloads: List<DownloadDto> = emptyList(),
 )
+
+/** POST /api/outputs/:id/render. mode "client" = the browser draws it (IMAGE_RENDER_EXECUTOR not "server"). */
+@Serializable
+data class RenderStartResponse(val mode: String = "server", val jobId: String? = null, val outputId: String? = null)
+
+/** DELETE /api/outputs/:id/render */
+@Serializable
+data class RenderCancelResponse(val cancelled: String = "none", val status: String? = null)
 
 /** POST /api/content with a link (docs/agent-api.md). */
 @Serializable

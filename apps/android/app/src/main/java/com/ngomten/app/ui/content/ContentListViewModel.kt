@@ -19,6 +19,7 @@ enum class Kind(val label: String, val query: String?) {
 
 data class ContentListState(
     val kind: Kind = Kind.All,
+    val notDownloaded: Boolean = false,
     val items: List<ContentDto> = emptyList(),
     val loading: Boolean = true,
     val loadingMore: Boolean = false,
@@ -26,18 +27,25 @@ data class ContentListState(
     val error: String? = null,
 )
 
-class ContentListViewModel(private val session: Session) : ViewModel() {
-    private val _state = MutableStateFlow(ContentListState())
+class ContentListViewModel(private val session: Session, notDownloaded: Boolean) : ViewModel() {
+    private val _state = MutableStateFlow(ContentListState(notDownloaded = notDownloaded))
     val state: StateFlow<ContentListState> = _state.asStateFlow()
     private var job: Job? = null
 
     init { load(Kind.All) }
 
+    fun toggleNotDownloaded() {
+        _state.value = _state.value.copy(notDownloaded = !_state.value.notDownloaded)
+        load()
+    }
+
+    private val downloadedQuery get() = if (_state.value.notDownloaded) "ready" else null
+
     fun load(kind: Kind = _state.value.kind) {
         job?.cancel()
         _state.value = _state.value.copy(kind = kind, loading = true, error = null)
         job = viewModelScope.launch {
-            apiCall { session.api().contents(kind = kind.query) }
+            apiCall { session.api().contents(kind = kind.query, downloaded = downloadedQuery) }
                 .onSuccess { _state.value = _state.value.copy(items = it.contents, nextCursor = it.nextCursor, loading = false) }
                 .onFailure(::fail)
         }
@@ -49,7 +57,7 @@ class ContentListViewModel(private val session: Session) : ViewModel() {
         if (s.loadingMore || s.loading) return
         _state.value = s.copy(loadingMore = true)
         viewModelScope.launch {
-            apiCall { session.api().contents(kind = s.kind.query, cursor = cursor) }
+            apiCall { session.api().contents(kind = s.kind.query, cursor = cursor, downloaded = downloadedQuery) }
                 .onSuccess { page ->
                     val known = _state.value.items.map { it.id }.toSet()
                     _state.value = _state.value.copy(items = _state.value.items + page.contents.filter { it.id !in known }, nextCursor = page.nextCursor, loadingMore = false)

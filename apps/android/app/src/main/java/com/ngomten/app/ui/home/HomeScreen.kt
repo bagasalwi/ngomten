@@ -61,7 +61,7 @@ import java.time.LocalTime
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onOpenContent: (String) -> Unit, onOpenContents: () -> Unit, onOpenDrafts: () -> Unit, onOpenMore: () -> Unit) {
+fun HomeScreen(onOpenContent: (String) -> Unit, onOpenContents: () -> Unit, onOpenNotDownloaded: () -> Unit, onOpenDrafts: () -> Unit, onOpenMore: () -> Unit) {
     val session = LocalSession.current
     val vm: HomeViewModel = viewModel { HomeViewModel(session) }
     val state by vm.state.collectAsState()
@@ -86,7 +86,7 @@ fun HomeScreen(onOpenContent: (String) -> Unit, onOpenContents: () -> Unit, onOp
                 PaperCard(Modifier.padding(horizontal = 16.dp)) {
                     SectionTitle("Perlu dicek", Modifier.padding(start = 16.dp, top = 14.dp, bottom = 6.dp))
                     TodoRow(Icons.Outlined.Download, NgomtenTheme.colors.okContainer, NgomtenTheme.colors.onOk,
-                        if (state.readyToDownload > 0) "${state.readyToDownload} render selesai" else "Tidak ada render baru", "Belum diunduh", onOpenContents)
+                        if (state.readyToDownload > 0) "${state.readyToDownload} render selesai" else "Tidak ada render baru", "Belum diunduh", onOpenNotDownloaded)
                     HorizontalDivider(color = NgomtenTheme.colors.divider)
                     TodoRow(Icons.Outlined.TextFields, NgomtenTheme.colors.warnContainer, NgomtenTheme.colors.onWarn,
                         if (state.withoutCaption > 0) "${state.withoutCaption} konten tanpa caption" else "Semua punya caption", "Buat caption sebelum diposting", onOpenContents)

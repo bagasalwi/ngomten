@@ -11,10 +11,11 @@ android {
 
     defaultConfig {
         applicationId = "com.ngomten.app"
-        minSdk = 26
+        // 29: saving to the gallery through MediaStore without storage permissions.
+        minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         // The server a fresh install suggests; the sign-in screen can change it (self-hosted installs).
         buildConfigField("String", "DEFAULT_SERVER", "\"https://mokusocial.mokultur.com\"")
     }
@@ -59,6 +60,7 @@ dependencies {
     implementation(libs.okhttp.logging)
     implementation(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)
+    implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.coil.compose)
     debugImplementation(libs.androidx.compose.ui.tooling)
 

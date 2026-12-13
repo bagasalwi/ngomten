@@ -31,7 +31,7 @@ private data class Tab(val label: String, val icon: ImageVector, val route: Any,
 
 private val tabs = listOf(
     Tab("Dashboard", Icons.Outlined.Dashboard, HomeRoute, { it.hasRoute<HomeRoute>() }),
-    Tab("Konten", Icons.Outlined.GridView, ContentsRoute, { it.hasRoute<ContentsRoute>() }),
+    Tab("Konten", Icons.Outlined.GridView, ContentsRoute(), { it.hasRoute<ContentsRoute>() }),
     Tab("Draft", Icons.Outlined.Inbox, DraftsRoute, { it.hasRoute<DraftsRoute>() }),
     Tab("Lainnya", Icons.Outlined.Menu, MoreRoute, { it.hasRoute<MoreRoute>() }),
 )

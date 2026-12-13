@@ -1,6 +1,7 @@
 package com.ngomten.app.data
 
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
@@ -37,4 +38,11 @@ interface NgomtenApi {
 
     @POST("api/content")
     suspend fun createFromLink(@Body body: CreateFromLinkRequest): CreateResponse
+
+    /** Videos and (with IMAGE_RENDER_EXECUTOR=server) images render in the server's worker. */
+    @POST("api/outputs/{id}/render")
+    suspend fun startRender(@Path("id") outputId: String): RenderStartResponse
+
+    @DELETE("api/outputs/{id}/render")
+    suspend fun cancelRender(@Path("id") outputId: String): RenderCancelResponse
 }

@@ -18,13 +18,13 @@ val ApiJson = Json {
     coerceInputValues = true
 }
 
-/** A Retrofit client for one server; build a new one when the server changes. */
-fun createApi(server: String, cookieJar: PersistentCookieJar): NgomtenApi {
+/** The HTTP client for one server: its cookies, its Origin. Also used for file downloads. */
+fun createHttpClient(server: String, cookieJar: PersistentCookieJar): OkHttpClient {
     // The server checks Origin on changes made with a session (isSameOrigin): send the server's own.
     val origin = Interceptor { chain ->
-        chain.proceed(chain.request().newBuilder().header("Origin", server).header("Accept", "application/json").build())
+        chain.proceed(chain.request().newBuilder().header("Origin", server).build())
     }
-    val client = OkHttpClient.Builder()
+    return OkHttpClient.Builder()
         .cookieJar(cookieJar)
         .addInterceptor(origin)
         .apply {
@@ -33,13 +33,17 @@ fun createApi(server: String, cookieJar: PersistentCookieJar): NgomtenApi {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
-    return Retrofit.Builder()
+}
+
+/** A Retrofit client for one server; build a new one when the server changes. */
+fun createApi(server: String, client: OkHttpClient): NgomtenApi =
+    Retrofit.Builder()
         .baseUrl("$server/")
-        .client(client)
+        // API calls ask for JSON (error pages too); file downloads use the plain client.
+        .client(client.newBuilder().addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("Accept", "application/json").build()) }.build())
         .addConverterFactory(ApiJson.asConverterFactory("application/json".toMediaType()))
         .build()
         .create(NgomtenApi::class.java)
-}
 
 /** What went wrong, in words for the screen. */
 sealed class ApiError(message: String) : Exception(message) {

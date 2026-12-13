@@ -3,6 +3,7 @@ package com.ngomten.app.data
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import okhttp3.OkHttpClient
 
 /** Signed-in state for the whole app, plus the API client for the chosen server. */
 class Session(
@@ -19,12 +20,20 @@ class Session(
     val state: StateFlow<State> = _state.asStateFlow()
 
     private var apiServer: String? = null
+    private var cachedHttp: OkHttpClient? = null
     private var cachedApi: NgomtenApi? = null
 
-    suspend fun api(): NgomtenApi {
+    /** The client for the chosen server, rebuilt when the server address changes. */
+    suspend fun http(): OkHttpClient {
         val server = servers.current()
-        cachedApi?.takeIf { apiServer == server }?.let { return it }
-        return createApi(server, cookies).also { cachedApi = it; apiServer = server }
+        cachedHttp?.takeIf { apiServer == server }?.let { return it }
+        return createHttpClient(server, cookies).also { cachedHttp = it; cachedApi = null; apiServer = server }
+    }
+
+    suspend fun api(): NgomtenApi {
+        val client = http()
+        cachedApi?.let { return it }
+        return createApi(servers.current(), client).also { cachedApi = it }
     }
 
     suspend fun server(): String = servers.current()

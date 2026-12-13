@@ -81,12 +81,15 @@ private fun SignedInApp(sharedLink: StateFlow<String?>, onSharedLinkUsed: () -> 
             composable<HomeRoute> {
                 HomeScreen(
                     onOpenContent = { nav.navigate(ContentDetailRoute(it)) },
-                    onOpenContents = { nav.navigateTopLevel(ContentsRoute) },
+                    onOpenContents = { nav.navigateTopLevel(ContentsRoute()) },
+                    onOpenNotDownloaded = { nav.navigate(ContentsRoute(notDownloaded = true)) { popUpTo(nav.graph.startDestinationId); launchSingleTop = true } },
                     onOpenDrafts = { nav.navigateTopLevel(DraftsRoute) },
                     onOpenMore = { nav.navigateTopLevel(MoreRoute) },
                 )
             }
-            composable<ContentsRoute> { ContentListScreen(onOpen = { nav.navigate(ContentDetailRoute(it)) }) }
+            composable<ContentsRoute> {
+                ContentListScreen(notDownloaded = it.toRoute<ContentsRoute>().notDownloaded, onOpen = { id -> nav.navigate(ContentDetailRoute(id)) })
+            }
             composable<ContentDetailRoute> { ContentDetailScreen(id = it.toRoute<ContentDetailRoute>().id, onBack = { nav.popBackStack() }) }
             composable<CreateRoute> {
                 CreateScreen(
