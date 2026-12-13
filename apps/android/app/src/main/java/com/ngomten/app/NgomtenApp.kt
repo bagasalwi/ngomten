@@ -1,0 +1,17 @@
+package com.ngomten.app
+
+import android.app.Application
+import com.ngomten.app.data.PersistentCookieJar
+import com.ngomten.app.data.ServerStore
+import com.ngomten.app.data.Session
+
+/** Holds the app-wide objects (no DI framework yet; small enough to wire by hand). */
+class NgomtenApp : Application() {
+    lateinit var session: Session
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        session = Session(ServerStore(this), PersistentCookieJar(this))
+    }
+}
