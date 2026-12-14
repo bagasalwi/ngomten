@@ -137,6 +137,11 @@ export const contents = mysqlTable("contents", {
   /** Tempat sampah (0045): soft-deleted, purged after 30 days. */
   deletedAt: timestamp("deleted_at"),
   deletedBy: varchar("deleted_by", { length: 128 }),
+  /** Hapus file (0051): the files were removed from storage, the record kept for Buat ulang. */
+  mediaPurgedAt: timestamp("media_purged_at"),
+  mediaPurgedBy: varchar("media_purged_by", { length: 128 }),
+  /** { outputs: ids rendered at the time, lost: source asset ids that cannot be fetched again }. */
+  mediaPurge: json("media_purge"),
   createdBy: varchar("created_by", { length: 128 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -145,6 +150,7 @@ export const contents = mysqlTable("contents", {
   uniqueIndex("contents_workspace_source_key_unique").on(table.workspaceId, table.sourceKey),
   index("contents_workspace_created_idx").on(table.workspaceId, table.createdAt, table.id),
   index("contents_workspace_deleted_idx").on(table.workspaceId, table.deletedAt),
+  index("contents_workspace_purged_idx").on(table.workspaceId, table.mediaPurgedAt),
 ]);
 
 // 3. templates (must be declared before content_outputs if referenced)

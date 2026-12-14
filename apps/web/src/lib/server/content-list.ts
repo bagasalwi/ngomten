@@ -1,6 +1,6 @@
 import { db, schema } from "@ngomten/database";
 import { isWorkKindId, type WorkKindId } from "@ngomten/caption-engine";
-import { and, asc, desc, eq, exists, getTableColumns, gt, gte, inArray, isNull, lt, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, getTableColumns, gt, gte, inArray, isNotNull, isNull, lt, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import type { WorkflowStage } from "$lib/workflow";
 import { thumbnailAssetIds } from "./content-thumbnails";
 import { contentDownloads } from "./render-downloads";
@@ -50,6 +50,8 @@ export interface ContentListQuery {
   downloaded?: DownloadedFilter;
   /** Publikasi: went live, has a post waiting, or neither. */
   posted?: PostedFilter;
+  /** File (0051): "purged" = Hapus file removed its files (Buat ulang brings them back), "kept" = the rest. */
+  files?: FilesFilter;
   /** Tanggal: only contents made / rendered / downloaded on these WIB days (`dateBy`). */
   date?: DateFilter | null;
   dateBy?: DateField;
@@ -88,6 +90,9 @@ export const parsePosted = (value: string | null | undefined): PostedFilter | un
 /** Publication statuses that are still on their way (as `publication-summary` reads them). */
 const WAITING_STATUSES = ["pending", "scheduled", "queued", "publishing", "processing"];
 
+export type FilesFilter = "purged" | "kept";
+export const parseFiles = (value: string | null | undefined): FilesFilter | undefined => (value === "purged" || value === "kept" ? value : undefined);
+
 export type DownloadedFilter = boolean | "ready" | "stale";
 /** ?downloaded=true|false (also 1/0)|ready|stale; anything else is no filter. */
 export function parseDownloaded(value: string | null | undefined): DownloadedFilter | undefined {
@@ -113,6 +118,7 @@ export function parseListFilters(params: URLSearchParams, workspaceId: string, n
       q: params.get("q") || "",
       downloaded: parseDownloaded(params.get("downloaded")),
       posted: parsePosted(params.get("posted")),
+      files: parseFiles(params.get("files")),
       date: date.filter,
       dateBy: parseDateField(params.get("dateBy")),
       trash: params.get("trash") === "1" || params.get("trash") === "true",
@@ -171,7 +177,7 @@ function dateCondition(bounds: { start: Date | null; end: Date | null }, field: 
 }
 
 /** Aggregate in SQL; only one bounded page crosses into application memory. */
-export function buildContentListQueries({ workspaceId, stage = "all", kind = "all", work = null, sort = "newest", q = "", downloaded, posted, date = null, dateBy = "created", pipelineStage, sourceKeys, trash = false, cursor = null, offset = 0, limit = 24 }: ContentListQuery) {
+export function buildContentListQueries({ workspaceId, stage = "all", kind = "all", work = null, sort = "newest", q = "", downloaded, posted, files, date = null, dateBy = "created", pipelineStage, sourceKeys, trash = false, cursor = null, offset = 0, limit = 24 }: ContentListQuery) {
   // Deleted contents live in Tempat sampah only (0045).
   const inWorkspace = and(eq(schema.contents.workspaceId, workspaceId), trash ? sql`${schema.contents.deletedAt} is not null` : sql`${schema.contents.deletedAt} is null`);
   const term = q.trim().slice(0, 120);
@@ -219,7 +225,8 @@ export function buildContentListQueries({ workspaceId, stage = "all", kind = "al
     when coalesce(nullif(${schema.contents.contentStatus}, ''), 'draft') collate utf8mb4_bin in
       ('draft', 'ingesting', 'ingested', 'preparing', 'ingest_failed', 'processing_failed', 'caption_failed') then 'draft'
     else 'generated' end`;
-  const downloadCondition = and(downloadedCondition(downloaded), postedCondition(posted));
+  const filesCondition = files === "purged" ? isNotNull(schema.contents.mediaPurgedAt) : files === "kept" ? isNull(schema.contents.mediaPurgedAt) : undefined;
+  const downloadCondition = and(downloadedCondition(downloaded), postedCondition(posted), filesCondition);
   const onDate = date ? dateCondition(dateBounds(date), dateBy) : undefined;
   // Jenis karya: Identitas (a manual entity_type row) decides; without one, the kind a caption run detected.
   const ofWork = work ? sql`exists (select 1 from ${schema.contentMetadata} m where m.content_id = ${schema.contents.id} and m.\`key\` = 'entity_type' and m.value = ${work}
@@ -348,9 +355,10 @@ export function buildQuickCountsQuery(workspaceId: string, now = new Date()) {
     renderedToday: count(dateCondition(today, "rendered")),
     downloadedToday: count(dateCondition(today, "downloaded")),
     ready: count(readyToDownload),
+    purged: count(isNotNull(schema.contents.mediaPurgedAt)),
   }).from(schema.contents).where(and(eq(schema.contents.workspaceId, workspaceId), isNull(schema.contents.deletedAt)));
 }
 export async function quickCounts(workspaceId: string, now = new Date()) {
   const [row] = await buildQuickCountsQuery(workspaceId, now);
-  return row ?? { createdToday: 0, renderedToday: 0, downloadedToday: 0, ready: 0 };
+  return row ?? { createdToday: 0, renderedToday: 0, downloadedToday: 0, ready: 0, purged: 0 };
 }

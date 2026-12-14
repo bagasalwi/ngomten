@@ -92,22 +92,23 @@
     });
   });
 
-  const isFiltered = $derived(data.stage !== "all" || data.kind !== "all" || data.work !== "all" || data.downloaded !== "all" || data.posted !== "all" || Boolean(data.date) || Boolean(data.q));
+  const isFiltered = $derived(data.stage !== "all" || data.kind !== "all" || data.work !== "all" || data.downloaded !== "all" || data.posted !== "all" || data.files !== "all" || Boolean(data.date) || Boolean(data.q));
   const visibleItems = $derived(contentItems.filter((content) => !hiddenIds.has(content.id)));
   const allLoadedSelected = $derived(visibleItems.length > 0 && visibleItems.every((content) => selectedIds.has(content.id)));
   const selectedDownloadable = $derived(visibleItems.filter((content) => selectedIds.has(content.id) && content.downloads?.length));
   const bulkDownloadHref = $derived(`/api/content/download?ids=${selectedDownloadable.map((content) => encodeURIComponent(content.id)).join(",")}`);
 
-  type Filters = { stage: string; kind: string; work: string; sort: string; q: string; downloaded: string; posted: string; date: DateFilter | null; dateBy: string };
+  type Filters = { stage: string; kind: string; work: string; sort: string; q: string; downloaded: string; posted: string; files: string; date: DateFilter | null; dateBy: string };
   /** The list's query string: the page URL, Muat lagi, and Tandai semua use the same filters. */
   function listParams(change: Partial<Filters> = {}) {
-    const next: Filters = { stage: data.stage ?? "all", kind: data.kind ?? "all", work: data.work ?? "all", sort: data.sort ?? "newest", q: data.q || "", downloaded: data.downloaded, posted: data.posted, date: data.date, dateBy: data.dateBy, ...change };
+    const next: Filters = { stage: data.stage ?? "all", kind: data.kind ?? "all", work: data.work ?? "all", sort: data.sort ?? "newest", q: data.q || "", downloaded: data.downloaded, posted: data.posted, files: data.files ?? "all", date: data.date, dateBy: data.dateBy, ...change };
     const params = new URLSearchParams();
     if (next.stage !== "all") params.set("stage", next.stage);
     if (next.kind !== "all") params.set("kind", next.kind);
     if (next.work !== "all") params.set("work", next.work);
     if (next.downloaded !== "all") params.set("downloaded", downloadParam(next.downloaded as DownloadFilterKey));
     if (next.posted !== "all") params.set("posted", next.posted);
+    if (next.files !== "all") params.set("files", next.files);
     for (const [key, value] of Object.entries(dateParams(next.date))) params.set(key, value);
     // Kept without a date too, so "Hitung dari" can be chosen before the days.
     if (next.dateBy !== "created") params.set("dateBy", next.dateBy);
@@ -133,7 +134,7 @@
 
   function clearFilters() {
     searchTerm = "";
-    void goto(listUrl({ stage: "all", kind: "all", work: "all", downloaded: "all", posted: "all", date: null, dateBy: "created", q: "" }), { noScroll: true });
+    void goto(listUrl({ stage: "all", kind: "all", work: "all", downloaded: "all", posted: "all", files: "all", date: null, dateBy: "created", q: "" }), { noScroll: true });
   }
 
   // --- Publikasi: went live, has a post waiting, or neither. ---
@@ -196,6 +197,7 @@
     ...(data.date ? [{ key: "date", label: dateLabel, clear: { date: null, dateBy: "created" } }] : []),
     ...(data.downloaded !== "all" ? [{ key: "downloaded", label: DOWNLOAD_FILTER_LABEL[data.downloaded as DownloadFilterKey], clear: { downloaded: "all" } }] : []),
     ...(data.posted !== "all" ? [{ key: "posted", label: postedLabel(data.posted), clear: { posted: "all" } }] : []),
+    ...(data.files !== "all" ? [{ key: "files", label: data.files === "purged" ? "File dihapus" : "File masih ada", clear: { files: "all" } }] : []),
   ] as Array<{ key: string; label: string; clear: Partial<Filters> }>);
   let dateDialogOpen = $state(false);
   let pickFrom = $state("");
@@ -220,11 +222,13 @@
     { key: "created", label: "Dibuat hari ini", count: data.shortcuts.createdToday, change: { date: todayFilter, dateBy: "created", downloaded: "all" }, active: data.date?.key === "today" && data.dateBy === "created" && data.downloaded === "all" },
     { key: "rendered", label: "Dirender hari ini", count: data.shortcuts.renderedToday, change: { date: todayFilter, dateBy: "rendered", downloaded: "all" }, active: data.date?.key === "today" && data.dateBy === "rendered" && data.downloaded === "all" },
     { key: "downloaded", label: "Diunduh hari ini", count: data.shortcuts.downloadedToday, change: { date: todayFilter, dateBy: "downloaded", downloaded: "all" }, active: data.date?.key === "today" && data.dateBy === "downloaded" && data.downloaded === "all" },
-    { key: "ready", label: "Dirender, belum diunduh", count: data.shortcuts.ready, change: { date: null, dateBy: "created", downloaded: "ready" }, active: !data.date && data.downloaded === "ready" },
+    { key: "ready", label: "Dirender, belum diunduh", count: data.shortcuts.ready, change: { date: null, dateBy: "created", downloaded: "ready", files: "all" }, active: !data.date && data.downloaded === "ready" },
+    // Only once something had its files removed: the way back to Buat ulang.
+    ...(data.shortcuts.purged ? [{ key: "purged", label: "File dihapus", count: data.shortcuts.purged, change: { date: null, dateBy: "created", downloaded: "all", files: "purged" }, active: !data.date && data.files === "purged" && data.downloaded === "all" }] : []),
   ] : []);
   /** A shortcut is a whole view: it clears the other filters (its count is workspace-wide). */
   const shortcutUrl = (shortcut: (typeof shortcuts)[number]) =>
-    listUrl({ stage: "all", kind: "all", work: "all", posted: "all", q: "", ...(shortcut.active ? { date: null, dateBy: "created", downloaded: "all" } : shortcut.change) });
+    listUrl({ stage: "all", kind: "all", work: "all", posted: "all", files: "all", q: "", ...(shortcut.active ? { date: null, dateBy: "created", downloaded: "all", files: "all" } : shortcut.change) });
 
   function setView(next: "table" | "grid") {
     view = next;
@@ -432,6 +436,56 @@
     }
   }
   /** Tandai semua: everything this filter lists (the server reads the same query), after asking. */
+  // --- Hapus file / Buat ulang: the files go, the content stays; Buat ulang fetches and renders again. ---
+  let purging = $state(false);
+  const purgedOf = (content: any) => Boolean(content?.mediaPurgedAt);
+  const selectedPurged = $derived(visibleItems.filter((content) => selectedIds.has(content.id) && purgedOf(content)));
+  const selectedWithFiles = $derived(visibleItems.filter((content) => selectedIds.has(content.id) && !purgedOf(content)));
+  async function filesRequest(path: "purge" | "regenerate", target: { ids: string[] } | { query: string }) {
+    const response = await fetch(`/api/content/files/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(target) });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.message || result.error || "Belum berhasil. Coba lagi.");
+    return result as { ok: number; failed: number; more: boolean; results: Array<{ id: string; ok: boolean; error?: string; lost?: number }> };
+  }
+  async function purgeFiles(target: { ids: string[] } | { query: string }, count: number) {
+    if (purging) return;
+    const confirmed = await confirmAction({
+      title: `Hapus file ${count} konten?`,
+      description: "Semua file dihapus dari penyimpanan: video dan gambar sumber, frame, dan hasil render. Kontennya tetap ada (link, caption, desain) dan bisa dibuat ulang dari link-nya. File yang diunggah langsung (tanpa link) tidak bisa dibuat ulang.",
+      confirmLabel: "Hapus file",
+    });
+    if (!confirmed) return;
+    purging = true;
+    try {
+      const result = await filesRequest("purge", target);
+      const lost = result.results.reduce((sum, row) => sum + (row.lost || 0), 0);
+      const reasons = [...new Set(result.results.filter((row) => !row.ok).map((row) => row.error))].join(" ");
+      if (result.ok) toast.success(`File ${result.ok} konten dihapus`, { description: [lost ? `${lost} file unggahan tidak bisa dibuat ulang.` : "Buat ulang dari menu konten atau pintasan File dihapus.", result.failed ? `${result.failed} dilewati: ${reasons}` : "", result.more ? "Masih ada yang lain: jalankan lagi." : ""].filter(Boolean).join(" "), duration: 10_000 });
+      else toast.error(reasons || "Tidak ada file yang dihapus.");
+      selectedIds = new Set();
+      await invalidateAll();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    } finally {
+      purging = false;
+    }
+  }
+  async function regenerate(ids: string[]) {
+    if (purging || !ids.length) return;
+    purging = true;
+    try {
+      const result = await filesRequest("regenerate", { ids });
+      if (result.ok) toast.success(`${result.ok} konten dibuat ulang`, { description: "Media diunduh lagi dari link-nya, lalu desain yang tadinya sudah dirender dirender ulang. Butuh beberapa menit per video.", duration: 10_000 });
+      if (result.failed) toast.error([...new Set(result.results.filter((row) => !row.ok).map((row) => row.error))].join(" "));
+      selectedIds = new Set();
+      await invalidateAll();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    } finally {
+      purging = false;
+    }
+  }
+
   async function markAllListed() {
     const confirmed = await confirmAction({
       title: `Tandai ${data.total} konten sudah diunduh?`,
@@ -583,7 +637,13 @@
           <DropdownMenu.Item data-testid="unmark-downloaded" onSelect={() => void unmarkDownloaded({ ids: [content.id] })}><Icon name="x-circle" />Hapus tanda diunduh</DropdownMenu.Item>
         {/if}
         <DropdownMenu.Item onSelect={() => void recycle(content)} disabled={recyclingId === content.id}><Icon name="recycle" />Daur ulang</DropdownMenu.Item>
+        {#if purgedOf(content)}
+          <DropdownMenu.Item data-testid="regenerate" onSelect={() => void regenerate([content.id])} disabled={purging}><Icon name="refresh" />Buat ulang</DropdownMenu.Item>
+        {/if}
         <DropdownMenu.Separator />
+        {#if data.canPurge && !purgedOf(content)}
+          <DropdownMenu.Item variant="destructive" data-testid="purge-files" onSelect={() => void purgeFiles({ ids: [content.id] }, 1)} disabled={purging}><Icon name="trash" />Hapus file</DropdownMenu.Item>
+        {/if}
         <DropdownMenu.Item variant="destructive" data-testid="delete" onSelect={() => void deleteContents([content.id])}><Icon name="trash" />Hapus</DropdownMenu.Item>
       {/if}
     </DropdownMenu.Content>
@@ -598,7 +658,12 @@
   <span title={downloadedTitle(downloaded)} data-testid="downloaded-badge"><StatusBadge tone={downloadedTone(downloaded)} label={downloaded.freshness === "current" || downloaded.freshness === "unknown" ? (downloaded.channel === "manual" ? "Ditandai diunduh" : "Diunduh") : "Diunduh · versi lama"} class={extra} /></span>
 {/snippet}
 
+{#snippet purgedBadge(content: any, extra = "")}
+  {#if purgedOf(content)}<span title="File-nya sudah dihapus. Buat ulang dari menu konten." data-testid="purged-badge"><StatusBadge tone="warning" label="File dihapus" class={extra} /></span>{/if}
+{/snippet}
+
 {#snippet downloadState(content: any, extra = "")}
+  {@render purgedBadge(content, extra)}
   {#if content.downloaded}{@render downloadedBadge(content.downloaded, extra)}
   {:else if waitingDownload(content)}<span title="Sudah dirender, belum diunduh" data-testid="not-downloaded-badge"><StatusBadge tone="neutral" label="Belum diunduh" class={extra} /></span>{/if}
 {/snippet}
@@ -811,6 +876,15 @@
     </div>
   {/if}
 
+  {#if data.downloaded === "yes" && data.files !== "purged" && data.total > 0 && !data.trash && selectedIds.size === 0 && data.canPurge}
+    <!-- Sudah diunduh: their files can go now (the contents stay and can be made again from their links). -->
+    <div class="bg-muted/40 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2.5 text-sm" data-testid="purge-notice">
+      <Icon name="info" size={16} class="text-muted-foreground shrink-0 max-sm:hidden" />
+      <p class="text-muted-foreground min-w-0 flex-1 basis-64">Sudah diunduh semua? File-nya bisa dihapus untuk mengosongkan penyimpanan. Kontennya tetap ada dan bisa dibuat ulang dari link-nya.</p>
+      <Button variant="outline" size="sm" class="text-destructive hover:text-destructive" data-testid="purge-all-downloaded" disabled={purging} onclick={() => void purgeFiles({ query: listParams().toString() }, data.total)}><Icon name="trash" size={15} />Hapus file {data.total} konten</Button>
+    </div>
+  {/if}
+
   {#if selectedIds.size > 0}
     <!-- Bulk actions for the checked rows. -->
     <div class="bg-muted/60 flex min-h-11 flex-wrap items-center gap-2 rounded-lg border px-3 py-1.5 text-sm" role="toolbar" aria-label="Aksi untuk konten terpilih">
@@ -836,6 +910,16 @@
           <Button variant="outline" size="sm" data-testid="bulk-render" disabled={bulkRendering} onclick={() => void renderSelected()} title="Merender semua output yang belum dirender di konten terpilih, di server">
             <Icon name={bulkRendering ? "loader" : "film"} size={15} class={bulkRendering ? "animate-spin" : ""} />Render
           </Button>
+          {#if selectedPurged.length}
+            <Button variant="outline" size="sm" data-testid="bulk-regenerate" disabled={purging} onclick={() => void regenerate(selectedPurged.map((content) => content.id))} title="Unduh lagi media dari link-nya, lalu render ulang">
+              <Icon name="refresh" size={15} />Buat ulang{#if selectedPurged.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedPurged.length}</span>{/if}
+            </Button>
+          {/if}
+          {#if data.canPurge && selectedWithFiles.length}
+            <Button variant="outline" size="sm" class="text-destructive hover:text-destructive" data-testid="bulk-purge-files" disabled={purging} onclick={() => void purgeFiles({ ids: selectedWithFiles.map((content) => content.id) }, selectedWithFiles.length)} title="Hapus semua file-nya, kontennya tetap ada">
+              <Icon name="trash" size={15} />Hapus file{#if selectedWithFiles.length < selectedIds.size}<span class="tabular-nums">{selectedWithFiles.length}</span>{/if}
+            </Button>
+          {/if}
           <Button variant="outline" size="sm" class="text-destructive hover:text-destructive" onclick={() => void deleteContents([...selectedIds])}>
             <Icon name="trash" size={15} />Hapus
           </Button>
@@ -894,6 +978,7 @@
               <span class="absolute bottom-2 left-2 flex flex-wrap gap-1">
                 <StatusBadge tone={stageToneOf(content)} label={stageLabelOf(content)} class="bg-background/90 backdrop-blur" />
                 {#if live}<StatusBadge tone={live.tone} label={live.label} class="bg-background/90 backdrop-blur" />{/if}
+                {@render purgedBadge(content, "bg-background/90 backdrop-blur")}
                 {#if content.downloaded}{@render downloadedBadge(content.downloaded, "bg-background/90 backdrop-blur")}{/if}
               </span>
             </a>

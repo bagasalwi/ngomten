@@ -29,6 +29,7 @@ import { runLyricsResolveJob } from "./lyrics";
 import { workerLanes, type WorkerLane } from "./lanes";
 import { ensureVideoFrames } from "./video-frames";
 import { importLinkedMedia } from "./media-import";
+import { regenerateContent, type DownloadedFile } from "./regenerate";
 import { defaultBedahDeps, runBedah } from "./bedah";
 import { fillTweetOutputs } from "./tweet-fill";
 import { createWeeklyReleaseDeps, runWeeklyRelease, runWeeklyReleasesPoll } from "./weekly-releases";
@@ -945,6 +946,96 @@ export class JobWorker {
           const outputs = await db.select().from(schema.contentOutputs).where(eq(schema.contentOutputs.contentId, contentId));
           for (const output of outputs.filter((item) => item.type === "carousel")) await contentEngine.fillImageSlotsFromFrames(output.id);
         }
+        break;
+      }
+
+      case JobType.CONTENT_REGENERATE: {
+        // Buat ulang: a content's removed files fetched again and its rendered outputs rendered again (regenerate.ts).
+        const contentId = String(payload.contentId || "");
+        const [row] = await db.select().from(schema.contents).where(eq(schema.contents.id, contentId)).limit(1);
+        if (!row) throw new Error(`Content ${contentId} not found`);
+        const isVideoPlatform = ["youtube", "tiktok", "facebook"].includes(row.sourceType);
+        const asFiles = (media: any[]): DownloadedFile[] => media.map((item: any) => ({ filePath: item.filePath, filename: item.filename, type: item.type, contentType: item.contentType, width: item.width, height: item.height, duration: item.duration, size: item.size, metadata: item.metadata }));
+        const result = await regenerateContent(contentId, {
+          content: async () => row,
+          assets: async (id) => (await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, id)).orderBy(schema.mediaAssets.createdAt)) as any,
+          downloadLink: async (url) => {
+            if (isVideoPlatform) {
+              const video = await mediaProcessingService.downloadVideoFileFromUrl(url);
+              return { files: asFiles(video.media || []), cleanup: async () => { await video.cleanup(); } };
+            }
+            if (/twitter\.com|x\.com/i.test(url)) {
+              const post = await mediaProcessingService.downloadMediaFilesFromX(url);
+              return { files: asFiles(post.media || []), cleanup: async () => { await post.cleanup(); } };
+            }
+            const found = await sourceAdapters.resolve(url).fetch(url);
+            const files: DownloadedFile[] = [];
+            const cleanups: Array<() => Promise<void>> = [];
+            try {
+              for (const media of found.media || []) {
+                const file = await mediaProcessingService.downloadRemoteMediaFile(media.url);
+                cleanups.push(() => file.cleanup());
+                const probed = await mediaProcessingService.probeMedia(file.filePath, media.type === "video" ? "mp4" : "jpg");
+                files.push({ filePath: file.filePath, filename: file.filename, type: media.type, contentType: file.contentType, width: probed.width ?? media.width ?? null, height: probed.height ?? media.height ?? null, duration: probed.duration ?? null, size: file.size, metadata: { provider: "source-adapter", sourceUrl: media.url, probe: probed } });
+              }
+            } catch (error) {
+              await Promise.all(cleanups.map((cleanup) => cleanup()));
+              throw error;
+            }
+            return { files, cleanup: async () => { await Promise.all(cleanups.map((cleanup) => cleanup())); } };
+          },
+          downloadUrl: async (url) => {
+            const file = await mediaProcessingService.downloadRemoteMediaFile(url);
+            try {
+              const video = String(file.contentType || "").startsWith("video/");
+              const probed = await mediaProcessingService.probeMedia(file.filePath, video ? "mp4" : "jpg");
+              return { files: [{ filePath: file.filePath, filename: file.filename, type: video ? "video" : "image", contentType: file.contentType, width: probed.width ?? null, height: probed.height ?? null, duration: probed.duration ?? null, size: file.size }], cleanup: () => file.cleanup() };
+            } catch (error) {
+              await file.cleanup();
+              throw error;
+            }
+          },
+          downloadVideo: async (url) => {
+            const video = await mediaProcessingService.downloadVideoFileFromUrl(url);
+            return { files: asFiles(video.media || []), cleanup: async () => { await video.cleanup(); } };
+          },
+          libraryKey: async (id) => (await db.select({ storageKey: schema.workspaceAssets.storageKey }).from(schema.workspaceAssets).where(eq(schema.workspaceAssets.id, id)).limit(1))[0]?.storageKey ?? null,
+          putFile: async (key, filePath, contentType) => { await storage.putFile(key, filePath, contentType); },
+          copy: (from, to) => storage.copy(from, to),
+          checksum: (filePath) => sha256File(filePath),
+          updateAsset: async (id, fields) => { await db.update(schema.mediaAssets).set(fields as any).where(eq(schema.mediaAssets.id, id)); },
+          deleteAssets: async (ids) => { if (ids.length) await db.delete(schema.mediaAssets).where(inArray(schema.mediaAssets.id, ids)); },
+          makeFrames: async (id) => {
+            const assets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, id));
+            const video = selectPrimaryVideo(assets);
+            if (!video) return [];
+            const ids = await ensureVideoFrames(id, video);
+            return ids.length ? await db.select({ id: schema.mediaAssets.id, storageKey: schema.mediaAssets.storageKey }).from(schema.mediaAssets).where(inArray(schema.mediaAssets.id, ids)) : [];
+          },
+          renameAssetIds: async (id, rename) => {
+            const swap = (value: unknown) => { let text = JSON.stringify(value ?? null); for (const [from, to] of rename) text = text.split(JSON.stringify(from)).join(JSON.stringify(to)); return JSON.parse(text); };
+            const outputs = await db.select().from(schema.contentOutputs).where(eq(schema.contentOutputs.contentId, id));
+            for (const output of outputs) {
+              await db.update(schema.contentOutputs).set({ config: swap(output.config) }).where(eq(schema.contentOutputs.id, output.id));
+              const slides = await db.select().from(schema.carouselSlides).where(eq(schema.carouselSlides.outputId, output.id));
+              for (const slide of slides) await db.update(schema.carouselSlides).set({ content: swap(slide.content) }).where(eq(schema.carouselSlides.id, slide.id));
+            }
+          },
+          render: async (outputId) => {
+            const [output] = await db.select().from(schema.contentOutputs).where(eq(schema.contentOutputs.id, outputId)).limit(1);
+            if (!output || output.contentId !== contentId || output.status === "rendering") return false;
+            const video = output.type === "video";
+            if (!video && process.env.IMAGE_RENDER_EXECUTOR !== "server") return false;
+            await db.update(schema.contentOutputs).set({ status: "rendering", updatedAt: new Date() }).where(eq(schema.contentOutputs.id, outputId));
+            await contentEngine.enqueueJob(video ? JobType.VIDEO_RENDER : JobType.CAROUSEL_RENDER, { outputId, requestedBy: payload.requestedBy || "system" });
+            return true;
+          },
+          finish: async (id, lost) => {
+            await db.update(schema.contents).set({ mediaPurgedAt: null, mediaPurgedBy: null, mediaPurge: lost.length ? { outputs: [], lost } : null, updatedAt: new Date() }).where(eq(schema.contents.id, id));
+          },
+        });
+        await contentEngine.logAudit("content.regenerated", "content", contentId, payload.requestedBy || "system", { ...result });
+        console.log(`[JobWorker] Regenerated ${contentId}: ${result.restored.length} files back, ${result.lost.length} lost, ${result.frames} frames, ${result.renders} renders queued.`);
         break;
       }
 
