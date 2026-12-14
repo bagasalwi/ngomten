@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.ngomten.app.data.ApiError
 import com.ngomten.app.data.EditorDataDto
 import com.ngomten.app.data.Session
+import com.ngomten.app.data.TimelineDto
+import com.ngomten.app.data.WaveformDto
 import com.ngomten.app.data.apiCall
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -49,6 +51,9 @@ data class NativeEditorState(
     val ideas: List<String> = emptyList(),
     val ideasMessage: String? = null,
     val rendering: Boolean = false,
+    /** The timeline (kit's clips and kept part) and the video's audio wave. */
+    val timeline: TimelineDto? = null,
+    val wave: WaveformDto? = null,
     /** One-time message for the snackbar. */
     val message: String? = null,
 )
@@ -58,6 +63,8 @@ data class NativeEditorState(
  * saved by itself shortly after the last change with the version it started from, so a newer save
  * elsewhere is never overwritten (409 → Conflict, reload offered).
  */
+private val lenientJson = Json { ignoreUnknownKeys = true }
+
 class NativeEditorViewModel(private val session: Session, private val outputId: String) : ViewModel() {
     private val _state = MutableStateFlow(NativeEditorState())
     val state: StateFlow<NativeEditorState> = _state.asStateFlow()
@@ -79,6 +86,7 @@ class NativeEditorViewModel(private val session: Session, private val outputId: 
                     baseUpdatedAt = data.output.updatedAt
                     undo.clear(); redo.clear()
                     _state.value = NativeEditorState(loading = false, data = data, config = data.output.config)
+                    loadWave(data)
                 }
                 .onFailure {
                     if (it is ApiError.Unauthorized) session.sessionExpired()
@@ -173,6 +181,20 @@ class NativeEditorViewModel(private val session: Session, private val outputId: 
             if (_state.value.save == SaveState.Unsaved || _state.value.save == SaveState.Failed) save()
             onDone()
         }
+    }
+
+    /** The Video row's audio wave, once per editor; none for a silent video or a picture. */
+    private fun loadWave(data: EditorDataDto) {
+        val assetId = data.media?.assetId ?: return
+        if (data.media.type != "video") return
+        viewModelScope.launch {
+            apiCall { session.api().waveform(data.output.contentId, assetId) }.onSuccess { _state.value = _state.value.copy(wave = it) }
+        }
+    }
+
+    fun setTimeline(json: String?) {
+        val parsed = json?.let { runCatching { lenientJson.decodeFromString<TimelineDto>(it) }.getOrNull() } ?: return
+        _state.value = _state.value.copy(timeline = parsed)
     }
 
     fun select(task: String?) { _state.value = _state.value.copy(selected = task) }

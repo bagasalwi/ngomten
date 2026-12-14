@@ -1,5 +1,11 @@
 package com.ngomten.app.ui.editor
 
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonNull
+import com.ngomten.app.editor.videoFrames
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.runtime.produceState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,6 +45,7 @@ import androidx.compose.material.icons.outlined.FormatBold
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.rounded.Pause
@@ -147,6 +154,18 @@ fun NativeEditorScreen(outputId: String, onClose: () -> Unit, onWebEditor: () ->
         vm.select(part)
         if (part in TEXT_PARTS && task == "teks") focusField.value = part
     }
+    // The timeline follows the config and the video's length (the kit works it out once the preview is up).
+    val sourceSeconds = (state.duration * 10).toInt()
+    LaunchedEffect(state.config, sourceSeconds, state.layout != null) {
+        if (state.data?.supported == true && state.layout != null) controller.timeline(vm.payload(), state.duration.takeIf { it > 0 } ?: state.data?.media?.duration ?: 0.0, vm::setTimeline)
+    }
+    // Stills for the Video row, once the video's length is known (only when the Waktu panel is opened).
+    val mediaUrl = state.data?.media?.takeIf { it.type == "video" }?.url
+    val frames by produceState(emptyList<ImageBitmap>(), mediaUrl, sourceSeconds > 0, task == "waktu" || task == null) {
+        if (mediaUrl == null || sourceSeconds <= 0 || task != "waktu" || value.isNotEmpty()) return@produceState
+        val absolute = if (mediaUrl.startsWith("http")) mediaUrl else server.trimEnd('/') + "/" + mediaUrl.trimStart('/')
+        value = videoFrames(absolute, session.cookieHeader(), state.duration, count = 12).map { it.asImageBitmap() }
+    }
     val editSelected: () -> Unit = {
         val part = state.selected
         taskOf(part)?.let { task = it; if (part in TEXT_PARTS) focusField.value = part }
@@ -196,9 +215,18 @@ fun NativeEditorScreen(outputId: String, onClose: () -> Unit, onWebEditor: () ->
                         in TASK_GROUPS -> FieldsPanel(
                             title = TASK_TITLE[open] ?: "",
                             fields = data.fields.filter { it.group in TASK_GROUPS.getValue(open!!) },
-                            hint = if (open == "media") "Geser video di kanvas untuk memindahkannya di bingkai." else if (data.drag.isNotEmpty()) "Geser bagian desain langsung di kanvas." else null,
+                            hint = if (open == "media") (if ("media" in data.drag) "Geser video di kanvas untuk memindahkannya di bingkai." else null) else if (data.drag.isNotEmpty()) "Geser bagian desain langsung di kanvas." else null,
                             config = state.config,
                             onChange = vm::set,
+                            onDone = closePanel,
+                        )
+                        "waktu" -> TimelinePanel(
+                            state = state,
+                            frames = frames,
+                            onPlay = { controller.play(!state.playing) },
+                            onSeek = { controller.seek(it) },
+                            onTiming = { id, timing -> controller.timingPatch(vm.payload(), id, timing.start, timing.duration) { vm.applyDrag(it) } },
+                            onTrim = { trim -> vm.setAll(mapOf("mediaTrimStart" to JsonPrimitive(trim.start), "mediaTrimEnd" to (trim.end?.let { JsonPrimitive(it) } ?: JsonNull))) },
                             onDone = closePanel,
                         )
                         else -> {
@@ -210,6 +238,7 @@ fun NativeEditorScreen(outputId: String, onClose: () -> Unit, onWebEditor: () ->
                                 },
                                 onMore = { more = true },
                                 hasFields = { group -> data.fields.any { it.group in TASK_GROUPS.getValue(group) } },
+                                hasTimeline = state.timeline?.let { it.trim || it.clips.isNotEmpty() } == true,
                             )
                         }
                     }
@@ -308,7 +337,7 @@ private fun clock(seconds: Double): String {
 
 /** Teks · Gaya · Logo · Media (the panels this template has) · Lainnya (the rest, in the web editor). */
 @Composable
-private fun TaskBar(onTask: (String) -> Unit, onMore: () -> Unit, hasFields: (String) -> Boolean) {
+private fun TaskBar(onTask: (String) -> Unit, onMore: () -> Unit, hasFields: (String) -> Boolean, hasTimeline: Boolean) {
     Column {
         HorizontalDivider(color = NgomtenTheme.colors.border)
         Row(Modifier.fillMaxWidth().navigationBarsPadding().heightIn(min = 72.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -316,6 +345,7 @@ private fun TaskBar(onTask: (String) -> Unit, onMore: () -> Unit, hasFields: (St
             if (hasFields("gaya")) TaskItem(Icons.Outlined.Palette, "Gaya", { onTask("gaya") }, Modifier.weight(1f))
             if (hasFields("logo")) TaskItem(Icons.Outlined.Star, "Logo", { onTask("logo") }, Modifier.weight(1f))
             if (hasFields("media")) TaskItem(Icons.Outlined.Image, "Media", { onTask("media") }, Modifier.weight(1f))
+            if (hasTimeline) TaskItem(Icons.Outlined.Schedule, "Waktu", { onTask("waktu") }, Modifier.weight(1f))
             TaskItem(Icons.Outlined.MoreHoriz, "Lainnya", onMore, Modifier.weight(1f))
         }
     }
@@ -464,7 +494,7 @@ private fun MoreSheet(onDismiss: () -> Unit, onWebEditor: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.background) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Lainnya", style = MaterialTheme.typography.headlineSmall)
-            Text("Waktu (timeline), sisipan gambar, dan ganti media menyusul di editor aplikasi. Untuk sekarang diatur di editor web; perubahan di sini sudah tersimpan.", style = MaterialTheme.typography.bodyMedium, color = NgomtenTheme.colors.mutedForeground)
+            Text("Sisipan gambar baru, subtitle, dan ganti media menyusul di editor aplikasi. Untuk sekarang diatur di editor web; perubahan di sini sudah tersimpan.", style = MaterialTheme.typography.bodyMedium, color = NgomtenTheme.colors.mutedForeground)
             OutlinedButton(onClick = onWebEditor, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(999.dp)) {
                 Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text("Buka di editor web", modifier = Modifier.padding(start = 8.dp))

@@ -1,7 +1,6 @@
 package com.ngomten.app.editor
 
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -26,7 +25,8 @@ object ConfigPaths {
             val key = keys[i]
             val map = node.toMutableMap()
             if (i == keys.lastIndex) {
-                if (value == null || value is JsonNull) map.remove(key) else map[key] = value
+                // Kotlin null drops the key; JsonNull is kept (null means "sampai akhir video" for durations).
+                if (value == null) map.remove(key) else map[key] = value
             } else {
                 map[key] = put(node[key] as? JsonObject ?: JsonObject(emptyMap()), i + 1)
             }

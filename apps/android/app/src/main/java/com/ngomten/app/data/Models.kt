@@ -280,7 +280,30 @@ data class EditorOutputDto(
 )
 
 @Serializable
-data class EditorMediaDto(val url: String, val type: String = "video")
+data class EditorMediaDto(val url: String, val type: String = "video", val assetId: String? = null, val duration: Double? = null)
+
+/** The audio peaks of a video (0–1 per [step] seconds) for the timeline's Video row. */
+@Serializable
+data class WaveformDto(val step: Double = 0.05, val duration: Double = 0.0, val peaks: List<Double> = emptyList())
+
+/** The kit's timeline of a design (kit.ts `timeline`): its timed clips and the kept part of the video. */
+@Serializable
+data class TimelineDto(val clips: List<TimelineClipDto> = emptyList(), val range: TimeRangeDto? = null, val trim: Boolean = false)
+
+@Serializable
+data class TimelineClipDto(
+    val id: String,
+    val kind: String,
+    val label: String,
+    val start: Double,
+    val end: Double,
+    val openEnd: Boolean = false,
+    val part: String? = null,
+    val thumb: String? = null,
+)
+
+@Serializable
+data class TimeRangeDto(val start: Double, val end: Double)
 
 @Serializable
 data class PreviewKitDto(val version: String, val url: String)

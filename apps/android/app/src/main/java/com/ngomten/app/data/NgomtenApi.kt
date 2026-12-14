@@ -59,6 +59,9 @@ interface NgomtenApi {
     @GET("api/app/editor/{outputId}")
     suspend fun editorData(@Path("outputId") outputId: String): EditorDataDto
 
+    @GET("api/content/{id}/assets/{assetId}/waveform")
+    suspend fun waveform(@Path("id") contentId: String, @Path("assetId") assetId: String): WaveformDto
+
     /** { config, baseUpdatedAt }: 409 when the design was saved elsewhere since baseUpdatedAt. */
     @PATCH("api/outputs/{id}")
     suspend fun patchOutput(@Path("id") outputId: String, @Body body: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject

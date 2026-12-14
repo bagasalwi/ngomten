@@ -1,6 +1,12 @@
 package com.ngomten.app.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -128,6 +134,14 @@ class ScreenShots {
     @Test fun loginLight() = login(false)
     @Test fun loginDark() = login(true)
     @Test fun moreDark() = more(true)
+    private fun timeline(dark: Boolean) = shoot("11-editor-waktu", dark) {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFFEFEFEF)))
+            com.ngomten.app.ui.editor.TimelinePanel(Sample.editorTimeline, emptyList(), {}, {}, { _, _ -> }, {}, {})
+        }
+    }
+    @Test fun timelineLight() = timeline(false)
+    @Test fun timelineDark() = timeline(true)
     @Test fun createOptionsLight() = shoot("10-buat-opsi-lain", false) {
         CreateContent(Sample.create.copy(context = "Anime: Frieren", identity = WorkIdentityDto("Frieren", "anime", "Season 2")), object : CreateEditor {}, {}, {}, {}, {})
     }
@@ -135,6 +149,19 @@ class ScreenShots {
 
 /** Sample data in the shape the server sends. */
 object Sample {
+    val editorTimeline = com.ngomten.app.editor.NativeEditorState(
+        loading = false, time = 6.4, duration = 35.0,
+        timeline = com.ngomten.app.data.TimelineDto(
+            clips = listOf(
+                com.ngomten.app.data.TimelineClipDto("card", "card", "Kartu", 2.0, 9.0),
+                com.ngomten.app.data.TimelineClipDto("logo", "logo", "Logo", 0.0, 30.0, openEnd = true),
+                com.ngomten.app.data.TimelineClipDto("i1", "insert", "Gambar 1", 12.0, 16.0),
+            ),
+            range = com.ngomten.app.data.TimeRangeDto(1.0, 30.0), trim = true,
+        ),
+        wave = com.ngomten.app.data.WaveformDto(0.05, 35.0, List(700) { kotlin.math.abs(kotlin.math.sin(it / 9.0)) * (0.4 + 0.6 * ((it * 37) % 11) / 11.0) }),
+    )
+
     val me = MeResponse(
         user = UserDto("usr_1", "bagas", "Bagas Alwi", "bagas@contoh.id", "admin", twoFactor = true),
         workspace = WorkspaceDto("ws_1", "Mokultur", "mokultur", "admin"),

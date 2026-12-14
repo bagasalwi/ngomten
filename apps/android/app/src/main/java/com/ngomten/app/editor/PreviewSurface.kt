@@ -46,10 +46,18 @@ class PreviewController {
     /** Move a part while it is dragged (design pixels), without drawing the design again. */
     fun nudge(selector: String, dx: Float, dy: Float) { webView?.evaluateJavascript("NgomtenPreview.nudge(${JSONObject.quote(selector)}, $dx, $dy)", null) }
     /** The config values a finished drag saves, worked out by the kit within the template's limits (JSON object, or null). */
-    fun dragPatch(payload: String, task: String, dx: Float, dy: Float, result: (String?) -> Unit) {
+    fun dragPatch(payload: String, task: String, dx: Float, dy: Float, result: (String?) -> Unit) =
+        call("NgomtenPreview.dragPatch($payload, ${JSONObject.quote(task)}, $dx, $dy)", result)
+    /** The design's timeline over a [source]-second video (TimelineDto as JSON, or null). */
+    fun timeline(payload: String, source: Double, result: (String?) -> Unit) = call("NgomtenPreview.timeline($payload, $source)", result)
+    /** The config values a clip's new timing writes (JSON object, or null); a null duration runs to the video's end. */
+    fun timingPatch(payload: String, clipId: String, start: Double, duration: Double?, result: (String?) -> Unit) =
+        call("NgomtenPreview.timingPatch($payload, ${JSONObject.quote(clipId)}, $start, ${duration ?: "null"})", result)
+
+    /** Runs a kit function that returns a string; evaluateJavascript hands it back JSON-encoded ("\"{…}\""). */
+    private fun call(script: String, result: (String?) -> Unit) {
         val view = webView ?: return result(null)
-        view.evaluateJavascript("NgomtenPreview.dragPatch($payload, ${JSONObject.quote(task)}, $dx, $dy)") { raw ->
-            // evaluateJavascript hands back the returned string JSON-encoded ("\"{…}\"").
+        view.evaluateJavascript("(function(){ try { return $script; } catch (e) { return null; } })()") { raw ->
             result(runCatching { org.json.JSONTokener(raw).nextValue() as? String }.getOrNull())
         }
     }
