@@ -20,6 +20,9 @@ class Session(
     private val _state = MutableStateFlow<State>(State.Checking)
     val state: StateFlow<State> = _state.asStateFlow()
 
+    /** For pictures (thumbnails): the same cookies, no API headers. */
+    val imageClient: OkHttpClient by lazy { OkHttpClient.Builder().cookieJar(cookies).build() }
+
     private var apiServer: String? = null
     private var cachedHttp: OkHttpClient? = null
     private var cachedApi: NgomtenApi? = null

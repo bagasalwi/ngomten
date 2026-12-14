@@ -38,6 +38,9 @@ import com.ngomten.app.ui.login.LoginScreen
 import com.ngomten.app.ui.more.DraftsScreen
 import com.ngomten.app.ui.more.MoreScreen
 import com.ngomten.app.ui.nav.BottomBar
+import com.ngomten.app.ui.nav.CreateFab
+import com.ngomten.app.ui.nav.SideRail
+import com.ngomten.app.ui.nav.selectedTab
 import com.ngomten.app.ui.nav.ContentDetailRoute
 import com.ngomten.app.ui.nav.ContentsRoute
 import com.ngomten.app.ui.nav.CreateRoute
@@ -51,6 +54,9 @@ import com.ngomten.app.ui.theme.NgomtenTheme
 import kotlinx.coroutines.flow.StateFlow
 
 val LocalSession = staticCompositionLocalOf<Session> { error("No session") }
+
+/** The server address (for thumbnails and links), "" until known. */
+val LocalServer = androidx.compose.runtime.compositionLocalOf { "" }
 
 /** What arrives from outside the app: a shared link, shared photos/videos, or a tapped notification. */
 sealed interface Incoming {
@@ -79,7 +85,9 @@ fun NgomtenRoot(session: Session, settings: AppSettings, incoming: StateFlow<Inc
         activity?.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
     NgomtenTheme(dark = dark) {
-        CompositionLocalProvider(LocalSession provides session) {
+        val signedIn by session.state.collectAsState()
+        val server by androidx.compose.runtime.produceState("", signedIn) { value = session.server() }
+        CompositionLocalProvider(LocalSession provides session, LocalServer provides server) {
             val state by session.state.collectAsState()
             LaunchedEffect(Unit) { session.restore() }
             // ngomten://masuk from a QR code or a tap on the web: sign in with its code, signed in or not.
@@ -129,9 +137,18 @@ private fun SignedInApp(incoming: StateFlow<Incoming?>, onIncomingUsed: () -> Un
     val showBar = destination != null &&
         (destination.hasRoute<HomeRoute>() || destination.hasRoute<ContentsRoute>() || destination.hasRoute<DraftsRoute>() || destination.hasRoute<MoreRoute>())
 
+    // Wide windows (tablets, unfolded, landscape): a rail instead of the bottom bar.
+    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    val tab = selectedTab(destination)
+    val showFab = !wide && (destination?.hasRoute<HomeRoute>() == true || destination?.hasRoute<ContentsRoute>() == true)
+
+    androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
+    if (wide && showBar) SideRail(tab, onNavigate = { route -> nav.navigateTopLevel(route) }, onCreate = { nav.navigate(CreateRoute()) })
     Scaffold(
+        modifier = Modifier.weight(1f),
         containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = { if (showBar) BottomBar(destination, onNavigate = { route -> nav.navigateTopLevel(route) }, onCreate = { nav.navigate(CreateRoute()) }) },
+        bottomBar = { if (showBar && !wide) BottomBar(destination, onNavigate = { route -> nav.navigateTopLevel(route) }) },
+        floatingActionButton = { if (showFab) CreateFab(onCreate = { nav.navigate(CreateRoute()) }) },
     ) { padding ->
         NavHost(nav, startDestination = HomeRoute, modifier = Modifier.padding(padding)) {
             composable<HomeRoute> {
@@ -168,6 +185,7 @@ private fun SignedInApp(incoming: StateFlow<Incoming?>, onIncomingUsed: () -> Un
             composable<MoreRoute> { MoreScreen(onOpenSettings = { nav.navigate(SettingsRoute) }) }
             composable<SettingsRoute> { com.ngomten.app.ui.settings.SettingsScreen(onBack = { nav.popBackStack() }) }
         }
+    }
     }
 }
 

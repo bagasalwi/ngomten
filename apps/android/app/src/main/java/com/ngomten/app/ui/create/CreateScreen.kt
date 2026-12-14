@@ -7,6 +7,11 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.border
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import com.ngomten.app.ui.components.identityLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -91,8 +96,6 @@ fun CreateScreen(initialLink: String?, sharedFiles: Boolean, onClose: () -> Unit
         CreateViewModel(session, context.applicationContext, initialLink, shared)
     }
     val state by vm.state.collectAsState()
-    val clipboard = LocalClipboardManager.current
-    var templatesFor by remember { mutableStateOf<OutputFormatDto?>(null) }
 
     val pickMedia = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris -> if (uris.isNotEmpty()) vm.addFiles(uris) }
     val uploading = {
@@ -106,6 +109,30 @@ fun CreateScreen(initialLink: String?, sharedFiles: Boolean, onClose: () -> Unit
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         if (needAsk) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else vm.create(onCreated, uploading)
     }
+
+    CreateContent(
+        state = state,
+        editor = vm,
+        onClose = onClose,
+        onPickFiles = { pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+        onSubmit = submit,
+        onOpenExisting = onCreated,
+    )
+}
+
+/** Buat konten from its state (previews and screenshots render this with a do-nothing editor). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CreateContent(
+    state: CreateState,
+    editor: CreateEditor,
+    onClose: () -> Unit,
+    onPickFiles: () -> Unit,
+    onSubmit: () -> Unit,
+    onOpenExisting: (String) -> Unit,
+) {
+    val clipboard = LocalClipboardManager.current
+    var templatesFor by remember { mutableStateOf<OutputFormatDto?>(null) }
 
     Scaffold(
         topBar = {
@@ -123,25 +150,25 @@ fun CreateScreen(initialLink: String?, sharedFiles: Boolean, onClose: () -> Unit
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 Section("Mulai dari") {
-                    Segments(StartMode.entries, state.mode, { it.label }, vm::setMode)
+                    Segments(StartMode.entries, state.mode, { it.label }, editor::setMode)
                     when (state.mode) {
                         StartMode.Link -> {
                             Field(
                                 value = state.link,
-                                onChange = vm::setLink,
+                                onChange = editor::setLink,
                                 placeholder = "https://…",
                                 leading = { Icon(Icons.Outlined.Link, contentDescription = null) },
-                                trailing = { TextButton(onClick = { clipboard.getText()?.text?.let { vm.setLink(firstLink(it) ?: it) } }) { Text("Tempel") } },
+                                trailing = { TextButton(onClick = { clipboard.getText()?.text?.let { editor.setLink(firstLink(it) ?: it) } }) { Text("Tempel") } },
                                 keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                             )
                             Hint("Link post, video, atau artikel. Bisa juga: Bagikan di Instagram, TikTok, atau X, lalu pilih Ngomten.")
                         }
                         StartMode.Files -> {
                             if (state.files.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                state.files.forEach { file -> FileThumb(file, onRemove = { vm.removeFile(file) }) }
+                                state.files.forEach { file -> FileThumb(file, onRemove = { editor.removeFile(file) }) }
                             }
                             OutlinedButton(
-                                onClick = { pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+                                onClick = onPickFiles,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                                 shape = RoundedCornerShape(14.dp),
                             ) {
@@ -152,14 +179,14 @@ fun CreateScreen(initialLink: String?, sharedFiles: Boolean, onClose: () -> Unit
                         }
                         StartMode.Text -> Field(
                             value = state.text,
-                            onChange = vm::setText,
+                            onChange = editor::setText,
                             placeholder = "Tulis atau tempel teks: berita, thread, atau catatan",
                             minLines = 5,
                         )
                         StartMode.Template -> {
                             Hint("Desain kosong dari template, diisi sendiri di editor. Tanpa link atau file.")
                             val imageFormats = state.formats.filter { it.id == "single" || it.id == "carousel" }
-                            if (imageFormats.isNotEmpty()) Segments(imageFormats, imageFormats.firstOrNull { it.id == state.templateFormat } ?: imageFormats.first(), { it.label }) { vm.setTemplateFormat(it.id) }
+                            if (imageFormats.isNotEmpty()) Segments(imageFormats, imageFormats.firstOrNull { it.id == state.templateFormat } ?: imageFormats.first(), { it.label }) { editor.setTemplateFormat(it.id) }
                             val format = imageFormats.firstOrNull { it.id == state.templateFormat }
                             if (format == null) Hint("Memuat template…")
                             else if (format.templates.isEmpty()) Hint("Belum ada template aktif untuk format ini.")
@@ -169,7 +196,7 @@ fun CreateScreen(initialLink: String?, sharedFiles: Boolean, onClose: () -> Unit
                                     Row(
                                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                                             .background(if (selected) NgomtenTheme.colors.selected else Color.Transparent)
-                                            .clickable { vm.setTemplateId(template.id) }.heightIn(min = 52.dp).padding(horizontal = 12.dp),
+                                            .clickable { editor.setTemplateId(template.id) }.heightIn(min = 52.dp).padding(horizontal = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Column(Modifier.weight(1f)) {
@@ -193,10 +220,10 @@ fun CreateScreen(initialLink: String?, sharedFiles: Boolean, onClose: () -> Unit
                         val on = state.plan.containsKey(format.id)
                         Column {
                             Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled = format.templates.isNotEmpty()) { vm.toggleFormat(format) }.heightIn(min = 52.dp),
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled = format.templates.isNotEmpty()) { editor.toggleFormat(format) }.heightIn(min = 52.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Checkbox(checked = on, onCheckedChange = { vm.toggleFormat(format) }, enabled = format.templates.isNotEmpty(),
+                                Checkbox(checked = on, onCheckedChange = { editor.toggleFormat(format) }, enabled = format.templates.isNotEmpty(),
                                     colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary, checkmarkColor = MaterialTheme.colorScheme.onPrimary))
                                 Column(Modifier.weight(1f)) {
                                     Text(format.label, style = MaterialTheme.typography.bodyMedium)
@@ -205,9 +232,18 @@ fun CreateScreen(initialLink: String?, sharedFiles: Boolean, onClose: () -> Unit
                             }
                             if (on) {
                                 val chosen = format.templates.firstOrNull { it.id == state.plan[format.id] }
-                                TextButton(onClick = { templatesFor = format }, modifier = Modifier.padding(start = 40.dp)) {
-                                    Text("Template: ${chosen?.name ?: "pilih"}", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp))
+                                // The chosen template as a picker under its format (opens the list).
+                                Row(
+                                    Modifier.padding(start = 48.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                        .border(1.dp, NgomtenTheme.colors.border, RoundedCornerShape(10.dp))
+                                        .clickable { templatesFor = format }.heightIn(min = 48.dp).padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Template", style = MaterialTheme.typography.labelSmall, color = NgomtenTheme.colors.mutedForeground)
+                                        Text(chosen?.name ?: "Pilih template", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Ganti template", tint = NgomtenTheme.colors.mutedForeground)
                                 }
                             }
                         }
@@ -215,33 +251,53 @@ fun CreateScreen(initialLink: String?, sharedFiles: Boolean, onClose: () -> Unit
                     if (!state.planTouched) Hint("Pilihan bawaan sesuai sumbernya. Ubah kalau perlu.")
                 }
 
-                Section("Jenis sumber") { Segments(SourceKind.entries, state.kind, { it.label }, vm::setKind) }
+                // Opsi lain, as on the web: closed unless something in it is filled in.
+                var more by rememberSaveable { mutableStateOf(state.context.isNotBlank() || state.identity.title.isNotBlank()) }
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, NgomtenTheme.colors.border, RoundedCornerShape(14.dp))) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { more = !more }.heightIn(min = 56.dp).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Opsi lain", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                listOfNotNull(state.kind.label, identityLabel(state.identity), if (state.context.isNotBlank()) "ada Referensi" else null).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall, color = NgomtenTheme.colors.mutedForeground, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Icon(if (more) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, contentDescription = if (more) "Tutup opsi lain" else "Buka opsi lain")
+                    }
+                    AnimatedVisibility(more) {
+                        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                        Section("Jenis sumber") { Segments(SourceKind.entries, state.kind, { it.label }, editor::setKind) }
 
-                Section("Identitas karya (opsional)") {
-                    IdentityEditor(state.identity, vm::setIdentity)
-                    Hint("Untuk mencari fakta caption dan badge desain. Kosongkan kalau tidak tentang satu karya.")
-                }
+                        Section("Identitas karya") {
+                            IdentityEditor(state.identity, editor::setIdentity)
+                            Hint("Untuk mencari fakta caption dan badge desain. Kosongkan kalau tidak tentang satu karya.")
+                        }
 
-                Section("Referensi (opsional)") {
-                    Field(
-                        value = state.context,
-                        onChange = vm::setContext,
-                        placeholder = "Catatan, contoh caption, atau \"Anime: Frieren\"",
-                        minLines = 3,
-                    )
-                    Hint("Dipakai untuk caption pertama. Baris seperti \"Anime: …\" atau \"Game: …\" menyebut karyanya.")
+                        Section("Referensi") {
+                            Field(
+                                value = state.context,
+                                onChange = editor::setContext,
+                                placeholder = "Catatan, contoh caption, atau \"Anime: Frieren\"",
+                                minLines = 3,
+                            )
+                            Hint("Dipakai untuk caption pertama. Baris seperti \"Anime: …\" atau \"Game: …\" menyebut karyanya.")
+                        }
+                        }
+                    }
                 }
                 }
-
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                state.duplicateId?.let { id -> TextButton(onClick = { onCreated(id) }) { Text("Buka konten yang sudah ada") } }
+                state.duplicateId?.let { id -> TextButton(onClick = { onOpenExisting(id) }) { Text("Buka konten yang sudah ada") } }
             }
             Column(Modifier.navigationBarsPadding().padding(16.dp)) {
                 HorizontalDivider(color = NgomtenTheme.colors.border, modifier = Modifier.padding(bottom = 12.dp))
                 state.preparing?.let { Hint("Menyiapkan file… ${(it * 100).toInt()}%", Modifier.padding(bottom = 8.dp)) }
                 PrimaryButton(
                     when (state.mode) { StartMode.Files -> "Unggah dan buat"; StartMode.Template -> "Buat dari template"; else -> "Buat konten" },
-                    onClick = submit,
+                    onClick = onSubmit,
                     enabled = when (state.mode) {
                         StartMode.Link -> state.link.isNotBlank()
                         StartMode.Text -> state.text.isNotBlank()
@@ -262,7 +318,7 @@ fun CreateScreen(initialLink: String?, sharedFiles: Boolean, onClose: () -> Unit
                 format.templates.forEach { template ->
                     val selected = state.plan[format.id] == template.id
                     Row(
-                        Modifier.fillMaxWidth().clickable { vm.setTemplate(format.id, template.id); templatesFor = null }.heightIn(min = 56.dp).padding(horizontal = 16.dp),
+                        Modifier.fillMaxWidth().clickable { editor.setTemplate(format.id, template.id); templatesFor = null }.heightIn(min = 56.dp).padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -352,8 +408,13 @@ private fun FileThumb(file: PickedFile, onRemove: () -> Unit) {
             AsyncImage(model = file.uri, contentDescription = file.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
         Box(
-            Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp).background(Color(0xCC1A1A1A), CircleShape).clickable(onClick = onRemove),
+            // 48dp to tap, a 28dp dot to see.
+            Modifier.align(Alignment.TopEnd).size(48.dp).clickable(onClick = onRemove),
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Outlined.Close, contentDescription = "Hapus ${file.name}", tint = Color.White, modifier = Modifier.size(16.dp)) }
+        ) {
+            Box(Modifier.size(28.dp).background(Color(0xCC1A1A1A), CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Close, contentDescription = "Hapus ${file.name}", tint = Color.White, modifier = Modifier.size(16.dp))
+            }
+        }
     }
 }

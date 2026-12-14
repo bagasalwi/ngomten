@@ -180,11 +180,17 @@ private fun AboutCard(context: Context, server: String) {
         HorizontalDivider(color = NgomtenTheme.colors.divider)
         InfoRow("Server", server.removePrefix("https://").removePrefix("http://"))
         HorizontalDivider(color = NgomtenTheme.colors.divider)
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            val found = update
+        val found = update
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Pembaruan", style = MaterialTheme.typography.bodyMedium)
+                when {
+                    found != null -> Hint("Versi ${found.version} tersedia (${megabytes(found.size)}). Diunduh ke folder Download; ketuk notifikasinya untuk memasang.")
+                    result != null -> Hint(result!!)
+                    else -> Hint("Versi baru dari server kamu.")
+                }
+            }
             if (found != null) {
-                Text("Versi ${found.version} tersedia (${megabytes(found.size)}).", style = MaterialTheme.typography.bodyMedium)
-                Hint("Diunduh ke folder Download; ketuk notifikasi unduhan untuk memasangnya.")
                 TextButton(onClick = {
                     scope.launch {
                         val url = "${session.server()}/api/app/android/${found.file}"
@@ -198,9 +204,8 @@ private fun AboutCard(context: Context, server: String) {
                         result = "Mengunduh versi ${found.version}…"
                         update = null
                     }
-                }) { Text("Unduh versi ${found.version}") }
+                }) { Text("Unduh") }
             } else {
-                result?.let { Hint(it) }
                 TextButton(onClick = {
                     checking = true
                     scope.launch {
@@ -213,7 +218,7 @@ private fun AboutCard(context: Context, server: String) {
                             .onFailure { result = it.message }
                         checking = false
                     }
-                }, enabled = !checking) { Text(if (checking) "Memeriksa…" else "Cek pembaruan") }
+                }, enabled = !checking) { Text(if (checking) "Memeriksa…" else "Cek") }
             }
         }
     }

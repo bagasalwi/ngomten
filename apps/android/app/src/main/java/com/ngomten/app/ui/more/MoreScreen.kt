@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.ngomten.app.BuildConfig
+import com.ngomten.app.data.MeResponse
 import com.ngomten.app.data.Session
 import com.ngomten.app.ui.LocalSession
 import com.ngomten.app.ui.components.MessageBox
@@ -82,6 +83,18 @@ fun MoreScreen(onOpenSettings: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val open: (String) -> Unit = { path -> scope.launch { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(session.server() + path))) } }
+    MoreContent(
+        me = me,
+        onOpenWeb = open,
+        onOpenSettings = onOpenSettings,
+        onLogout = { RenderAlerts.stopChecks(context); scope.launch { session.logout() } },
+    )
+}
+
+/** Lainnya from its data (previews and screenshots render this). */
+@Composable
+fun MoreContent(me: MeResponse, onOpenWeb: (String) -> Unit, onOpenSettings: () -> Unit, onLogout: () -> Unit) {
+    val open = onOpenWeb
     val admin = me.membership?.role == "admin"
 
     Column(
@@ -131,7 +144,7 @@ fun MoreScreen(onOpenSettings: () -> Unit) {
             LinkRow(Icons.Outlined.Shield, if (me.user.twoFactor) "Keamanan · verifikasi dua langkah aktif" else "Keamanan · aktifkan verifikasi dua langkah") { open("/akun") }
         }
 
-        SecondaryButton("Keluar", onClick = { RenderAlerts.stopChecks(context); scope.launch { session.logout() } }, modifier = Modifier.fillMaxWidth())
+        SecondaryButton("Keluar", onClick = onLogout, modifier = Modifier.fillMaxWidth())
         Text("Ngomten ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = NgomtenTheme.colors.mutedForeground, modifier = Modifier.align(Alignment.CenterHorizontally))
     }
 }

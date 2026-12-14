@@ -57,11 +57,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ngomten.app.data.ContentDetailResponse
+import com.ngomten.app.data.CaptionPatchRequest
 import com.ngomten.app.data.DownloadDto
+import com.ngomten.app.data.WorkIdentityDto
 import com.ngomten.app.data.OutputDto
 import com.ngomten.app.download.SaveState
 import com.ngomten.app.ui.LocalSession
@@ -107,12 +110,50 @@ fun ContentDetailScreen(id: String, onBack: () -> Unit, onEdit: (outputId: Strin
     }
     val openWeb: () -> Unit = { scope.launch { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.webUrl()))) } }
 
+    ContentDetailContent(state, snackbar, DetailActions(
+        back = onBack,
+        edit = onEdit,
+        openWeb = openWeb,
+        reload = vm::reload,
+        render = vm::render,
+        cancel = vm::cancel,
+        save = save,
+        saveIdentity = vm::saveIdentity,
+        startCaption = vm::startCaption,
+        applyCaption = vm::applyCaption,
+        dismissCaptionJob = vm::dismissCaptionJob,
+        saveCaption = vm::saveCaption,
+        copied = { scope.launch { snackbar.showSnackbar("Caption disalin") } },
+    ))
+}
+
+/** What Detail konten can do; the screen wires them to the view model, previews to nothing. */
+class DetailActions(
+    val back: () -> Unit = {},
+    val edit: (outputId: String?) -> Unit = {},
+    val openWeb: () -> Unit = {},
+    val reload: () -> Unit = {},
+    val render: (OutputDto) -> Unit = {},
+    val cancel: (OutputDto) -> Unit = {},
+    val save: (OutputDto) -> Unit = {},
+    val saveIdentity: (WorkIdentityDto) -> Unit = {},
+    val startCaption: (mode: String, context: String) -> Unit = { _, _ -> },
+    val applyCaption: (Int) -> Unit = {},
+    val dismissCaptionJob: () -> Unit = {},
+    val saveCaption: (captionId: String, patch: CaptionPatchRequest) -> Unit = { _, _ -> },
+    val copied: () -> Unit = {},
+)
+
+/** Detail konten from its state (previews and screenshots render this). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ContentDetailContent(state: ContentDetailState, snackbar: SnackbarHostState, actions: DetailActions) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {},
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Kembali") } },
-                actions = { IconButton(onClick = openWeb) { Icon(Icons.Outlined.OpenInBrowser, contentDescription = "Buka di web") } },
+                navigationIcon = { IconButton(onClick = actions.back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Kembali") } },
+                actions = { IconButton(onClick = actions.openWeb) { Icon(Icons.Outlined.OpenInBrowser, contentDescription = "Buka di web") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
@@ -122,7 +163,7 @@ fun ContentDetailScreen(id: String, onBack: () -> Unit, onEdit: (outputId: Strin
         val detail = state.detail
         when {
             detail == null && state.loading -> LoadingBox(Modifier.padding(padding))
-            detail == null -> MessageBox("Gagal memuat", state.error, "Coba lagi", vm::reload, Modifier.padding(padding))
+            detail == null -> MessageBox("Gagal memuat", state.error, "Coba lagi", actions.reload, Modifier.padding(padding))
             else -> Column(Modifier.fillMaxSize().padding(padding)) {
                 Column(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -133,22 +174,22 @@ fun ContentDetailScreen(id: String, onBack: () -> Unit, onEdit: (outputId: Strin
                         detail = detail,
                         pending = state.pending,
                         saves = state.saves,
-                        onRender = vm::render,
-                        onCancel = vm::cancel,
-                        onSave = save,
-                        onEdit = { onEdit(it.id) },
+                        onRender = actions.render,
+                        onCancel = actions.cancel,
+                        onSave = actions.save,
+                        onEdit = { actions.edit(it.id) },
                     )
-                    IdentityCard(detail.workIdentity, busy = state.captionBusy, onSave = vm::saveIdentity)
+                    IdentityCard(detail.workIdentity, busy = state.captionBusy, onSave = actions.saveIdentity)
                     CaptionSection(
                         captions = detail.captions,
                         job = state.captionJob,
                         busy = state.captionBusy,
                         initialContext = detail.content.context,
-                        onStart = vm::startCaption,
-                        onApply = vm::applyCaption,
-                        onDismiss = vm::dismissCaptionJob,
-                        onSaveParts = vm::saveCaption,
-                        onCopied = { scope.launch { snackbar.showSnackbar("Caption disalin") } },
+                        onStart = actions.startCaption,
+                        onApply = actions.applyCaption,
+                        onDismiss = actions.dismissCaptionJob,
+                        onSaveParts = actions.saveCaption,
+                        onCopied = { actions.copied() },
                     )
                 }
                 Column(Modifier.navigationBarsPadding().padding(16.dp)) {
@@ -158,11 +199,11 @@ fun ContentDetailScreen(id: String, onBack: () -> Unit, onEdit: (outputId: Strin
                     if (ready.isNotEmpty() && ready.none { state.saves[it.id] is SaveState.Running }) {
                         PrimaryButton(
                             if (ready.size == 1) "Simpan ke galeri" else "Simpan semua ke galeri",
-                            onClick = { ready.forEach(save) },
+                            onClick = { ready.forEach(actions.save) },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     } else {
-                        OutlinedButton(onClick = { onEdit(null) }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(999.dp)) { Text("Edit desain") }
+                        OutlinedButton(onClick = { actions.edit(null) }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(999.dp)) { Text("Edit desain") }
                     }
                 }
             }
@@ -172,12 +213,14 @@ fun ContentDetailScreen(id: String, onBack: () -> Unit, onEdit: (outputId: Strin
 
 @Composable
 private fun Header(detail: ContentDetailResponse) {
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        ContentThumb(detail.content, Modifier.width(120.dp), tall = true, showTitle = true)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            StageChip(detail.content.pipelineStage)
-            Text(detail.content.name, style = MaterialTheme.typography.headlineSmall)
-            Text(shortTime(detail.content.createdAt), style = MaterialTheme.typography.bodySmall, color = NgomtenTheme.colors.mutedForeground)
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
+        ContentThumb(detail.content, Modifier.width(96.dp), corner = 12.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(detail.content.name, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StageChip(detail.content.pipelineStage)
+                Text(shortTime(detail.content.createdAt), style = MaterialTheme.typography.bodySmall, color = NgomtenTheme.colors.mutedForeground)
+            }
             detail.content.failureMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         }
     }
@@ -265,7 +308,9 @@ private fun OutputRow(
         // The gallery save (this phone) and the last recorded download (anyone, anywhere).
         when (save) {
             is SaveState.Running -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                val percent = save.percent
+                if (percent != null) CircularProgressIndicator(progress = { percent / 100f }, modifier = Modifier.size(16.dp), strokeWidth = 2.dp, trackColor = NgomtenTheme.colors.divider)
+                else CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 Text(save.percent?.let { "Menyimpan ke galeri… $it%" } ?: "Menyimpan ke galeri…", style = MaterialTheme.typography.bodySmall, color = muted)
             }
             is SaveState.Failed -> Row(verticalAlignment = Alignment.CenterVertically) {

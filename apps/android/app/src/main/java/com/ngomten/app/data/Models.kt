@@ -86,6 +86,8 @@ data class ContentDto(
     /** ingesting → awaiting_caption → caption_ready → curated → rendered → downloaded → published, or failed. */
     val pipelineStage: String? = null,
     val failureMessage: String? = null,
+    /** For /api/assets/<id>/thumbnail (null before the content has media). */
+    val thumbAssetId: String? = null,
     /** Referensi: the notes given when it was made (the caption's starting point). */
     val context: String? = null,
     val outputCount: Int = 0,

@@ -44,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,10 +67,27 @@ fun HomeScreen(onOpenContent: (String) -> Unit, onOpenContents: () -> Unit, onOp
     val vm: HomeViewModel = viewModel { HomeViewModel(session) }
     val state by vm.state.collectAsState()
     val me = (session.state.collectAsState().value as? Session.State.SignedIn)?.me ?: return
+    HomeContent(me, state, vm::refresh, vm::switchWorkspace, onOpenContent, onOpenContents, onOpenNotDownloaded, onOpenDrafts, onOpenMore)
+}
+
+/** The dashboard from its data (previews and screenshots render this). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeContent(
+    me: MeResponse,
+    state: HomeState,
+    onRefresh: () -> Unit,
+    onSwitchWorkspace: (String) -> Unit,
+    onOpenContent: (String) -> Unit,
+    onOpenContents: () -> Unit,
+    onOpenNotDownloaded: () -> Unit,
+    onOpenDrafts: () -> Unit,
+    onOpenMore: () -> Unit,
+) {
     var switcher by remember { mutableStateOf(false) }
 
-    PullToRefreshBox(isRefreshing = state.loading && state.recent.isNotEmpty(), onRefresh = vm::refresh, modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    PullToRefreshBox(isRefreshing = state.loading && state.recent.isNotEmpty(), onRefresh = onRefresh, modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+        LazyColumn(contentPadding = PaddingValues(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             item { TopRow(me, onSwitch = { switcher = true }, onAccount = onOpenMore) }
             item {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -129,7 +147,7 @@ fun HomeScreen(onOpenContent: (String) -> Unit, onOpenContents: () -> Unit, onOp
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 64.dp)
                             .background(if (active) NgomtenTheme.colors.selected else Color.Transparent, RoundedCornerShape(14.dp))
-                            .clickable { switcher = false; if (!active) vm.switchWorkspace(ws.id) }
+                            .clickable { switcher = false; if (!active) onSwitchWorkspace(ws.id) }
                             .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -198,8 +216,9 @@ private fun TodoRow(icon: ImageVector, bg: Color, fg: Color, title: String, subt
 
 @Composable
 private fun RecentCard(content: ContentDto, onClick: () -> Unit) {
-    Box(Modifier.width(104.dp).clickable(onClick = onClick)) {
-        ContentThumb(content, Modifier.fillMaxWidth(), tall = true, showTitle = true)
+    Column(Modifier.width(120.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ContentThumb(content, Modifier.fillMaxWidth(), corner = 12.dp)
+        Text(content.name, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
     }
 }
 

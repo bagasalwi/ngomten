@@ -3,61 +3,59 @@ package com.ngomten.app.ui.content
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.automirrored.outlined.ViewQuilt
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.ngomten.app.data.ContentDto
-import com.ngomten.app.ui.theme.Newsreader
-
-private val tones = listOf(
-    Color(0xFF1D1B19) to Color(0xFFFFF6E5),
-    Color(0xFFEFE2C9) to Color(0xFF1A1A1A),
-    Color(0xFF3B3530) to Color(0xFFFFF6E5),
-    Color(0xFF2A2622) to Color(0xFFFFF6E5),
-    Color(0xFFE7D8BD) to Color(0xFF1A1A1A),
-)
+import com.ngomten.app.ui.LocalServer
+import com.ngomten.app.ui.theme.NgomtenTheme
 
 /**
- * A stand-in cover: a tone picked from the id with the title set in Newsreader. The API has no
- * thumbnail URL yet; when it does, draw that image here instead.
+ * The 4:5 thumbnail of a content, as the web's ContentThumb: its media's picture from the server,
+ * and an icon for the source type until there is media (or while it loads).
  */
 @Composable
-fun ContentThumb(content: ContentDto, modifier: Modifier = Modifier, tall: Boolean = true, showTitle: Boolean = false) {
-    val (bg, fg) = tones[(content.id.hashCode() and Int.MAX_VALUE) % tones.size]
+fun ContentThumb(content: ContentDto, modifier: Modifier = Modifier, corner: Dp = 8.dp) {
+    val server = LocalServer.current
     Box(
-        modifier.aspectRatio(if (tall) 9f / 14.5f else 4f / 5f).background(bg, RoundedCornerShape(if (showTitle) 14.dp else 8.dp)),
-        contentAlignment = Alignment.BottomStart,
+        modifier.aspectRatio(4f / 5f).clip(RoundedCornerShape(corner)).background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
     ) {
-        if (showTitle) Text(
-            content.name,
-            color = fg,
-            fontFamily = Newsreader,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 15.sp,
-            lineHeight = 17.sp,
-            maxLines = 4,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(10.dp),
+        Icon(
+            when (content.sourceType) { "url" -> Icons.Outlined.Link; "text" -> Icons.Outlined.TextFields; "template" -> Icons.AutoMirrored.Outlined.ViewQuilt; else -> Icons.Outlined.Image },
+            contentDescription = null,
+            tint = NgomtenTheme.colors.mutedForeground,
+            modifier = Modifier.size(20.dp),
         )
-        else Text(content.name.take(14), color = fg, fontFamily = Newsreader, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, lineHeight = 11.sp, maxLines = 2, modifier = Modifier.padding(5.dp))
+        val asset = content.thumbAssetId
+        if (asset != null && server.isNotEmpty()) {
+            AsyncImage(model = "$server/api/assets/$asset/thumbnail", contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
     }
 }
 
-/** "2026-12-13T02:05:00.000Z" → "13 Des 09.05" in the phone's time zone. */
+/** "2026-12-13T02:05:00.000Z" → "13 Des 09.05" in the phone's time zone (the year only when not this year). */
 fun shortTime(iso: String?): String {
     if (iso == null) return ""
     return runCatching {
         val t = java.time.Instant.parse(iso).atZone(java.time.ZoneId.systemDefault())
         val months = listOf("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
-        "%d %s %02d.%02d".format(t.dayOfMonth, months[t.monthValue - 1], t.hour, t.minute)
+        val year = if (t.year != java.time.LocalDate.now().year) " ${t.year}" else ""
+        "%d %s%s %02d.%02d".format(t.dayOfMonth, months[t.monthValue - 1], year, t.hour, t.minute)
     }.getOrDefault("")
 }
-

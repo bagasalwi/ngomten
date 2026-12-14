@@ -83,6 +83,21 @@ live, account). Setting it up needs a Firebase project, once:
 4. Put both files on the server (not in git); the app reads the first at build time, the server
    sends with the second next to web push.
 
+## Screenshots
+
+`./gradlew :app:testDebugUnitTest` also renders every screen from sample data, light and dark, at
+Pixel 7 size (Robolectric + Roborazzi, no emulator needed) into `app/build/screenshots/`
+(`app/src/test/.../screens/ScreenShots.kt`). Each screen has a stateless `…Content` composable for
+this (`HomeContent`, `ContentListContent`, `ContentDetailContent`, `CreateContent`, `MoreContent`).
+Look at them after layout work; they are not compared automatically yet.
+
+## Design
+
+The app follows the web's DESIGN.md (paper and ink, Inter; Newsreader only for the dashboard greeting
+and the sign-in title; status as a dot and a word) inside Material 3 structure: a navigation bar
+with four places on phones and a rail on wide windows, "Buat konten" as the FAB of Dashboard and
+Konten, sentence-case section headings, 48dp touch targets, predictive Back.
+
 ## Layout
 
 ```

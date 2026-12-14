@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -67,29 +70,40 @@ fun PaperCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text.uppercase(), style = SectionLabel, color = NgomtenTheme.colors.mutedForeground, modifier = modifier)
+    Text(text, style = SectionLabel, color = MaterialTheme.colorScheme.onSurface, modifier = modifier)
 }
 
-/** A content's pipeline step as a small coloured chip. */
+/** A screen's title row (Konten, Draft sumber, Lainnya): Inter, with optional actions on the right. */
 @Composable
-fun StageChip(stage: String?) {
-    val colors = NgomtenTheme.colors
-    val (label, bg, fg) = when (stage) {
-        "ingesting" -> Triple("Diproses", colors.warnContainer, colors.onWarn)
-        "awaiting_caption" -> Triple("Tanpa caption", colors.warnContainer, colors.onWarn)
-        "caption_ready", "curated" -> Triple("Draf", MaterialTheme.colorScheme.surfaceVariant, colors.mutedForeground)
-        "rendered" -> Triple("Siap", colors.okContainer, colors.onOk)
-        "downloaded" -> Triple("Diunduh", colors.okContainer, colors.onOk)
-        "published" -> Triple("Diposting", MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
-        "failed" -> Triple("Gagal", MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError)
-        else -> Triple("Draf", MaterialTheme.colorScheme.surfaceVariant, colors.mutedForeground)
+fun ScreenTitle(title: String, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) {
+    Row(modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+        actions()
     }
-    Text(
-        label,
-        style = MaterialTheme.typography.labelMedium,
-        color = fg,
-        modifier = Modifier.background(bg, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
-    )
+}
+
+/**
+ * A content's step as the web's StatusBadge: a coloured dot and the word (colour is never the only
+ * signal). Draft · Siap render · Dirender, plus the steps around them.
+ */
+@Composable
+fun StageChip(stage: String?, modifier: Modifier = Modifier) {
+    val colors = NgomtenTheme.colors
+    val (label, dot) = when (stage) {
+        "ingesting" -> "Diproses" to colors.statusInfo
+        "awaiting_caption" -> "Tanpa caption" to colors.statusWarning
+        "caption_ready" -> "Draft" to colors.statusNeutral
+        "curated" -> "Siap render" to colors.statusInfo
+        "rendered" -> "Dirender" to colors.statusSuccess
+        "downloaded" -> "Diunduh" to colors.statusSuccess
+        "published" -> "Tayang" to colors.statusSuccess
+        "failed" -> "Gagal" to colors.statusDanger
+        else -> "Draft" to colors.statusNeutral
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(8.dp).background(dot, CircleShape))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = colors.mutedForeground)
+    }
 }
 
 @Composable

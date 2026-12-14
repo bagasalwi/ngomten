@@ -40,6 +40,12 @@ data class NgomtenColors(
     val warnContainer: Color,
     val onWarn: Color,
     val notice: Color,
+    /** Status dots (DESIGN.md §2): the only hues in the chrome, always with a label. */
+    val statusInfo: Color = Color(0xFF3B82F6),
+    val statusSuccess: Color = Color(0xFF10B981),
+    val statusWarning: Color = Color(0xFFF59E0B),
+    val statusDanger: Color = Color(0xFFEF4444),
+    val statusNeutral: Color = Color(0xFF9C9083),
     /** The editor highlight (selected element, playhead). */
     val highlight: Color = Color(0xFFF0B429),
 )

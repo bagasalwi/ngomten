@@ -62,7 +62,7 @@ class CreateViewModel(
     private val appContext: Context,
     initialLink: String?,
     sharedFiles: List<Uri>,
-) : ViewModel() {
+) : ViewModel(), CreateEditor {
     private val _state = MutableStateFlow(CreateState(link = initialLink.orEmpty()))
     val state: StateFlow<CreateState> = _state.asStateFlow()
 
@@ -77,23 +77,23 @@ class CreateViewModel(
         if (sharedFiles.isNotEmpty()) addFiles(sharedFiles)
     }
 
-    fun setMode(mode: StartMode) { _state.value = _state.value.copy(mode = mode, error = null); resetPlan() }
-    fun setLink(value: String) { _state.value = _state.value.copy(link = value, error = null, duplicateId = null) }
-    fun setText(value: String) { _state.value = _state.value.copy(text = value, error = null) }
-    fun setKind(value: SourceKind) { _state.value = _state.value.copy(kind = value) }
-    fun setContext(value: String) { _state.value = _state.value.copy(context = value) }
-    fun setIdentity(value: WorkIdentityDto) { _state.value = _state.value.copy(identity = value) }
+    override fun setMode(mode: StartMode) { _state.value = _state.value.copy(mode = mode, error = null); resetPlan() }
+    override fun setLink(value: String) { _state.value = _state.value.copy(link = value, error = null, duplicateId = null) }
+    override fun setText(value: String) { _state.value = _state.value.copy(text = value, error = null) }
+    override fun setKind(value: SourceKind) { _state.value = _state.value.copy(kind = value) }
+    override fun setContext(value: String) { _state.value = _state.value.copy(context = value) }
+    override fun setIdentity(value: WorkIdentityDto) { _state.value = _state.value.copy(identity = value) }
 
-    fun setTemplateFormat(format: String) {
+    override fun setTemplateFormat(format: String) {
         val first = _state.value.formats.firstOrNull { it.id == format }?.let { it.defaultTemplateId ?: it.templates.firstOrNull()?.id }
         _state.value = _state.value.copy(templateFormat = format, templateId = first)
     }
-    fun setTemplateId(id: String) { _state.value = _state.value.copy(templateId = id, error = null) }
+    override fun setTemplateId(id: String) { _state.value = _state.value.copy(templateId = id, error = null) }
 
     /** Sent only when a title was given. */
     private fun identity(): WorkIdentityDto? = _state.value.identity.cleaned().takeIf { it.title.isNotBlank() }
 
-    fun addFiles(uris: List<Uri>) {
+    override fun addFiles(uris: List<Uri>) {
         viewModelScope.launch {
             val picked = PickedFiles.describe(appContext, uris)
             val files = (_state.value.files + picked).distinctBy { it.uri }.take(10)
@@ -102,21 +102,21 @@ class CreateViewModel(
         }
     }
 
-    fun removeFile(file: PickedFile) {
+    override fun removeFile(file: PickedFile) {
         val files = _state.value.files - file
         _state.value = _state.value.copy(files = files, error = PickedFiles.limitError(files))
         resetPlan()
     }
 
     /** Turns a format on (with its default template) or off. */
-    fun toggleFormat(format: OutputFormatDto) {
+    override fun toggleFormat(format: OutputFormatDto) {
         val plan = _state.value.plan.toMutableMap()
         if (plan.containsKey(format.id)) plan.remove(format.id)
         else (format.defaultTemplateId ?: format.templates.firstOrNull()?.id)?.let { plan[format.id] = it }
         _state.value = _state.value.copy(plan = plan, planTouched = true)
     }
 
-    fun setTemplate(formatId: String, templateId: String) {
+    override fun setTemplate(formatId: String, templateId: String) {
         _state.value = _state.value.copy(plan = _state.value.plan + (formatId to templateId), planTouched = true)
     }
 
@@ -228,3 +228,19 @@ class CreateViewModel(
 
 /** template-engine layers.ts: the image template that draws a builder design. */
 private const val LAYERS_TEMPLATE_ID = "tmpl_layers"
+
+/** The changes Buat konten makes to its form (the view model; a do-nothing one for previews). */
+interface CreateEditor {
+    fun setMode(mode: StartMode) {}
+    fun setLink(value: String) {}
+    fun setText(value: String) {}
+    fun setKind(value: SourceKind) {}
+    fun setContext(value: String) {}
+    fun setIdentity(value: WorkIdentityDto) {}
+    fun setTemplateFormat(format: String) {}
+    fun setTemplateId(id: String) {}
+    fun addFiles(uris: List<Uri>) {}
+    fun removeFile(file: PickedFile) {}
+    fun toggleFormat(format: OutputFormatDto) {}
+    fun setTemplate(formatId: String, templateId: String) {}
+}
