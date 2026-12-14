@@ -129,7 +129,16 @@ fun ContentDetailScreen(id: String, onBack: () -> Unit) {
                         onCancel = vm::cancel,
                         onSave = save,
                     )
-                    Captions(detail, onCopied = { scope.launch { snackbar.showSnackbar("Caption disalin") } })
+                    CaptionSection(
+                        captions = detail.captions,
+                        job = state.captionJob,
+                        busy = state.captionBusy,
+                        initialContext = detail.content.context,
+                        onStart = vm::startCaption,
+                        onApply = vm::applyCaption,
+                        onDismiss = vm::dismissCaptionJob,
+                        onCopied = { scope.launch { snackbar.showSnackbar("Caption disalin") } },
+                    )
                 }
                 Column(Modifier.navigationBarsPadding().padding(16.dp)) {
                     HorizontalDivider(color = NgomtenTheme.colors.border, modifier = Modifier.padding(bottom = 12.dp))
@@ -263,41 +272,6 @@ private fun OutputRow(
             TextButton(onClick = onSave, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp)) {
                 Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(18.dp))
                 Text(if (lastDownload != null || save is SaveState.Done) "Simpan lagi ke galeri" else "Simpan ke galeri")
-            }
-        }
-    }
-}
-
-@Composable
-private fun Captions(detail: ContentDetailResponse, onCopied: () -> Unit) {
-    val clipboard = LocalClipboardManager.current
-    // Newest first; the web shows the first caption as "Pilihan AI".
-    val captions = detail.captions.sortedByDescending { it.createdAt }.take(3)
-    var picked by remember(detail.content.id) { mutableIntStateOf(0) }
-    PaperCard {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Caption", style = MaterialTheme.typography.titleMedium)
-            if (captions.isEmpty()) {
-                Text("Belum ada caption. Buat dari halaman web untuk sekarang.", style = MaterialTheme.typography.bodySmall, color = NgomtenTheme.colors.mutedForeground)
-                return@Column
-            }
-            if (captions.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                captions.forEachIndexed { i, _ ->
-                    FilterChip(
-                        selected = picked == i,
-                        onClick = { picked = i },
-                        label = { Text(if (i == 0) "Terbaru" else "Pilihan ${i + 1}") },
-                        shape = RoundedCornerShape(999.dp),
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary),
-                    )
-                }
-            }
-            val text = captions[picked.coerceIn(captions.indices)].renderedContent
-            Text(text, style = MaterialTheme.typography.bodyMedium)
-            HorizontalDivider(color = NgomtenTheme.colors.divider)
-            TextButton(onClick = { clipboard.setText(AnnotatedString(text)); onCopied() }) {
-                Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
-                Text("Salin")
             }
         }
     }

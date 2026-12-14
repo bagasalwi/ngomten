@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ngomten.app.data.ApiError
+import com.ngomten.app.data.CaptionJobDto
+import com.ngomten.app.data.CaptionJobRequest
 import com.ngomten.app.data.ContentDetailResponse
 import com.ngomten.app.data.OutputDto
 import com.ngomten.app.data.Session
@@ -28,6 +30,10 @@ data class ContentDetailState(
     val saves: Map<String, SaveState> = emptyMap(),
     /** One-time message for the snackbar. */
     val message: String? = null,
+    /** A caption run (Buat 3 pilihan) still writing, or ready and not chosen yet. */
+    val captionJob: CaptionJobDto? = null,
+    /** Starting a run or applying an option. */
+    val captionBusy: Boolean = false,
 )
 
 class ContentDetailViewModel(
@@ -38,9 +44,11 @@ class ContentDetailViewModel(
     private val _state = MutableStateFlow(ContentDetailState())
     val state: StateFlow<ContentDetailState> = _state.asStateFlow()
     private var polling: Job? = null
+    private var captionPolling: Job? = null
 
     init {
         poll()
+        resumeCaptionJob()
         viewModelScope.launch {
             var before: Map<String, SaveState> = emptyMap()
             Downloads.states(appContext).collect { saves ->
@@ -106,6 +114,69 @@ class ContentDetailViewModel(
     fun save(output: OutputDto) {
         val title = _state.value.detail?.content?.name ?: "Ngomten"
         Downloads.save(appContext, output.id, title)
+    }
+
+    /** A run left open (from this phone or the web): show its progress or its options again. */
+    private fun resumeCaptionJob() {
+        viewModelScope.launch {
+            apiCall { session.api().captionJobs(id) }.onSuccess { answer ->
+                val open = answer.jobs.firstOrNull { job ->
+                    job.status == "queued" || job.status == "running" || (job.status == "ready" && job.chosenIndex == null && !job.auto)
+                }
+                if (open != null) followCaptionJob(open)
+            }
+        }
+    }
+
+    /** Buat 3 pilihan: mode berita | informatif | referensi, Referensi as the context. */
+    fun startCaption(mode: String, context: String) {
+        _state.value = _state.value.copy(captionBusy = true)
+        viewModelScope.launch {
+            apiCall { session.api().startCaptionJob(id, CaptionJobRequest(mode = mode, context = context.trim().ifEmpty { null })) }
+                .onSuccess { _state.value = _state.value.copy(captionBusy = false); followCaptionJob(it.job) }
+                .onFailure {
+                    if (it is ApiError.Unauthorized) session.sessionExpired()
+                    _state.value = _state.value.copy(captionBusy = false, message = it.message)
+                }
+        }
+    }
+
+    private fun followCaptionJob(job: CaptionJobDto) {
+        _state.value = _state.value.copy(captionJob = job)
+        captionPolling?.cancel()
+        captionPolling = viewModelScope.launch {
+            var current = job
+            while (isActive && (current.status == "queued" || current.status == "running")) {
+                delay(2_500)
+                apiCall { session.api().captionJob(id, current.id) }.onSuccess {
+                    current = it.job
+                    _state.value = _state.value.copy(captionJob = current)
+                }
+            }
+        }
+    }
+
+    /** n from 1: the option becomes the caption (a new version; the old one stays). */
+    fun applyCaption(n: Int) {
+        val job = _state.value.captionJob ?: return
+        _state.value = _state.value.copy(captionBusy = true)
+        viewModelScope.launch {
+            apiCall { session.api().applyCaptionOption(id, job.id, n) }
+                .onSuccess {
+                    _state.value = _state.value.copy(captionBusy = false, captionJob = null, message = "Caption diganti")
+                    load()
+                }
+                .onFailure {
+                    if (it is ApiError.Unauthorized) session.sessionExpired()
+                    _state.value = _state.value.copy(captionBusy = false, message = it.message)
+                }
+        }
+    }
+
+    /** Hides the options here; the run stays on the server (the web can still use it). */
+    fun dismissCaptionJob() {
+        captionPolling?.cancel()
+        _state.value = _state.value.copy(captionJob = null)
     }
 
     fun messageShown() { _state.value = _state.value.copy(message = null) }

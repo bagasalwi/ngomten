@@ -32,6 +32,8 @@ fun createHttpClient(server: String, cookieJar: PersistentCookieJar): OkHttpClie
         }
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
+        // Upload pieces are up to a few MB: give slow mobile connections time.
+        .writeTimeout(120, TimeUnit.SECONDS)
         .build()
 }
 

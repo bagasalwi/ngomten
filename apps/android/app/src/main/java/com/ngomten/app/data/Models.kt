@@ -74,6 +74,8 @@ data class ContentDto(
     /** ingesting → awaiting_caption → caption_ready → curated → rendered → downloaded → published, or failed. */
     val pipelineStage: String? = null,
     val failureMessage: String? = null,
+    /** Referensi: the notes given when it was made (the caption's starting point). */
+    val context: String? = null,
     val outputCount: Int = 0,
     val renderedCount: Int = 0,
     val createdAt: String? = null,
@@ -140,13 +142,79 @@ data class RenderStartResponse(val mode: String = "server", val jobId: String? =
 @Serializable
 data class RenderCancelResponse(val cancelled: String = "none", val status: String? = null)
 
-/** POST /api/content with a link (docs/agent-api.md). */
+/** One output to make: format video | carousel | single, and its template. */
 @Serializable
-data class CreateFromLinkRequest(
-    val sourceUrl: String,
+data class OutputRequestDto(val format: String, val templateId: String)
+
+/** POST /api/content as JSON: from a link (sourceType "url") or a text (sourceType "text"). */
+@Serializable
+data class CreateContentRequest(
+    val sourceType: String,
+    val sourceUrl: String? = null,
+    val sourceText: String? = null,
+    /** Referensi */
+    val context: String? = null,
     /** news | reupload | fan */
-    val contentType: String = "reupload",
+    val contentType: String? = null,
+    /** Left out: the server's default plan. */
+    val outputs: List<OutputRequestDto>? = null,
 )
+
+@Serializable
+data class TemplateChoiceDto(val id: String, val name: String, val frequent: Boolean = false)
+
+@Serializable
+data class OutputFormatDto(
+    /** video | carousel | single */
+    val id: String,
+    val label: String,
+    val hint: String = "",
+    val defaultTemplateId: String? = null,
+    val templates: List<TemplateChoiceDto> = emptyList(),
+)
+
+/** GET /api/content/new-options */
+@Serializable
+data class NewOptionsResponse(val formats: List<OutputFormatDto> = emptyList())
+
+/** POST /api/uploads and its pieces (PUT /api/uploads/:id, POST to complete). */
+@Serializable
+data class UploadStartRequest(val name: String, val type: String, val size: Long)
+
+@Serializable
+data class UploadStatusDto(val id: String, val size: Long = 0, val received: Long = 0, val chunkSize: Long = 0, val complete: Boolean = false)
+
+/** POST /api/content/:id/caption-jobs: mode berita | informatif | referensi, context = Referensi. */
+@Serializable
+data class CaptionJobRequest(val mode: String, val context: String? = null)
+
+@Serializable
+data class CaptionQueueDto(val position: Int = 0, val total: Int = 0)
+
+@Serializable
+data class CaptionJobDto(
+    val id: String,
+    /** queued | running | ready | failed | chosen | discarded */
+    val status: String,
+    /** queued | retry | facts | writing | checking */
+    val stage: String? = null,
+    val error: String? = null,
+    /** The options as finished caption text. */
+    val previews: List<String> = emptyList(),
+    val usedAI: Boolean? = null,
+    val chosenIndex: Int? = null,
+    val createdAt: String? = null,
+    val queue: CaptionQueueDto? = null,
+    val etaSeconds: Int? = null,
+    /** The first caption, written while the content was made. */
+    val auto: Boolean = false,
+)
+
+@Serializable
+data class CaptionJobResponse(val job: CaptionJobDto)
+
+@Serializable
+data class CaptionJobsResponse(val jobs: List<CaptionJobDto> = emptyList())
 
 @Serializable
 data class CreateResponse(val content: ContentDto? = null)

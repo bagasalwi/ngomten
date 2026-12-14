@@ -39,8 +39,20 @@ import kotlinx.coroutines.flow.StateFlow
 
 val LocalSession = staticCompositionLocalOf<Session> { error("No session") }
 
+/** What arrives from outside the app: a shared link, shared photos/videos, or a tapped notification. */
+sealed interface Incoming {
+    data class Link(val url: String) : Incoming
+    data class Files(val uris: List<android.net.Uri>) : Incoming
+    data class OpenContent(val id: String) : Incoming
+}
+
+/** Shared files for the next Buat konten (uris do not fit in a route). */
+object SharedFiles {
+    var pending: List<android.net.Uri> = emptyList()
+}
+
 @Composable
-fun NgomtenRoot(session: Session, sharedLink: StateFlow<String?>, onSharedLinkUsed: () -> Unit) {
+fun NgomtenRoot(session: Session, incoming: StateFlow<Incoming?>, onIncomingUsed: () -> Unit) {
     NgomtenTheme {
         CompositionLocalProvider(LocalSession provides session) {
             val state by session.state.collectAsState()
@@ -49,7 +61,7 @@ fun NgomtenRoot(session: Session, sharedLink: StateFlow<String?>, onSharedLinkUs
                 when (state) {
                     Session.State.Checking -> LoadingBox()
                     Session.State.SignedOut -> LoginScreen()
-                    is Session.State.SignedIn -> SignedInApp(sharedLink, onSharedLinkUsed)
+                    is Session.State.SignedIn -> SignedInApp(incoming, onIncomingUsed)
                 }
             }
         }
@@ -57,16 +69,19 @@ fun NgomtenRoot(session: Session, sharedLink: StateFlow<String?>, onSharedLinkUs
 }
 
 @Composable
-private fun SignedInApp(sharedLink: StateFlow<String?>, onSharedLinkUsed: () -> Unit) {
+private fun SignedInApp(incoming: StateFlow<Incoming?>, onIncomingUsed: () -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val destination = entry?.destination
-    val link by sharedLink.collectAsState()
+    val arrived by incoming.collectAsState()
 
-    LaunchedEffect(link) {
-        val shared = link ?: return@LaunchedEffect
-        nav.navigate(CreateRoute(shared)) { launchSingleTop = true }
-        onSharedLinkUsed()
+    LaunchedEffect(arrived) {
+        when (val item = arrived ?: return@LaunchedEffect) {
+            is Incoming.Link -> nav.navigate(CreateRoute(link = item.url))
+            is Incoming.Files -> { SharedFiles.pending = item.uris; nav.navigate(CreateRoute(sharedFiles = true)) }
+            is Incoming.OpenContent -> nav.navigate(ContentDetailRoute(item.id))
+        }
+        onIncomingUsed()
     }
 
     // The bar shows on the five top-level screens, not on detail or Buat konten.
@@ -92,10 +107,13 @@ private fun SignedInApp(sharedLink: StateFlow<String?>, onSharedLinkUsed: () -> 
             }
             composable<ContentDetailRoute> { ContentDetailScreen(id = it.toRoute<ContentDetailRoute>().id, onBack = { nav.popBackStack() }) }
             composable<CreateRoute> {
+                val route = it.toRoute<CreateRoute>()
                 CreateScreen(
-                    initialLink = it.toRoute<CreateRoute>().link,
+                    initialLink = route.link,
+                    sharedFiles = route.sharedFiles,
                     onClose = { nav.popBackStack() },
                     onCreated = { id -> nav.navigate(ContentDetailRoute(id)) { popUpTo<CreateRoute> { inclusive = true } } },
+                    onUploading = { nav.popBackStack() },
                 )
             }
             composable<DraftsRoute> { DraftsScreen() }

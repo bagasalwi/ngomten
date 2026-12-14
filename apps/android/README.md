@@ -38,26 +38,27 @@ The sign-in screen asks for the server address (default `mokusocial.mokultur.com
 `BuildConfig.DEFAULT_SERVER`), so self-hosted installs work too. HTTPS only, except `10.0.2.2`
 (the emulator's view of your computer) and `localhost` for local development.
 
-The app needs `GET /api/me` (who is signed in, the active workspace and the user's workspaces),
-added for it in `apps/web/src/routes/api/me/+server.ts`.
+The app needs three server additions: `GET /api/me` (who is signed in, the active workspace and the user's workspaces),
+`GET /api/content/new-options` (template choices per format) and `previews` on caption runs (each option as text),
+added for it in `apps/web` (`routes/api/me`, `routes/api/content/new-options`, `lib/server/caption-generations.ts`).
 
-## What is in it (stages 1–2)
+## What is in it (stages 1–3)
 
 | Screen | State |
 | --- | --- |
 | Masuk | Server address, username/email + password, two-step code; accounts that must secure themselves first are sent to the web page |
 | Dashboard | Workspace switcher, Perlu dicek (rendered not downloaded, without caption), Sedang diproses, Konten terbaru |
 | Konten | List with Semua / Reels / Carousel / Gambar and **Belum diunduh**, pull to refresh, endless paging |
-| Detail konten | Status, captions with copy; per design: **Render / Render ulang / Batalkan** (the server renders), live progress, **Simpan ke galeri** (video → Movies/Ngomten, carousel pages → Pictures/Ngomten, in the background with a notification; the server records the download), last download with whether it is still current; editing opens the web page |
-| Buat konten | From a link, or from **Bagikan → Ngomten** in Instagram, TikTok, X or the browser |
+| Detail konten | **Caption**: the active one with Salin, **Buat caption** (Berita / Informatif / Ikuti referensi + Referensi → three options written on the server, progress, pick one; an open run comes back when the page reopens); per design: **Render / Render ulang / Batalkan** (the server renders), live progress, **Simpan ke galeri** (video → Movies/Ngomten, carousel pages → Pictures/Ngomten, in the background with a notification; the server records the download), last download with whether it is still current; editing opens the web page |
+| Buat konten | Mulai dari **Link**, **File dari HP** (up to 10 photos/videos, uploaded in pieces by a background job with a notification; also from Bagikan → Ngomten in the gallery) or **Teks**; **Buat juga**: Reels / Carousel / Gambar tunggal with the workspace's templates (GET /api/content/new-options); Jenis sumber; Referensi |
 | Draft, Lainnya | Account, sign out, and the web pages the app does not have yet |
 
 ## Next stages
 
 1. ~~Render from the app, save renders to the gallery~~ (stage 2, done).
 2. Publikasikan sheet (Instagram / TikTok) and Tandai diposting.
-3. Caption: generate, three choices, modes.
-4. Buat konten with templates, files from the phone (chunked upload in the background with WorkManager) and Referensi.
+3. ~~Caption: three choices, modes~~ and ~~Buat konten with templates, files and Referensi~~ (stage 3, done).
+4. Mulai dari template (no source), Identitas karya, editing a caption by its parts.
 5. Draft sumber inbox.
 6. Push notifications when a render finishes.
 7. Editors (Reels, carousel) with Media3 preview.

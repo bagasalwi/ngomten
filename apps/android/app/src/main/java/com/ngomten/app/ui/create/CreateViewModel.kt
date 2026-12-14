@@ -1,50 +1,162 @@
 package com.ngomten.app.ui.create
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ngomten.app.data.ApiError
-import com.ngomten.app.data.CreateFromLinkRequest
+import com.ngomten.app.data.ApiJson
+import com.ngomten.app.data.CreateContentRequest
+import com.ngomten.app.data.OutputFormatDto
+import com.ngomten.app.data.OutputRequestDto
 import com.ngomten.app.data.Session
 import com.ngomten.app.data.apiCall
+import com.ngomten.app.upload.PickedFile
+import com.ngomten.app.upload.PickedFiles
+import com.ngomten.app.upload.UploadSpec
+import com.ngomten.app.upload.UploadWorker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.ListSerializer
 
 /** contentType of POST /api/content (docs/agent-api.md). */
 enum class SourceKind(val label: String, val value: String) {
     Reupload("Repost", "reupload"), News("Berita", "news"), Fan("Karya fan", "fan")
 }
 
+/** Mulai dari: a link, files from the phone, or a text (as on /content/new). */
+enum class StartMode(val label: String) { Link("Link"), Files("File dari HP"), Text("Teks") }
+
 data class CreateState(
+    val mode: StartMode = StartMode.Link,
     val link: String = "",
+    val text: String = "",
+    val files: List<PickedFile> = emptyList(),
     val kind: SourceKind = SourceKind.Reupload,
+    /** Referensi: notes and an example caption; "Anime: …" lines name the work. */
+    val context: String = "",
+    /** Output formats offered by the workspace (GET /api/content/new-options). */
+    val formats: List<OutputFormatDto> = emptyList(),
+    /** Chosen outputs: format id → template id. */
+    val plan: Map<String, String> = emptyMap(),
+    /** The plan was changed by hand: send it; else the server picks as on the web. */
+    val planTouched: Boolean = false,
     val busy: Boolean = false,
+    /** Copying the files before the upload starts (0–1). */
+    val preparing: Float? = null,
     val error: String? = null,
-    /** The link was made into content before: its id, to open it instead. */
     val duplicateId: String? = null,
 )
 
-class CreateViewModel(private val session: Session, initialLink: String?) : ViewModel() {
+class CreateViewModel(
+    private val session: Session,
+    private val appContext: Context,
+    initialLink: String?,
+    sharedFiles: List<Uri>,
+) : ViewModel() {
     private val _state = MutableStateFlow(CreateState(link = initialLink.orEmpty()))
     val state: StateFlow<CreateState> = _state.asStateFlow()
 
-    fun setLink(value: String) { _state.value = _state.value.copy(link = value, error = null, duplicateId = null) }
-    fun setKind(value: SourceKind) { _state.value = _state.value.copy(kind = value) }
-
-    fun create(onCreated: (String) -> Unit) {
-        val s = _state.value
-        val link = s.link.trim()
-        if (!link.startsWith("http://") && !link.startsWith("https://")) {
-            _state.value = s.copy(error = "Tempel link lengkap, mulai dengan https://")
-            return
-        }
-        _state.value = s.copy(busy = true, error = null, duplicateId = null)
+    init {
         viewModelScope.launch {
-            apiCall { session.api().createFromLink(CreateFromLinkRequest(sourceUrl = link, contentType = s.kind.value)) }
+            apiCall { session.api().newOptions() }.onSuccess {
+                _state.value = _state.value.copy(formats = it.formats)
+                resetPlan()
+            }
+        }
+        if (sharedFiles.isNotEmpty()) addFiles(sharedFiles)
+    }
+
+    fun setMode(mode: StartMode) { _state.value = _state.value.copy(mode = mode, error = null); resetPlan() }
+    fun setLink(value: String) { _state.value = _state.value.copy(link = value, error = null, duplicateId = null) }
+    fun setText(value: String) { _state.value = _state.value.copy(text = value, error = null) }
+    fun setKind(value: SourceKind) { _state.value = _state.value.copy(kind = value) }
+    fun setContext(value: String) { _state.value = _state.value.copy(context = value) }
+
+    fun addFiles(uris: List<Uri>) {
+        viewModelScope.launch {
+            val picked = PickedFiles.describe(appContext, uris)
+            val files = (_state.value.files + picked).distinctBy { it.uri }.take(10)
+            _state.value = _state.value.copy(mode = StartMode.Files, files = files, error = PickedFiles.limitError(files))
+            resetPlan()
+        }
+    }
+
+    fun removeFile(file: PickedFile) {
+        val files = _state.value.files - file
+        _state.value = _state.value.copy(files = files, error = PickedFiles.limitError(files))
+        resetPlan()
+    }
+
+    /** Turns a format on (with its default template) or off. */
+    fun toggleFormat(format: OutputFormatDto) {
+        val plan = _state.value.plan.toMutableMap()
+        if (plan.containsKey(format.id)) plan.remove(format.id)
+        else (format.defaultTemplateId ?: format.templates.firstOrNull()?.id)?.let { plan[format.id] = it }
+        _state.value = _state.value.copy(plan = plan, planTouched = true)
+    }
+
+    fun setTemplate(formatId: String, templateId: String) {
+        _state.value = _state.value.copy(plan = _state.value.plan + (formatId to templateId), planTouched = true)
+    }
+
+    /** The plan the web starts with for this source: a video makes a reel, pictures a carousel or one image. */
+    private fun resetPlan() {
+        val s = _state.value
+        if (s.planTouched) return
+        val wanted = when (s.mode) {
+            StartMode.Link -> "video"
+            StartMode.Files -> when {
+                s.files.isEmpty() -> null
+                s.files.any { it.isVideo } -> "video"
+                s.files.size > 1 -> "carousel"
+                else -> "single"
+            }
+            StartMode.Text -> null
+        }
+        val format = s.formats.firstOrNull { it.id == wanted }
+        val template = format?.defaultTemplateId ?: format?.templates?.firstOrNull()?.id
+        _state.value = s.copy(plan = if (format != null && template != null) mapOf(format.id to template) else emptyMap())
+    }
+
+    private fun outputs(): List<OutputRequestDto>? {
+        val s = _state.value
+        if (!s.planTouched) return null
+        // Video first, then carousel, then single image, as the web orders them.
+        val order = listOf("video", "carousel", "single")
+        return s.plan.entries.sortedBy { order.indexOf(it.key) }.map { OutputRequestDto(it.key, it.value) }
+    }
+
+    /** Link and text: made right away. Files: copied, then uploaded in the background ([onUploading]). */
+    fun create(onCreated: (String) -> Unit, onUploading: () -> Unit) {
+        val s = _state.value
+        when (s.mode) {
+            StartMode.Link -> {
+                val link = s.link.trim()
+                if (!link.startsWith("http://") && !link.startsWith("https://")) return fail("Tempel link lengkap, mulai dengan https://")
+                send(CreateContentRequest(sourceType = "url", sourceUrl = link, context = s.context.trim().ifEmpty { null }, contentType = s.kind.value, outputs = outputs()), onCreated)
+            }
+            StartMode.Text -> {
+                if (s.text.isBlank()) return fail("Tulis atau tempel teks yang ingin dijadikan konten.")
+                send(CreateContentRequest(sourceType = "text", sourceText = s.text.trim(), context = s.context.trim().ifEmpty { null }, contentType = s.kind.value, outputs = outputs()), onCreated)
+            }
+            StartMode.Files -> {
+                if (s.files.isEmpty()) return fail("Pilih foto atau video dulu.")
+                PickedFiles.limitError(s.files)?.let { return fail(it) }
+                upload(onUploading)
+            }
+        }
+    }
+
+    private fun send(body: CreateContentRequest, onCreated: (String) -> Unit) {
+        _state.value = _state.value.copy(busy = true, error = null, duplicateId = null)
+        viewModelScope.launch {
+            apiCall { session.api().createContent(body) }
                 .onSuccess { answer ->
                     _state.value = _state.value.copy(busy = false)
-                    answer.content?.id?.let(onCreated) ?: run { _state.value = _state.value.copy(error = "Server tidak mengirim konten baru.") }
+                    answer.content?.id?.let(onCreated) ?: fail("Server tidak mengirim konten baru.")
                 }
                 .onFailure { error ->
                     if (error is ApiError.Unauthorized) session.sessionExpired()
@@ -57,5 +169,33 @@ class CreateViewModel(private val session: Session, initialLink: String?) : View
                 }
         }
     }
-}
 
+    private fun upload(onUploading: () -> Unit) {
+        val s = _state.value
+        _state.value = s.copy(busy = true, preparing = 0f, error = null)
+        viewModelScope.launch {
+            runCatching {
+                PickedFiles.copyToCache(appContext, s.files) { _state.value = _state.value.copy(preparing = it) }
+            }.onSuccess { copies ->
+                val outputs = outputs()?.let { ApiJson.encodeToString(ListSerializer(OutputRequestDto.serializer()), it) }
+                UploadWorker.enqueue(appContext, UploadSpec(
+                    paths = copies.map { it.absolutePath },
+                    names = s.files.map { it.name },
+                    types = s.files.map { it.mime },
+                    title = if (s.files.size == 1) s.files[0].name else "${s.files.size} file",
+                    context = s.context.trim(),
+                    contentType = s.kind.value,
+                    // Pictures only: one image or a carousel (the web's imageMode).
+                    imageMode = if (s.files.none { it.isVideo }) (if (s.files.size > 1) "carousel" else "single") else null,
+                    outputs = outputs,
+                ))
+                _state.value = _state.value.copy(busy = false, preparing = null)
+                onUploading()
+            }.onFailure {
+                _state.value = _state.value.copy(busy = false, preparing = null, error = it.message ?: "File tidak bisa dibaca.")
+            }
+        }
+    }
+
+    private fun fail(message: String) { _state.value = _state.value.copy(error = message, busy = false) }
+}

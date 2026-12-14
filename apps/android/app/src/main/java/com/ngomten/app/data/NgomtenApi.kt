@@ -37,7 +37,30 @@ interface NgomtenApi {
     suspend fun content(@Path("id") id: String): ContentDetailResponse
 
     @POST("api/content")
-    suspend fun createFromLink(@Body body: CreateFromLinkRequest): CreateResponse
+    suspend fun createContent(@Body body: CreateContentRequest): CreateResponse
+
+    @GET("api/content/new-options")
+    suspend fun newOptions(): NewOptionsResponse
+
+    @POST("api/uploads")
+    suspend fun startUpload(@Body body: UploadStartRequest): UploadStatusDto
+
+    @POST("api/uploads/{id}")
+    suspend fun completeUpload(@Path("id") id: String): UploadStatusDto
+
+    @GET("api/content/{id}/caption-jobs")
+    suspend fun captionJobs(@Path("id") contentId: String): CaptionJobsResponse
+
+    /** Three options, written by the worker; poll [captionJob] until "ready". */
+    @POST("api/content/{id}/caption-jobs")
+    suspend fun startCaptionJob(@Path("id") contentId: String, @Body body: CaptionJobRequest): CaptionJobResponse
+
+    @GET("api/content/{id}/caption-jobs/{jobId}")
+    suspend fun captionJob(@Path("id") contentId: String, @Path("jobId") jobId: String): CaptionJobResponse
+
+    /** n from 1: the option becomes the content's caption (a new version). */
+    @POST("api/content/{id}/caption-jobs/{jobId}/options/{n}/apply")
+    suspend fun applyCaptionOption(@Path("id") contentId: String, @Path("jobId") jobId: String, @Path("n") n: Int, @Body body: Map<String, String> = emptyMap())
 
     /** Videos and (with IMAGE_RENDER_EXECUTOR=server) images render in the server's worker. */
     @POST("api/outputs/{id}/render")

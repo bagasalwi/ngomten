@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 /** notDownloaded: rendered and not downloaded yet (?downloaded=ready). */
 @Serializable data class ContentsRoute(val notDownloaded: Boolean = false)
 @Serializable data class ContentDetailRoute(val id: String)
-@Serializable data class CreateRoute(val link: String? = null)
+/** sharedFiles: take SharedFiles.pending (photos/videos shared to Ngomten). */
+@Serializable data class CreateRoute(val link: String? = null, val sharedFiles: Boolean = false)
 @Serializable data object DraftsRoute
 @Serializable data object MoreRoute
