@@ -265,6 +265,38 @@ data class CaptionJobsResponse(val jobs: List<CaptionJobDto> = emptyList())
 @Serializable
 data class CreateResponse(val content: ContentDto? = null)
 
+/** GET /api/app/editor/:outputId: what the native editor needs for one design. */
+@Serializable
+data class EditorOutputDto(
+    val id: String,
+    val contentId: String,
+    val name: String = "",
+    val type: String = "",
+    val status: String? = null,
+    val templateId: String = "",
+    val config: kotlinx.serialization.json.JsonObject = kotlinx.serialization.json.JsonObject(emptyMap()),
+    /** The version edited: sent back as baseUpdatedAt so a save never overwrites a newer one. */
+    val updatedAt: String? = null,
+)
+
+@Serializable
+data class EditorMediaDto(val url: String, val type: String = "video")
+
+@Serializable
+data class PreviewKitDto(val version: String, val url: String)
+
+@Serializable
+data class EditorDataDto(
+    val output: EditorOutputDto,
+    /** The native editor draws this template (else: the web editor). */
+    val supported: Boolean = false,
+    /** The workspace brand, passed through to the preview kit as it is. */
+    val brand: JsonElement? = null,
+    val media: EditorMediaDto? = null,
+    val insertImages: Map<String, String> = emptyMap(),
+    val kit: PreviewKitDto,
+)
+
 /** The `{ error, message }` body the server sends with 4xx/5xx answers. */
 @Serializable
 data class ErrorBody(val error: String? = null, val message: String? = null, val contentId: String? = null)

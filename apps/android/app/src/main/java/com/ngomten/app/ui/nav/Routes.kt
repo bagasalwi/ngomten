@@ -11,5 +11,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object DraftsRoute
 @Serializable data object MoreRoute
 @Serializable data object SettingsRoute
+/** The native editor of one design (Tahap 1, uji coba; Pengaturan → Editor native). */
+@Serializable data class NativeEditorRoute(val contentId: String, val outputId: String)
+
 /** The web editor of one content in the app; outputId opens that design. */
 @Serializable data class EditorRoute(val contentId: String, val outputId: String? = null)

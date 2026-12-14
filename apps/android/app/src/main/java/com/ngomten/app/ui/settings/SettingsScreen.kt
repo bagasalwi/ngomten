@@ -109,6 +109,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
 
             NotificationsCard(context)
+            ExperimentsCard(settings)
             StorageCard(context)
             AboutCard(context, server)
         }
@@ -251,3 +252,24 @@ fun newer(candidate: String, current: String): Boolean {
     return false
 }
 
+
+/** Editor native (uji coba): Edit opens the native editor where it supports the template. */
+@Composable
+private fun ExperimentsCard(settings: com.ngomten.app.data.AppSettings) {
+    val scope = rememberCoroutineScope()
+    val on by settings.nativeEditor.collectAsState(initial = false)
+    PaperCard {
+        SectionTitle("Uji coba", Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Editor native", style = MaterialTheme.typography.bodyMedium)
+                Hint("Classic White dan Reels Card: Judul, Sumber, Kategori di editor aplikasi. Template lain tetap editor web.")
+            }
+            Switch(
+                checked = on,
+                onCheckedChange = { scope.launch { settings.setNativeEditor(it) } },
+                colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary, checkedThumbColor = MaterialTheme.colorScheme.onPrimary),
+            )
+        }
+    }
+}

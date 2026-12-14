@@ -1,6 +1,7 @@
 package com.ngomten.app.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -21,6 +22,14 @@ enum class ThemeChoice(val id: String, val label: String) {
 /** The app's own settings on this phone (Pengaturan aplikasi). */
 class AppSettings(private val context: Context) {
     private val themeKey = stringPreferencesKey("theme")
+    private val nativeEditorKey = booleanPreferencesKey("native_editor")
+
+    /** Pengaturan → Editor native (uji coba): Edit opens the native editor where it supports the template. */
+    val nativeEditor: Flow<Boolean> = context.appSettings.data.map { it[nativeEditorKey] ?: false }
+
+    suspend fun setNativeEditor(on: Boolean) {
+        context.appSettings.edit { it[nativeEditorKey] = on }
+    }
 
     val theme: Flow<ThemeChoice> = context.appSettings.data.map { ThemeChoice.of(it[themeKey]) }
 

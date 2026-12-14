@@ -56,6 +56,13 @@ interface NgomtenApi {
     @PATCH("api/content/{id}/captions/{captionId}")
     suspend fun patchCaption(@Path("id") id: String, @Path("captionId") captionId: String, @Body body: CaptionPatchRequest): kotlinx.serialization.json.JsonElement
 
+    @GET("api/app/editor/{outputId}")
+    suspend fun editorData(@Path("outputId") outputId: String): EditorDataDto
+
+    /** { config, baseUpdatedAt }: 409 when the design was saved elsewhere since baseUpdatedAt. */
+    @PATCH("api/outputs/{id}")
+    suspend fun patchOutput(@Path("id") outputId: String, @Body body: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject
+
     @GET("api/content/new-options")
     suspend fun newOptions(): NewOptionsResponse
 

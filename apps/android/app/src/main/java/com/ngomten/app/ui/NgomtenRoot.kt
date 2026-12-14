@@ -46,6 +46,7 @@ import com.ngomten.app.ui.nav.ContentsRoute
 import com.ngomten.app.ui.nav.CreateRoute
 import com.ngomten.app.ui.nav.DraftsRoute
 import com.ngomten.app.ui.nav.EditorRoute
+import com.ngomten.app.ui.nav.NativeEditorRoute
 import com.ngomten.app.ui.editor.EditorScreen
 import com.ngomten.app.ui.nav.HomeRoute
 import com.ngomten.app.ui.nav.MoreRoute
@@ -118,6 +119,7 @@ private fun SignedInApp(incoming: StateFlow<Incoming?>, onIncomingUsed: () -> Un
     val entry by nav.currentBackStackEntryAsState()
     val destination = entry?.destination
     val arrived by incoming.collectAsState()
+    val nativeEditor by (androidx.compose.ui.platform.LocalContext.current.applicationContext as com.ngomten.app.NgomtenApp).settings.nativeEditor.collectAsState(initial = false)
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     LaunchedEffect(Unit) { com.ngomten.app.notify.RenderAlerts.startChecks(appContext) }
 
@@ -165,7 +167,17 @@ private fun SignedInApp(incoming: StateFlow<Incoming?>, onIncomingUsed: () -> Un
             }
             composable<ContentDetailRoute> {
                 val id = it.toRoute<ContentDetailRoute>().id
-                ContentDetailScreen(id = id, onBack = { nav.popBackStack() }, onEdit = { outputId -> nav.navigate(EditorRoute(id, outputId)) })
+                ContentDetailScreen(id = id, onBack = { nav.popBackStack() }, onEdit = { outputId ->
+                    if (nativeEditor && outputId != null) nav.navigate(NativeEditorRoute(id, outputId)) else nav.navigate(EditorRoute(id, outputId))
+                })
+            }
+            composable<NativeEditorRoute> {
+                val route = it.toRoute<NativeEditorRoute>()
+                com.ngomten.app.ui.editor.NativeEditorScreen(
+                    outputId = route.outputId,
+                    onClose = { nav.popBackStack() },
+                    onWebEditor = { nav.navigate(EditorRoute(route.contentId, route.outputId)) { popUpTo<NativeEditorRoute> { inclusive = true } } },
+                )
             }
             composable<EditorRoute> {
                 val route = it.toRoute<EditorRoute>()
