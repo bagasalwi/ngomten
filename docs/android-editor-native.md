@@ -1,6 +1,6 @@
 # Editor native di aplikasi Android: rencana bertahap
 
-Status: Tahap 0–2 selesai 14 Des 2026 (Android 0.8.0); berikutnya Tahap 3. Pengganti editor web di dalam aplikasi
+Status: Tahap 0–3 selesai 14 Des 2026 (Android 0.9.0; ganti media menyusul); berikutnya Tahap 4. Pengganti editor web di dalam aplikasi
 (`EditorScreen`, WebView `/content/<id>`, Android 0.5.0+), yang tetap ada sebagai cadangan selama
 rencana ini berjalan.
 
@@ -79,7 +79,17 @@ chip), Lainnya → editor web. Editor aplikasi jadi bawaan untuk Classic White d
 - Detail konten membuka editor native untuk dua template ini, lainnya tetap editor web.
 - Hasil: 90% pengeditan nyata sudah native.
 
-### Tahap 3 · Classic White + Reels Card lengkap (± 1–2 minggu)
+### Tahap 3 · Classic White + Reels Card lengkap (± 1–2 minggu) · selesai 14 Des
+
+Dibuat: daftar kolom per template dari server (`fieldsFor` di kit, `fields` di `GET /api/app/editor`),
+panel **Gaya** (Judul, Badge, Kredit, Kartu, Ukuran), **Logo** (logo + footer) dan **Media** (zoom,
+isi bingkai, geser) sebagai kontrol native (`FieldControls`: angka, warna, pilihan, sakelar). Geser
+bagian di kanvas: aturan per bagian (`dragRules` → `drag`), kit menggeser bagian selama jari bergerak
+(`nudge`) dan menghitung nilai yang disimpan saat jari diangkat (`dragPatch`, dalam batas template:
+kartu tetap di kanvas, video Classic White tetap di dalam lebar dan teks tidak ikut bergeser, seperti
+di web). Belum: ganti video/gambar dari HP, cubit untuk zoom video (sekarang lewat kolom Zoom), waktu
+tampil logo (ikut Tahap 4, timeline).
+
 - Gaya: warna desain, brand kit, font, ukuran; Logo: pilihan dan waktu tampil; tata letak.
 - Media: ganti video/gambar dari HP atau Aset, fokus dan potong area (crop) dengan gestur.
 - Geser kartu/teks di kanvas (posisi tersimpan di config seperti di web).

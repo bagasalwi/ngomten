@@ -5,13 +5,14 @@ import { eq } from "drizzle-orm";
 import { selectPrimaryVideo, workspaceBrand } from "@ngomten/content-engine";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { playableVideoSrc } from "$lib/playable-video";
-import { supports } from "$lib/app-preview/kit";
+import { dragRules, fieldsFor, supports } from "$lib/app-preview/kit";
 import { previewKit } from "$lib/server/app-preview-kit";
 
 /**
  * GET — what the Android app's native editor needs for one output: the output (template, config,
  * updatedAt for the save's conflict check), whether the native editor draws its template, the
- * workspace brand, the content's media, the Reels Card insert images, and the preview kit to load.
+ * workspace brand, the content's media, the Reels Card insert images, the panels' fields, the drag
+ * rules, and the preview kit to load.
  */
 export const GET: RequestHandler = async ({ params, locals }) => {
   const { workspace } = requireWorkspace(locals);
@@ -27,6 +28,9 @@ export const GET: RequestHandler = async ({ params, locals }) => {
   return json({
     output: { id: output.id, contentId: output.contentId, name: output.name, type: output.type, status: output.status, templateId: output.templateId, config, updatedAt: output.updatedAt },
     supported: supports(output.templateId || "", config),
+    // The panels' controls and what a drag on each part changes (kit.ts).
+    fields: fieldsFor(output.templateId || "", config),
+    drag: dragRules(output.templateId || "", config),
     brand: await workspaceBrand(workspace.id),
     media: video ? { url: playableVideoSrc(video), type: "video" } : picture ? { url: `/api/storage/${picture.storageKey}`, type: "image" } : null,
     insertImages: Object.fromEntries(sources.filter((asset) => asset.type === "image" && asset.storageKey).map((asset) => [asset.id, `/api/storage/${asset.storageKey}`])),
