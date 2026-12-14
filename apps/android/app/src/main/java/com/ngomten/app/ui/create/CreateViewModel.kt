@@ -10,6 +10,8 @@ import com.ngomten.app.data.CreateContentRequest
 import com.ngomten.app.data.OutputFormatDto
 import com.ngomten.app.data.OutputRequestDto
 import com.ngomten.app.data.Session
+import com.ngomten.app.data.WorkIdentityDto
+import com.ngomten.app.ui.components.cleaned
 import com.ngomten.app.data.apiCall
 import com.ngomten.app.upload.PickedFile
 import com.ngomten.app.upload.PickedFiles
@@ -26,8 +28,8 @@ enum class SourceKind(val label: String, val value: String) {
     Reupload("Repost", "reupload"), News("Berita", "news"), Fan("Karya fan", "fan")
 }
 
-/** Mulai dari: a link, files from the phone, or a text (as on /content/new). */
-enum class StartMode(val label: String) { Link("Link"), Files("File dari HP"), Text("Teks") }
+/** Mulai dari: a link, files from the phone, a text, or a design alone (as on /content/new). */
+enum class StartMode(val label: String) { Link("Link"), Files("File"), Text("Teks"), Template("Template") }
 
 data class CreateState(
     val mode: StartMode = StartMode.Link,
@@ -35,6 +37,11 @@ data class CreateState(
     val text: String = "",
     val files: List<PickedFile> = emptyList(),
     val kind: SourceKind = SourceKind.Reupload,
+    /** Mulai dari template: single | carousel and the chosen design. */
+    val templateFormat: String = "single",
+    val templateId: String? = null,
+    /** Identitas karya (optional): what the caption looks up facts for. */
+    val identity: WorkIdentityDto = WorkIdentityDto(),
     /** Referensi: notes and an example caption; "Anime: …" lines name the work. */
     val context: String = "",
     /** Output formats offered by the workspace (GET /api/content/new-options). */
@@ -64,6 +71,7 @@ class CreateViewModel(
             apiCall { session.api().newOptions() }.onSuccess {
                 _state.value = _state.value.copy(formats = it.formats)
                 resetPlan()
+                setTemplateFormat(_state.value.templateFormat)
             }
         }
         if (sharedFiles.isNotEmpty()) addFiles(sharedFiles)
@@ -74,6 +82,16 @@ class CreateViewModel(
     fun setText(value: String) { _state.value = _state.value.copy(text = value, error = null) }
     fun setKind(value: SourceKind) { _state.value = _state.value.copy(kind = value) }
     fun setContext(value: String) { _state.value = _state.value.copy(context = value) }
+    fun setIdentity(value: WorkIdentityDto) { _state.value = _state.value.copy(identity = value) }
+
+    fun setTemplateFormat(format: String) {
+        val first = _state.value.formats.firstOrNull { it.id == format }?.let { it.defaultTemplateId ?: it.templates.firstOrNull()?.id }
+        _state.value = _state.value.copy(templateFormat = format, templateId = first)
+    }
+    fun setTemplateId(id: String) { _state.value = _state.value.copy(templateId = id, error = null) }
+
+    /** Sent only when a title was given. */
+    private fun identity(): WorkIdentityDto? = _state.value.identity.cleaned().takeIf { it.title.isNotBlank() }
 
     fun addFiles(uris: List<Uri>) {
         viewModelScope.launch {
@@ -114,7 +132,7 @@ class CreateViewModel(
                 s.files.size > 1 -> "carousel"
                 else -> "single"
             }
-            StartMode.Text -> null
+            StartMode.Text, StartMode.Template -> null
         }
         val format = s.formats.firstOrNull { it.id == wanted }
         val template = format?.defaultTemplateId ?: format?.templates?.firstOrNull()?.id
@@ -136,11 +154,18 @@ class CreateViewModel(
             StartMode.Link -> {
                 val link = s.link.trim()
                 if (!link.startsWith("http://") && !link.startsWith("https://")) return fail("Tempel link lengkap, mulai dengan https://")
-                send(CreateContentRequest(sourceType = "url", sourceUrl = link, context = s.context.trim().ifEmpty { null }, contentType = s.kind.value, outputs = outputs()), onCreated)
+                send(CreateContentRequest(sourceType = "url", sourceUrl = link, context = s.context.trim().ifEmpty { null }, contentType = s.kind.value, outputs = outputs(), workIdentity = identity()), onCreated)
             }
             StartMode.Text -> {
                 if (s.text.isBlank()) return fail("Tulis atau tempel teks yang ingin dijadikan konten.")
-                send(CreateContentRequest(sourceType = "text", sourceText = s.text.trim(), context = s.context.trim().ifEmpty { null }, contentType = s.kind.value, outputs = outputs()), onCreated)
+                send(CreateContentRequest(sourceType = "text", sourceText = s.text.trim(), context = s.context.trim().ifEmpty { null }, contentType = s.kind.value, outputs = outputs(), workIdentity = identity()), onCreated)
+            }
+            StartMode.Template -> {
+                val template = s.templateId ?: return fail("Pilih template terlebih dahulu.")
+                // A builder design goes as tmpl_layers + its id, as the web sends it.
+                val body = if (template.startsWith("layer:")) CreateContentRequest(sourceType = "template", imageTemplateId = LAYERS_TEMPLATE_ID, layerTemplateId = template.removePrefix("layer:"), imageMode = s.templateFormat)
+                else CreateContentRequest(sourceType = "template", imageTemplateId = template, imageMode = s.templateFormat)
+                send(body, onCreated)
             }
             StartMode.Files -> {
                 if (s.files.isEmpty()) return fail("Pilih foto atau video dulu.")
@@ -188,6 +213,7 @@ class CreateViewModel(
                     // Pictures only: one image or a carousel (the web's imageMode).
                     imageMode = if (s.files.none { it.isVideo }) (if (s.files.size > 1) "carousel" else "single") else null,
                     outputs = outputs,
+                    workIdentity = identity()?.let { ApiJson.encodeToString(WorkIdentityDto.serializer(), it) },
                 ))
                 _state.value = _state.value.copy(busy = false, preparing = null)
                 onUploading()
@@ -199,3 +225,6 @@ class CreateViewModel(
 
     private fun fail(message: String) { _state.value = _state.value.copy(error = message, busy = false) }
 }
+
+/** template-engine layers.ts: the image template that draws a builder design. */
+private const val LAYERS_TEMPLATE_ID = "tmpl_layers"

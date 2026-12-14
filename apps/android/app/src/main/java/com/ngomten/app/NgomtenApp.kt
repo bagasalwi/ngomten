@@ -5,6 +5,7 @@ import com.ngomten.app.data.PersistentCookieJar
 import com.ngomten.app.data.ServerStore
 import com.ngomten.app.data.Session
 import com.ngomten.app.download.Downloads
+import com.ngomten.app.notify.RenderAlerts
 
 /** Holds the app-wide objects (no DI framework yet; small enough to wire by hand). */
 class NgomtenApp : Application() {
@@ -15,5 +16,6 @@ class NgomtenApp : Application() {
         super.onCreate()
         session = Session(ServerStore(this), PersistentCookieJar(this))
         Downloads.createChannel(this)
+        RenderAlerts.createChannel(this)
     }
 }

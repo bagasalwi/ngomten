@@ -1,6 +1,20 @@
 package com.ngomten.app.ui.more
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import com.ngomten.app.notify.RenderAlerts
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -96,11 +110,41 @@ fun MoreScreen() {
         }
 
         PaperCard {
+            SectionTitle("Notifikasi", Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
+            var renderAlerts by remember { mutableStateOf(RenderAlerts.enabled(context)) }
+            val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                renderAlerts = granted
+                RenderAlerts.setEnabled(context, granted)
+            }
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(Icons.Outlined.Notifications, contentDescription = null)
+                Column(Modifier.weight(1f)) {
+                    Text("Render selesai atau gagal", style = MaterialTheme.typography.bodyMedium)
+                    Text("Langsung untuk render dari HP ini; yang lain dicek tiap 15 menit.", style = MaterialTheme.typography.bodySmall, color = NgomtenTheme.colors.mutedForeground)
+                }
+                Switch(
+                    checked = renderAlerts,
+                    onCheckedChange = { on ->
+                        val needPermission = on && Build.VERSION.SDK_INT >= 33 &&
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        if (needPermission) askPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        else { renderAlerts = on; RenderAlerts.setEnabled(context, on) }
+                    },
+                    colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary, checkedThumbColor = MaterialTheme.colorScheme.onPrimary),
+                )
+            }
+        }
+
+        PaperCard {
             SectionTitle("Akun", Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
             LinkRow(Icons.Outlined.Shield, if (me.user.twoFactor) "Keamanan · verifikasi dua langkah aktif" else "Keamanan · aktifkan verifikasi dua langkah") { open("/akun") }
         }
 
-        SecondaryButton("Keluar", onClick = { scope.launch { session.logout() } }, modifier = Modifier.fillMaxWidth())
+        SecondaryButton("Keluar", onClick = { RenderAlerts.stopChecks(context); scope.launch { session.logout() } }, modifier = Modifier.fillMaxWidth())
         Text("Ngomten ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = NgomtenTheme.colors.mutedForeground, modifier = Modifier.align(Alignment.CenterHorizontally))
     }
 }

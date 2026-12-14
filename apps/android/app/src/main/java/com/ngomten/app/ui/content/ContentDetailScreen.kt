@@ -129,6 +129,7 @@ fun ContentDetailScreen(id: String, onBack: () -> Unit) {
                         onCancel = vm::cancel,
                         onSave = save,
                     )
+                    IdentityCard(detail.workIdentity, busy = state.captionBusy, onSave = vm::saveIdentity)
                     CaptionSection(
                         captions = detail.captions,
                         job = state.captionJob,
@@ -137,6 +138,7 @@ fun ContentDetailScreen(id: String, onBack: () -> Unit) {
                         onStart = vm::startCaption,
                         onApply = vm::applyCaption,
                         onDismiss = vm::dismissCaptionJob,
+                        onSaveParts = vm::saveCaption,
                         onCopied = { scope.launch { snackbar.showSnackbar("Caption disalin") } },
                     )
                 }

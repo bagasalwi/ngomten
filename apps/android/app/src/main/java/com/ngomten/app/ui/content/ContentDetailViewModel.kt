@@ -6,12 +6,16 @@ import androidx.lifecycle.viewModelScope
 import com.ngomten.app.data.ApiError
 import com.ngomten.app.data.CaptionJobDto
 import com.ngomten.app.data.CaptionJobRequest
+import com.ngomten.app.data.CaptionPatchRequest
+import com.ngomten.app.data.UpdateContentRequest
+import com.ngomten.app.data.WorkIdentityDto
 import com.ngomten.app.data.ContentDetailResponse
 import com.ngomten.app.data.OutputDto
 import com.ngomten.app.data.Session
 import com.ngomten.app.data.apiCall
 import com.ngomten.app.download.Downloads
 import com.ngomten.app.download.SaveState
+import com.ngomten.app.notify.RenderAlerts
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,7 +94,12 @@ class ContentDetailViewModel(
 
     fun render(output: OutputDto) = request(output.id) {
         val started = session.api().startRender(output.id)
-        if (started.mode == "client") "Desain gambar ini dirender di browser. Buka di web untuk merender." else null
+        if (started.mode == "client") "Desain gambar ini dirender di browser. Buka di web untuk merender."
+        else {
+            // "Render selesai" on the phone even when the app is closed meanwhile.
+            RenderAlerts.watch(appContext, id, output.id, _state.value.detail?.content?.name ?: "Ngomten")
+            null
+        }
     }
 
     fun cancel(output: OutputDto) = request(output.id) {
@@ -177,6 +186,24 @@ class ContentDetailViewModel(
     fun dismissCaptionJob() {
         captionPolling?.cancel()
         _state.value = _state.value.copy(captionJob = null)
+    }
+
+    /** Identitas: PATCH the content, then read it again (the caption uses it from now on). */
+    fun saveIdentity(identity: WorkIdentityDto) = update("Identitas disimpan") { session.api().updateContent(id, UpdateContentRequest(workIdentity = identity)) }
+
+    /** Edited parts become a new caption version (the old one stays). */
+    fun saveCaption(captionId: String, patch: CaptionPatchRequest) = update("Caption disimpan sebagai versi baru") { session.api().patchCaption(id, captionId, patch) }
+
+    private fun update(done: String, block: suspend () -> Unit) {
+        _state.value = _state.value.copy(captionBusy = true)
+        viewModelScope.launch {
+            apiCall { block() }
+                .onSuccess { _state.value = _state.value.copy(captionBusy = false, message = done); load() }
+                .onFailure {
+                    if (it is ApiError.Unauthorized) session.sessionExpired()
+                    _state.value = _state.value.copy(captionBusy = false, message = it.message)
+                }
+        }
     }
 
     fun messageShown() { _state.value = _state.value.copy(message = null) }

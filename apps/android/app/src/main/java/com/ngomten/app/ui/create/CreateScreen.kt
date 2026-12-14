@@ -76,6 +76,7 @@ import com.ngomten.app.data.OutputFormatDto
 import com.ngomten.app.firstLink
 import com.ngomten.app.ui.LocalSession
 import com.ngomten.app.ui.SharedFiles
+import com.ngomten.app.ui.components.IdentityEditor
 import com.ngomten.app.ui.components.PrimaryButton
 import com.ngomten.app.ui.theme.NgomtenTheme
 import com.ngomten.app.upload.PickedFile
@@ -155,8 +156,36 @@ fun CreateScreen(initialLink: String?, sharedFiles: Boolean, onClose: () -> Unit
                             placeholder = "Tulis atau tempel teks: berita, thread, atau catatan",
                             minLines = 5,
                         )
+                        StartMode.Template -> {
+                            Hint("Desain kosong dari template, diisi sendiri di editor. Tanpa link atau file.")
+                            val imageFormats = state.formats.filter { it.id == "single" || it.id == "carousel" }
+                            if (imageFormats.isNotEmpty()) Segments(imageFormats, imageFormats.firstOrNull { it.id == state.templateFormat } ?: imageFormats.first(), { it.label }) { vm.setTemplateFormat(it.id) }
+                            val format = imageFormats.firstOrNull { it.id == state.templateFormat }
+                            if (format == null) Hint("Memuat template…")
+                            else if (format.templates.isEmpty()) Hint("Belum ada template aktif untuk format ini.")
+                            else Column {
+                                format.templates.forEach { template ->
+                                    val selected = state.templateId == template.id
+                                    Row(
+                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                            .background(if (selected) NgomtenTheme.colors.selected else Color.Transparent)
+                                            .clickable { vm.setTemplateId(template.id) }.heightIn(min = 52.dp).padding(horizontal = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(template.name, style = MaterialTheme.typography.bodyMedium)
+                                            val note = if (template.frequent) "Sering dipakai" else if (template.id.startsWith("layer:")) "Template buatan" else null
+                                            if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = NgomtenTheme.colors.mutedForeground)
+                                        }
+                                        if (selected) Icon(Icons.Outlined.Check, contentDescription = "Dipilih")
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
+
+                if (state.mode != StartMode.Template) {
 
                 Section("Buat juga") {
                     if (state.formats.isEmpty()) Hint("Memuat template…")
@@ -188,6 +217,11 @@ fun CreateScreen(initialLink: String?, sharedFiles: Boolean, onClose: () -> Unit
 
                 Section("Jenis sumber") { Segments(SourceKind.entries, state.kind, { it.label }, vm::setKind) }
 
+                Section("Identitas karya (opsional)") {
+                    IdentityEditor(state.identity, vm::setIdentity)
+                    Hint("Untuk mencari fakta caption dan badge desain. Kosongkan kalau tidak tentang satu karya.")
+                }
+
                 Section("Referensi (opsional)") {
                     Field(
                         value = state.context,
@@ -197,6 +231,7 @@ fun CreateScreen(initialLink: String?, sharedFiles: Boolean, onClose: () -> Unit
                     )
                     Hint("Dipakai untuk caption pertama. Baris seperti \"Anime: …\" atau \"Game: …\" menyebut karyanya.")
                 }
+                }
 
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 state.duplicateId?.let { id -> TextButton(onClick = { onCreated(id) }) { Text("Buka konten yang sudah ada") } }
@@ -205,12 +240,13 @@ fun CreateScreen(initialLink: String?, sharedFiles: Boolean, onClose: () -> Unit
                 HorizontalDivider(color = NgomtenTheme.colors.border, modifier = Modifier.padding(bottom = 12.dp))
                 state.preparing?.let { Hint("Menyiapkan file… ${(it * 100).toInt()}%", Modifier.padding(bottom = 8.dp)) }
                 PrimaryButton(
-                    if (state.mode == StartMode.Files) "Unggah dan buat" else "Buat konten",
+                    when (state.mode) { StartMode.Files -> "Unggah dan buat"; StartMode.Template -> "Buat dari template"; else -> "Buat konten" },
                     onClick = submit,
                     enabled = when (state.mode) {
                         StartMode.Link -> state.link.isNotBlank()
                         StartMode.Text -> state.text.isNotBlank()
                         StartMode.Files -> state.files.isNotEmpty()
+                        StartMode.Template -> state.templateId != null
                     },
                     loading = state.busy,
                     modifier = Modifier.fillMaxWidth(),

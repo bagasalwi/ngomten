@@ -59,6 +59,8 @@ data class UploadSpec(
     val imageMode: String?,
     /** JSON of the output requests; null: the server's default plan. */
     val outputs: String?,
+    /** JSON of Identitas karya; null when none was given. */
+    val workIdentity: String? = null,
 )
 
 @Serializable
@@ -98,6 +100,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 spec.contentType?.let { addFormDataPart("contentType", it) }
                 spec.imageMode?.let { addFormDataPart("imageMode", it) }
                 spec.outputs?.let { addFormDataPart("outputs", it) }
+                spec.workIdentity?.let { addFormDataPart("workIdentity", it) }
             }.build()
             val response = session.http().newCall(Request.Builder().url("$server/api/content").header("Accept", "application/json").post(form).build()).execute()
             val text = response.use { it.body?.string().orEmpty() }

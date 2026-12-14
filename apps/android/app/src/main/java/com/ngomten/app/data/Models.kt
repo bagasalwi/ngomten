@@ -1,6 +1,7 @@
 package com.ngomten.app.data
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 /** Request and response bodies of the web app's JSON API (apps/web/src/routes/api). Unknown keys are ignored. */
 
@@ -106,7 +107,33 @@ data class OutputDto(
 data class CaptionDto(
     val id: String,
     val renderedContent: String = "",
+    /** The parts: headline, hook, body, metadata, engagement, copyright[], hashtags[], disclaimer. */
+    val structuredContent: JsonElement? = null,
     val createdAt: String? = null,
+)
+
+/** Identitas: what the content is about (shared/work-identity.ts). */
+@Serializable
+data class WorkIdentityDto(
+    val title: String = "",
+    /** anime | film | series | music | game | person | event | general */
+    val entityType: String = "anime",
+    /** "", Season 1–4, OVA, Movie, Short Anime (anime, film and series only) */
+    val season: String = "",
+)
+
+/** PATCH /api/content/:id (only the fields sent change). */
+@Serializable
+data class UpdateContentRequest(val workIdentity: WorkIdentityDto? = null)
+
+/** PATCH /api/content/:id/captions/:captionId: a new version with these parts replaced. */
+@Serializable
+data class CaptionPatchRequest(
+    val headline: String? = null,
+    val hook: String? = null,
+    val body: String? = null,
+    val engagement: String? = null,
+    val hashtags: List<String>? = null,
 )
 
 @Serializable
@@ -132,6 +159,7 @@ data class ContentDetailResponse(
     val renderProgress: Map<String, Int> = emptyMap(),
     val captions: List<CaptionDto> = emptyList(),
     val downloads: List<DownloadDto> = emptyList(),
+    val workIdentity: WorkIdentityDto? = null,
 )
 
 /** POST /api/outputs/:id/render. mode "client" = the browser draws it (IMAGE_RENDER_EXECUTOR not "server"). */
@@ -146,10 +174,15 @@ data class RenderCancelResponse(val cancelled: String = "none", val status: Stri
 @Serializable
 data class OutputRequestDto(val format: String, val templateId: String)
 
-/** POST /api/content as JSON: from a link (sourceType "url") or a text (sourceType "text"). */
+/** POST /api/content as JSON: from a link ("url"), a text ("text") or a template alone ("template"). */
 @Serializable
 data class CreateContentRequest(
     val sourceType: String,
+    /** Template start: the image design, single | carousel, and for a builder design its id. */
+    val imageTemplateId: String? = null,
+    val imageMode: String? = null,
+    val layerTemplateId: String? = null,
+    val workIdentity: WorkIdentityDto? = null,
     val sourceUrl: String? = null,
     val sourceText: String? = null,
     /** Referensi */

@@ -44,6 +44,7 @@ sealed interface Incoming {
     data class Link(val url: String) : Incoming
     data class Files(val uris: List<android.net.Uri>) : Incoming
     data class OpenContent(val id: String) : Incoming
+    data object OpenNotDownloaded : Incoming
 }
 
 /** Shared files for the next Buat konten (uris do not fit in a route). */
@@ -74,12 +75,15 @@ private fun SignedInApp(incoming: StateFlow<Incoming?>, onIncomingUsed: () -> Un
     val entry by nav.currentBackStackEntryAsState()
     val destination = entry?.destination
     val arrived by incoming.collectAsState()
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    LaunchedEffect(Unit) { com.ngomten.app.notify.RenderAlerts.startChecks(appContext) }
 
     LaunchedEffect(arrived) {
         when (val item = arrived ?: return@LaunchedEffect) {
             is Incoming.Link -> nav.navigate(CreateRoute(link = item.url))
             is Incoming.Files -> { SharedFiles.pending = item.uris; nav.navigate(CreateRoute(sharedFiles = true)) }
             is Incoming.OpenContent -> nav.navigate(ContentDetailRoute(item.id))
+            Incoming.OpenNotDownloaded -> nav.navigate(ContentsRoute(notDownloaded = true)) { popUpTo(nav.graph.startDestinationId); launchSingleTop = true }
         }
         onIncomingUsed()
     }

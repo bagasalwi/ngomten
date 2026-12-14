@@ -3,6 +3,7 @@ package com.ngomten.app.data
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -31,6 +32,10 @@ interface NgomtenApi {
         @Query("cursor") cursor: String? = null,
         @Query("downloaded") downloaded: String? = null,
         @Query("pipelineStage") pipelineStage: String? = null,
+        /** today | yesterday | 7d | 30d | YYYY-MM-DD (WIB days) */
+        @Query("date") date: String? = null,
+        /** created | rendered | downloaded */
+        @Query("dateBy") dateBy: String? = null,
     ): ContentListResponse
 
     @GET("api/content/{id}")
@@ -38,6 +43,12 @@ interface NgomtenApi {
 
     @POST("api/content")
     suspend fun createContent(@Body body: CreateContentRequest): CreateResponse
+
+    @PATCH("api/content/{id}")
+    suspend fun updateContent(@Path("id") id: String, @Body body: UpdateContentRequest): kotlinx.serialization.json.JsonElement
+
+    @PATCH("api/content/{id}/captions/{captionId}")
+    suspend fun patchCaption(@Path("id") id: String, @Path("captionId") captionId: String, @Body body: CaptionPatchRequest): kotlinx.serialization.json.JsonElement
 
     @GET("api/content/new-options")
     suspend fun newOptions(): NewOptionsResponse

@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
     private fun read(intent: Intent?) {
         intent ?: return
         intent.getStringExtra(EXTRA_OPEN_CONTENT)?.let { incoming.value = Incoming.OpenContent(it); return }
+        if (intent.getBooleanExtra(EXTRA_OPEN_NOT_DOWNLOADED, false)) { incoming.value = Incoming.OpenNotDownloaded; return }
         when (intent.action) {
             Intent.ACTION_SEND -> {
                 val stream = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
@@ -49,6 +50,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** A content id: open its Detail konten (from the "Konten dibuat" notification). */
         const val EXTRA_OPEN_CONTENT = "com.ngomten.app.OPEN_CONTENT"
+        /** Konten with Belum diunduh (from "N render selesai"). */
+        const val EXTRA_OPEN_NOT_DOWNLOADED = "com.ngomten.app.OPEN_NOT_DOWNLOADED"
     }
 }
 
