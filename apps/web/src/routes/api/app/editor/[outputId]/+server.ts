@@ -1,11 +1,14 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@ngomten/database";
-import { eq } from "drizzle-orm";
 import { selectPrimaryVideo, workspaceBrand } from "@ngomten/content-engine";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { playableVideoSrc } from "$lib/playable-video";
-import { dragRules, fieldsFor, supports } from "$lib/app-preview/kit";
+import { asc, eq } from "drizzle-orm";
+import { imageDesignForTemplate, templateRegistry } from "@ngomten/template-engine";
+import { dragRules, fieldsFor, pageFields, supports } from "$lib/app-preview/kit";
+import { SLIDE_LAYOUTS, SLIDE_TYPE_LABELS } from "$lib/slide-layouts";
+import { pickerImages } from "$lib/picker-images";
 import { previewKit } from "$lib/server/app-preview-kit";
 
 /**
@@ -25,9 +28,12 @@ export const GET: RequestHandler = async ({ params, locals }) => {
   const picture = video ? null : sources.find((asset) => asset.type === "image");
   const config = (output.config && typeof output.config === "object" ? output.config : {}) as Record<string, any>;
   const kit = await previewKit();
+  const pages = output.type === "carousel" ? await imagePages(output.id, output.templateId || "", sources) : null;
   return json({
     output: { id: output.id, contentId: output.contentId, name: output.name, type: output.type, status: output.status, templateId: output.templateId, config, updatedAt: output.updatedAt },
-    supported: supports(output.templateId || "", config),
+    supported: pages ? pages.supported : supports(output.templateId || "", config),
+    // Image outputs (carousel or single image): the pages and what the page editor offers.
+    pages,
     // The panels' controls and what a drag on each part changes (kit.ts).
     fields: fieldsFor(output.templateId || "", config),
     drag: dragRules(output.templateId || "", config),
@@ -38,3 +44,34 @@ export const GET: RequestHandler = async ({ params, locals }) => {
     kit: { version: kit.version, url: `/api/app/preview-kit.js?v=${kit.version}` },
   }, { headers: { "Cache-Control": "no-store" } });
 };
+
+/** The image designs the app's page editor draws (the rest open in the web editor). */
+const NATIVE_PAGE_DESIGNS = ["classic", "clean", "stiker"];
+
+/**
+ * An image output's pages for the app: its design and size, the pages in order (type, content,
+ * page style), the text fields of every page type it can hold, the layouts "Tambah halaman" offers
+ * (as the web editor filters them) and the content's pictures for the image slots.
+ */
+async function imagePages(outputId: string, templateId: string, sources: Array<typeof schema.mediaAssets.$inferSelect>) {
+  const design = imageDesignForTemplate(templateId) || "";
+  const template = templateRegistry.get(templateId);
+  const slideTypes = Object.keys(template?.slideTypes || {});
+  const slides = await db.select().from(schema.carouselSlides).where(eq(schema.carouselSlides.outputId, outputId)).orderBy(asc(schema.carouselSlides.position));
+  const supportsFullImage = ["classic", "spotlight", "cinema", "notes", "news-poster", "single-image"].includes(design);
+  const layouts = SLIDE_LAYOUTS.filter((layout) => (layout.type !== "fullImage" || supportsFullImage) && slideTypes.includes(layout.type))
+    .map((layout) => ({ type: layout.type, label: layout.label, description: layout.description, group: layout.group ?? null }));
+  const types = [...new Set([...slideTypes, ...slides.map((slide) => slide.templateSlideType)])];
+  const images = sources.filter((asset) => asset.type === "image" && asset.storageKey);
+  return {
+    supported: NATIVE_PAGE_DESIGNS.includes(design),
+    design,
+    size: template?.dimensions || { width: 1080, height: 1350 },
+    slides: slides.map((slide) => ({ id: slide.id, type: slide.templateSlideType, content: slide.content, styleOverrides: slide.styleOverrides ?? null })),
+    fields: Object.fromEntries(types.map((type) => [type, pageFields(templateId, design, type)])),
+    typeLabels: SLIDE_TYPE_LABELS,
+    layouts,
+    images: pickerImages(images).map((image, index) => ({ ...image, storageKey: images[index].storageKey })),
+  };
+}
+

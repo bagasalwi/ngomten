@@ -1,5 +1,6 @@
 import { isEditorTaskId, taskForPart, type EditorTaskId } from "$lib/editor-tasks";
 import { lockedNote, requestCanvasNote } from "$lib/canvas-note";
+import { TASK_SELECTORS } from "./preview-task-selectors";
 import { INLINE_EDIT_EVENT, hasWords, isDoublePress, isInlineTextTask, requestInlineEdit, type InlineEditTarget, type Press } from "$lib/inline-edit";
 
 /**
@@ -19,25 +20,6 @@ export const PREVIEW_TASK_MESSAGE = "ngomten:preview-task";
 /** The DOM event that carries the id of a builder design's layer clicked in a preview (bubbles from the frame). */
 export const PREVIEW_LAYER_EVENT = "studio-layer";
 
-/** Innermost match wins (a headline inside a .brand block is the headline). */
-const TASK_SELECTORS: Array<[string, string]> = [
-  [".headline,.rc-headline,.rl-title,.heading,.closing-handle,h1", "judul"],
-  [".editorial-category-row,.badge,.category,.kicker", "kategori"],
-  [".source,.credit,.byline,.rl-credit", "sumber"],
-  [".summary,.caption,.quote,.quote-who,.facts,.fact,.subtitle,.note", "teks"],
-  [".logo,.logos,.header-logo,.top-logos,.brand,.brand-row,.brand-mark,.fx-logo,.closing-logo,.rl-logos,.logo-tile", "logo"],
-  [".footer,.mk-footer,.foot,.fx-footer", "footer"],
-  [".media,.photo,.photos,.media-panel,.inset,.rl-media", "media"],
-  // The reels designs' parts by id (reels-card.ts, music-lyrics.ts, music-layouts-html.ts, reels-designs-html.ts, highlight.ts).
-  ["#music-title,#ml-title,#ml-headline,#ml-header,#ml-tategaki,#ml-pill,#rc-headline,#hl-headline", "judul"],
-  ["#rq-text,#rq-quote,#rq-sub,#rq-original,#rq-mark,#rc-label-a,#rc-label-b,#rc-vs,#rc-caption,#ml-note,[data-unit]", "teks"],
-  ["#music-credit,#ml-credit,#ml-credit-block,#rq-credit", "sumber"],
-  ["#reels-logo,#music-logo,#ml-logo,#rd-logo,#hl-logos", "logo"],
-  ["#rf-footer,#ml-footer,#hl-footer", "footer"],
-  ["#reels-card,#music-card,#rf-card,#ml-player", "kartu"],
-  [".reels-insert", "sisipan"],
-  ["#ml-record", "media"],
-];
 
 /** The part of a design an element belongs to, with its task: its own data-preview-task, else the innermost match. */
 export function taskHit(target: Element | null | undefined): { el: HTMLElement; id: EditorTaskId } | null {

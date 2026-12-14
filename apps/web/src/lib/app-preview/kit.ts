@@ -11,6 +11,10 @@
  */
 import {
   brandAssets,
+  CLEAN_FIELD_LABELS,
+  cleanLayoutFor,
+  STIKER_FIELD_LABELS,
+  stikerLayoutFor,
   cardLeft,
   CLASSIC_WHITE_OFFSET_LIMIT,
   classicWhiteMediaOffsetX,
@@ -35,6 +39,12 @@ import {
   REELS_CARD_FIELDS,
   type WorkspaceBrand,
 } from "@ngomten/template-engine";
+import { editorialInputFor } from "../editorial-input";
+import { previewDocumentHtml } from "../preview-document";
+import { TASK_SELECTORS } from "../preview-task-selectors";
+import { cropKeys } from "../picker-images";
+import { pageLookForNewPage } from "../page-look";
+import { SLIDE_LAYOUTS } from "../slide-layouts";
 import { applyClipTiming, reelsTimelineClips, type TimelineClip } from "../reels-timeline";
 import { generateNewsOverlayHtml, newsOverlayOptions, resolveNewsRender } from "@ngomten/video-renderer/src/news-overlay";
 
@@ -50,6 +60,21 @@ export interface PreviewPayload {
   insertImages?: Record<string, string>;
   /** Seconds into the video to show. */
   time?: number;
+  /** A page of an image output (carousel or single image) instead of a reel: drawn by the web preview's own functions. */
+  page?: PagePayload;
+}
+
+/** One page of an image output (GET /api/app/editor gives the pieces). */
+export interface PagePayload {
+  /** The template's image design (imageDesignForTemplate): classic, clean, stiker… */
+  design: string;
+  width: number;
+  height: number;
+  slide: { id: string; templateSlideType: string; content: Record<string, any>; styleOverrides?: Record<string, any> | null };
+  slideNumber: number;
+  slideCount: number;
+  /** The content's images ({ id, storageKey }), for the page's asset ids. */
+  assets: Array<{ id: string; storageKey: string }>;
 }
 
 /** Where the media sits under the overlay, in design pixels; "full" covers the whole frame. */
@@ -59,7 +84,8 @@ export interface PreviewResult {
   width: number;
   height: number;
   html: string;
-  media: MediaBox;
+  /** Null for an image page (no video or picture under a design). */
+  media: MediaBox | null;
   /** The base under media and overlay, as render.ts lays it (Classic White on white, the other flat layouts on #0D0F14). */
   background: string;
 }
@@ -144,6 +170,12 @@ export function supports(templateId: string, config: Record<string, any> = {}): 
 export function render(payload: PreviewPayload): PreviewResult | null {
   const { templateId, brand } = payload;
   const config = payload.config || {};
+  if (payload.page) {
+    // An image page: the editor's own preview document, its image slots marked (data-slot).
+    const page = payload.page;
+    const input = { ...editorialInputFor(page.design as never, page.slide, { config }, page.assets), slideNumber: page.slideNumber, slideCount: page.slideCount };
+    return { width: page.width, height: page.height, html: previewDocumentHtml(input, brand, { imageSlots: true }), media: null, background: "#FFFFFF" };
+  }
   if (!supports(templateId, config)) return null;
   if (isReelsCard(templateId) || isReelsCard(config.layoutStyle)) {
     const card = resolveReelsCard(config, brand);
@@ -211,7 +243,12 @@ export function show(payload: PreviewPayload | string): void {
     }
     stage.prepend(mediaEl);
   }
-  if (mediaEl) {
+  if (!media) {
+    mediaEl?.remove();
+    mediaEl = null;
+    mediaPart = null;
+  }
+  if (mediaEl && media) {
     const box = media === "full" ? { left: 0, top: 0, width, height } : media;
     mediaPart = { task: "media", x: box.left, y: box.top, w: box.width, h: box.height };
     mediaEl.setAttribute("style", `position:absolute;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;object-fit:cover`);
@@ -225,6 +262,8 @@ export function show(payload: PreviewPayload | string): void {
     frame.setAttribute("allowtransparency", "true");
     stage.appendChild(frame);
   }
+  frame.style.width = `${width}px`;
+  frame.style.height = `${height}px`;
   const placed = { left: (window.innerWidth - width * scale) / 2, top: (window.innerHeight - height * scale) / 2, scale, width, height };
   frame.onload = () => { reportParts(frame!, placed); applyTime(currentTime(), true); };
   frame.srcdoc = html;
@@ -250,11 +289,40 @@ function reportParts(frame: HTMLIFrameElement, placed: { left: number; top: numb
     if (logo) parts.push(box(logo, "logo"));
     // The video under the design: drag to move it in its frame (the app prefers the smaller part under a finger).
     if (mediaPart) parts.push(mediaPart);
+    if (current?.page) parts.push(...pageParts(doc));
     nudged.clear();
     reported = parts.filter((part) => part.w > 0 && part.h > 0);
     window.NgomtenApp?.onParts?.(JSON.stringify({ frame: placed, parts: reported }));
   };
   (doc.fonts?.ready ?? Promise.resolve()).then(send, send);
+}
+
+/**
+ * An image page's parts: its image slots (`slot:image`, `slot:secondaryImage`… from data-slot) and
+ * its texts, logo and footer by the designs' class names, as the web editor finds them.
+ */
+function pageParts(doc: Document): Part[] {
+  const box = (el: Element, task: string): Part => {
+    const r = el.getBoundingClientRect();
+    return { task, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+  };
+  const parts: Part[] = [];
+  doc.querySelectorAll<HTMLElement>("[data-slot]").forEach((el) => {
+    const key = (el.dataset.slot || "").split(".").pop() || "";
+    if (key && key !== "footer") parts.push(box(el, `slot:${key}`));
+  });
+  const seen = new Set<Element>();
+  for (const [selector, task] of TASK_SELECTORS) {
+    if (task === "media" || selector.startsWith("#")) continue;
+    doc.querySelectorAll(selector).forEach((el) => {
+      if (el.closest("[data-slot]") || seen.has(el)) return;
+      // The outermost element of a part (a headline's spans are the headline).
+      for (let up = el.parentElement; up; up = up.parentElement) if (seen.has(up)) return;
+      seen.add(el);
+      parts.push(box(el, task));
+    });
+  }
+  return parts;
 }
 
 let reported: Part[] = [];
@@ -405,6 +473,98 @@ export function timingPatch(payload: PreviewPayload | string, clipId: string, st
     if (JSON.stringify(next[key]) !== JSON.stringify((p.config || {})[key])) patch[key] = next[key];
   }
   return JSON.stringify(patch);
+}
+
+/**
+ * An image page's photo dragged inside its slot: the focus point (cropX / cropY for `image`,
+ * secondaryCropX… for the others, 0–100, object-position) that keeps the picture under the finger.
+ * Values are the slot's when the drag started (the page's content) plus the move.
+ */
+function cropAfter(slotKey: string, dx: number, dy: number): Record<string, number> | null {
+  const page = current?.page;
+  const doc = document.querySelector<HTMLIFrameElement>("#stage iframe")?.contentDocument;
+  if (!page || !doc) return null;
+  const slot = Array.from(doc.querySelectorAll<HTMLElement>("[data-slot]")).find((el) => (el.dataset.slot || "").split(".").pop() === slotKey);
+  const img = slot?.querySelector("img");
+  if (!slot || !img || !img.naturalWidth || !img.naturalHeight) return null;
+  const keys = cropKeys(slotKey);
+  const at = (key: string) => { const v = Number(page.slide.content?.[key]); return Number.isFinite(v) ? v : 50; };
+  const box = img.getBoundingClientRect();
+  // object-fit: cover — the picture overflows the box on one axis; a percent moves that overflow.
+  const scale = Math.max(box.width / img.naturalWidth, box.height / img.naturalHeight);
+  const overX = img.naturalWidth * scale - box.width, overY = img.naturalHeight * scale - box.height;
+  const move = (value: number, d: number, over: number) => (over > 1 ? Math.round(Math.max(0, Math.min(100, value - (d / over) * 100))) : value);
+  return { [keys.x]: move(at(keys.x), dx, overX), [keys.y]: move(at(keys.y), dy, overY) };
+}
+
+/** While a photo is dragged in its slot: show the new focus without drawing the page again. */
+export function cropNudge(slotKey: string, dx: number, dy: number): void {
+  const next = cropAfter(slotKey, dx, dy);
+  const doc = document.querySelector<HTMLIFrameElement>("#stage iframe")?.contentDocument;
+  const slot = doc && Array.from(doc.querySelectorAll<HTMLElement>("[data-slot]")).find((el) => (el.dataset.slot || "").split(".").pop() === slotKey);
+  const img = slot?.querySelector("img");
+  if (!next || !img) return;
+  const keys = cropKeys(slotKey);
+  img.style.objectPosition = `${next[keys.x]}% ${next[keys.y]}%`;
+}
+
+/** The page content values a finished photo drag saves (JSON, "{}" when nothing moves). */
+export function cropPatch(slotKey: string, dx: number, dy: number): string {
+  return JSON.stringify((dx || dy) ? cropAfter(slotKey, dx, dy) ?? {} : {});
+}
+
+/** One text field of an image page (the app's Teks panel for pages). */
+export interface PageField { key: string; label: string; multiline?: boolean; bold?: boolean; placeholder?: string }
+
+/**
+ * The text fields of a page type, with the names the web editor gives them (CarouselEditor.svelte):
+ * the Stiker kit and the clean pair (Kutipan + Gambar, Judul Foto) name the cover's own fields.
+ */
+export function pageFields(templateId: string, design: string, slideType: string): PageField[] {
+  const own = design === "stiker" ? STIKER_FIELD_LABELS[stikerLayoutFor(templateId) as keyof typeof STIKER_FIELD_LABELS]
+    : design === "clean" ? CLEAN_FIELD_LABELS[cleanLayoutFor(templateId) as keyof typeof CLEAN_FIELD_LABELS] : undefined;
+  const stiker = design === "stiker";
+  const badge: PageField = { key: "badge", label: "Kategori" };
+  const source: PageField = { key: "source", label: "Sumber" };
+  switch (slideType) {
+    case "cover": {
+      const list: PageField[] = [];
+      if (!own || own.badge) list.push({ key: "badge", label: own?.badge || "Kategori", placeholder: (own as { badgePlaceholder?: string } | undefined)?.badgePlaceholder });
+      list.push({ key: "title", label: own?.title || "Judul", multiline: true, bold: true });
+      if (!own || own.subtitle) list.push({ key: "subtitle", label: own?.subtitle || "Subjudul", multiline: true, placeholder: (own as { subtitlePlaceholder?: string } | undefined)?.subtitlePlaceholder });
+      if (!own || own.source) list.push({ key: "source", label: own?.source || "Sumber", placeholder: (own as { sourcePlaceholder?: string } | undefined)?.sourcePlaceholder });
+      return list;
+    }
+    case "textImage": return [badge, { key: "heading", label: stiker ? "Nama item atau poin" : "Judul halaman", multiline: true, bold: true }, { key: "body", label: "Isi", multiline: true }, source];
+    case "fullImage": return [{ key: "headline", label: "Judul overlay", multiline: true, bold: true }, source];
+    case "quote": return [{ key: "quote", label: "Kutipan", multiline: true, bold: true }, ...(stiker ? [] : [{ key: "author", label: "Nama" }]), { key: "note", label: "Keterangan" }];
+    case "closing": return [{ key: "cta", label: stiker ? "Judul penutup" : "Ajakan", multiline: true, bold: true }, { key: "handle", label: "Akun" }];
+    case "textPhotos": return [badge, { key: "heading", label: "Teks di atas gambar", multiline: true, bold: true }, source];
+    case "eventRecap": return [badge, { key: "heading", label: "Judul (opsional)", multiline: true, bold: true }, source];
+    case "eventMoment": return [{ key: "momentLabel", label: "Label (jam atau tempat)" }, { key: "heading", label: "Cerita momen", multiline: true, bold: true }, source];
+    case "eventCover": return [badge, { key: "heading", label: "Nama event", multiline: true, bold: true }, { key: "eventDate", label: "Tanggal" }, { key: "eventPlace", label: "Lokasi" }, source];
+    case "eventStats": return [badge, { key: "heading", label: "Judul", multiline: true, bold: true }, { key: "body", label: "Keterangan", multiline: true }, source];
+    case "eventSpotlight": return [badge, { key: "heading", label: "Nama", multiline: true, bold: true }, { key: "body", label: "Keterangan", multiline: true }, { key: "handle", label: "Akun" }];
+    case "eventRundown": return [badge, { key: "heading", label: "Judul", multiline: true, bold: true }, { key: "body", label: "Jadwal (satu baris per jam)", multiline: true }];
+    case "product": return [badge, { key: "heading", label: "Nama produk", multiline: true, bold: true }, { key: "body", label: "Deskripsi", multiline: true }, { key: "productInfo", label: "Harga atau info" }, source];
+    case "photos": return [source];
+    case "imageCaption": return [{ key: "heading", label: "Judul (opsional)", multiline: true, bold: true }, { key: "body", label: "Keterangan", multiline: true }, source];
+    case "textOnly": return [badge, { key: "heading", label: "Judul halaman", multiline: true, bold: true }, { key: "body", label: "Isi", multiline: true }, source];
+    case "twoImage": case "grid4": return [badge, { key: "heading", label: "Judul halaman", multiline: true, bold: true }, source];
+    default: return [{ key: "heading", label: "Judul", multiline: true, bold: true }, source];
+  }
+}
+
+/** The page style a page added after one with [styleOverrides] starts with (JSON; "null" for the template's look). */
+export function newPageLook(design: string, styleOverrides: Record<string, any> | null): string {
+  const look = pageLookForNewPage(design, styleOverrides);
+  return JSON.stringify(look && Object.keys(look).length ? look : null);
+}
+
+/** A new page's content for "Tambah halaman" (the web gallery's seed: the open page's photo and badge carry over). JSON. */
+export function pageSeed(type: string, from: Record<string, any> | null): string {
+  const layout = SLIDE_LAYOUTS.find((item) => item.type === type);
+  return JSON.stringify(layout ? layout.seed(from || {}) : {});
 }
 
 /** Jump to a time in seconds (the app's scrubber). */
