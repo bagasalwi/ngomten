@@ -15,6 +15,7 @@ import { contentPipeline } from "$lib/server/content-pipeline";
 import { activityContext } from "$lib/server/activity-context";
 import { actorDetails, actorOf } from "$lib/server/actor";
 import { displayTitle } from "@ngomten/shared";
+import { thumbnailAssetIds } from "$lib/server/content-thumbnails";
 import { contentUsage, syncContentTitle, trashContent, TRASH_DAYS } from "@ngomten/content-engine";
 
 export const GET: RequestHandler = async ({ params, locals }) => {
@@ -87,7 +88,8 @@ export const GET: RequestHandler = async ({ params, locals }) => {
   const downloads = await listDownloads(params.id, outputs);
   return json({
     // displayTitle: the name to show (a placeholder while title is null); pipelineStage: the step.
-    content: { ...content, displayTitle: displayTitle(content), ...contentPipeline({ content, outputs, captions, publications, downloads, auditLogs }) },
+    // thumbAssetId: /api/assets/<id>/thumbnail, as in the content list (null before there is media).
+    content: { ...content, displayTitle: displayTitle(content), thumbAssetId: (await thumbnailAssetIds([content.id])).get(content.id) ?? null, ...contentPipeline({ content, outputs, captions, publications, downloads, auditLogs }) },
     outputs,
     // Identitas (the caption panel's first card), as the editor reads it from the metadata.
     workIdentity: workIdentityFromMetadata(metadata),
