@@ -1,6 +1,6 @@
 # Editor native di aplikasi Android: rencana bertahap
 
-Status: Tahap 0 (mockup) dan Tahap 1 (fondasi) selesai 14 Des 2026; berikutnya Tahap 2. Pengganti editor web di dalam aplikasi
+Status: Tahap 0–2 selesai 14 Des 2026 (Android 0.8.0); berikutnya Tahap 3. Pengganti editor web di dalam aplikasi
 (`EditorScreen`, WebView `/content/<id>`, Android 0.5.0+), yang tetap ada sebagai cadangan selama
 rencana ini berjalan.
 
@@ -64,7 +64,14 @@ Dibuat: `apps/web/src/lib/app-preview/kit.ts` (dibundel Bun saat pertama diminta
   urungkan/ulangi, simpan otomatis dengan jeda, deteksi bentrok.
 - Uji: screenshot preview per template dari data contoh (Roborazzi, seperti layar lain).
 
-### Tahap 2 · Kerangka editor + Judul/Sumber/Kategori (± 1 minggu)
+### Tahap 2 · Kerangka editor + Judul/Sumber/Kategori (± 1 minggu) · selesai 14 Des
+
+Dibuat: header (status simpan, urungkan/ulangi, Render yang menyimpan dulu lalu memantau render),
+panggung abu-abu, chip "Judul · Edit", pemutar + scrubber (kit: `play`, `seek`, `onTime`), bilah
+tugas Teks · Lainnya, panel Teks di bawah preview (Judul + Tebal + Saran AI, Sumber, Kategori sebagai
+chip), Lainnya → editor web. Editor aplikasi jadi bawaan untuk Classic White dan Reels Card
+(Pengaturan → Editor untuk mematikan).
+
 - Layar editor native: header (kembali, judul, urungkan/ulangi, Render), kanvas dengan zoom/pas,
   bilah tugas bawah, bottom sheet per tugas, status simpan.
 - Panel **Teks** untuk Classic White Reels dan Reels Card: Judul (dengan teks tebal), Sumber,

@@ -86,7 +86,7 @@ export function render(payload: PreviewPayload): PreviewResult | null {
 interface Part { task: string; x: number; y: number; w: number; h: number }
 
 declare global {
-  interface Window { NgomtenApp?: { onParts?: (json: string) => void; onError?: (message: string) => void } }
+  interface Window { NgomtenApp?: { onParts?: (json: string) => void; onError?: (message: string) => void; onTime?: (current: number, duration: number, playing: boolean) => void } }
 }
 
 /**
@@ -119,7 +119,13 @@ export function show(payload: PreviewPayload | string): void {
     mediaEl = document.createElement(wantVideo ? "video" : "img");
     mediaEl.setAttribute("data-media", "");
     mediaEl.setAttribute("src", p.mediaUrl);
-    if (mediaEl instanceof HTMLVideoElement) { mediaEl.muted = true; mediaEl.playsInline = true; mediaEl.preload = "auto"; }
+    if (mediaEl instanceof HTMLVideoElement) {
+      mediaEl.muted = true; mediaEl.playsInline = true; mediaEl.preload = "auto";
+      // The app's play button and scrubber follow the video.
+      const video = mediaEl;
+      const tell = () => window.NgomtenApp?.onTime?.(video.currentTime, Number.isFinite(video.duration) ? video.duration : 0, !video.paused);
+      for (const event of ["loadedmetadata", "timeupdate", "play", "pause", "ended"]) video.addEventListener(event, tell);
+    }
     stage.prepend(mediaEl);
   }
   if (mediaEl) {
@@ -155,6 +161,12 @@ function reportParts(frame: HTMLIFrameElement, placed: { left: number; top: numb
     window.NgomtenApp?.onParts?.(JSON.stringify({ frame: placed, parts }));
   };
   (doc.fonts?.ready ?? Promise.resolve()).then(send, send);
+}
+
+/** Jump to a time in seconds (the app's scrubber). */
+export function seek(seconds: number): void {
+  const video = document.querySelector<HTMLVideoElement>("[data-media]");
+  if (video instanceof HTMLVideoElement && Number.isFinite(seconds)) video.currentTime = Math.max(0, seconds);
 }
 
 /** Play or pause the video (the app's own controls). */
