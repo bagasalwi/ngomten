@@ -128,7 +128,7 @@
   }
 
   // ── Riwayat masuk ─────────────────────────────────────────────────────────
-  const METHOD: Record<string, string> = { password: "Password", two_factor: "Password + kode", recovery: "Kode pemulihan", link: "Link undangan" };
+  const METHOD: Record<string, string> = { password: "Password", two_factor: "Password + kode", recovery: "Kode pemulihan", link: "Link undangan", app_qr: "Kode QR aplikasi" };
   const when = (value: string) => new Date(value).toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
 
   async function signOutOthers() {

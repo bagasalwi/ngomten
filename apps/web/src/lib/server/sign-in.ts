@@ -59,7 +59,7 @@ export async function beginSignIn(ctx: SignInContext, user: AuthUser, method: "p
 }
 
 /** Sets the session, records the sign-in, and says where to go first ("/amankan-akun" when the account still needs that). */
-export async function completeSignIn(ctx: SignInContext, user: AuthUser, method: "password" | "link" | "two_factor" | "recovery"): Promise<string | null> {
+export async function completeSignIn(ctx: SignInContext, user: AuthUser, method: "password" | "link" | "two_factor" | "recovery" | "app_qr"): Promise<string | null> {
   clearPendingSignIn(ctx);
   setSessionCookie(ctx, user);
   let device = ctx.cookies.get(DEVICE_COOKIE) || "";

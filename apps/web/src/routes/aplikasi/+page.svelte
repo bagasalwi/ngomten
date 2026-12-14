@@ -20,6 +20,31 @@
   const started = (bytes: number) => toast.info(`Unduhan ${size(bytes)} dimulai`, {
     description: onAndroid ? "Buka file dari notifikasi unduhan, lalu pilih Instal." : "Pindahkan file ke HP Android, atau pindai kode QR dengan HP.",
   });
+  // Masuk di aplikasi: a one-time code (2 minutes) as a QR code; on the phone itself, a link that opens the app.
+  let signIn = $state<{ link: string; qrDataUrl: string; expiresAt: number } | null>(null);
+  let signInBusy = $state(false);
+  let now = $state(Date.now());
+  const secondsLeft = $derived(signIn ? Math.max(0, Math.ceil((signIn.expiresAt - now) / 1000)) : 0);
+  $effect(() => {
+    if (!signIn) return;
+    const timer = setInterval(() => (now = Date.now()), 1000);
+    return () => clearInterval(timer);
+  });
+  async function makeSignInCode() {
+    signInBusy = true;
+    try {
+      const response = await fetch("/api/account/app-link", { method: "POST" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || "Kode belum bisa dibuat.");
+      signIn = { link: body.link, qrDataUrl: body.qrDataUrl, expiresAt: new Date(body.expiresAt).getTime() };
+      now = Date.now();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Kode belum bisa dibuat.");
+    } finally {
+      signInBusy = false;
+    }
+  }
+
   async function copyLink() {
     await navigator.clipboard.writeText(data.pageUrl);
     toast.success("Link disalin");
@@ -61,10 +86,10 @@
               <li>Buka halaman ini di HP Android dan masuk dengan akun Ngomten, lalu tekan <span class="text-foreground">Unduh APK</span>.</li>
               <li>Buka file dari notifikasi unduhan. Kalau diminta, izinkan browser memasang aplikasi dari sumber ini (<span class="text-foreground">Instal aplikasi tidak dikenal</span>).</li>
               <li>Tekan <span class="text-foreground">Instal</span>. Play Protect bisa memperingatkan karena aplikasinya belum ada di Play Store: pilih <span class="text-foreground">Tetap instal</span>.</li>
-              <li>Buka Ngomten, isi alamat server <code class="bg-muted rounded px-1.5 py-0.5 font-mono text-xs">{new URL(data.pageUrl).host}</code>, lalu masuk.</li>
+              <li>Buka Ngomten, tekan <span class="text-foreground">Pindai kode QR</span>, lalu pindai kode di kartu <span class="text-foreground">Masuk di aplikasi</span> di bawah.</li>
             </ol>
             {#if latest.debug}
-              <p class="text-muted-foreground mt-2">Versi uji coba: memperbarui ke versi rilis nanti perlu hapus aplikasi ini dulu.</p>
+              <p class="text-muted-foreground mt-2">Mulai versi 0.6.0, pembaruan terpasang langsung di atas versi lama (juga dari Pengaturan aplikasi → Cek pembaruan). Dari versi 0.5.0 atau sebelumnya: hapus aplikasi lama dulu, sekali saja.</p>
             {/if}
           </div>
         </Card.Content>
@@ -82,6 +107,27 @@
         </Card.Root>
       {/if}
     </div>
+
+    <Card.Root class="gap-0 py-0" role="region" aria-labelledby="signin-heading">
+      <Card.Header class="border-b py-4">
+        <Card.Title id="signin-heading" class="text-base">Masuk di aplikasi</Card.Title>
+        <Card.Description>{onAndroid ? "Buka aplikasi Ngomten yang sudah terpasang dan langsung masuk dengan akun ini." : "Pindai kode dengan tombol Pindai kode QR di aplikasi: aplikasi tersambung ke server ini dan langsung masuk dengan akun ini."}</Card.Description>
+      </Card.Header>
+      <Card.Content class="grid gap-4 py-5">
+        {#if signIn && secondsLeft > 0}
+          {#if onAndroid}
+            <Button size="lg" href={signIn.link}><Icon name="external-link" />Buka aplikasi Ngomten</Button>
+          {:else}
+            <img src={signIn.qrDataUrl} alt="Kode QR untuk masuk di aplikasi Ngomten" width="320" height="320" class="w-full max-w-64 rounded-md border bg-white" />
+          {/if}
+          <p class="text-muted-foreground text-sm" aria-live="polite">Berlaku {secondsLeft} detik lagi, sekali pakai. Jangan tunjukkan ke orang lain: kode ini masuk sebagai Anda.</p>
+          <div><Button variant="outline" onclick={makeSignInCode} disabled={signInBusy}><Icon name="refresh" />Buat kode baru</Button></div>
+        {:else}
+          <div><Button onclick={makeSignInCode} disabled={signInBusy}><Icon name={onAndroid ? "external-link" : "lock"} />{signIn ? "Buat kode baru" : onAndroid ? "Masuk di aplikasi" : "Tampilkan kode QR"}</Button></div>
+          {#if signIn}<p class="text-muted-foreground text-sm">Kode tadi sudah kedaluwarsa.</p>{/if}
+        {/if}
+      </Card.Content>
+    </Card.Root>
 
     {#if older.length}
       <Card.Root class="gap-0 py-0" role="region" aria-labelledby="older-heading">

@@ -3,7 +3,9 @@ export function describeUserAgent(userAgent: string | null | undefined): string 
   const ua = String(userAgent || "");
   if (!ua) return "Perangkat tidak dikenal";
   const browser =
-    /Edg(?:e|A|iOS)?\//.test(ua) ? "Edge"
+    // The Android app's own requests ("Ngomten-Android/0.6.0 (Android 14; Pixel 7)").
+    /Ngomten-Android\//.test(ua) ? "Aplikasi Ngomten"
+    : /Edg(?:e|A|iOS)?\//.test(ua) ? "Edge"
     : /OPR\/|Opera/.test(ua) ? "Opera"
     : /SamsungBrowser\//.test(ua) ? "Samsung Internet"
     : /Firefox\/|FxiOS\//.test(ua) ? "Firefox"
