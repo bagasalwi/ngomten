@@ -1,6 +1,6 @@
 import { db, schema } from "@ngomten/database";
 import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
-import { getStorageProvider, LocalStorageProvider } from "@ngomten/storage";
+import { getStorageProvider } from "@ngomten/storage";
 import { isRenderedRole } from "../asset-roles";
 
 const INVENTORY_TTL_MS = 60_000;
@@ -103,7 +103,6 @@ async function saveAssetSizes(sizes: Array<{ id: string; sizeBytes: number }>) {
 const assetInventories = new Map<string, ReturnType<typeof workspaceInventory>>();
 const renderedInventory = createInventoryCache(async () => {
   const storage = getStorageProvider();
-  if (!(storage instanceof LocalStorageProvider)) return { renderedFileCount: 0, renderedFileBytes: 0, canDeleteRendered: false };
   const files = await storage.listRenderedFiles();
   return { renderedFileCount: files.length, renderedFileBytes: files.reduce((sum, file) => sum + file.size, 0), canDeleteRendered: true };
 });

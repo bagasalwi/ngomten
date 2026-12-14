@@ -98,7 +98,7 @@ describe("publishing one target", () => {
       recentPublishes: async () => recent,
       enqueue: async (platform, id, ws, at) => { log.enqueued.push({ platform, id, ws, at }); },
       settlePost: async () => { log.settled++; },
-      absolutePath: (key) => `/data/${key}`,
+      localFiles: async (keys) => ({ paths: keys.map((key) => `/data/${key}`), cleanup: async () => {} }),
     };
     const service = {
       post: async (path: string, body: any) => { log.calls.push({ path, body }); if (reply instanceof Error) throw reply; return reply as any; },

@@ -1,6 +1,6 @@
 import { db, schema } from "@ngomten/database";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { getStorageProvider, LocalStorageProvider } from "@ngomten/storage";
+import { getStorageProvider, localCopy } from "@ngomten/storage";
 import { probeFile } from "./media-probe";
 import { contentEngine } from "@ngomten/content-engine";
 import { JobType } from "@ngomten/shared";
@@ -56,10 +56,10 @@ export interface StoredMedia extends MediaFacts { storageKey: string }
 /** Facts of a stored file measured by ffprobe (size, dimensions, duration, frame rate). */
 export async function measure(storageKey: string, mimeType: string): Promise<StoredMedia> {
   const storage = getStorageProvider();
-  if (!(storage instanceof LocalStorageProvider)) throw new PostInputError("Publikasi membutuhkan penyimpanan lokal.");
-  const path = storage.getAbsoluteFilePath(storageKey);
   const bytes = await storage.getSize(storageKey);
-  const meta = await probeFile(path);
+  // A bucket's file is measured from a short-lived local copy.
+  const file = await localCopy(storage, storageKey);
+  const meta = await probeFile(file.path).finally(() => file.cleanup());
   return { storageKey, mimeType, bytes, width: meta.width, height: meta.height, duration: mimeType.startsWith("video/") ? meta.duration : null, fps: mimeType.startsWith("video/") ? meta.fps : null };
 }
 

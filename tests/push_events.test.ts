@@ -82,7 +82,7 @@ describe("publishing", () => {
     };
     const repo: SocialRepo = {
       load: async () => bundle, updateTarget: async () => {}, updateAccount: async () => {}, recentPublishes: async () => ({ count: 0, oldest: null, last: null }),
-      enqueue: async () => {}, settlePost: async () => {}, absolutePath: (key) => `/data/${key}`,
+      enqueue: async () => {}, settlePost: async () => {}, localFiles: async (keys) => ({ paths: keys.map((key) => `/data/${key}`), cleanup: async () => {} }),
     };
     const events: SocialPushEvent[] = [];
     const service = { post: async () => reply, get: async () => ({}), delete: async () => ({}) };

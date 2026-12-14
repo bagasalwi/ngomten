@@ -6,6 +6,7 @@
   import PageHeader from "$lib/components/PageHeader.svelte";
   import StatusBadge from "$lib/components/StatusBadge.svelte";
   import AppUpdateCard from "$lib/components/AppUpdateCard.svelte";
+  import StorageSettingsCard from "$lib/components/StorageSettingsCard.svelte";
   import TranscriptionSettingsCard from "$lib/components/TranscriptionSettingsCard.svelte";
   import SecuritySettingsCard from "$lib/components/SecuritySettingsCard.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
@@ -304,20 +305,14 @@
     <div class="grid min-w-0 gap-4">
       <SecuritySettingsCard mail={data.mail} security={data.security} />
 
+      <StorageSettingsCard />
+
       <Card.Root class="gap-0 py-0" role="region" aria-labelledby="infra-title">
-        <Card.Header class="flex flex-wrap items-start gap-3 border-b py-4">
-          <div class="grid gap-1.5">
-            <Card.Title id="infra-title" class="text-base">Penyimpanan &amp; akses media</Card.Title>
-            <Card.Description>Penyimpanan aset video dan URL publik untuk crawler jejaring sosial.</Card.Description>
-          </div>
-          <StatusBadge class="ml-auto" tone="success" label="Penyimpanan lokal aktif" />
+        <Card.Header class="border-b py-4">
+          <Card.Title id="infra-title" class="text-base">Akses media</Card.Title>
+          <Card.Description>Alamat publik untuk file media yang dibaca crawler jejaring sosial.</Card.Description>
         </Card.Header>
-        <dl class="divide-y">
-          <div class="grid gap-1 px-6 py-3">
-            <dt class="text-muted-foreground text-xs font-medium">Direktori penyimpanan</dt>
-            <dd class="font-mono text-sm">storage/uploads/ (disk lokal)</dd>
-            <dd class="text-muted-foreground text-xs">Tanpa dependensi MinIO / cloud S3 pihak ketiga.</dd>
-          </div>
+        <dl>
           <div class="grid gap-1 px-6 py-3">
             <dt class="text-muted-foreground text-xs font-medium">Public base URL (crawler media)</dt>
             <dd class="font-mono text-sm font-medium break-all">{envConfig.publicAppUrl}</dd>

@@ -15,8 +15,7 @@ import {
 import { identityWithReference } from "@ngomten/caption-engine/src/reference";
 import { templateRegistry, imageDesignForTemplate, bincangCarouselSlides, bincangLayoutFor, stikerCarouselSlides, stikerLayoutFor, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicTemplate, isMusicLayout, validateMusicLayout, isReelsDesign, validateReelsDesign, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, brandKitForNewImage, normalizeBrandKit, validateBrandKit, type BrandKit } from "@ngomten/template-engine";
 import { createHash } from "node:crypto";
-import fs from "node:fs/promises";
-import path from "node:path";
+import { getStorageProvider } from "@ngomten/storage";
 export * from "./image-content";
 export * from "./source-monitors";
 export * from "./source-drafts-group";
@@ -698,12 +697,8 @@ export class ContentEngine {
     await db.delete(schema.contents).where(eq(schema.contents.id, contentId));
 
     // 4. Remove physical files in storage
-    try {
-      const storageDir = path.resolve(process.env.STORAGE_LOCAL_DIR || "./storage/uploads", "content", contentId);
-      await fs.rm(storageDir, { recursive: true, force: true });
-    } catch {
-      // ignore
-    }
+    // (the bucket and the server's disk alike: getStorageProvider decides which).
+    await getStorageProvider().deletePrefix(`content/${contentId}`).catch((error) => console.warn(`[content] files of ${contentId} not removed:`, error));
 
     return { success: true };
   }
@@ -732,12 +727,9 @@ export class ContentEngine {
       await db.delete(schema.approvals).where(inArray(schema.approvals.contentId, ids));
       await db.delete(schema.contents).where(inArray(schema.contents.id, ids));
       // Physical files live under content/<id>/ (renders of client-side renders under renders/<outputId>/).
-      for (const contentId of ids) {
-        await fs.rm(path.resolve(process.env.STORAGE_LOCAL_DIR || "./storage/uploads", "content", contentId), { recursive: true, force: true }).catch(() => undefined);
-      }
-      for (const outputId of outputIds) {
-        await fs.rm(path.resolve(process.env.STORAGE_LOCAL_DIR || "./storage/uploads", "renders", outputId), { recursive: true, force: true }).catch(() => undefined);
-      }
+      const storage = getStorageProvider();
+      for (const contentId of ids) await storage.deletePrefix(`content/${contentId}`).catch(() => undefined);
+      for (const outputId of outputIds) await storage.deletePrefix(`renders/${outputId}`).catch(() => undefined);
     }
 
     // Pending and finished jobs of this workspace only.

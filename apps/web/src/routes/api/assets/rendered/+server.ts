@@ -3,7 +3,7 @@ import type { RequestHandler } from "./$types";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@ngomten/database";
 import { ACTIVE_RENDER_STATUSES, expireStaleClientRenders } from "@ngomten/content-engine";
-import { getStorageProvider, LocalStorageProvider } from "@ngomten/storage";
+import { getStorageProvider } from "@ngomten/storage";
 import { requireAdmin } from "$lib/server/auth";
 import { isSameOrigin } from "$lib/server/users";
 import { invalidateAssetInventory } from "$lib/server/asset-inventory";
@@ -34,9 +34,6 @@ export const DELETE: RequestHandler = async ({ locals, request, url }) => {
   if (!isSameOrigin(request, url)) return json({ error: "Invalid origin" }, { status: 403 });
 
   const storage = getStorageProvider();
-  if (!(storage instanceof LocalStorageProvider)) {
-    return json({ error: "Bulk render cleanup requires local storage" }, { status: 409 });
-  }
 
   // Browser renders abandoned mid-way (tab closed) never finish on their own; end those first.
   await expireStaleClientRenders().catch((error) => console.error("Unable to expire stale renders", error));
@@ -53,7 +50,7 @@ export const DELETE: RequestHandler = async ({ locals, request, url }) => {
     renderedFiles = await storage.listRenderedFiles();
   } catch (error) {
     console.error("Unable to scan rendered files", error);
-    return json({ error: "Unable to scan local rendered files" }, { status: 500 });
+    return json({ error: "Unable to scan rendered files" }, { status: 500 });
   }
 
   const assets = await db.select({ id: schema.mediaAssets.id, role: schema.mediaAssets.role, storageKey: schema.mediaAssets.storageKey })

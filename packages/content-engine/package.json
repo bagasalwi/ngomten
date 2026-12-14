@@ -8,6 +8,7 @@
     "@ngomten/database": "workspace:*",
     "@ngomten/template-engine": "workspace:*",
     "@ngomten/caption-engine": "workspace:*",
-    "drizzle-orm": "^0.38.3"
+    "drizzle-orm": "^0.38.3",
+    "@ngomten/storage": "workspace:*"
   }
 }

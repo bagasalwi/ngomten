@@ -1,6 +1,6 @@
 import { db, schema } from "@ngomten/database";
 import { and, count, eq, gte, inArray, lt, min } from "drizzle-orm";
-import { getStorageProvider, LocalStorageProvider } from "@ngomten/storage";
+import { getStorageProvider, localCopy } from "@ngomten/storage";
 import { contentEngine } from "@ngomten/content-engine";
 import { JobType } from "@ngomten/shared";
 import { INSTAGRAM_CAROUSEL_PAUSED, INSTAGRAM_CAROUSELS_PAUSED } from "@ngomten/shared/src/social-limits";
@@ -34,7 +34,8 @@ export interface SocialRepo {
   enqueue(platform: SocialPlatform, publicationId: string, workspaceId: string, at: Date): Promise<void>;
   /** After every target of the post is done: the post's status, and uploaded files removed. */
   settlePost(postId: string): Promise<void>;
-  absolutePath(storageKey: string): string;
+  /** The stored files as paths on this server for the publishing service (downloaded from a bucket), and their cleanup. */
+  localFiles(storageKeys: string[]): Promise<{ paths: string[]; cleanup: () => Promise<void> }>;
   /** After an Instagram feed post is out: a "Post baru" story with its tappable post sticker, queued. */
   queueStoryShare?(bundle: TargetBundle, mediaPk: string): Promise<void>;
 }
@@ -106,9 +107,12 @@ export async function publishTarget(payload: { publicationId?: string; workspace
     const secret = decryptSecret<any>(account.secretData, deps.env);
     const options = target.options || {};
     // A shared-post story carries its own picture (rendered when the feed post went out).
-    const files = options.kind === "story" && typeof options.storyFile === "string"
-      ? [repo.absolutePath(options.storyFile)]
-      : (post.media?.files || []).map((file: { storageKey: string }) => repo.absolutePath(file.storageKey));
+    const keys: string[] = options.kind === "story" && typeof options.storyFile === "string"
+      ? [options.storyFile]
+      : (post.media?.files || []).map((file: { storageKey: string }) => file.storageKey);
+    const local = await repo.localFiles(keys);
+    const files = local.paths;
+    try {
     result = platform === "instagram"
       ? await deps.service.post<ServicePublishResult>("/ig/publish", {
         settings: secret.settings, username: account.username || "", password: secret.password || null, proxy: secret.proxy || null,
@@ -118,6 +122,9 @@ export async function publishTarget(payload: { publicationId?: string; workspace
         account: secret.account, username: account.username || "", proxy: secret.proxy || null,
         file: files[0], caption: typeof options.caption === "string" && options.caption.trim() ? options.caption : post.caption, options,
       }, PUBLISH_TIMEOUT_MS);
+    } finally {
+      await local.cleanup();
+    }
     if (result.settings && platform === "instagram") {
       await repo.updateAccount(account.id, { secretData: encryptSecret({ ...secret, settings: result.settings }, deps.env) });
     }
@@ -219,24 +226,34 @@ export const databaseSocialRepo: SocialRepo = {
       }
     }
   },
-  absolutePath(storageKey) {
+  async localFiles(storageKeys) {
     const storage = getStorageProvider();
-    if (!(storage instanceof LocalStorageProvider)) throw new Error("Social publishing needs local storage");
-    return storage.getAbsoluteFilePath(storageKey);
+    const copies: Array<{ path: string; cleanup: () => Promise<void> }> = [];
+    try {
+      for (const key of storageKeys) copies.push(await localCopy(storage, key));
+    } catch (error) {
+      await Promise.all(copies.map((copy) => copy.cleanup()));
+      throw error;
+    }
+    return { paths: copies.map((copy) => copy.path), cleanup: async () => { await Promise.all(copies.map((copy) => copy.cleanup())); } };
   },
   async queueStoryShare({ target, post }, mediaPk) {
     const file = ((post.media?.files || []) as Array<{ storageKey: string; mimeType?: string; width?: number; height?: number }>)[0];
     if (!file?.storageKey || !target.workspaceId) return;
     const storage = getStorageProvider();
-    if (!(storage instanceof LocalStorageProvider)) return;
     let imageKey = file.storageKey;
-    // Reels and videos: a frame at one second stands for the post.
+    // Reels and videos: a frame at one second stands for the post (made beside a local copy, then stored).
     if (String(file.mimeType || "").startsWith("video/")) {
       imageKey = `social/${target.workspaceId}/story_src_${target.id}.jpg`;
-      const out = storage.getAbsoluteFilePath(imageKey);
-      const { mkdir } = await import("node:fs/promises");
-      await mkdir((await import("node:path")).dirname(out), { recursive: true });
-      await runRenderProcess("ffmpeg", ["-y", "-ss", "1", "-i", storage.getAbsoluteFilePath(file.storageKey), "-frames:v", "1", "-q:v", "2", out], { timeoutMs: 60_000 });
+      const video = await localCopy(storage, file.storageKey);
+      const out = `${video.path}.story.jpg`;
+      try {
+        await runRenderProcess("ffmpeg", ["-y", "-ss", "1", "-i", video.path, "-frames:v", "1", "-q:v", "2", out], { timeoutMs: 60_000 });
+        await storage.putFile(imageKey, out, "image/jpeg");
+      } finally {
+        await video.cleanup();
+        await (await import("node:fs/promises")).rm(out, { force: true });
+      }
     }
     const aspect = file.width && file.height ? file.width / file.height : 0.8;
     const { storageKey, sticker } = await renderShareStory({ workspaceId: target.workspaceId, imageKey, aspect, outKey: `social/${target.workspaceId}/story_${target.id}.png` });
@@ -285,27 +302,19 @@ export async function recoverInterruptedJobs(startedBefore = new Date()) {
  */
 export async function cleanupSocialUploads(maxAgeDays = 7, now = Date.now()) {
   const storage = getStorageProvider();
-  if (!(storage instanceof LocalStorageProvider)) return 0;
-  const { readdir, stat, unlink } = await import("node:fs/promises");
-  const path = await import("node:path");
-  const root = storage.getAbsoluteFilePath("social");
-  const workspaces = await readdir(root).catch(() => [] as string[]);
-  if (!workspaces.length) return 0;
+  const files = await storage.list("social/").catch(() => []);
+  if (!files.length) return 0;
   const active = await db.select({ media: schema.socialPosts.media }).from(schema.socialPosts)
     .innerJoin(schema.publications, eq(schema.publications.postId, schema.socialPosts.id))
     .where(inArray(schema.publications.status, ["queued", "processing"]));
   const needed = new Set(active.flatMap((row) => ((row.media as any)?.files || []).map((file: any) => String(file.storageKey))));
   let removed = 0;
-  for (const workspace of workspaces) {
-    const dir = path.join(root, workspace);
-    for (const name of await readdir(dir).catch(() => [] as string[])) {
-      const key = `social/${workspace}/${name}`;
-      if (needed.has(key)) continue;
-      const info = await stat(path.join(dir, name)).catch(() => null);
-      if (!info?.isFile() || now - info.mtimeMs < maxAgeDays * 86_400_000) continue;
-      await unlink(path.join(dir, name)).catch(() => {});
-      removed++;
-    }
+  for (const file of files) {
+    // Only social/<workspace>/<file>: the uploads, never anything deeper.
+    if (file.storageKey.split("/").length !== 3 || needed.has(file.storageKey)) continue;
+    if (file.modifiedAt === undefined || now - file.modifiedAt < maxAgeDays * 86_400_000) continue;
+    await storage.delete(file.storageKey).catch(() => {});
+    removed++;
   }
   return removed;
 }

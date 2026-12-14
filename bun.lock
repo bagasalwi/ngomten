@@ -114,6 +114,7 @@
         "@ngomten/caption-engine": "workspace:*",
         "@ngomten/database": "workspace:*",
         "@ngomten/shared": "workspace:*",
+        "@ngomten/storage": "workspace:*",
         "@ngomten/template-engine": "workspace:*",
         "drizzle-orm": "^0.38.3",
       },

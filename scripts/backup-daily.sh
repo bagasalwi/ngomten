@@ -34,10 +34,16 @@ mv "$BACKUP_DIR/db/$DB-$STAMP.sql.gz.part" "$BACKUP_DIR/db/$DB-$STAMP.sql.gz"
 gzip -t "$BACKUP_DIR/db/$DB-$STAMP.sql.gz"
 find "$BACKUP_DIR/db" -name "*.sql.gz" -mtime +"$KEEP_DB_DAYS" -delete
 
+# Storage settings (Pengaturan → Penyimpanan): which bucket, its key encrypted. With a bucket in
+# charge the uploads below are only what is still on this disk; the bucket keeps its own copies.
+SETTINGS=$(grep -E '^STORAGE_SETTINGS_FILE=' .env | cut -d= -f2- | tr -d '"'"'" )
+SETTINGS=${SETTINGS:-$(dirname "$UPLOADS")/storage-settings.json}
+[ -f "$SETTINGS" ] && install -m 600 "$SETTINGS" "$BACKUP_DIR/storage-settings.json"
+
 echo "[backup] uploads $UPLOADS"
 PREVIOUS=$(ls -1d "$BACKUP_DIR"/uploads/20* 2>/dev/null | sort | tail -1 || true)
 TARGET="$BACKUP_DIR/uploads/$TODAY"
-rsync -a --delete ${PREVIOUS:+--link-dest="$PREVIOUS"} "$UPLOADS/" "$TARGET.part/"
+rsync -a --delete --exclude=.tmp/ --exclude=.chunked/ ${PREVIOUS:+--link-dest="$PREVIOUS"} "$UPLOADS/" "$TARGET.part/"
 rm -rf "$TARGET"; mv "$TARGET.part" "$TARGET"
 ls -1d "$BACKUP_DIR"/uploads/20* | sort | head -n -"$KEEP_UPLOAD_SNAPSHOTS" | xargs -r rm -rf
 
