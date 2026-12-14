@@ -80,6 +80,8 @@ export interface CaptionGenerationView {
   error: string | null;
   input: CaptionGenerationRequest;
   variants: StoredCaptionVariant[];
+  /** Each option as the finished caption text (renderStructuredCaption), for clients that only show it. */
+  previews?: string[];
   /** False when the AI did not answer and the options are the template fallback. */
   usedAI: boolean | null;
   chosenIndex: number | null;

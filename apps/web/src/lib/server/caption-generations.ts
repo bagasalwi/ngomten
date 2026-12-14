@@ -19,6 +19,7 @@ import {
   type CaptionGenerationStatus,
   type CaptionGenerationView,
   type StoredCaptionVariant,
+  renderStructuredCaption,
 } from "@ngomten/caption-engine";
 import { persistManualFacts } from "./caption-save";
 import { jsonValue } from "@ngomten/content-engine";
@@ -70,6 +71,7 @@ export function generationView(row: GenerationRow): CaptionGenerationView {
     error: row.status === "failed" ? row.error || GENERATION_MESSAGES.failed : null,
     input: normalizeGenerationRequest(jsonValue(row.input, {})),
     variants: showVariants ? variants : [],
+    previews: showVariants ? variants.map((variant) => renderStructuredCaption(variant.caption)) : [],
     usedAI: typeof report.usedAI === "boolean" ? report.usedAI : null,
     chosenIndex: row.chosenIndex ?? null,
     createdAt: new Date(time(row.createdAt)).toISOString(),
