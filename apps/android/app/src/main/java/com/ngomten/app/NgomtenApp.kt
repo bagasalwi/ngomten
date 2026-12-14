@@ -1,6 +1,7 @@
 package com.ngomten.app
 
 import android.app.Application
+import com.ngomten.app.data.AppSettings
 import com.ngomten.app.data.PersistentCookieJar
 import com.ngomten.app.data.ServerStore
 import com.ngomten.app.data.Session
@@ -11,10 +12,13 @@ import com.ngomten.app.notify.RenderAlerts
 class NgomtenApp : Application() {
     lateinit var session: Session
         private set
+    lateinit var settings: AppSettings
+        private set
 
     override fun onCreate() {
         super.onCreate()
         session = Session(ServerStore(this), PersistentCookieJar(this))
+        settings = AppSettings(this)
         Downloads.createChannel(this)
         RenderAlerts.createChannel(this)
     }

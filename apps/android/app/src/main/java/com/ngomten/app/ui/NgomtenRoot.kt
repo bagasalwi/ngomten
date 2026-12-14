@@ -18,7 +18,17 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.ngomten.app.data.AppSettings
 import com.ngomten.app.data.Session
+import com.ngomten.app.data.ThemeChoice
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import com.ngomten.app.ui.components.LoadingBox
 import com.ngomten.app.ui.content.ContentDetailScreen
 import com.ngomten.app.ui.content.ContentListScreen
@@ -36,6 +46,7 @@ import com.ngomten.app.ui.nav.EditorRoute
 import com.ngomten.app.ui.editor.EditorScreen
 import com.ngomten.app.ui.nav.HomeRoute
 import com.ngomten.app.ui.nav.MoreRoute
+import com.ngomten.app.ui.nav.SettingsRoute
 import com.ngomten.app.ui.theme.NgomtenTheme
 import kotlinx.coroutines.flow.StateFlow
 
@@ -47,6 +58,8 @@ sealed interface Incoming {
     data class Files(val uris: List<android.net.Uri>) : Incoming
     data class OpenContent(val id: String) : Incoming
     data object OpenNotDownloaded : Incoming
+    /** ngomten://masuk?server=…&code=… (Masuk di aplikasi on the web). */
+    data class AppLink(val server: String, val code: String) : Incoming
 }
 
 /** Shared files for the next Buat konten (uris do not fit in a route). */
@@ -55,15 +68,35 @@ object SharedFiles {
 }
 
 @Composable
-fun NgomtenRoot(session: Session, incoming: StateFlow<Incoming?>, onIncomingUsed: () -> Unit) {
-    NgomtenTheme {
+fun NgomtenRoot(session: Session, settings: AppSettings, incoming: StateFlow<Incoming?>, onIncomingUsed: () -> Unit) {
+    val theme by settings.theme.collectAsState(initial = ThemeChoice.System)
+    val dark = when (theme) { ThemeChoice.System -> isSystemInDarkTheme(); ThemeChoice.Light -> false; ThemeChoice.Dark -> true }
+    // Status and navigation bar icons follow the app's theme, not only the phone's.
+    val activity = LocalContext.current as? ComponentActivity
+    LaunchedEffect(dark) {
+        val transparent = android.graphics.Color.TRANSPARENT
+        val style = if (dark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent)
+        activity?.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+    }
+    NgomtenTheme(dark = dark) {
         CompositionLocalProvider(LocalSession provides session) {
             val state by session.state.collectAsState()
             LaunchedEffect(Unit) { session.restore() }
+            // ngomten://masuk from a QR code or a tap on the web: sign in with its code, signed in or not.
+            val arrived by incoming.collectAsState()
+            var linkError by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(arrived) {
+                val link = arrived as? Incoming.AppLink ?: return@LaunchedEffect
+                onIncomingUsed()
+                linkError = when (val result = session.loginWithCode(link.server, link.code)) {
+                    is Session.LoginResult.Failed -> result.message
+                    else -> null
+                }
+            }
             Box(Modifier.fillMaxSize()) {
                 when (state) {
                     Session.State.Checking -> LoadingBox()
-                    Session.State.SignedOut -> LoginScreen()
+                    Session.State.SignedOut -> LoginScreen(linkError = linkError)
                     is Session.State.SignedIn -> SignedInApp(incoming, onIncomingUsed)
                 }
             }
@@ -86,6 +119,8 @@ private fun SignedInApp(incoming: StateFlow<Incoming?>, onIncomingUsed: () -> Un
             is Incoming.Files -> { SharedFiles.pending = item.uris; nav.navigate(CreateRoute(sharedFiles = true)) }
             is Incoming.OpenContent -> nav.navigate(ContentDetailRoute(item.id))
             Incoming.OpenNotDownloaded -> nav.navigate(ContentsRoute(notDownloaded = true)) { popUpTo(nav.graph.startDestinationId); launchSingleTop = true }
+            // Handled by NgomtenRoot (signs in again with the code).
+            is Incoming.AppLink -> return@LaunchedEffect
         }
         onIncomingUsed()
     }
@@ -130,7 +165,8 @@ private fun SignedInApp(incoming: StateFlow<Incoming?>, onIncomingUsed: () -> Un
                 )
             }
             composable<DraftsRoute> { DraftsScreen() }
-            composable<MoreRoute> { MoreScreen() }
+            composable<MoreRoute> { MoreScreen(onOpenSettings = { nav.navigate(SettingsRoute) }) }
+            composable<SettingsRoute> { com.ngomten.app.ui.settings.SettingsScreen(onBack = { nav.popBackStack() }) }
         }
     }
 }

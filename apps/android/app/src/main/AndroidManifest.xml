@@ -42,7 +42,19 @@
                 <data android:mimeType="image/*" />
                 <data android:mimeType="video/*" />
             </intent-filter>
+            <!-- ngomten://masuk?server=…&code=…: Masuk di aplikasi (QR code or a tap on the web). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="ngomten" android:host="masuk" />
+            </intent-filter>
         </activity>
+
+        <!-- The QR scanner (Google Play services) is fetched with the app, not at first scan. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="barcode_ui" />
 
         <!-- WorkManager's foreground service, typed for Android 14+. -->
         <service

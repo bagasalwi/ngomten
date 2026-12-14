@@ -39,6 +39,9 @@ class Session(
 
     suspend fun server(): String = servers.current()
 
+    /** "name=value; …" of this server's cookies, for a download the system makes (an APK update). */
+    suspend fun cookieHeader(): String = servers.current().toHttpUrlOrNull()?.let { url -> cookies.loadForRequest(url).joinToString("; ") { "${it.name}=${it.value}" } }.orEmpty()
+
     /** The session for the in-app editor (WebView keeps its own cookies). */
     suspend fun cookieLines(): List<String> = servers.current().toHttpUrlOrNull()?.let(cookies::setCookieLines).orEmpty()
 
@@ -70,6 +73,17 @@ class Session(
             },
             onFailure = { LoginResult.Failed(it.message ?: "Gagal masuk.") },
         )
+    }
+
+    /** Masuk di aplikasi: the server and one-time code from the web's QR code (or a ngomten://masuk link). */
+    suspend fun loginWithCode(server: String, code: String): LoginResult {
+        servers.set(server)
+        cookies.clear()
+        val result = apiCall { api().appLinkLogin(AppLinkRequest(code)) }
+        return result.fold(
+            onSuccess = { if (it.next != null) LoginResult.NeedsAccountSetup(it.next) else finishSignIn() },
+            onFailure = { LoginResult.Failed(it.message ?: "Kode tidak berlaku. Buat kode baru di web.") },
+        ).also { if (it !is LoginResult.Done && _state.value is State.SignedIn) _state.value = State.SignedOut }
     }
 
     suspend fun submitCode(code: String): LoginResult {

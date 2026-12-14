@@ -16,6 +16,12 @@ interface NgomtenApi {
     @POST("api/auth/two-factor")
     suspend fun twoFactor(@Body body: TwoFactorRequest): TwoFactorResponse
 
+    @POST("api/auth/app-link")
+    suspend fun appLinkLogin(@Body body: AppLinkRequest): TwoFactorResponse
+
+    @GET("api/app/android")
+    suspend fun latestApk(): LatestApkResponse
+
     @POST("api/auth/logout")
     suspend fun logout()
 

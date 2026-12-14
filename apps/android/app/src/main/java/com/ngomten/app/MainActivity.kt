@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) read(intent)
         val session = (application as NgomtenApp).session
         setContent {
-            NgomtenRoot(session = session, incoming = incoming, onIncomingUsed = { incoming.value = null })
+            NgomtenRoot(session = session, settings = (application as NgomtenApp).settings, incoming = incoming, onIncomingUsed = { incoming.value = null })
         }
     }
 
@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
         intent ?: return
         intent.getStringExtra(EXTRA_OPEN_CONTENT)?.let { incoming.value = Incoming.OpenContent(it); return }
         if (intent.getBooleanExtra(EXTRA_OPEN_NOT_DOWNLOADED, false)) { incoming.value = Incoming.OpenNotDownloaded; return }
+        appLink(intent.data)?.let { incoming.value = it; return }
         when (intent.action) {
             Intent.ACTION_SEND -> {
                 val stream = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
@@ -53,6 +54,15 @@ class MainActivity : ComponentActivity() {
         /** Konten with Belum diunduh (from "N render selesai"). */
         const val EXTRA_OPEN_NOT_DOWNLOADED = "com.ngomten.app.OPEN_NOT_DOWNLOADED"
     }
+}
+
+/** ngomten://masuk?server=https://…&code=… → the server (http/https only) and the one-time code. */
+fun appLink(uri: Uri?): Incoming.AppLink? {
+    if (uri == null || uri.scheme != "ngomten" || uri.host != "masuk") return null
+    val server = uri.getQueryParameter("server")?.trim()?.trimEnd('/') ?: return null
+    val code = uri.getQueryParameter("code")?.trim() ?: return null
+    if (!server.startsWith("https://") && !server.startsWith("http://")) return null
+    return Incoming.AppLink(server, code)
 }
 
 /** Apps share "Lihat post ini https://…" or just the link: take the first http(s) link. */

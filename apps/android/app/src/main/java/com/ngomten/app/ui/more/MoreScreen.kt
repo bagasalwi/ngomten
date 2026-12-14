@@ -6,7 +6,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.getValue
@@ -75,7 +76,7 @@ private val pages = listOf(
 
 /** Lainnya: the account, and the web pages the app does not have yet (opened in the browser). */
 @Composable
-fun MoreScreen() {
+fun MoreScreen(onOpenSettings: () -> Unit) {
     val session = LocalSession.current
     val me = (session.state.collectAsState().value as? Session.State.SignedIn)?.me ?: return
     val scope = rememberCoroutineScope()
@@ -110,32 +111,18 @@ fun MoreScreen() {
         }
 
         PaperCard {
-            SectionTitle("Notifikasi", Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
-            var renderAlerts by remember { mutableStateOf(RenderAlerts.enabled(context)) }
-            val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-                renderAlerts = granted
-                RenderAlerts.setEnabled(context, granted)
-            }
+            SectionTitle("Aplikasi", Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().clickable(onClick = onOpenSettings).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(Icons.Outlined.Notifications, contentDescription = null)
+                Icon(Icons.Outlined.Settings, contentDescription = null)
                 Column(Modifier.weight(1f)) {
-                    Text("Render selesai atau gagal", style = MaterialTheme.typography.bodyMedium)
-                    Text("Langsung untuk render dari HP ini; yang lain dicek tiap 15 menit.", style = MaterialTheme.typography.bodySmall, color = NgomtenTheme.colors.mutedForeground)
+                    Text("Pengaturan aplikasi", style = MaterialTheme.typography.bodyMedium)
+                    Text("Tampilan, notifikasi, penyimpanan, pembaruan", style = MaterialTheme.typography.bodySmall, color = NgomtenTheme.colors.mutedForeground)
                 }
-                Switch(
-                    checked = renderAlerts,
-                    onCheckedChange = { on ->
-                        val needPermission = on && Build.VERSION.SDK_INT >= 33 &&
-                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                        if (needPermission) askPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        else { renderAlerts = on; RenderAlerts.setEnabled(context, on) }
-                    },
-                    colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary, checkedThumbColor = MaterialTheme.colorScheme.onPrimary),
-                )
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = NgomtenTheme.colors.mutedForeground)
             }
         }
 

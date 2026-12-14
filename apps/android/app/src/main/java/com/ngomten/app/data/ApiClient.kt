@@ -18,11 +18,15 @@ val ApiJson = Json {
     coerceInputValues = true
 }
 
+/** "Ngomten-Android/0.6.0 (Android 14; Pixel 7)": the sign-in history names it "Aplikasi Ngomten · Android". */
+private val USER_AGENT = "Ngomten-Android/${BuildConfig.VERSION_NAME} (Android ${android.os.Build.VERSION.RELEASE}; ${android.os.Build.MODEL})"
+    .replace(Regex("[^\\x20-\\x7E]"), "")
+
 /** The HTTP client for one server: its cookies, its Origin. Also used for file downloads. */
 fun createHttpClient(server: String, cookieJar: PersistentCookieJar): OkHttpClient {
     // The server checks Origin on changes made with a session (isSameOrigin): send the server's own.
     val origin = Interceptor { chain ->
-        chain.proceed(chain.request().newBuilder().header("Origin", server).build())
+        chain.proceed(chain.request().newBuilder().header("Origin", server).header("User-Agent", USER_AGENT).build())
     }
     return OkHttpClient.Builder()
         .cookieJar(cookieJar)

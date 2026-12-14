@@ -19,8 +19,10 @@ From a terminal (JDK 17, Android SDK 35):
 ./gradlew :app:installDebug         # onto a connected phone
 ```
 
-A release build needs a signing key (`keystore.properties`, not in git); set it up before the first
-Play Store / sideload release.
+Signing: every build (debug too) is signed with one key outside the repository,
+`~/.ngomten-android/keystore.properties` (storeFile, storePassword, keyAlias, keyPassword) or
+`NGOMTEN_SIGNING=<file>`, so new versions install over old ones. Keep a backup of that key: without
+it, installed apps can only be updated after uninstalling. Without the file, Gradle's debug key is used.
 
 ## Rendering
 
@@ -42,17 +44,17 @@ The app needs three server additions: `GET /api/me` (who is signed in, the activ
 `GET /api/content/new-options` (template choices per format) and `previews` on caption runs (each option as text),
 added for it in `apps/web` (`routes/api/me`, `routes/api/content/new-options`, `lib/server/caption-generations.ts`).
 
-## What is in it (stages 1–5)
+## What is in it (stages 1–6)
 
 | Screen | State |
 | --- | --- |
-| Masuk | Server address, username/email + password, two-step code; accounts that must secure themselves first are sent to the web page |
+| Masuk | **Pindai kode QR** from the web's Aplikasi Android → Masuk di aplikasi (`ngomten://masuk?server=…&code=…`, a one-time code for 2 minutes): the server (self-hosted too) and an automatic sign-in. Email + password stays as a second way on the known server, with the two-step code; accounts that must secure themselves first go to the web page |
 | Dashboard | Workspace switcher, Perlu dicek (rendered not downloaded, without caption), Sedang diproses, Konten terbaru |
 | Konten | List with Semua / Reels / Carousel / Gambar and **Belum diunduh**, pull to refresh, endless paging |
 | Detail konten | **Identitas** (jenis, judul, season; PATCH /api/content/:id). **Caption**: **Edit** by parts (Judul, Pembuka, Isi, Ajakan, Hashtag → a new version), the active one with Salin, **Buat caption** (Berita / Informatif / Ikuti referensi + Referensi → three options written on the server, progress, pick one; an open run comes back when the page reopens); per design: **Render / Render ulang / Batalkan** (the server renders), live progress, **Simpan ke galeri** (video → Movies/Ngomten, carousel pages → Pictures/Ngomten, in the background with a notification; the server records the download), last download with whether it is still current; editing opens the web page |
 | Buat konten | Mulai dari **Link**, **File** (up to 10 photos/videos, uploaded in pieces by a background job with a notification; also from Bagikan → Ngomten in the gallery) **Teks** or **Template** (a design alone, single image or carousel); **Buat juga**: Reels / Carousel / Gambar tunggal with the workspace's templates (GET /api/content/new-options); Jenis sumber; **Identitas karya**; Referensi |
 | Editor | The web editor (`/content/<id>?output=<id>`) inside the app (WebView), signed in with the app's session: every template and tool, preview the same as the render. Its back arrow (or any page outside the content) closes it and Detail refreshes; file pickers work; its download links save to the gallery; links to other sites open the browser. User agent ends with `NgomtenAndroid/<version>` |
-| Draft, Lainnya | Account, sign out, **Notifikasi** (render selesai/gagal on or off), and the web pages the app does not have yet |
+| Draft, Lainnya | Account, sign out, the web pages the app does not have yet, and **Pengaturan aplikasi**: Tampilan (Ikuti sistem / Terang / Gelap), Notifikasi, Penyimpanan (file sementara), Tentang (versi, server, **Cek pembaruan** → the newest APK from the server through the system downloader) |
 
 ## Next stages
 

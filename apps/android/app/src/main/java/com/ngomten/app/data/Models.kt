@@ -19,6 +19,17 @@ data class LoginResponse(
 @Serializable
 data class TwoFactorRequest(val code: String)
 
+/** POST /api/auth/app-link: the one-time code from Masuk di aplikasi (QR). */
+@Serializable
+data class AppLinkRequest(val code: String)
+
+/** GET /api/app/android: the newest APK on the server (Cek pembaruan). */
+@Serializable
+data class LatestApkDto(val version: String, val file: String, val size: Long = 0, val debug: Boolean = false, val addedAt: String? = null)
+
+@Serializable
+data class LatestApkResponse(val latest: LatestApkDto? = null)
+
 @Serializable
 data class TwoFactorResponse(
     val success: Boolean = false,
