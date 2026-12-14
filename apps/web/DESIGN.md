@@ -1,7 +1,7 @@
 ---
 name: Ngomten
 description: Editorial content workbench on shadcn-svelte (Tailwind v4), paper-and-ink theme from the public page. Calm chrome, posts as the loudest thing on screen.
-updated: 2026-12-10 (Akun & keamanan: Akun page, forced password change on /amankan-akun, Lupa password and password links by email, two-step verification with recovery codes, sign-in history, Keluar by POST. Before: Paper and ink: the app takes the public page's colours, a cream sidebar, warm page, white cards and warm near-black, with a neutral --canvas for the editor and builder stages. Before: Siapkan workspace in six steps: Isi dari website, category and watermark, Versi latar gelap for logos (also on Brand), Desain and Caption steps, a browser draft to pick up later, Undang tim on the done card. Before: Default kit on new images: "Pakai juga untuk gambar dan carousel baru" in Siapkan workspace and the brand kit form, colours and fonts in the plain designs, each design keeping its light or dark. Before: Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
+updated: 2026-12-14 (Aplikasi Android: /aplikasi for every member, the APK from the server's downloads folder behind sign-in, install steps and a QR code to open the page on the phone. Before: Akun & keamanan: Akun page, forced password change on /amankan-akun, Lupa password and password links by email, two-step verification with recovery codes, sign-in history, Keluar by POST. Before: Paper and ink: the app takes the public page's colours, a cream sidebar, warm page, white cards and warm near-black, with a neutral --canvas for the editor and builder stages. Before: Siapkan workspace in six steps: Isi dari website, category and watermark, Versi latar gelap for logos (also on Brand), Desain and Caption steps, a browser draft to pick up later, Undang tim on the done card. Before: Default kit on new images: "Pakai juga untuk gambar dan carousel baru" in Siapkan workspace and the brand kit form, colours and fonts in the plain designs, each design keeping its light or dark. Before: Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -1853,6 +1853,20 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   "Lama encode" adds the encoder and seconds per step under the total ("AMD (AMF) · 12+20+18 dtk" =
   unduh bahan + encode + unggah; "(GPU gagal)" when it fell back to x264). Bench rows read "Uji encode".
 - The editor shows nothing new: a node's progress arrives as the same "Merender video di server… N%".
+
+## 12f. Aplikasi Android (members)
+
+- `/aplikasi` (sidebar "Aplikasi Android", every member, after Publikasi): the Android app
+  (apps/android) as an APK from the server's downloads folder (ANDROID_DOWNLOADS_DIR, default the
+  render node folder), named `ngomten-android-<versi>[-debug].apk`. Card **Versi x.y.z** (badge
+  "Uji coba" for a debug build; size, upload time, "Android 10 atau lebih baru"): **Unduh APK**
+  (`/api/app/android/<file>`, signed-in members only, not API tokens; served as
+  `application/vnd.android.package-archive`) and four numbered "Cara memasang" steps (unknown
+  sources, Play Protect "Tetap instal", the server address). On a computer a second card **Buka di
+  HP** shows a QR code of the page (drawn on the server with `qrcode`, as for two-step verification)
+  and the main card adds "Salin link halaman"; on an Android phone both are left out. Older APKs
+  sit in **Versi sebelumnya** (one row each, Unduh). Every download shows a toast (size, where to
+  find it). No APK yet: an empty state naming the file pattern.
 
 ## 12d. Landing page (`/`, guests)
 

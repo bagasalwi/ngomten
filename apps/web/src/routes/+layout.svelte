@@ -57,6 +57,7 @@
     { label: "Draft sumber", href: "/source-drafts", icon: "inbox", access: "member" },
     { label: "Aset", href: "/assets", icon: "assets", access: "member" },
     { label: "Publikasi", href: "/posts", icon: "send", access: "member" },
+    { label: "Aplikasi Android", href: "/aplikasi", icon: "download", access: "member" },
     { label: "Sumber otomatis", href: "/sources", icon: "sources", access: "workspaceAdmin" },
     { label: "Template", href: "/templates", icon: "templates", access: "workspaceAdmin" },
     { label: "Brand", href: "/brand", icon: "brand", access: "workspaceAdmin" },
