@@ -10,3 +10,5 @@ import kotlinx.serialization.Serializable
 @Serializable data class CreateRoute(val link: String? = null, val sharedFiles: Boolean = false)
 @Serializable data object DraftsRoute
 @Serializable data object MoreRoute
+/** The web editor of one content in the app; outputId opens that design. */
+@Serializable data class EditorRoute(val contentId: String, val outputId: String? = null)

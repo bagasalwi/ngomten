@@ -28,16 +28,20 @@ import java.util.zip.ZipInputStream
  * pictures in page order.
  */
 class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    private val notificationId = (inputData.getString(OUTPUT_ID) ?: "").hashCode()
+    private val notificationId = (inputData.getString(OUTPUT_ID) ?: inputData.getString(URL) ?: "").hashCode()
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        val outputId = inputData.getString(OUTPUT_ID) ?: return@withContext Result.failure()
+        val outputId = inputData.getString(OUTPUT_ID)
+        val directUrl = inputData.getString(URL)
+        if (outputId == null && directUrl == null) return@withContext Result.failure()
         val title = inputData.getString(TITLE).orEmpty().ifBlank { "Ngomten" }
         val session = (applicationContext as NgomtenApp).session
         notify(title, "Mengunduh…", null)
         try {
             val server = session.server()
-            val response = session.http().newCall(Request.Builder().url("$server/api/outputs/$outputId/download").build()).execute()
+            // An output's render (recorded by the server as a download), or a link from the in-app editor.
+            val url = directUrl ?: "$server/api/outputs/$outputId/download"
+            val response = session.http().newCall(Request.Builder().url(url).build()).execute()
             response.use {
                 if (response.code == 401) throw IOException("Sesi berakhir. Masuk lagi.")
                 // 404: no files for this render on the server (older carousel renders were not kept): render again.
@@ -124,6 +128,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
     companion object {
         const val OUTPUT_ID = "outputId"
+        const val URL = "url"
         const val TITLE = "title"
         const val PERCENT = "percent"
         const val ERROR = "error"

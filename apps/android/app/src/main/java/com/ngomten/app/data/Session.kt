@@ -3,6 +3,7 @@ package com.ngomten.app.data
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 
 /** Signed-in state for the whole app, plus the API client for the chosen server. */
@@ -37,6 +38,9 @@ class Session(
     }
 
     suspend fun server(): String = servers.current()
+
+    /** The session for the in-app editor (WebView keeps its own cookies). */
+    suspend fun cookieLines(): List<String> = servers.current().toHttpUrlOrNull()?.let(cookies::setCookieLines).orEmpty()
 
     /** On start: a stored session that the server still accepts → signed in. */
     suspend fun restore() {

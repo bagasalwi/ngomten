@@ -42,7 +42,7 @@ The app needs three server additions: `GET /api/me` (who is signed in, the activ
 `GET /api/content/new-options` (template choices per format) and `previews` on caption runs (each option as text),
 added for it in `apps/web` (`routes/api/me`, `routes/api/content/new-options`, `lib/server/caption-generations.ts`).
 
-## What is in it (stages 1–4)
+## What is in it (stages 1–5)
 
 | Screen | State |
 | --- | --- |
@@ -51,6 +51,7 @@ added for it in `apps/web` (`routes/api/me`, `routes/api/content/new-options`, `
 | Konten | List with Semua / Reels / Carousel / Gambar and **Belum diunduh**, pull to refresh, endless paging |
 | Detail konten | **Identitas** (jenis, judul, season; PATCH /api/content/:id). **Caption**: **Edit** by parts (Judul, Pembuka, Isi, Ajakan, Hashtag → a new version), the active one with Salin, **Buat caption** (Berita / Informatif / Ikuti referensi + Referensi → three options written on the server, progress, pick one; an open run comes back when the page reopens); per design: **Render / Render ulang / Batalkan** (the server renders), live progress, **Simpan ke galeri** (video → Movies/Ngomten, carousel pages → Pictures/Ngomten, in the background with a notification; the server records the download), last download with whether it is still current; editing opens the web page |
 | Buat konten | Mulai dari **Link**, **File** (up to 10 photos/videos, uploaded in pieces by a background job with a notification; also from Bagikan → Ngomten in the gallery) **Teks** or **Template** (a design alone, single image or carousel); **Buat juga**: Reels / Carousel / Gambar tunggal with the workspace's templates (GET /api/content/new-options); Jenis sumber; **Identitas karya**; Referensi |
+| Editor | The web editor (`/content/<id>?output=<id>`) inside the app (WebView), signed in with the app's session: every template and tool, preview the same as the render. Its back arrow (or any page outside the content) closes it and Detail refreshes; file pickers work; its download links save to the gallery; links to other sites open the browser. User agent ends with `NgomtenAndroid/<version>` |
 | Draft, Lainnya | Account, sign out, **Notifikasi** (render selesai/gagal on or off), and the web pages the app does not have yet |
 
 ## Next stages
@@ -61,7 +62,7 @@ added for it in `apps/web` (`routes/api/me`, `routes/api/content/new-options`, `
 4. ~~Mulai dari template, Identitas karya, editing a caption by its parts, render notifications without push~~ (stage 4, done).
 5. Draft sumber inbox.
 6. Push through FCM (see below), replacing the 15-minute check.
-7. Editors (Reels, carousel) with Media3 preview.
+7. ~~Editors~~ (stage 5: the web editor in the app). Native quick edits only if the in-app editor feels slow on phones.
 
 ## Notifications
 

@@ -14,8 +14,8 @@ android {
         // 29: saving to the gallery through MediaStore without storage permissions.
         minSdk = 29
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
         // The server a fresh install suggests; the sign-in screen can change it (self-hosted installs).
         buildConfigField("String", "DEFAULT_SERVER", "\"https://mokusocial.mokultur.com\"")
     }

@@ -44,6 +44,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -74,13 +75,20 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ContentDetailScreen(id: String, onBack: () -> Unit) {
+fun ContentDetailScreen(id: String, onBack: () -> Unit, onEdit: (outputId: String?) -> Unit) {
     val session = LocalSession.current
     val context = LocalContext.current
     val vm: ContentDetailViewModel = viewModel(key = id) { ContentDetailViewModel(session, id, context.applicationContext) }
     val state by vm.state.collectAsState()
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+
+    // Back from the editor (or the app): the design and caption may have changed.
+    var resumedOnce by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        if (resumedOnce) vm.reload() else resumedOnce = true
+        onPauseOrDispose { }
+    }
 
     LaunchedEffect(state.message) {
         state.message?.let { snackbar.showSnackbar(it); vm.messageShown() }
@@ -128,6 +136,7 @@ fun ContentDetailScreen(id: String, onBack: () -> Unit) {
                         onRender = vm::render,
                         onCancel = vm::cancel,
                         onSave = save,
+                        onEdit = { onEdit(it.id) },
                     )
                     IdentityCard(detail.workIdentity, busy = state.captionBusy, onSave = vm::saveIdentity)
                     CaptionSection(
@@ -153,7 +162,7 @@ fun ContentDetailScreen(id: String, onBack: () -> Unit) {
                             modifier = Modifier.fillMaxWidth(),
                         )
                     } else {
-                        OutlinedButton(onClick = openWeb, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(999.dp)) { Text("Edit di web") }
+                        OutlinedButton(onClick = { onEdit(null) }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(999.dp)) { Text("Edit desain") }
                     }
                 }
             }
@@ -182,6 +191,7 @@ private fun Outputs(
     onRender: (OutputDto) -> Unit,
     onCancel: (OutputDto) -> Unit,
     onSave: (OutputDto) -> Unit,
+    onEdit: (OutputDto) -> Unit,
 ) {
     PaperCard {
         Text("Desain", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
@@ -196,6 +206,7 @@ private fun Outputs(
                 onRender = { onRender(output) },
                 onCancel = { onCancel(output) },
                 onSave = { onSave(output) },
+                onEdit = { onEdit(output) },
             )
         }
     }
@@ -211,6 +222,7 @@ private fun OutputRow(
     onRender: () -> Unit,
     onCancel: () -> Unit,
     onSave: () -> Unit,
+    onEdit: () -> Unit,
 ) {
     val muted = NgomtenTheme.colors.mutedForeground
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -233,8 +245,14 @@ private fun OutputRow(
             when {
                 busy -> CircularProgressIndicator(Modifier.padding(12.dp).size(20.dp), strokeWidth = 2.dp)
                 output.status == "rendering" || output.status == "queued" -> TextButton(onClick = onCancel) { Text("Batalkan") }
-                output.status == "rendered" -> TextButton(onClick = onRender) { Text("Render ulang") }
-                else -> TextButton(onClick = onRender) { Text("Render") }
+                output.status != "rendered" -> Row {
+                    TextButton(onClick = onEdit) { Text("Edit") }
+                    TextButton(onClick = onRender) { Text("Render") }
+                }
+                else -> Row {
+                    TextButton(onClick = onEdit) { Text("Edit") }
+                    TextButton(onClick = onRender) { Text("Render ulang") }
+                }
             }
         }
         if (output.status == "rendering") LinearProgressIndicator(

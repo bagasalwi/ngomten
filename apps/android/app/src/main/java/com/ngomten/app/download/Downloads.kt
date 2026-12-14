@@ -43,6 +43,16 @@ object Downloads {
         WorkManager.getInstance(context).enqueueUniqueWork("download-$outputId", ExistingWorkPolicy.KEEP, request)
     }
 
+    /** A file the in-app editor downloads (its own link on this server), saved to the gallery. */
+    fun saveUrl(context: Context, url: String, title: String) {
+        val request = OneTimeWorkRequestBuilder<DownloadWorker>()
+            .setInputData(workDataOf(DownloadWorker.URL to url, DownloadWorker.TITLE to title))
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .addTag(TAG)
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork("download-url-${url.hashCode()}", ExistingWorkPolicy.KEEP, request)
+    }
+
     /** The latest save of each output (by output id), while the app runs. */
     fun states(context: Context): Flow<Map<String, SaveState>> =
         WorkManager.getInstance(context).getWorkInfosByTagFlow(TAG).map { infos ->

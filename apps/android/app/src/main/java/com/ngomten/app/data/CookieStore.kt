@@ -48,6 +48,17 @@ class PersistentCookieJar(context: Context) : CookieJar {
         return cookies.values.filter { it.matches(url) }
     }
 
+    /** The cookies this server would get, as Set-Cookie lines for the in-app editor's WebView. */
+    @Synchronized
+    fun setCookieLines(url: HttpUrl): List<String> = loadForRequest(url).map { cookie ->
+        buildString {
+            append("${cookie.name}=${cookie.value}; Path=${cookie.path}")
+            if (cookie.persistent) append("; Max-Age=${((cookie.expiresAt - System.currentTimeMillis()) / 1000).coerceAtLeast(0)}")
+            if (cookie.secure) append("; Secure")
+            if (cookie.httpOnly) append("; HttpOnly")
+        }
+    }
+
     @Synchronized
     fun hasSession(host: String): Boolean = cookies.values.any { it.name == SESSION_COOKIE && it.domain == host }
 
