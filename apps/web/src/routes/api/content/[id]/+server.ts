@@ -5,7 +5,7 @@ import { contentTypeFromMetadata, isContentTypeId } from "@ngomten/caption-engin
 import { applyContentType, applyIdentityBadge, workspaceBrand, workspaceCaptionRules } from "@ngomten/content-engine";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@ngomten/database";
-import { WorkIdentitySchema } from "@ngomten/shared";
+import { WorkIdentitySchema, workIdentityFromMetadata } from "@ngomten/shared";
 import { contentEngine } from "@ngomten/content-engine";
 import { and, eq, desc, asc, inArray } from "drizzle-orm";
 import { loadContentBrief } from "$lib/server/content-brief";
@@ -89,6 +89,8 @@ export const GET: RequestHandler = async ({ params, locals }) => {
     // displayTitle: the name to show (a placeholder while title is null); pipelineStage: the step.
     content: { ...content, displayTitle: displayTitle(content), ...contentPipeline({ content, outputs, captions, publications, downloads, auditLogs }) },
     outputs,
+    // Identitas (the caption panel's first card), as the editor reads it from the metadata.
+    workIdentity: workIdentityFromMetadata(metadata),
     renderProgress,
     downloads,
     slides,
