@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -98,6 +99,26 @@ class NativeEditorViewModel(private val session: Session, private val outputId: 
         redo.clear()
         lastEdit = path to now
         change(ConfigPaths.set(before, path, value))
+    }
+
+    /** Several keys in one step (a finished drag moves x and y together). */
+    fun setAll(values: Map<String, JsonElement?>) {
+        val before = _state.value.config
+        undo.addLast(before); if (undo.size > 100) undo.removeFirst()
+        redo.clear()
+        lastEdit = null
+        change(values.entries.fold(before) { config, (path, value) -> ConfigPaths.set(config, path, value) })
+    }
+
+    /**
+     * A finished drag of a part: the values the kit worked out for it (`dragPatch`, inside the
+     * template's limits), as one step to undo. Returns false when nothing changed.
+     */
+    fun applyDrag(patchJson: String?): Boolean {
+        val patch = runCatching { Json.parseToJsonElement(patchJson ?: "").jsonObject }.getOrNull() ?: return false
+        if (patch.isEmpty() || patch.all { (key, value) -> ConfigPaths.get(_state.value.config, key) == value }) return false
+        setAll(patch)
+        return true
     }
 
     fun undo() {

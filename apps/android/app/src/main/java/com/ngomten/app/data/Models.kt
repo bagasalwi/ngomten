@@ -285,6 +285,26 @@ data class EditorMediaDto(val url: String, val type: String = "video")
 @Serializable
 data class PreviewKitDto(val version: String, val url: String)
 
+/** One control of a panel (kit.ts EditorField): a config key, its kind and range. */
+@Serializable
+data class EditorFieldDto(
+    val key: String,
+    val label: String,
+    val group: String,
+    /** number | color | select | checkbox */
+    val type: String,
+    val default: JsonElement? = null,
+    val min: Double? = null,
+    val max: Double? = null,
+    val step: Double? = null,
+    val options: List<String>? = null,
+    val optionLabels: List<String>? = null,
+)
+
+/** What a drag on a part changes (kit.ts DragRule). */
+@Serializable
+data class DragRuleDto(val x: String, val y: String, val invertY: Boolean = false, val selector: String)
+
 @Serializable
 data class EditorDataDto(
     val output: EditorOutputDto,
@@ -294,6 +314,8 @@ data class EditorDataDto(
     val brand: JsonElement? = null,
     val media: EditorMediaDto? = null,
     val insertImages: Map<String, String> = emptyMap(),
+    val fields: List<EditorFieldDto> = emptyList(),
+    val drag: Map<String, DragRuleDto> = emptyMap(),
     val kit: PreviewKitDto,
 )
 

@@ -7,6 +7,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,6 +43,16 @@ class PreviewController {
     internal var webView: WebView? = null
     fun play(on: Boolean) { webView?.evaluateJavascript("NgomtenPreview.play($on)", null) }
     fun seek(seconds: Double) { webView?.evaluateJavascript("NgomtenPreview.seek($seconds)", null) }
+    /** Move a part while it is dragged (design pixels), without drawing the design again. */
+    fun nudge(selector: String, dx: Float, dy: Float) { webView?.evaluateJavascript("NgomtenPreview.nudge(${JSONObject.quote(selector)}, $dx, $dy)", null) }
+    /** The config values a finished drag saves, worked out by the kit within the template's limits (JSON object, or null). */
+    fun dragPatch(payload: String, task: String, dx: Float, dy: Float, result: (String?) -> Unit) {
+        val view = webView ?: return result(null)
+        view.evaluateJavascript("NgomtenPreview.dragPatch($payload, ${JSONObject.quote(task)}, $dx, $dy)") { raw ->
+            // evaluateJavascript hands back the returned string JSON-encoded ("\"{…}\"").
+            result(runCatching { org.json.JSONTokener(raw).nextValue() as? String }.getOrNull())
+        }
+    }
 }
 
 /**
@@ -63,6 +74,10 @@ fun PreviewSurface(
     modifier: Modifier = Modifier,
     controller: PreviewController? = null,
     onTime: (current: Double, duration: Double, playing: Boolean) -> Unit = { _, _, _ -> },
+    /** Parts that move under a finger (their drag rules), and what a finished drag moved, in design pixels. */
+    draggable: Set<String> = emptySet(),
+    onDragMove: (task: String, dx: Float, dy: Float) -> Unit = { _, _, _ -> },
+    onDragEnd: (task: String, dx: Float, dy: Float) -> Unit = { _, _, _ -> },
 ) {
     val latestOnTime by rememberUpdatedState(onTime)
     var webView by remember { mutableStateOf<WebView?>(null) }
@@ -123,12 +138,38 @@ fun PreviewSurface(
             Modifier.fillMaxSize().pointerInput(layout) {
                 detectTapGestures { offset ->
                     val l = layout ?: return@detectTapGestures onTap(null)
-                    val x = (offset.x / density.density - l.left) / l.scale
-                    val y = (offset.y / density.density - l.top) / l.scale
-                    val hit = l.parts.filter { x >= it.x - 12 && x <= it.x + it.w + 12 && y >= it.y - 12 && y <= it.y + it.h + 12 }
-                        .minByOrNull { it.w * it.h }
-                    onTap(hit?.task)
+                    onTap(partAt(l, offset.x / density.density, offset.y / density.density)?.task)
                 }
+            }.pointerInput(layout, draggable, selected) {
+                // Drag: the selected part when the finger starts on it, else the smallest draggable part there.
+                var task: String? = null
+                var dx = 0f
+                var dy = 0f
+                detectDragGestures(
+                    onDragStart = { start ->
+                        val l = layout
+                        task = null; dx = 0f; dy = 0f
+                        if (l != null) {
+                            val x = start.x / density.density
+                            val y = start.y / density.density
+                            val onSelected = l.parts.firstOrNull { it.task == selected && it.task in draggable && contains(l, it, x, y) }
+                            task = (onSelected ?: partAt(l, x, y, draggable))?.task
+                            task?.let { if (it != selected) onTap(it) }
+                        }
+                    },
+                    onDrag = { change, amount ->
+                        val l = layout
+                        val t = task
+                        if (l != null && t != null) {
+                            change.consume()
+                            dx += amount.x / density.density / l.scale
+                            dy += amount.y / density.density / l.scale
+                            onDragMove(t, dx, dy)
+                        }
+                    },
+                    onDragEnd = { task?.let { onDragEnd(it, dx, dy) }; task = null },
+                    onDragCancel = { task?.let { onDragEnd(it, 0f, 0f) }; task = null },
+                )
             },
         ) {
             val l = layout ?: return@Canvas
@@ -145,6 +186,16 @@ fun PreviewSurface(
         }
     }
 }
+
+private fun contains(l: PreviewLayout, p: PreviewPart, xDp: Float, yDp: Float): Boolean {
+    val x = (xDp - l.left) / l.scale
+    val y = (yDp - l.top) / l.scale
+    return x >= p.x - 12 && x <= p.x + p.w + 12 && y >= p.y - 12 && y <= p.y + p.h + 12
+}
+
+/** The smallest part under a point (dp in the preview), optionally only among [among]. */
+private fun partAt(l: PreviewLayout, xDp: Float, yDp: Float, among: Set<String>? = null): PreviewPart? =
+    l.parts.filter { (among == null || it.task in among) && contains(l, it, xDp, yDp) }.minByOrNull { it.w * it.h }
 
 private val json = Json { ignoreUnknownKeys = true }
 

@@ -36,7 +36,10 @@ import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FormatBold
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -96,8 +99,25 @@ import com.ngomten.app.ui.components.LoadingBox
 import com.ngomten.app.ui.components.MessageBox
 import com.ngomten.app.ui.theme.NgomtenTheme
 
-private val PART_LABEL = mapOf("judul" to "Judul", "kategori" to "Kategori", "sumber" to "Sumber", "logo" to "Logo", "footer" to "Footer")
+private val PART_LABEL = mapOf("judul" to "Judul", "kategori" to "Kategori", "sumber" to "Sumber", "logo" to "Logo", "footer" to "Footer", "kartu" to "Kartu", "media" to "Video", "teks" to "Subjudul")
 private val TEXT_PARTS = setOf("judul", "kategori", "sumber")
+
+/** The panels of the field lists' groups (kit.ts): Gaya, Logo, Media. */
+private val TASK_GROUPS = mapOf(
+    "gaya" to setOf("Judul", "Subjudul", "Badge", "Kredit", "Kartu", "Ukuran"),
+    "logo" to setOf("Logo", "Footer"),
+    "media" to setOf("Media"),
+)
+private val TASK_TITLE = mapOf("teks" to "Teks", "gaya" to "Gaya", "logo" to "Logo", "media" to "Media")
+
+/** The panel a tapped part opens with "Edit". */
+private fun taskOf(part: String?): String? = when (part) {
+    in TEXT_PARTS -> "teks"
+    "logo", "footer" -> "logo"
+    "kartu", "teks" -> "gaya"
+    "media" -> "media"
+    else -> null
+}
 
 /**
  * The native editor (docs/android-editor-native.md, Tahap 2): the design drawn by the server's
@@ -128,11 +148,8 @@ fun NativeEditorScreen(outputId: String, onClose: () -> Unit, onWebEditor: () ->
         if (part in TEXT_PARTS && task == "teks") focusField.value = part
     }
     val editSelected: () -> Unit = {
-        when (val part = state.selected) {
-            in TEXT_PARTS -> { task = "teks"; focusField.value = part }
-            "logo", "footer" -> vm.showMessage("Logo dan footer diatur di Brand. Posisinya: Lainnya → editor web.")
-            else -> Unit
-        }
+        val part = state.selected
+        taskOf(part)?.let { task = it; if (part in TEXT_PARTS) focusField.value = part }
     }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -161,16 +178,40 @@ fun NativeEditorScreen(outputId: String, onClose: () -> Unit, onWebEditor: () ->
                             onError = { },
                             controller = controller,
                             onTime = vm::setTime,
+                            draggable = data.drag.keys,
+                            onDragMove = { part, dx, dy -> data.drag[part]?.let { controller.nudge(it.selector, dx, dy) } },
+                            onDragEnd = { part, dx, dy ->
+                                val reset = { data.drag[part]?.let { controller.nudge(it.selector, 0f, 0f) } }
+                                if (dx == 0f && dy == 0f) reset()
+                                else controller.dragPatch(vm.payload(), part, dx, dy) { patch -> if (!vm.applyDrag(patch)) reset() }
+                            },
                             modifier = Modifier.fillMaxSize(),
                         )
                         val part = state.selected
                         if (part != null && task == null) SelectionChip(PART_LABEL[part] ?: part, onEdit = editSelected, modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
                     }
-                    if (task == "teks") {
-                        TeksPanel(vm, state, focusField, onDone = { task = null; vm.select(null) })
-                    } else {
-                        PlaybackRow(state, onPlay = { controller.play(!state.playing) }, onSeek = { controller.seek(it) })
-                        TaskBar(onTeks = { task = "teks"; if (state.selected !in TEXT_PARTS) vm.select("judul"); focusField.value = state.selected?.takeIf { it in TEXT_PARTS } ?: "judul" }, onMore = { more = true })
+                    val closePanel = { task = null; vm.select(null) }
+                    when (val open = task) {
+                        "teks" -> TeksPanel(vm, state, focusField, onDone = closePanel)
+                        in TASK_GROUPS -> FieldsPanel(
+                            title = TASK_TITLE[open] ?: "",
+                            fields = data.fields.filter { it.group in TASK_GROUPS.getValue(open!!) },
+                            hint = if (open == "media") "Geser video di kanvas untuk memindahkannya di bingkai." else if (data.drag.isNotEmpty()) "Geser bagian desain langsung di kanvas." else null,
+                            config = state.config,
+                            onChange = vm::set,
+                            onDone = closePanel,
+                        )
+                        else -> {
+                            PlaybackRow(state, onPlay = { controller.play(!state.playing) }, onSeek = { controller.seek(it) })
+                            TaskBar(
+                                onTask = { picked ->
+                                    task = picked
+                                    if (picked == "teks") { if (state.selected !in TEXT_PARTS) vm.select("judul"); focusField.value = state.selected?.takeIf { it in TEXT_PARTS } ?: "judul" }
+                                },
+                                onMore = { more = true },
+                                hasFields = { group -> data.fields.any { it.group in TASK_GROUPS.getValue(group) } },
+                            )
+                        }
                     }
                 }
             }
@@ -265,14 +306,34 @@ private fun clock(seconds: Double): String {
     return "%d:%02d".format(s / 60, s % 60)
 }
 
-/** Teks (Judul, Kategori, Sumber) and Lainnya (the rest, in the web editor for now). */
+/** Teks · Gaya · Logo · Media (the panels this template has) · Lainnya (the rest, in the web editor). */
 @Composable
-private fun TaskBar(onTeks: () -> Unit, onMore: () -> Unit) {
+private fun TaskBar(onTask: (String) -> Unit, onMore: () -> Unit, hasFields: (String) -> Boolean) {
     Column {
         HorizontalDivider(color = NgomtenTheme.colors.border)
         Row(Modifier.fillMaxWidth().navigationBarsPadding().heightIn(min = 72.dp), verticalAlignment = Alignment.CenterVertically) {
-            TaskItem(Icons.Outlined.TextFields, "Teks", onTeks, Modifier.weight(1f))
+            TaskItem(Icons.Outlined.TextFields, "Teks", { onTask("teks") }, Modifier.weight(1f))
+            if (hasFields("gaya")) TaskItem(Icons.Outlined.Palette, "Gaya", { onTask("gaya") }, Modifier.weight(1f))
+            if (hasFields("logo")) TaskItem(Icons.Outlined.Star, "Logo", { onTask("logo") }, Modifier.weight(1f))
+            if (hasFields("media")) TaskItem(Icons.Outlined.Image, "Media", { onTask("media") }, Modifier.weight(1f))
             TaskItem(Icons.Outlined.MoreHoriz, "Lainnya", onMore, Modifier.weight(1f))
+        }
+    }
+}
+
+/** A panel of the template's fields under the preview (Gaya, Logo, Media). */
+@Composable
+private fun FieldsPanel(title: String, fields: List<com.ngomten.app.data.EditorFieldDto>, hint: String?, config: kotlinx.serialization.json.JsonObject, onChange: (String, kotlinx.serialization.json.JsonElement?) -> Unit, onDone: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), shadowElevation = 6.dp) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 440.dp).navigationBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                TextButton(onClick = onDone) { Text("Selesai") }
+            }
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                hint?.let { Hint(it) }
+                FieldGroups(fields, config) { key, value -> onChange(key, value) }
+            }
         }
     }
 }
@@ -403,7 +464,7 @@ private fun MoreSheet(onDismiss: () -> Unit, onWebEditor: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.background) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Lainnya", style = MaterialTheme.typography.headlineSmall)
-            Text("Gaya, Logo, Media, dan Waktu menyusul di editor aplikasi. Untuk sekarang diatur di editor web; perubahan di sini sudah tersimpan.", style = MaterialTheme.typography.bodyMedium, color = NgomtenTheme.colors.mutedForeground)
+            Text("Waktu (timeline), sisipan gambar, dan ganti media menyusul di editor aplikasi. Untuk sekarang diatur di editor web; perubahan di sini sudah tersimpan.", style = MaterialTheme.typography.bodyMedium, color = NgomtenTheme.colors.mutedForeground)
             OutlinedButton(onClick = onWebEditor, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(999.dp)) {
                 Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text("Buka di editor web", modifier = Modifier.padding(start = 8.dp))
