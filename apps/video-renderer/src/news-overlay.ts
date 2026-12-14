@@ -237,9 +237,15 @@ export function generateNewsOverlayHtml(input: {
    * app serves them); the renderer, whose page is about:blank, passes RENDER_ASSET_ORIGIN.
    */
   fontOrigin?: string;
+  /**
+   * Editor previews only (the Android app): data-preview-task on the Classic White parts (logo,
+   * kategori, judul, sumber, footer) so a tap selects them. Attributes only, the pixels stay the same.
+   */
+  hitTargets?: boolean;
 }): string {
   // Defense in depth: resolveNewsRender already checked the config, but previews call this directly.
   const opts = safeNewsOverlayOptions(input);
+  const hit = (task: string) => (input.hitTargets ? ` data-preview-task="${task}"` : "");
   const fontOrigin = opts.fontOrigin ?? "";
   const {
     width,
@@ -396,7 +402,7 @@ export function generateNewsOverlayHtml(input: {
 
     bodyContent = `
       <!-- Top Logo (Centered / Scaled) -->
-      <div style="position: absolute; top: 70px; left: 0; right: 0;${classicWhiteShiftCss(logoOffsetX, logoOffsetY)}">
+      <div${hit("logo")} style="position: absolute; top: 70px; left: 0; right: 0;${classicWhiteShiftCss(logoOffsetX, logoOffsetY)}">
         ${resolveLogoHtml(logoPosition || "center")}
       </div>
 
@@ -417,12 +423,12 @@ export function generateNewsOverlayHtml(input: {
       <!-- Below Video Section: Badges, Headline, AI Source (Rapat & Rapi) -->
       <div style="position: absolute; top: ${belowVideoTop}px; left: 50px; right: 50px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px;">
         <!-- Category Badges (Pill Standar, Bersih Tanpa Shadow) -->
-        <div style="display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;${classicWhiteShiftCss(badgeOffsetX, badgeOffsetY)}">
+        <div${hit("kategori")} style="display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;${classicWhiteShiftCss(badgeOffsetX, badgeOffsetY)}">
           ${categoryBadgesHtml}
         </div>
 
         <!-- Headline: Inter Font Besar Proporsional dengan Line-height Rapat -->
-        <h1 style="margin: 0; font-family: 'Inter', sans-serif; font-size: ${
+        <h1${hit("judul")} style="margin: 0; font-family: 'Inter', sans-serif; font-size: ${
           headlineSize ? Math.round(headlineSize * 1.0) : 64
         }px; font-weight: 400; color: ${headlineColor || '#000000'}; line-height: ${headlineLineHeight || 1.14}; text-align: center; letter-spacing: ${headlineLetterSpacing !== undefined ? headlineLetterSpacing : -0.8}px; max-width: 980px;${headlineShift}">
           ${parsedHeadline}
@@ -435,13 +441,13 @@ export function generateNewsOverlayHtml(input: {
         }
 
         <!-- Source Attribution / Copyright (Based on AI) -->
-        <div style="font-family: 'Inter', sans-serif; font-size: ${sourceType.fontSize}px; font-weight: 800; color: #111827; text-transform: uppercase; letter-spacing: ${sourceType.letterSpacing}px; text-align: center; max-width: 940px; margin-top: 2px;${classicWhiteShiftCss(sourceOffsetX, sourceOffsetY)}">
+        <div${hit("sumber")} style="font-family: 'Inter', sans-serif; font-size: ${sourceType.fontSize}px; font-weight: 800; color: #111827; text-transform: uppercase; letter-spacing: ${sourceType.letterSpacing}px; text-align: center; max-width: 940px; margin-top: 2px;${classicWhiteShiftCss(sourceOffsetX, sourceOffsetY)}">
           ${escapeHtml(source)}
         </div>
       </div>
 
       <!-- Footer Branding Image / Watermark -->
-      <div style="position: absolute; bottom: 50px; left: 0; right: 0;${classicWhiteShiftCss(footerOffsetX, footerOffsetY)}">
+      <div${hit("footer")} style="position: absolute; bottom: 50px; left: 0; right: 0;${classicWhiteShiftCss(footerOffsetX, footerOffsetY)}">
         ${resolveFooterHtml()}
       </div>
     `;

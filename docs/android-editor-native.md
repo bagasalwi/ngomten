@@ -1,6 +1,6 @@
 # Editor native di aplikasi Android: rencana bertahap
 
-Status: rencana, 14 Des 2026. Belum ada yang dikerjakan. Pengganti editor web di dalam aplikasi
+Status: Tahap 0 (mockup) dan Tahap 1 (fondasi) selesai 14 Des 2026; berikutnya Tahap 2. Pengganti editor web di dalam aplikasi
 (`EditorScreen`, WebView `/content/<id>`, Android 0.5.0+), yang tetap ada sebagai cadangan selama
 rencana ini berjalan.
 
@@ -48,7 +48,14 @@ Layar editor di kanvas desain "Ngomten Android": editor Reels (preview + timelin
 panel Teks/Gaya/Logo/Media sebagai bottom sheet, seleksi di kanvas, editor carousel (strip halaman,
 slot gambar), tampilan tablet (panel di samping). Diputuskan bersama sebelum kode.
 
-### Tahap 1 · Fondasi (± 1 minggu)
+### Tahap 1 · Fondasi (± 1 minggu) · selesai 14 Des
+
+Dibuat: `apps/web/src/lib/app-preview/kit.ts` (dibundel Bun saat pertama diminta, `/api/app/preview-kit.js?v=<hash>`),
+`GET /api/app/editor/:outputId`, `baseUpdatedAt` + 409 di `PATCH /api/outputs/:id`, penanda bagian
+(`hitTargets`) di overlay Classic White. Aplikasi: `editor/PreviewSurface`, `NativeEditorViewModel`
+(urungkan/ulangi, simpan otomatis 0,8 dtk, bentrok), `ConfigPaths`, layar uji `NativeEditorScreen`
+(Pengaturan → Uji coba → Editor native). Preview Classic White dibandingkan dengan frame render MP4: sama.
+
 - Server: build `template-engine` untuk browser + `GET /api/app/template-engine` (hash, file),
   dan memastikan `GET/PATCH /api/outputs/:id` cukup untuk editor (config + versi untuk deteksi
   bentrok bila web dan HP mengedit bersamaan).

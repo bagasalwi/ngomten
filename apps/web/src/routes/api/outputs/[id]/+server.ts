@@ -84,11 +84,19 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   if (coverError) return json({ error: coverError }, { status: 400 });
 
   const [existing] = await db
-    .select({ templateId: schema.contentOutputs.templateId, contentId: schema.contentOutputs.contentId, status: schema.contentOutputs.status, type: schema.contentOutputs.type, config: schema.contentOutputs.config })
+    .select({ templateId: schema.contentOutputs.templateId, contentId: schema.contentOutputs.contentId, status: schema.contentOutputs.status, type: schema.contentOutputs.type, config: schema.contentOutputs.config, updatedAt: schema.contentOutputs.updatedAt })
     .from(schema.contentOutputs)
     .where(eq(schema.contentOutputs.id, params.id))
     .limit(1);
   if (!existing) throw error(404, "Output not found");
+  // baseUpdatedAt (the Android app's editor): the version it edited. Saved since then elsewhere →
+  // 409 with the newer time, so it can offer to reload instead of overwriting.
+  if (typeof raw.baseUpdatedAt === "string" && existing.updatedAt) {
+    const base = Date.parse(raw.baseUpdatedAt);
+    if (Number.isFinite(base) && existing.updatedAt.getTime() > base + 1) {
+      return json({ error: "Conflict", message: "Desain ini baru diubah di tempat lain. Muat ulang untuk melihat versi terbaru.", updatedAt: existing.updatedAt }, { status: 409 });
+    }
+  }
 
   if (isReelsCard(body.templateId || existing.templateId) || isReelsCard(body.config?.layoutStyle)) {
     const issue = validateReelsCard(body.config || existing.config || {});
