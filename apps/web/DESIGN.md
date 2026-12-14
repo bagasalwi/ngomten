@@ -1740,7 +1740,9 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
     diunduh (`ready`: rendered, never downloaded, not posted) / Sudah diunduh / Diunduh, versi lama
     (`stale`: the newest download changed since) / Belum diunduh (all stages). URL:
     `?date=today|yesterday|7d|30d|YYYY-MM-DD` or `?from=&to=`, `?dateBy=rendered|downloaded`,
-    `?downloaded=ready|true|stale|false`.
+    `?downloaded=ready|true|stale|false`. The same menu has a second group **File**: Semua / File
+    masih ada / File dihapus (`?files=kept|purged`), so "Sudah diunduh · File masih ada" lists what
+    Hapus file can still empty; the trigger names both choices joined by " · ".
   - **Pintasan** under the toolbar: rounded-full outline chips with a muted count (workspace-wide,
     outside Tempat sampah): Dibuat hari ini · Dirender hari ini · Diunduh hari ini · Dirender, belum
     diunduh. A chip is a whole view (clears the other filters); the active one gets `bg-accent`, a

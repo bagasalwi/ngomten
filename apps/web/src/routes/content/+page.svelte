@@ -121,6 +121,9 @@
     const query = listParams(change).toString();
     return `/content${query ? `?${query}` : ""}`;
   }
+  /** File (Hapus file / Buat ulang): in the Unduhan menu, combined with the download filter. */
+  const FILES_FILTER_LABEL = { kept: "File masih ada", purged: "File dihapus" } as const;
+  const FILES_FILTER_HINT = { kept: "Media dan hasil render masih tersimpan.", purged: "File sudah dihapus; bisa dibuat ulang dari link-nya." } as const;
   const filterTo = (change: Partial<Filters>) => goto(listUrl(change), { noScroll: true, keepFocus: true });
 
   let searchTimer: ReturnType<typeof setTimeout>;
@@ -197,7 +200,7 @@
     ...(data.date ? [{ key: "date", label: dateLabel, clear: { date: null, dateBy: "created" } }] : []),
     ...(data.downloaded !== "all" ? [{ key: "downloaded", label: DOWNLOAD_FILTER_LABEL[data.downloaded as DownloadFilterKey], clear: { downloaded: "all" } }] : []),
     ...(data.posted !== "all" ? [{ key: "posted", label: postedLabel(data.posted), clear: { posted: "all" } }] : []),
-    ...(data.files !== "all" ? [{ key: "files", label: data.files === "purged" ? "File dihapus" : "File masih ada", clear: { files: "all" } }] : []),
+    ...(data.files !== "all" ? [{ key: "files", label: FILES_FILTER_LABEL[data.files as "kept" | "purged"], clear: { files: "all" } }] : []),
   ] as Array<{ key: string; label: string; clear: Partial<Filters> }>);
   let dateDialogOpen = $state(false);
   let pickFrom = $state("");
@@ -447,10 +450,10 @@
     if (!response.ok) throw new Error(result.message || result.error || "Belum berhasil. Coba lagi.");
     return result as { ok: number; failed: number; more: boolean; results: Array<{ id: string; ok: boolean; error?: string; lost?: number }> };
   }
-  async function purgeFiles(target: { ids: string[] } | { query: string }, count: number) {
+  async function purgeFiles(target: { ids: string[] } | { query: string }, count: number | null) {
     if (purging) return;
     const confirmed = await confirmAction({
-      title: `Hapus file ${count} konten?`,
+      title: count === null ? "Hapus file semua konten di daftar ini?" : `Hapus file ${count} konten?`,
       description: "Semua file dihapus dari penyimpanan: video dan gambar sumber, frame, dan hasil render. Kontennya tetap ada (link, caption, desain) dan bisa dibuat ulang dari link-nya. File yang diunggah langsung (tanpa link) tidak bisa dibuat ulang.",
       confirmLabel: "Hapus file",
     });
@@ -766,9 +769,9 @@
     </DropdownMenu.Root>
 
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger data-testid="filter-downloaded" class={buttonVariants({ variant: "outline", size: "sm", class: cn("h-9 border-dashed", data.downloaded !== "all" && "border-solid") })}>
+      <DropdownMenu.Trigger data-testid="filter-downloaded" class={buttonVariants({ variant: "outline", size: "sm", class: cn("h-9 border-dashed", (data.downloaded !== "all" || data.files !== "all") && "border-solid") })}>
         <Icon name="download" size={15} />
-        {data.downloaded === "all" ? "Unduhan" : DOWNLOAD_FILTER_LABEL[data.downloaded as DownloadFilterKey]}
+        {[data.downloaded === "all" ? (data.files === "all" ? "Unduhan" : "") : DOWNLOAD_FILTER_LABEL[data.downloaded as DownloadFilterKey], data.files === "all" ? "" : FILES_FILTER_LABEL[data.files as "kept" | "purged"]].filter(Boolean).join(" · ")}
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="start" class="w-72">
         <DropdownMenu.Label>Unduhan</DropdownMenu.Label>
@@ -776,6 +779,15 @@
           <DropdownMenu.RadioItem value="all">Semua</DropdownMenu.RadioItem>
           {#each DOWNLOAD_FILTERS as key (key)}
             <DropdownMenu.RadioItem value={key}><span class="grid gap-0.5"><span>{DOWNLOAD_FILTER_LABEL[key]}</span><span class="text-muted-foreground text-xs">{DOWNLOAD_FILTER_HINT[key]}</span></span></DropdownMenu.RadioItem>
+          {/each}
+        </DropdownMenu.RadioGroup>
+        <DropdownMenu.Separator />
+        <!-- File: combines with the download filter (Sudah diunduh + File masih ada = what Hapus file can still empty). -->
+        <DropdownMenu.Label>File</DropdownMenu.Label>
+        <DropdownMenu.RadioGroup value={data.files ?? "all"} onValueChange={(value) => filterTo({ files: value })}>
+          <DropdownMenu.RadioItem value="all" data-testid="filter-files-all">Semua</DropdownMenu.RadioItem>
+          {#each ["kept", "purged"] as const as key (key)}
+            <DropdownMenu.RadioItem value={key} data-testid="filter-files-{key}"><span class="grid gap-0.5"><span>{FILES_FILTER_LABEL[key]}</span><span class="text-muted-foreground text-xs">{FILES_FILTER_HINT[key]}</span></span></DropdownMenu.RadioItem>
           {/each}
         </DropdownMenu.RadioGroup>
       </DropdownMenu.Content>
@@ -876,12 +888,12 @@
     </div>
   {/if}
 
-  {#if data.downloaded === "yes" && data.files !== "purged" && data.total > 0 && !data.trash && selectedIds.size === 0 && data.canPurge}
+  {#if data.downloaded === "yes" && data.files !== "purged" && data.total > 0 && (data.files === "kept" || (data.shortcuts?.purged ?? 0) < data.total) && !data.trash && selectedIds.size === 0 && data.canPurge}
     <!-- Sudah diunduh: their files can go now (the contents stay and can be made again from their links). -->
     <div class="bg-muted/40 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2.5 text-sm" data-testid="purge-notice">
       <Icon name="info" size={16} class="text-muted-foreground shrink-0 max-sm:hidden" />
       <p class="text-muted-foreground min-w-0 flex-1 basis-64">Sudah diunduh semua? File-nya bisa dihapus untuk mengosongkan penyimpanan. Kontennya tetap ada dan bisa dibuat ulang dari link-nya.</p>
-      <Button variant="outline" size="sm" class="text-destructive hover:text-destructive" data-testid="purge-all-downloaded" disabled={purging} onclick={() => void purgeFiles({ query: listParams().toString() }, data.total)}><Icon name="trash" size={15} />Hapus file {data.total} konten</Button>
+      <Button variant="outline" size="sm" class="text-destructive hover:text-destructive" data-testid="purge-all-downloaded" disabled={purging} onclick={() => { const query = listParams(); query.set("files", "kept"); void purgeFiles({ query: query.toString() }, data.files === "kept" ? data.total : null); }}><Icon name="trash" size={15} />Hapus file {data.files === "kept" ? `${data.total} konten` : "semuanya"}</Button>
     </div>
   {/if}
 
