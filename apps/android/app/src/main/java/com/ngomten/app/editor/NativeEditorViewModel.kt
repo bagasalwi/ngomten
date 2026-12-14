@@ -39,6 +39,17 @@ data class NativeEditorState(
     /** The part tapped in the preview (judul, kategori, sumber, logo, footer). */
     val selected: String? = null,
     val layout: PreviewLayout? = null,
+    /** The preview's video: where it is, how long, playing or not. */
+    val time: Double = 0.0,
+    val duration: Double = 0.0,
+    val playing: Boolean = false,
+    /** Saran AI for Judul: loading, the three titles, or why there are none. */
+    val ideasLoading: Boolean = false,
+    val ideas: List<String> = emptyList(),
+    val ideasMessage: String? = null,
+    val rendering: Boolean = false,
+    /** One-time message for the snackbar. */
+    val message: String? = null,
 )
 
 /**
@@ -147,8 +158,49 @@ class NativeEditorViewModel(private val session: Session, private val outputId: 
 
     fun setLayout(layout: PreviewLayout) { _state.value = _state.value.copy(layout = layout) }
 
-    /** What the preview kit draws: the design with the current config. */
-    fun payload(time: Double = 1.0): String {
+    fun setTime(current: Double, duration: Double, playing: Boolean) {
+        _state.value = _state.value.copy(time = current, duration = duration, playing = playing)
+    }
+
+    /** Saran AI: three titles from the content's material, to pick one (nothing is saved until then). */
+    fun suggestTitles() {
+        _state.value = _state.value.copy(ideasLoading = true, ideas = emptyList(), ideasMessage = null)
+        viewModelScope.launch {
+            apiCall { session.api().titleIdeas(outputId, mapOf("current" to text("headline"))) }
+                .onSuccess { _state.value = _state.value.copy(ideasLoading = false, ideas = it.titles, ideasMessage = if (it.titles.isEmpty()) it.message ?: "Belum ada saran." else null) }
+                .onFailure { _state.value = _state.value.copy(ideasLoading = false, ideasMessage = it.message) }
+        }
+    }
+
+    fun clearIdeas() { _state.value = _state.value.copy(ideas = emptyList(), ideasMessage = null) }
+
+    /** Render: what is pending is saved first, then the server renders (and the app tells when done). */
+    fun render(onStarted: (contentId: String, title: String) -> Unit) {
+        val data = _state.value.data ?: return
+        _state.value = _state.value.copy(rendering = true)
+        viewModelScope.launch {
+            saveJob?.cancel()
+            while (_state.value.save == SaveState.Saving) delay(50)
+            if (_state.value.save == SaveState.Unsaved || _state.value.save == SaveState.Failed) save()
+            if (_state.value.save != SaveState.Saved) {
+                _state.value = _state.value.copy(rendering = false, message = "Simpan dulu sebelum merender.")
+                return@launch
+            }
+            apiCall { session.api().startRender(outputId) }
+                .onSuccess {
+                    _state.value = _state.value.copy(rendering = false, message = "Render dimulai. Kabar masuk saat selesai.")
+                    onStarted(data.output.contentId, data.output.name)
+                }
+                .onFailure { _state.value = _state.value.copy(rendering = false, message = it.message) }
+        }
+    }
+
+    fun messageShown() { _state.value = _state.value.copy(message = null) }
+
+    fun showMessage(text: String) { _state.value = _state.value.copy(message = text) }
+
+    /** What the preview kit draws: the design with the current config (the time is the scrubber's, not here). */
+    fun payload(): String {
         val s = _state.value
         val data = s.data ?: return "{}"
         return buildJsonObject {
@@ -158,7 +210,6 @@ class NativeEditorViewModel(private val session: Session, private val outputId: 
             data.brand?.let { put("brand", it) }
             data.media?.let { put("mediaUrl", it.url); put("mediaType", it.type) }
             put("insertImages", JsonObject(data.insertImages.mapValues { JsonPrimitive(it.value) }))
-            put("time", time)
         }.toString()
     }
 }

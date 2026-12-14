@@ -34,3 +34,16 @@ class ConfigPathsTest {
         assertEquals("judul", layout.parts.single().task)
     }
 }
+
+class TeksHelpersTest {
+    @Test fun boldWrapsAndUnwraps() {
+        val v = androidx.compose.ui.text.input.TextFieldValue("Momen Avengers", androidx.compose.ui.text.TextRange(6, 14))
+        val bold = com.ngomten.app.ui.editor.toggleBold(v)
+        assertEquals("Momen **Avengers**", bold.text)
+        assertEquals("Momen Avengers", com.ngomten.app.ui.editor.toggleBold(bold).text)
+    }
+
+    @Test fun categoriesSplitLikeTheRenderer() {
+        assertEquals(listOf("Esports", "PMGC 2026", "Anime"), com.ngomten.app.ui.editor.splitCategories(" Esports, PMGC 2026 / Anime ,"))
+    }
+}

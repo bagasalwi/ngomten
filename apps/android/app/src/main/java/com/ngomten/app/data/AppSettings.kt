@@ -24,8 +24,8 @@ class AppSettings(private val context: Context) {
     private val themeKey = stringPreferencesKey("theme")
     private val nativeEditorKey = booleanPreferencesKey("native_editor")
 
-    /** Pengaturan → Editor native (uji coba): Edit opens the native editor where it supports the template. */
-    val nativeEditor: Flow<Boolean> = context.appSettings.data.map { it[nativeEditorKey] ?: false }
+    /** Pengaturan → Editor: Edit opens the native editor where it supports the template (on unless turned off). */
+    val nativeEditor: Flow<Boolean> = context.appSettings.data.map { it[nativeEditorKey] ?: true }
 
     suspend fun setNativeEditor(on: Boolean) {
         context.appSettings.edit { it[nativeEditorKey] = on }

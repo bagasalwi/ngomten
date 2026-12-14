@@ -253,17 +253,17 @@ fun newer(candidate: String, current: String): Boolean {
 }
 
 
-/** Editor native (uji coba): Edit opens the native editor where it supports the template. */
+/** Editor aplikasi: Edit opens the native editor where it supports the template. */
 @Composable
 private fun ExperimentsCard(settings: com.ngomten.app.data.AppSettings) {
     val scope = rememberCoroutineScope()
-    val on by settings.nativeEditor.collectAsState(initial = false)
+    val on by settings.nativeEditor.collectAsState(initial = true)
     PaperCard {
-        SectionTitle("Uji coba", Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
+        SectionTitle("Editor", Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
-                Text("Editor native", style = MaterialTheme.typography.bodyMedium)
-                Hint("Classic White dan Reels Card: Judul, Sumber, Kategori di editor aplikasi. Template lain tetap editor web.")
+                Text("Editor aplikasi", style = MaterialTheme.typography.bodyMedium)
+                Hint("Classic White dan Reels Card dibuka di editor aplikasi. Template lain, dan saat ini mati, memakai editor web.")
             }
             Switch(
                 checked = on,

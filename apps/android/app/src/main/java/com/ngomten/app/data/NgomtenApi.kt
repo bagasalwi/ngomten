@@ -63,6 +63,9 @@ interface NgomtenApi {
     @PATCH("api/outputs/{id}")
     suspend fun patchOutput(@Path("id") outputId: String, @Body body: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject
 
+    @POST("api/outputs/{id}/title-ideas")
+    suspend fun titleIdeas(@Path("id") outputId: String, @Body body: Map<String, String>): TitleIdeasResponse
+
     @GET("api/content/new-options")
     suspend fun newOptions(): NewOptionsResponse
 

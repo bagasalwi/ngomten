@@ -37,6 +37,13 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.json.JSONObject
 
+/** The app's play button and scrubber, sent to the kit's video. */
+class PreviewController {
+    internal var webView: WebView? = null
+    fun play(on: Boolean) { webView?.evaluateJavascript("NgomtenPreview.play($on)", null) }
+    fun seek(seconds: Double) { webView?.evaluateJavascript("NgomtenPreview.seek($seconds)", null) }
+}
+
 /**
  * The design drawn by the server's preview kit (the same code that renders the post) in a WebView
  * with no UI of its own: nothing on it is touched directly. Taps and the selection frame are
@@ -54,7 +61,10 @@ fun PreviewSurface(
     onTap: (String?) -> Unit,
     onError: (String) -> Unit,
     modifier: Modifier = Modifier,
+    controller: PreviewController? = null,
+    onTime: (current: Double, duration: Double, playing: Boolean) -> Unit = { _, _, _ -> },
 ) {
+    val latestOnTime by rememberUpdatedState(onTime)
     var webView by remember { mutableStateOf<WebView?>(null) }
     var ready by remember { mutableStateOf(false) }
     var layout by remember { mutableStateOf<PreviewLayout?>(null) }
@@ -72,6 +82,9 @@ fun PreviewSurface(
 
             @JavascriptInterface
             fun onError(message: String) { main.post { latestOnError(message) } }
+
+            @JavascriptInterface
+            fun onTime(current: Double, duration: Double, playing: Boolean) { main.post { latestOnTime(current, duration, playing) } }
         }
     }
 
@@ -101,6 +114,7 @@ fun PreviewSurface(
                     // The server's address as the base: its fonts, logos and media load as on the web.
                     loadDataWithBaseURL("$server/", html, "text/html", "utf-8", null)
                     webView = this
+                    controller?.webView = this
                 }
             },
         )

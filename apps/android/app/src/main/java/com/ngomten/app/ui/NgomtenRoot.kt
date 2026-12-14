@@ -119,7 +119,7 @@ private fun SignedInApp(incoming: StateFlow<Incoming?>, onIncomingUsed: () -> Un
     val entry by nav.currentBackStackEntryAsState()
     val destination = entry?.destination
     val arrived by incoming.collectAsState()
-    val nativeEditor by (androidx.compose.ui.platform.LocalContext.current.applicationContext as com.ngomten.app.NgomtenApp).settings.nativeEditor.collectAsState(initial = false)
+    val nativeEditor by (androidx.compose.ui.platform.LocalContext.current.applicationContext as com.ngomten.app.NgomtenApp).settings.nativeEditor.collectAsState(initial = true)
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     LaunchedEffect(Unit) { com.ngomten.app.notify.RenderAlerts.startChecks(appContext) }
 

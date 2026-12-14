@@ -297,6 +297,10 @@ data class EditorDataDto(
     val kit: PreviewKitDto,
 )
 
+/** POST /api/outputs/:id/title-ideas: three titles from the content's material (nothing saved). */
+@Serializable
+data class TitleIdeasResponse(val titles: List<String> = emptyList(), val message: String? = null)
+
 /** The `{ error, message }` body the server sends with 4xx/5xx answers. */
 @Serializable
 data class ErrorBody(val error: String? = null, val message: String? = null, val contentId: String? = null)
