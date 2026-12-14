@@ -1,6 +1,6 @@
 # Editor native di aplikasi Android: rencana bertahap
 
-Status: Tahap 0–3 selesai 14 Des 2026 (Android 0.9.0; ganti media menyusul); berikutnya Tahap 4. Pengganti editor web di dalam aplikasi
+Status: Tahap 0–4 selesai 14 Des 2026 (Android 0.10.0; ganti media dan baris Subtitle menyusul); berikutnya Tahap 5. Pengganti editor web di dalam aplikasi
 (`EditorScreen`, WebView `/content/<id>`, Android 0.5.0+), yang tetap ada sebagai cadangan selama
 rencana ini berjalan.
 
@@ -94,7 +94,18 @@ tampil logo (ikut Tahap 4, timeline).
 - Media: ganti video/gambar dari HP atau Aset, fokus dan potong area (crop) dengan gestur.
 - Geser kartu/teks di kanvas (posisi tersimpan di config seperti di web).
 
-### Tahap 4 · Timeline native (± 2 minggu)
+### Tahap 4 · Timeline native (± 2 minggu) · selesai 14 Des
+
+Dibuat: tugas **Waktu** (panel di bawah preview): penggaris yang bisa digeser untuk scrub, baris Kartu,
+Logo, dan tiap Sisipan gambar, baris Video dengan bagian yang dipakai (Potong video), gelombang suara
+(`/waveform`) dan strip frame (`MediaMetadataRetriever`), playhead, zoom − / + dan cubit. Badan klip
+memindah, tepinya mengubah durasi, dengan snap seperti web (`TimelineMath`, porting `reels-timeline.ts`,
+diuji); bilah pilihan: Mulai di sini, Akhir di sini, Sampai akhir / Pakai semua. Kit: `timeline`,
+`timingPatch` (kunci config tetap dihitung kode web), kartu/logo/sisipan tampil sesuai waktu dan
+pemutaran berulang di dalam bagian yang dipakai. **Media3 tidak dipakai**: video sudah diputar oleh
+kit di WebView, sinkron dengan desain, jadi pemutar kedua hanya menambah masalah sinkron. Belum: baris
+Subtitle (lirik ikut Tahap 7), sisipan baru dari HP.
+
 - Pemutar Media3 sinkron dengan preview (putar, jeda, scrub).
 - Baris Video (Mulai–Selesai, potong), Kartu (waktu kartu), Logo, Subtitle, Musik + gelombang
   suara, Sisipan gambar; strip frame dari video.

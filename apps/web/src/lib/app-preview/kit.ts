@@ -22,11 +22,20 @@ import {
   isMusicLyrics,
   isReelsCard,
   isReelsDesign,
+  reelsCardRange,
+  reelsCardShown,
+  reelsInsertShown,
+  reelsInserts,
+  reelsLogoShown,
+  REELS_INSERT_FADE,
+  REELS_INSERT_SLIDE,
   renderReelsCardHtml,
+  videoTrimRange,
   resolveReelsCard,
   REELS_CARD_FIELDS,
   type WorkspaceBrand,
 } from "@ngomten/template-engine";
+import { applyClipTiming, reelsTimelineClips, type TimelineClip } from "../reels-timeline";
 import { generateNewsOverlayHtml, newsOverlayOptions, resolveNewsRender } from "@ngomten/video-renderer/src/news-overlay";
 
 export interface PreviewPayload {
@@ -176,6 +185,7 @@ export function show(payload: PreviewPayload | string): void {
     window.NgomtenApp?.onError?.("unsupported");
     return;
   }
+  current = p;
   const { width, height, html, media, background } = result;
   const scale = Math.min(window.innerWidth / width, window.innerHeight / height);
   stage.setAttribute("style", `position:absolute;left:${(window.innerWidth - width * scale) / 2}px;top:${(window.innerHeight - height * scale) / 2}px;width:${width}px;height:${height}px;transform:scale(${scale});transform-origin:0 0;overflow:hidden;background:${background}`);
@@ -192,7 +202,11 @@ export function show(payload: PreviewPayload | string): void {
       mediaEl.muted = true; mediaEl.playsInline = true; mediaEl.preload = "auto";
       // The app's play button and scrubber follow the video.
       const video = mediaEl;
-      const tell = () => window.NgomtenApp?.onTime?.(video.currentTime, Number.isFinite(video.duration) ? video.duration : 0, !video.paused);
+      const tell = () => {
+        keepInRange(video);
+        applyTime(video.currentTime);
+        window.NgomtenApp?.onTime?.(video.currentTime, Number.isFinite(video.duration) ? video.duration : 0, !video.paused);
+      };
       for (const event of ["loadedmetadata", "timeupdate", "play", "pause", "ended"]) video.addEventListener(event, tell);
     }
     stage.prepend(mediaEl);
@@ -212,7 +226,7 @@ export function show(payload: PreviewPayload | string): void {
     stage.appendChild(frame);
   }
   const placed = { left: (window.innerWidth - width * scale) / 2, top: (window.innerHeight - height * scale) / 2, scale, width, height };
-  frame.onload = () => reportParts(frame!, placed);
+  frame.onload = () => { reportParts(frame!, placed); applyTime(currentTime(), true); };
   frame.srcdoc = html;
 }
 
@@ -244,6 +258,8 @@ function reportParts(frame: HTMLIFrameElement, placed: { left: number; top: numb
 }
 
 let reported: Part[] = [];
+/** The last payload shown: timing (visibility by time, the kept part) follows its config. */
+let current: PreviewPayload | null = null;
 let mediaPart: Part | null = null;
 const nudged = new Set<HTMLElement>();
 
@@ -290,6 +306,105 @@ export function dragPatch(payload: PreviewPayload | string, task: string, dx: nu
     return JSON.stringify(classicWhiteMediaPatch(config, { mediaOffsetX: x, mediaOffsetY: clamp(at("mediaOffsetY") + dy, -limit.y, limit.y) }));
   }
   return JSON.stringify({ [rule.x]: clamp(at(rule.x) + dx, -limit.x, limit.x), [rule.y]: clamp(at(rule.y) + dy, -limit.y, limit.y) });
+}
+
+const isCard = (p: PreviewPayload) => isReelsCard(p.templateId) || isReelsCard(p.config?.layoutStyle);
+const mediaVideo = () => document.querySelector<HTMLVideoElement>("video[data-media]");
+const currentTime = () => mediaVideo()?.currentTime ?? 0;
+const sourceLength = () => { const d = mediaVideo()?.duration; return d && Number.isFinite(d) ? Math.min(d, 180) : 0; };
+
+/** Potong video: the kept part of the video (the whole video when nothing is cut). */
+function keptRange(p: PreviewPayload, total: number): { start: number; end: number } | null {
+  if (!total) return null;
+  return isCard(p) ? reelsCardRange(p.config as never, total) : videoTrimRange(p.config, total);
+}
+
+/** Playback stays inside the kept part, looping at its end (as the web editor plays it). */
+function keepInRange(video: HTMLVideoElement): void {
+  const range = current ? keptRange(current, sourceLength()) : null;
+  if (!range) return;
+  if (video.currentTime < range.start - 0.05) video.currentTime = range.start;
+  else if (video.currentTime >= range.end - 0.02) {
+    video.currentTime = range.start;
+    if (!video.paused && range.end >= sourceLength() - 0.05) void video.play().catch(() => undefined);
+  }
+}
+
+/** The Reels Card's card, logo and inserts shown in their time windows at `time` (video seconds). */
+function applyTime(time: number, still = false): void {
+  if (!current || !isCard(current)) return;
+  const doc = document.querySelector<HTMLIFrameElement>("#stage iframe")?.contentDocument;
+  if (!doc) return;
+  const config = current.config as never;
+  const card = resolveReelsCard(config, current.brand);
+  const end = keptRange(current, sourceLength())?.end ?? Infinity;
+  const animate = !still && !(mediaVideo()?.paused ?? true);
+  const cardEl = doc.getElementById("reels-card");
+  if (cardEl) cardEl.style.visibility = reelsCardShown(config, time, end) ? "visible" : "hidden";
+  const logo = doc.getElementById("reels-logo");
+  if (logo) {
+    const shown = reelsLogoShown(config, time, end);
+    if (card.logoFade) {
+      logo.style.transition = animate ? `opacity ${REELS_INSERT_FADE}s linear` : "none";
+      logo.style.visibility = "visible";
+      logo.style.opacity = shown ? "1" : "0";
+    } else {
+      logo.style.transition = "none";
+      logo.style.opacity = "1";
+      logo.style.visibility = shown ? "visible" : "hidden";
+    }
+  }
+  for (const insert of reelsInserts(card)) {
+    const el = doc.getElementById(`reels-insert-${insert.id}`);
+    if (!el) continue;
+    const shown = reelsInsertShown(insert, time, end);
+    el.style.transform = insert.slide && !shown ? `translateY(${REELS_INSERT_SLIDE}px)` : "";
+    if (insert.fade || insert.slide) {
+      el.style.transition = animate ? `opacity ${REELS_INSERT_FADE}s linear, transform ${REELS_INSERT_FADE}s ease-out` : "none";
+      el.style.visibility = "visible";
+      el.style.opacity = shown ? "1" : "0";
+    } else {
+      el.style.transition = "none";
+      el.style.opacity = "1";
+      el.style.visibility = shown ? "visible" : "hidden";
+    }
+  }
+}
+
+/**
+ * The timeline of a design for the app: its timed clips (Reels Card: card, logo, Sisipan gambar;
+ * Classic White has none) and the kept part of the video over `sourceDuration` seconds. JSON:
+ * `{ clips: [{ id, kind, label, start, end, openEnd, thumb? }], range: { start, end } | null, trim: boolean }`.
+ */
+export function timeline(payload: PreviewPayload | string, sourceDuration: number): string {
+  const p: PreviewPayload = typeof payload === "string" ? JSON.parse(payload) : payload;
+  if (!supports(p.templateId, p.config || {})) return JSON.stringify({ clips: [], range: null, trim: false });
+  const total = Math.min(Math.max(0, sourceDuration || 0), 180);
+  const video = p.mediaType !== "image" && !!p.mediaUrl;
+  const range = video ? keptRange(p, total) : null;
+  let clips: TimelineClip[] = [];
+  if (isCard(p)) {
+    const card = resolveReelsCard(p.config as never, p.brand);
+    const length = video ? (range?.end ?? total) : card.mediaDuration;
+    const images = p.insertImages || {};
+    clips = reelsTimelineClips(p.config as never, length).map((clip) => {
+      const insert = clip.kind === "insert" ? reelsInserts(card).find((item) => item.id === clip.id) : null;
+      return insert && images[insert.assetId] ? { ...clip, thumb: images[insert.assetId] } : clip;
+    });
+  }
+  return JSON.stringify({ clips, range: range ? { start: range.start, end: range.end } : null, trim: video });
+}
+
+/** The config values a clip's new timing writes (the card's or the logo's seconds, or the inserts). JSON. */
+export function timingPatch(payload: PreviewPayload | string, clipId: string, start: number, duration: number | null): string {
+  const p: PreviewPayload = typeof payload === "string" ? JSON.parse(payload) : payload;
+  if (!isCard(p)) return "{}";
+  const next = applyClipTiming(p.config as never, clipId, { start, duration }) as Record<string, unknown>;
+  const patch: Record<string, unknown> = {};
+  for (const key of ["cardStartSeconds", "cardDurationSeconds", "logoStartSeconds", "logoDurationSeconds", "inserts"]) {
+    if (JSON.stringify(next[key]) !== JSON.stringify((p.config || {})[key])) patch[key] = next[key];
+  }
+  return JSON.stringify(patch);
 }
 
 /** Jump to a time in seconds (the app's scrubber). */

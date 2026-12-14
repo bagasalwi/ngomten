@@ -32,7 +32,8 @@ export const GET: RequestHandler = async ({ params, locals }) => {
     fields: fieldsFor(output.templateId || "", config),
     drag: dragRules(output.templateId || "", config),
     brand: await workspaceBrand(workspace.id),
-    media: video ? { url: playableVideoSrc(video), type: "video" } : picture ? { url: `/api/storage/${picture.storageKey}`, type: "image" } : null,
+    // assetId: the timeline's audio wave (GET /api/content/:id/assets/:assetId/waveform); duration in seconds when known.
+    media: video ? { url: playableVideoSrc(video), type: "video", assetId: video.id, duration: video.duration ?? null } : picture ? { url: `/api/storage/${picture.storageKey}`, type: "image" } : null,
     insertImages: Object.fromEntries(sources.filter((asset) => asset.type === "image" && asset.storageKey).map((asset) => [asset.id, `/api/storage/${asset.storageKey}`])),
     kit: { version: kit.version, url: `/api/app/preview-kit.js?v=${kit.version}` },
   }, { headers: { "Cache-Control": "no-store" } });
