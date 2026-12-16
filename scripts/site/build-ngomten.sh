@@ -22,6 +22,11 @@ for f in ngomten-logo.svg ngomten-logo-dark.svg ngomten-mark.svg ngomten-mark-da
 done
 # App screenshots from a demo instance (site/ngomten/README.md says how they are made).
 cp "$root"/site/ngomten/shots/*.webp "$out/assets/shots/"
+# Mokultur's own Reels covers and avatar for the "used by Mokultur" card. They show third-party stills,
+# so they stay out of the public repository (scripts/public-repo/exclude-paths.txt); skipped when absent.
+if [ -d "$root/site/ngomten/mokultur" ]; then
+  mkdir -p "$out/assets/mokultur" && cp "$root"/site/ngomten/mokultur/*.webp "$out/assets/mokultur/"
+fi
 # Each screenshot URL carries a hash of its file: Cloudflare keeps images for a week, so a
 # retaken shot needs a new URL to show up.
 for f in "$out"/assets/shots/*.webp; do

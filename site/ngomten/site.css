@@ -340,3 +340,19 @@ footer a { color: var(--text); }
 /* Lists that set their own display must still hide the other language. */
 html:not([lang="en"]) .ask [data-l="en"], html[lang="en"] .ask [data-l="id"] { display: none; }
 html[lang="en"] .ask ul[data-l="en"] { display: grid; }
+
+/* Mokultur on Instagram (open source section) */
+.ig { grid-column: 1 / -1; margin-top: 24px; background: var(--raised); border: 1px solid var(--line); border-radius: 20px; padding: 20px; min-width: 0; }
+@media (min-width: 720px) { .ig { padding: 28px; } }
+.ig-head { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 16px; }
+.ig-avatar { width: 64px; height: 64px; border-radius: 50%; flex: none; box-shadow: 0 0 0 3px var(--raised), 0 0 0 5px var(--orange); }
+.ig-who { flex: 1 1 200px; min-width: 0; }
+.ig-name { margin: 0; font: 600 18px var(--sans); color: var(--text); }
+.ig .ig-bio { margin: 2px 0 0; font-size: 14.5px; color: var(--muted); }
+.ig-grid { display: grid; grid-auto-flow: column; grid-auto-columns: 42%; gap: 10px; margin-top: 20px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+@media (min-width: 640px) { .ig-grid { grid-auto-columns: 28%; } }
+@media (min-width: 900px) { .ig-grid { grid-auto-flow: row; grid-template-columns: repeat(5, 1fr); overflow: visible; } }
+.ig-post { display: block; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); scroll-snap-align: start; background: #fff; transition: transform .2s ease; }
+.ig-post:hover { transform: translateY(-3px); }
+.ig-post img { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; }
+.ig .ig-note { margin: 14px 0 0; font-size: 13.5px; color: var(--faint); }
