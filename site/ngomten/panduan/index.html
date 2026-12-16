@@ -198,10 +198,14 @@ NODE_ENV=production
 HOST=127.0.0.1
 PORT=3000
 PUBLIC_APP_URL=https://konten.example.com
+ORIGIN=https://konten.example.com
+BODY_SIZE_LIMIT=500M
 SESSION_SECRET=<span class="c">&lt;openssl rand -hex 32&gt;</span>
 STORAGE_DRIVER=local
 STORAGE_LOCAL_DIR=/var/lib/ngomten/uploads
 STORAGE_SECRETS_KEY=<span class="c">&lt;openssl rand -base64 32&gt;</span></code></pre></div>
+            <p class="tip" data-l="id"><b><code>ORIGIN</code> dan <code>BODY_SIZE_LIMIT</code> wajib di balik Caddy/Nginx.</b> Tanpa <code>ORIGIN</code> semua tombol simpan ditolak; tanpa <code>BODY_SIZE_LIMIT</code> unggahan video gagal.</p>
+            <p class="tip" data-l="en"><b><code>ORIGIN</code> and <code>BODY_SIZE_LIMIT</code> are required behind Caddy/Nginx.</b> Without <code>ORIGIN</code> every save is refused; without <code>BODY_SIZE_LIMIT</code> video uploads fail.</p>
             <p class="tip" data-l="id"><b>Simpan <code>SESSION_SECRET</code> baik-baik.</b> Kalau diganti, semua orang keluar dan verifikasi dua langkah berhenti bekerja. Karakter khusus di kata sandi database harus di-<i>percent-encode</i> (mis. <code>@</code> jadi <code>%40</code>).</p>
             <p class="tip" data-l="en"><b>Keep <code>SESSION_SECRET</code> safe.</b> Changing it signs everyone out and breaks two-step verification. Special characters in the database password must be percent-encoded (e.g. <code>@</code> becomes <code>%40</code>).</p>
             <button type="button" class="done-btn" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span data-l="id">Sudah</span><span data-l="en">Done</span></button>
