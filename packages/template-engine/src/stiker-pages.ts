@@ -172,9 +172,7 @@ export function renderStikerPageHtml(input: StikerPageInput, layoutFallback: Sti
     body = stack(`${title("judul")}${rows.length ? `<ol class="erun">${rows.map((row) => `<li><span class="etime">${row.time ? `<b>${esc(row.time)}</b>` : ""}</span><span class="eact sm summary">${esc(row.activity)}</span></li>`).join("")}</ol>` : ""}${sourceLine}`);
   }
 
-  // Ulasan's default white logo is for its poster cover: on the page colour these pages take the main one.
-  const logoStyle = s.logo === "putih" && style.mkLogo !== "putih" && type !== "eventCover" ? { ...s, logo: "utama" as const } : s;
-  const logo = stikerLogoHtml(logoStyle, { layout: s.layout, style, logoUrl: input.logoUrl, logoAltUrl: input.logoAltUrl, brand: input.brand }, type === "eventCover", false);
+  const logo = stikerLogoHtml(s, { layout: s.layout, style, logoUrl: input.logoUrl, logoAltUrl: input.logoAltUrl, brand: input.brand }, type === "eventCover", false);
   const main = `<main class="mk mk-page mk-${type}" data-design="stiker" style="aspect-ratio:1080/1440">${body}${logo}${corner(type === "eventCover")}${geser}</main>`;
   return documentHtml(s.emphasis, s.autoFit, theme, main, slots, style, input.fontOrigin, type, splitScript);
 }

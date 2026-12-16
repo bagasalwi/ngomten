@@ -1,4 +1,5 @@
 import { IMAGE_BASE_SLIDE_TYPES, CLASSIC_WHITE_IMAGES } from "./classic-white";
+import type { WorkspaceBrand } from "./brand";
 import { escapeEditorialText as esc, formatEditorialText } from "./editorial-designs";
 import { BINCANG_FONT_FACES } from "./fonts/bincang-fonts";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
@@ -107,7 +108,11 @@ function listRows(summary: string): string[] {
 const pad = (n: number) => String(Math.max(1, n)).padStart(2, "0");
 
 /** The text a cover design takes (the CoverPicker's fields; rubrik = the Stiker kit cover's tag). */
-export interface ReelsCoverInput { templateId: string; title?: string; badge?: string; subtitle?: string; rubrik?: string; imageUrl?: string; imageSlots?: boolean }
+export interface ReelsCoverInput {
+  templateId: string; title?: string; badge?: string; subtitle?: string; rubrik?: string; imageUrl?: string; imageSlots?: boolean;
+  /** The workspace's main logo (a data URI when rendering) and its brand, for the dark version. */
+  logoUrl?: string; brand?: WorkspaceBrand;
+}
 
 /** The design that draws a Reels cover template: Bincang's covers or the Stiker kit's. */
 export function reelsCoverDesign(templateId: string): "bincang" | "stiker" {
@@ -126,7 +131,7 @@ export function reelsCoverStyle(templateId: string, rubrik?: string): Record<str
 export function reelsCoverHtml(input: ReelsCoverInput): string {
   const style = reelsCoverStyle(input.templateId, input.rubrik);
   if (reelsCoverDesign(input.templateId) === "stiker") {
-    return renderStikerHtml({ layout: "reels", slideType: "cover", headline: input.title || "", summary: input.subtitle || "", badge: input.badge || "", imageUrl: input.imageUrl, style, imageSlots: input.imageSlots });
+    return renderStikerHtml({ layout: "reels", slideType: "cover", headline: input.title || "", summary: input.subtitle || "", badge: input.badge || "", imageUrl: input.imageUrl, style, imageSlots: input.imageSlots, logoUrl: input.logoUrl, brand: input.brand });
   }
   return renderBincangHtml({ layout: style.nkLayout, slideType: "cover", headline: input.title || "", summary: input.subtitle || "", badge: input.badge || "", imageUrl: input.imageUrl, style, imageSlots: input.imageSlots });
 }

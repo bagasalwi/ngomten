@@ -9,8 +9,8 @@ import {
 import { validateCoverConfig, resolveCoverConfig } from "../packages/shared/src/output-cover";
 
 const style = (id: string) => { const d = getBuiltInTemplateDefaults(id) as any; return { ...d, ...(d.editorialStyle || {}) }; };
-const render = (id: string, slideType: string, content: Record<string, any>, extra: Record<string, any> = {}) =>
-  renderImageSlideHtml({ design: "stiker", slideType, content, images: { primary: "/photo.jpg" }, style: { ...style(id), ...extra } } as any);
+const render = (id: string, slideType: string, content: Record<string, any>, extra: Record<string, any> = {}, input: Record<string, any> = { logoUrl: "/logo.png" }) =>
+  renderImageSlideHtml({ design: "stiker", slideType, content, images: { primary: "/photo.jpg" }, style: { ...style(id), ...extra }, ...input } as any);
 
 describe("Stiker kit templates", () => {
   it("are five 3:4 / 9:16 templates of their own design, registered with their canvas", () => {
@@ -42,7 +42,7 @@ describe("Stiker kit templates", () => {
     const html = render("tmpl_stiker_berita", "cover", { title: "Season 2 **Frieren** diumumkan", subtitle: "Konteks.", source: "Crunchyroll · 24 Okt", badge: "Rumor" });
     expect(html).toContain('data-design="stiker"');
     expect(html).toContain("font-family:'Archivo'");
-    expect(html).toContain('class="logo" src="data:image/svg+xml;base64,');
+    expect(html).toContain('class="logo" src="/logo.png"');
     expect(html).toContain('>Berita <span class="no">Rumor</span></span>');
     expect(html).toContain("<strong>Frieren</strong>");
     expect(html).toContain("background:#EEFF33;color:#141414;padding:0 .14em");
@@ -77,18 +77,29 @@ describe("Stiker kit templates", () => {
     expect(hot).toContain("Setuju? Tulis di komentar");
   });
 
+  it("draws the workspace's own logo: its dark version on a photo or tinta, none without a logo", () => {
+    const brand = normalizeBrand({ primaryLogoUrl: "/api/storage/branding/ws_toko/logo.png", primaryLogoDarkUrl: "/api/storage/branding/ws_toko/logo-dark.png" }, "Toko");
+    const logoSrc = (html: string) => html.match(/<img class="logo" src="([^"]+)"/)?.[1];
+    expect(logoSrc(render("tmpl_stiker_berita", "textImage", { title: "x" }, {}, { logoUrl: "/logo.png", brand }))).toBe("/logo.png");
+    expect(logoSrc(render("tmpl_stiker_ulasan", "cover", { title: "x" }, {}, { logoUrl: "/logo.png", brand }))).toBe("/api/storage/branding/ws_toko/logo-dark.png");
+    expect(logoSrc(render("tmpl_stiker_hottake", "cover", { title: "x" }, {}, { logoUrl: "/logo.png", brand }))).toBe("/api/storage/branding/ws_toko/logo-dark.png");
+    expect(logoSrc(render("tmpl_stiker_berita", "textImage", { title: "x" }, { mkLogo: "putih" }, { logoUrl: "/logo.png", brand }))).toBe("/api/storage/branding/ws_toko/logo-dark.png");
+    expect(logoSrc(render("tmpl_stiker_ulasan", "cover", { title: "x" }, { mkLogo: "utama" }, { logoUrl: "/logo.png", brand }))).toBe("/logo.png");
+    expect(render("tmpl_stiker_berita", "cover", { title: "x" }, {}, {})).not.toContain('class="logo"');
+  });
+
   it("checks its page style", () => {
     expect(validateEditorialStyleOverrides({ mkRubrik: "kolab", mkTheme: "tinta", mkLogo: "brand", mkEmphasis: "italic" } as any)).toBeNull();
     expect(validateEditorialStyleOverrides({ mkRubrik: "gosip" } as any)).toBe("Rubrik Stiker tidak dikenal.");
     expect(resolveStikerStyle({ mkLayout: "hottake", mkTheme: "kertas" }).theme).toBe("tinta");
-    expect(resolveStikerStyle({ mkLayout: "ulasan" }).logo).toBe("putih");
+    expect(resolveStikerStyle({ mkLayout: "ulasan" }).logo).toBe("brand");
   });
 
   it("makes the Reels cover in the cover picker with its rubrik", () => {
     expect(reelsCoverDesign("tmpl_stiker_reels_cover")).toBe("stiker");
     expect(reelsCoverDesign("tmpl_bincang_reels_review")).toBe("bincang");
     expect(reelsCoverStyle("tmpl_stiker_reels_cover", "kolab").mkRubrik).toBe("kolab");
-    const html = reelsCoverHtml({ templateId: "tmpl_stiker_reels_cover", title: "COMIFURO", subtitle: "side quest hari ini", badge: "Diskon 20%", rubrik: "kolab", imageUrl: "/f.jpg" });
+    const html = reelsCoverHtml({ templateId: "tmpl_stiker_reels_cover", title: "COMIFURO", subtitle: "side quest hari ini", badge: "Diskon 20%", rubrik: "kolab", imageUrl: "/f.jpg", logoUrl: "/logo.png" });
     expect(html).toContain("aspect-ratio:1080/1920");
     expect(html).toContain('class="logo logo--reels"');
     expect(html).toContain('class="tag category tag--kolab"');

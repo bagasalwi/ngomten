@@ -75,7 +75,7 @@
     <label class="ins-label" data-task="warna">Tema<select class="{ui.select}" aria-label="Tema Stiker" value={value.mkTheme || 'kertas'} on:change={e => set('mkTheme', e.currentTarget.value)}><option value="kertas">Kertas (terang)</option><option value="tinta">Tinta (gelap)</option></select></label>
   {/if}
   <div data-task="warna"><HexColorControl label="Warna halaman" value={value.backgroundColor || pageColor} on:change={e => set('backgroundColor', e.detail)} /></div>
-  <label class="ins-label" data-task="logo">Logo<select class="{ui.select}" aria-label="Logo Stiker" value={value.mkLogo || 'auto'} on:change={e => set('mkLogo', e.currentTarget.value)}><option value="auto">Otomatis</option><option value="utama">Utama (kuning)</option><option value="putih">Putih di foto</option><option value="brand">Logo workspace</option></select></label>
+  <label class="ins-label" data-task="logo">Logo<select class="{ui.select}" aria-label="Logo Stiker" value={value.mkLogo || 'auto'} on:change={e => set('mkLogo', e.currentTarget.value)}><option value="auto">Otomatis</option><option value="utama">Logo workspace</option><option value="putih">Versi latar gelap</option></select></label>
   <label class="ins-label" data-task="judul">Penekanan judul<select class="{ui.select}" aria-label="Penekanan judul Stiker" value={value.mkEmphasis || 'auto'} on:change={e => set('mkEmphasis', e.currentTarget.value)}><option value="auto">Otomatis</option><option value="sorot">Blok kuning</option><option value="italic">Miring</option></select></label>
   {@render pictureSize()}
   <p class="text-muted-foreground text-xs" data-task="judul">Font, ukuran, warna, dan perataan tiap teks ada di Tipografi. Tulis satu kata kunci judul di antara **dua bintang**: blok warna atau miring.</p>

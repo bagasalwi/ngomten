@@ -3,7 +3,7 @@ import { createReadStream } from "node:fs";
 import { Readable } from "node:stream";
 import path from "node:path";
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadObjectCommand, ListObjectsV2Command, CopyObjectCommand, DeleteObjectsCommand } from "@aws-sdk/client-s3";
-import { readStorageSettings, storageSettingsVersion, type S3Settings } from "./settings";
+import { localStorageDir, readStorageSettings, storageSettingsVersion, type S3Settings } from "./settings";
 
 export * from "./settings";
 
@@ -484,8 +484,7 @@ export async function localCopy(storage: StorageProvider, storageKey: string): P
   return { path: target, cleanup: () => fs.rm(target, { force: true }) };
 }
 
-/** The server's upload folder (STORAGE_LOCAL_DIR). */
-export const localStorageDir = () => process.env.STORAGE_LOCAL_DIR || "/home/bagas/www/ngomten/storage/uploads";
+export { localStorageDir, repoRoot } from "./settings";
 
 /** A bucket from saved or .env settings. */
 export function s3Provider(settings: S3Settings): S3StorageProvider {

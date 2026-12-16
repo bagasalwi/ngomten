@@ -30,12 +30,12 @@ export function coverStorageKey(contentId: string, outputId: string, version: nu
 
 type AssetRow = { id: string; contentId: string; type: string; storageKey: string; originalFilename?: string | null };
 export interface RenderCoverDeps {
-  storage: Pick<StorageProvider, "putFile" | "getStream">;
+  storage: Pick<StorageProvider, "putFile" | "getStream" | "exists" | "get">;
   run: (command: string, args: string[]) => Promise<unknown>;
   findAsset: (id: string) => Promise<AssetRow | undefined>;
   insertAsset: (row: Record<string, unknown>) => Promise<unknown>;
   /** Cover designs: draw the template with the photo (a JPEG on disk) into a 1080 × 1920 PNG. */
-  renderDesign?: (cover: OutputCoverConfig, photoPath: string, outPath: string) => Promise<void>;
+  renderDesign?: (cover: OutputCoverConfig, photoPath: string, outPath: string, contentId: string) => Promise<void>;
 }
 export interface RenderCoverInput {
   output: { id: string; contentId: string; config?: Record<string, any> | null };
@@ -136,7 +136,7 @@ async function designCover(cover: OutputCoverConfig, input: RenderCoverInput, de
   if (!(await hasFile(photoPath))) return false;
   const pngPath = path.join(input.tmpDir, "cover-design.png");
   await fs.rm(pngPath, { force: true });
-  await deps.renderDesign(cover, photoPath, pngPath);
+  await deps.renderDesign(cover, photoPath, pngPath, input.output.contentId);
   if (!(await hasFile(pngPath))) return false;
   await deps.run("ffmpeg", coverImageArgs(pngPath, outPath));
   return hasFile(outPath);
@@ -150,12 +150,15 @@ export async function defaultCoverDeps(storage: RenderCoverDeps["storage"]): Pro
     run: (command, args) => runRenderProcess(command, args, { timeoutMs: 60_000 }),
     findAsset: async (id) => (await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.id, id)).limit(1))[0],
     insertAsset: (row) => db.insert(schema.mediaAssets).values(row as any),
-    renderDesign: async (cover, photoPath, outPath) => {
-      const [{ reelsCoverHtml }, { renderBrowserPool, withBrowserContext }] = await Promise.all([
-        import("../../../packages/template-engine/src/index"), import("../../image-renderer/src/browser"),
+    renderDesign: async (cover, photoPath, outPath, contentId) => {
+      const [{ reelsCoverHtml }, { renderBrowserPool, withBrowserContext }, { loadWorkspaceBrand, resolveBrandAssets }] = await Promise.all([
+        import("../../../packages/template-engine/src/index"), import("../../image-renderer/src/browser"), import("../../image-renderer/src/brand-assets"),
       ]);
       const photo = `data:image/jpeg;base64,${(await fs.readFile(photoPath)).toString("base64")}`;
-      const html = reelsCoverHtml({ templateId: cover.templateId || "", title: cover.title, badge: cover.badge, subtitle: cover.subtitle, rubrik: cover.rubrik, imageUrl: photo });
+      // The workspace's own logo (Stiker covers draw it; no logo when the workspace has none).
+      const [content] = await db.select({ workspaceId: schema.contents.workspaceId }).from(schema.contents).where(eq(schema.contents.id, contentId)).limit(1);
+      const files = await resolveBrandAssets(await loadWorkspaceBrand(content?.workspaceId), storage as StorageProvider);
+      const html = reelsCoverHtml({ templateId: cover.templateId || "", title: cover.title, badge: cover.badge, subtitle: cover.subtitle, rubrik: cover.rubrik, imageUrl: photo, logoUrl: files.primaryLogo, brand: files.brand });
       await withBrowserContext(renderBrowserPool, { viewport: { width: COVER_WIDTH, height: COVER_HEIGHT }, deviceScaleFactor: 1 }, async (context) => {
         const page = await context.newPage();
         await page.setContent(html, { waitUntil: "load" });

@@ -3,7 +3,7 @@ import { EXTRA_PAGE_TYPES, STIKER_PAGE_TITLE, STIKER_THEMES, stikerPageTextDefau
 
 const style = { mkLayout: "berita", mkRubrik: "berita", mkTheme: "kertas", headline: { autoFit: true } };
 const draw = (slideType: string, content: Record<string, any>, images: Record<string, string> = {}, extra: Record<string, any> = {}) =>
-  renderImageSlideHtml({ design: "stiker", slideType, content, images, style, ...extra } as any);
+  renderImageSlideHtml({ design: "stiker", slideType, content, images, style, logoUrl: "/logo.png", ...extra } as any);
 const kertas = STIKER_THEMES.kertas;
 
 describe("Mokultur kit: the extra pages in its own look", () => {
@@ -78,9 +78,9 @@ describe("Mokultur kit: the extra pages in its own look", () => {
     expect(tinta).toContain(`background:${STIKER_THEMES.tinta.surface};color:${STIKER_THEMES.tinta.ink}`);
     expect(tinta).toContain("font-style:italic;font-weight:900;background:none");
     expect(tinta).toContain(".hl{font-size:calc(var(--k, 1) * 6.4815cqw)!important;color:#FF0000!important}");
-    // Hot Take pages sit on tinta; Ulasan's poster logo turns into the main one on the page colour.
-    const ulasan = renderImageSlideHtml({ design: "stiker", slideType: "eventRundown", content: { heading: "x" }, images: {}, style: { mkLayout: "ulasan" } } as any);
-    const berita = renderImageSlideHtml({ design: "stiker", slideType: "eventRundown", content: { heading: "x" }, images: {}, style: { mkLayout: "berita" } } as any);
+    // On the page colour Ulasan draws the same logo as Berita (the dark version is for photos).
+    const ulasan = renderImageSlideHtml({ design: "stiker", slideType: "eventRundown", content: { heading: "x" }, images: {}, style: { mkLayout: "ulasan" }, logoUrl: "/logo.png" } as any);
+    const berita = renderImageSlideHtml({ design: "stiker", slideType: "eventRundown", content: { heading: "x" }, images: {}, style: { mkLayout: "berita" }, logoUrl: "/logo.png" } as any);
     expect(ulasan.match(/<img class="logo" src="([^"]+)"/)?.[1]).toBe(berita.match(/<img class="logo" src="([^"]+)"/)?.[1]);
   });
 

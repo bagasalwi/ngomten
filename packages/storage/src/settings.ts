@@ -34,7 +34,28 @@ export interface StorageSettings {
   updatedBy?: string;
 }
 
-const LOCAL_DIR = () => process.env.STORAGE_LOCAL_DIR || "/home/bagas/www/ngomten/storage/uploads";
+/** The checkout's root: the nearest folder up from the working directory whose package.json has
+ * workspaces. Web, worker and scripts start in different folders, so a relative default would
+ * split the uploads between them. */
+export function repoRoot(start = process.cwd()): string {
+  let dir = path.resolve(start);
+  for (;;) {
+    try {
+      if (JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")).workspaces) return dir;
+    } catch { /* no package.json here */ }
+    const parent = path.dirname(dir);
+    if (parent === dir) return path.resolve(start);
+    dir = parent;
+  }
+}
+
+/** The server's upload folder: STORAGE_LOCAL_DIR (a relative one counts from the checkout), else
+ * storage/uploads in the checkout. */
+export const localStorageDir = () => {
+  const set = process.env.STORAGE_LOCAL_DIR;
+  return set ? path.resolve(repoRoot(), set) : path.join(repoRoot(), "storage", "uploads");
+};
+const LOCAL_DIR = localStorageDir;
 export const storageSettingsFile = () => process.env.STORAGE_SETTINGS_FILE || path.join(path.dirname(path.resolve(LOCAL_DIR())), "storage-settings.json");
 
 function secretsKey(env: Record<string, string | undefined> = process.env): Buffer | null {

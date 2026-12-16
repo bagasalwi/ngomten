@@ -3,7 +3,6 @@ import { escapeEditorialText as esc, formatEditorialText } from "./editorial-des
 import { ARCHIVO_FONT_FACES } from "./fonts/archivo-fonts";
 import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } from "./image-slots";
 import { EMPTY_BRAND, brandLogos, type WorkspaceBrand } from "./brand";
-import { MOKULTUR_LOGO_PUTIH, MOKULTUR_LOGO_UTAMA } from "./mokultur-logos";
 import { RUBRIK_NAME_MAX, designOverrideCss, mediaSizeOf } from "./design-overrides";
 import { editorialFontCss } from "./editorial-style";
 import { EXTRA_PAGE_SLIDE_TYPES } from "./extra-page-types";
@@ -189,12 +188,11 @@ function claimCard(headline: string, shadow: string, line: string): string {
 function logoHtml(s: StikerStyle, input: StikerInput, onPhoto: boolean, reels: boolean): string {
   if (input.style?.logoVisible === false) return "";
   const cls = reels ? "logo logo--reels" : "logo";
-  if (s.logo === "brand") {
-    const logos = brandLogos({ brand: input.brand || EMPTY_BRAND, primaryLogo: input.logoUrl || "", secondaryLogo: input.logoAltUrl || "", socialFooter: "" }, "mokultur");
-    if (logos[0]) return `<img class="${cls}" src="${esc(logos[0].src)}" alt="${esc(logos[0].alt)}">`;
-  }
-  const putih = s.logo === "putih" || (s.logo !== "utama" && onPhoto);
-  return `<img class="${cls}" src="${putih ? MOKULTUR_LOGO_PUTIH : MOKULTUR_LOGO_UTAMA}" alt="Mokultur">`;
+  // The workspace's own logo: "utama" as uploaded, "putih" its version for dark backgrounds, and
+  // "brand" (Otomatis) that version only on a photo or the tinta page. No workspace logo, no logo.
+  const onDark = s.logo === "putih" || (s.logo === "brand" && (onPhoto || s.theme === "tinta"));
+  const logos = brandLogos({ brand: input.brand || EMPTY_BRAND, primaryLogo: input.logoUrl || "", secondaryLogo: input.logoAltUrl || "", socialFooter: "" }, "mokultur", "", onDark);
+  return logos[0] ? `<img class="${cls}" src="${esc(logos[0].src)}" alt="${esc(logos[0].alt)}">` : "";
 }
 
 /** What the editor's controls change here (and the text parts, through designOverrideCss). */

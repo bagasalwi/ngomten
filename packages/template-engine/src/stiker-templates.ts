@@ -62,7 +62,7 @@ export function resolveStikerStyle(style: Record<string, any> | undefined, layou
   const layout = (STIKER_LAYOUTS as readonly string[]).includes(s.mkLayout) ? s.mkLayout as StikerLayout : layoutFallback;
   const rubrik = s.mkRubrik in STIKER_RUBRIKS ? s.mkRubrik as StikerRubrik : STIKER_TEMPLATES.find((template) => template.layout === layout)?.rubrik || "berita";
   const theme: StikerTheme = layout === "hottake" ? "tinta" : s.mkTheme === "tinta" ? "tinta" : "kertas";
-  const logo = ["utama", "putih", "brand"].includes(s.mkLogo) ? s.mkLogo : layout === "ulasan" ? "putih" : "utama";
+  const logo = ["utama", "putih", "brand"].includes(s.mkLogo) ? s.mkLogo : "brand";
   const emphasis = s.mkEmphasis === "sorot" || s.mkEmphasis === "italic" ? s.mkEmphasis : layout === "kyc" ? "italic" : "sorot";
   return { layout, rubrik, theme, logo, emphasis, autoFit: s.headline?.autoFit !== false };
 }

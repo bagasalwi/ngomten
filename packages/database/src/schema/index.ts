@@ -852,3 +852,14 @@ export const pushSubscriptions = mysqlTable("push_subscriptions", {
   uniqueIndex("push_subscriptions_endpoint_idx").on(table.endpointHash),
   index("push_subscriptions_user_idx").on(table.userId),
 ]);
+
+/**
+ * Which SQL files in packages/database/drizzle have run on this database (scripts/db-migrate.ts).
+ * `bun run db:push` on a new database marks all of them, so only later ones run on an update.
+ */
+export const schemaMigrations = mysqlTable("schema_migrations", {
+  name: varchar("name", { length: 191 }).primaryKey(),
+  appliedAt: timestamp("applied_at").defaultNow().notNull(),
+  /** "run" when the runner applied it, "baseline" when it was marked as already in the schema. */
+  how: varchar("how", { length: 16 }).notNull().default("run"),
+});

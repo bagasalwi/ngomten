@@ -142,9 +142,11 @@ EOF
     status done "Aplikasi sudah di versi terbaru."
     exit 0
   fi
-  git merge-base --is-ancestor "$FROM" "$TO" || fail "Riwayat di server berbeda dari repositori (bukan fast-forward). Perbarui lewat SSH."
-  # The migration files this update adds, oldest first.
-  PENDING=$(git diff --name-only --diff-filter=A "$FROM" "$TO" -- packages/database/drizzle | grep -E '^packages/database/drizzle/[0-9A-Za-z_.-]+\.sql$' | sort || true)
+  git merge-base --is-ancestor "$FROM" "$TO" || fail "Riwayat di server berbeda dari repositori (bukan fast-forward): biasanya karena riwayat repo publik ditulis ulang. Kalau tidak ada perubahan sendiri di server, jalankan lewat SSH: git fetch origin && git reset --hard origin/$BRANCH, lalu perbarui lagi."
+  # Migration files this update adds or changes. Which ones actually run is decided by the ledger
+  # (scripts/db-migrate.ts, table schema_migrations) after the pull; these only decide the backup.
+  PENDING=$(git diff --name-only "$FROM" "$TO" -- packages/database/drizzle | grep -E '^packages/database/drizzle/[0-9A-Za-z_.-]+\.sql$' | sort || true)
+  LOCK_CHANGED=$(git diff --name-only "$FROM" "$TO" -- bun.lock apps/social-service/requirements.txt || true)
   echo "migrations in this update: ${PENDING:-none}"
   if [ "${CHECK_ONLY:-0}" = 1 ]; then
     status done "Pemeriksaan selesai: siap diperbarui."
@@ -190,12 +192,20 @@ EOF
 
   if [ -n "$PENDING" ]; then
     step migrate "Menjalankan migrasi database"
-    while IFS= read -r file; do
-      echo "-- $file"
-      mysql --defaults-extra-file="$CNF" < "$file" || fail "Migrasi $(basename "$file") gagal. Cadangan sebelum migrasi: $BACKUP."
-      APPLIED="${APPLIED:+$APPLIED
-}$(basename "$file")"
-    done <<< "$PENDING"
+    MIGRATE_OUT=$("$BUN" --env-file="$REPO/.env" scripts/db-migrate.ts 2>&1); MIGRATE_RC=$?
+    echo "$MIGRATE_OUT"
+    APPLIED=$(printf '%s\n' "$MIGRATE_OUT" | sed -n 's/^-- //p')
+    [ "$MIGRATE_RC" = 0 ] || fail "Migrasi database gagal: $(printf '%s\n' "$MIGRATE_OUT" | tail -n 3 | tr '\n' ' ') Cadangan sebelum migrasi: $BACKUP."
+  fi
+
+  # New built-in templates come as seed data, not SQL: add the ones this database lacks (never changes
+  # existing ones).
+  "$BUN" --env-file="$REPO/.env" scripts/seed-templates.ts --catalogue-only || echo "warning: template seed failed (continuing)"
+  # A Playwright bump needs its Chromium; a changed requirements.txt needs the publishing venv updated.
+  if printf '%s\n' "$LOCK_CHANGED" | grep -q '^bun.lock$'; then "$BUN" x playwright install chromium || echo "warning: playwright install failed"; fi
+  SOCIAL_VENV=$(env_value SOCIAL_VENV)
+  if [ -n "$SOCIAL_VENV" ] && printf '%s\n' "$LOCK_CHANGED" | grep -q 'requirements.txt$'; then
+    "$SOCIAL_VENV/bin/pip" install -q -r apps/social-service/requirements.txt || fail "Dependensi layanan publikasi gagal dipasang."
   fi
 
   step build "Membangun aplikasi"

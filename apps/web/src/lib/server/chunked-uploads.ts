@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createReadStream, createWriteStream, openAsBlob } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, stat, truncate, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { localStorageDir } from "@ngomten/storage";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
@@ -48,7 +48,7 @@ export class ChunkedUploadError extends Error {
   constructor(message: string, readonly status: number, readonly received?: number) { super(message); }
 }
 
-const root = () => join(process.env.STORAGE_LOCAL_DIR || tmpdir(), ".chunked");
+const root = () => join(localStorageDir(), ".chunked");
 const dir = (id: string) => join(root(), id);
 const dataPath = (id: string) => join(dir(id), "data");
 const notFound = () => new ChunkedUploadError("Unggahan tidak ditemukan.", 404);

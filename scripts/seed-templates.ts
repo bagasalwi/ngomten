@@ -3,12 +3,14 @@
  * saved defaults (packages/database/seeds/templates.json) and the ready designs Kaca and Kreatif
  * (Template → Template buatan). The tables must exist first (bun run db:push).
  *
- *   bun --env-file=.env scripts/seed-templates.ts [--replace] [--dry-run]
+ *   bun --env-file=.env scripts/seed-templates.ts [--replace] [--dry-run] [--catalogue-only]
  *
  * It only adds what is missing, so it can be run again after a pull to pick up new templates.
  * --replace also makes templates that are already there take the file's values: saved template
  * defaults are overwritten. Ready designs that already exist are never touched here
  * (scripts/install-glass-templates.ts --replace does that). --dry-run prints what would change.
+ * --catalogue-only adds new catalogue templates and nothing else: no workspace, no workspace list, no
+ * ready design. Updates of an existing install use it (the seed's workspace is for new databases).
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,8 +20,9 @@ import { installReadyDesigns } from "./lib/ready-designs";
 
 const replace = process.argv.includes("--replace");
 const dryRun = process.argv.includes("--dry-run");
-const unknown = process.argv.slice(2).filter((arg) => arg !== "--replace" && arg !== "--dry-run");
-if (unknown.length) { console.error(`Unknown argument: ${unknown.join(" ")}\nUsage: seed-templates.ts [--replace] [--dry-run]`); process.exit(1); }
+const catalogueOnly = process.argv.includes("--catalogue-only");
+const unknown = process.argv.slice(2).filter((arg) => !["--replace", "--dry-run", "--catalogue-only"].includes(arg));
+if (unknown.length) { console.error(`Unknown argument: ${unknown.join(" ")}\nUsage: seed-templates.ts [--replace] [--dry-run] [--catalogue-only]`); process.exit(1); }
 
 const seed = JSON.parse(readFileSync(join(import.meta.dir, "../packages/database/seeds/templates.json"), "utf8")) as TemplateSeed;
 const problems = checkTemplateSeed(seed);
@@ -27,14 +30,17 @@ if (problems.length) { console.error(`templates.json has ${problems.length} prob
 
 let failed = false;
 try {
-  const plan = planTemplateSeed(seed, await readTemplateSeedState(db), { replace });
+  const full = planTemplateSeed(seed, await readTemplateSeedState(db), { replace });
+  const plan = catalogueOnly
+    ? { ...full, workspaces: { ...full.workspaces, insert: [] }, workspaceTemplates: { ...full.workspaceTemplates, insert: [], update: [] } }
+    : full;
   const line = (label: string, added: number, updated: number, kept: number) => console.log(`${label}: ${added} added, ${updated} replaced, ${kept} left as they are`);
   if (!dryRun) await applyTemplateSeed(db, plan);
   else console.log("Dry run: nothing is written.");
   line("Template catalogue", plan.templates.insert.length, plan.templates.update.length, plan.kept.templates);
   line("Workspaces", plan.workspaces.insert.length, 0, plan.kept.workspaces);
   line("Workspace templates", plan.workspaceTemplates.insert.length, plan.workspaceTemplates.update.length, plan.kept.workspaceTemplates);
-  if (!dryRun) for (const workspace of seed.workspaces) {
+  if (!dryRun && !catalogueOnly) for (const workspace of seed.workspaces) {
     const designs = await installReadyDesigns(workspace.id);
     if (designs) line(`Ready designs, ${workspace.name}`, designs.added, 0, designs.kept);
   }
