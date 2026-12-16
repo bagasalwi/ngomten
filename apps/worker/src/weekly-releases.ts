@@ -1,3 +1,4 @@
+import { appTimeZone, timeZoneLabel } from "@ngomten/shared/src/timezone";
 /**
  * Rilis minggu ini in the worker. `weekly-releases.poll` is a self-rescheduling job (like
  * source-monitor.poll): it runs the workspaces whose weekly time has come, sets their next time
@@ -13,7 +14,6 @@ import { lookup } from "node:dns/promises";
 import { db, schema } from "@ngomten/database";
 import { eq } from "drizzle-orm";
 import {
-import { appTimeZone, timeZoneLabel } from "@ngomten/shared/src/timezone";
   WEEKLY_RELEASE_CREATOR,
   WEEKLY_RUN_MAX_ATTEMPTS,
   WEEKLY_RUN_RETRY_MS,
