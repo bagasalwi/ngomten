@@ -72,8 +72,8 @@ html[lang="en"] [data-l="en"] { display: revert; }
 .eyebrow { display: inline-flex; align-items: center; gap: 8px; font: 600 13px var(--sans); letter-spacing: .02em; color: var(--accent-ink); background: color-mix(in srgb, var(--orange) 12%, transparent); padding: 6px 12px; border-radius: 999px; }
 .eyebrow i { width: 8px; height: 8px; border-radius: 2px; background: var(--orange); transform: rotate(-12deg); }
 h1, h2, h3 { margin: 0; line-height: 1.08; }
-h1 { font: 400 clamp(42px, 7.2vw, 76px)/1.04 var(--serif); letter-spacing: -0.02em; margin-top: 18px; text-wrap: balance; }
-h1 em { font-style: normal; color: var(--accent-ink); }
+h1 { font: 500 clamp(42px, 7.2vw, 76px)/1.04 var(--serif); letter-spacing: -0.02em; margin-top: 18px; text-wrap: balance; }
+h1 em { font-style: normal; font-weight: 700; color: var(--accent-ink); }
 .lead { font-size: clamp(17px, 2vw, 19px); color: var(--muted); max-width: 36em; margin: 20px 0 0; }
 .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
 .aside { margin-top: 18px; font-size: 14px; color: var(--faint); }
@@ -122,7 +122,7 @@ section.block { padding: 72px 0; }
 @media (min-width: 960px) { section.block { padding: 104px 0; } }
 .head { max-width: 40em; margin-bottom: 40px; }
 .kicker { font: 600 13px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); }
-h2 { font: 400 clamp(32px, 5vw, 50px)/1.08 var(--serif); letter-spacing: -0.015em; margin-top: 10px; text-wrap: balance; }
+h2 { font: 500 clamp(32px, 5vw, 50px)/1.08 var(--serif); letter-spacing: -0.015em; margin-top: 10px; text-wrap: balance; }
 .head p { color: var(--muted); margin: 14px 0 0; font-size: 17px; }
 
 .grid { display: grid; gap: 16px; }
@@ -210,8 +210,8 @@ footer a { color: var(--text); }
 @media (min-width: 480px) { .github-label { display: inline; } }
 
 /* Arah: vision, mission, what we work on, what slows us down */
-.head .vision { margin: 18px 0 0; color: var(--text); font: 400 clamp(28px, 4.4vw, 46px)/1.14 var(--serif); letter-spacing: -0.02em; max-width: 22em; text-wrap: balance; }
-.vision em { color: var(--accent-ink); }
+.head .vision { margin: 18px 0 0; color: var(--text); font: 500 clamp(28px, 4.4vw, 46px)/1.14 var(--serif); letter-spacing: -0.02em; max-width: 22em; text-wrap: balance; }
+.vision em { font-style: normal; font-weight: 700; color: var(--accent-ink); }
 .mission { list-style: none; padding: 0; margin: 40px 0 0; display: grid; gap: 16px; counter-reset: m; }
 @media (min-width: 760px) { .mission { grid-template-columns: repeat(2, 1fr); } }
 @media (min-width: 1040px) { .mission { grid-template-columns: repeat(4, 1fr); } }
