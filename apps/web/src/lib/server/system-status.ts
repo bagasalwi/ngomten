@@ -8,6 +8,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { eq, sql } from "drizzle-orm";
 import { db, schema, getAiConfig, getTranscriptionConfig } from "@ngomten/database";
 import { aiReady } from "@ngomten/shared";
@@ -54,6 +55,13 @@ export function parseSize(value: string | undefined): number {
   return Math.round(Number(match[1]) * unit);
 }
 
+/** The checkout: from the working directory, else from where this code sits (a build inside it). */
+function checkoutRoot(): string {
+  const fromCwd = repoRoot();
+  if (existsSync(path.join(fromCwd, "packages", "database", "drizzle"))) return fromCwd;
+  return repoRoot(path.dirname(fileURLToPath(import.meta.url)));
+}
+
 /** The checkout's commit (short) for "Versi"; "" when this is not a git checkout. */
 function gitVersion(root: string): string {
   try {
@@ -90,9 +98,12 @@ async function serverChecks(root: string): Promise<StatusCheck[]> {
     checks.push({ id: "database", group: "Server", label: "Database", state: "fail", detail: `Tidak terhubung: ${error?.message || error}`, fix: "Periksa DATABASE_URL di .env dan apakah MariaDB berjalan." });
     return checks;
   }
-  try {
-    const dir = path.join(root, "packages", "database", "drizzle");
-    const files = readdirSync(dir).filter((name) => /^\d{4}_[\w.-]+\.sql$/.test(name));
+  const migrationsDir = path.join(root, "packages", "database", "drizzle");
+  let files: string[] = [];
+  try { files = readdirSync(migrationsDir).filter((name) => /^\d{4}_[\w.-]+\.sql$/.test(name)); } catch { /* reported below */ }
+  if (!files.length) {
+    checks.push({ id: "migrations", group: "Server", label: "Migrasi database", state: "warn", detail: `Folder migrasi tidak ditemukan (${migrationsDir}).`, fix: "Jalankan web dari folder checkout Ngomten (WorkingDirectory di unit systemd)." });
+  } else try {
     const [rows] = await db.execute(sql`SELECT name FROM schema_migrations`) as any;
     const done = new Set((rows as Array<{ name: string }>).map((row) => row.name));
     const pending = files.filter((name) => !done.has(name)).sort();
@@ -200,7 +211,7 @@ async function toolChecks(): Promise<StatusCheck[]> {
     : bundled ? { id: "chromium", group: "Alat", label: "Chromium (render gambar)", state: "ok", detail: `Chromium dari Playwright (${path.basename(bundled)}).` }
     : { id: "chromium", group: "Alat", label: "Chromium (render gambar)", state: "fail", detail: "Tidak ditemukan.", fix: "Jalankan bunx playwright install chromium (dan sudo bunx playwright install-deps chromium) sebagai user layanan, atau isi CHROME_PATH." });
 
-  const ytdlp = ytDlpCandidate(repoRoot());
+  const ytdlp = ytDlpCandidate(checkoutRoot());
   const ytVersion = await toolVersion(ytdlp, ["--version"]);
   checks.push(ytVersion
     ? { id: "yt-dlp", group: "Alat", label: "yt-dlp (impor link video)", state: "ok", detail: `Versi ${ytVersion} (${ytdlp}).` }
@@ -262,7 +273,7 @@ let cached: { at: number; value: SystemStatus } | null = null;
 /** The full report; cached 30 s unless `fresh`. */
 export async function systemStatus(fresh = false): Promise<SystemStatus> {
   if (!fresh && cached && Date.now() - cached.at < 30_000) return cached.value;
-  const root = repoRoot();
+  const root = checkoutRoot();
   const [server, tools, services] = await Promise.all([
     serverChecks(root),
     toolChecks().catch((error) => [{ id: "tools", group: "Alat" as const, label: "Alat", state: "warn" as const, detail: `Tidak bisa diperiksa: ${error?.message || error}` }]),
