@@ -1,19 +1,19 @@
+# Ngomten web app (SvelteKit build), as a systemd *user* unit of the account that owns the checkout
+# (~/ngomten). User units are what in-app updates (Pengaturan → Pembaruan aplikasi) and the TikTok
+# login window (ngomten-steel) expect. Install, as that account:
+#   loginctl enable-linger "$USER"          # once, with sudo: keeps user units running without a login
+#   mkdir -p ~/.config/systemd/user && cp deploy/ngomten-*.service deploy/ngomten-backup.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now ngomten-web ngomten-worker
 [Unit]
-Description=mokusocial.mokultur.com SvelteKit web
-After=network.target mariadb.service
+Description=Ngomten web
+After=network-online.target mariadb.service
 Wants=mariadb.service
 
 [Service]
 Type=simple
-# Never root. "ngomten" is a placeholder for an unprivileged account that owns
-# /var/www/ngomten and its storage, e.g. `useradd --system --home /var/www/ngomten ngomten`.
-# Production does not use this file; adapt it before installing.
-User=ngomten
-Group=ngomten
-WorkingDirectory=/var/www/ngomten
-EnvironmentFile=/var/www/ngomten/.env
-# bun installed where that account can run it (not under /root).
-ExecStart=/usr/local/bin/bun apps/web/build/index.js
+WorkingDirectory=%h/ngomten
+Environment=PATH=%h/.bun/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.bun/bin/bun --env-file=%h/ngomten/.env apps/web/build/index.js
 Restart=always
 RestartSec=5
 TimeoutStopSec=10
@@ -23,4 +23,4 @@ StandardError=journal
 SyslogIdentifier=ngomten-web
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=default.target

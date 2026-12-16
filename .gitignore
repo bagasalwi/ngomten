@@ -17,7 +17,6 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
-.initial-admin-credentials
 
 # Pembaruan aplikasi (scripts/self-update.sh): its status, log and lock, and database backups made on the server
 .update/

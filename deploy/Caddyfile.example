@@ -1,0 +1,19 @@
+# Caddy in front of Ngomten (sudo apt install caddy; /etc/caddy/Caddyfile; sudo systemctl reload caddy).
+# Caddy gets and renews the HTTPS certificate itself. Set ORIGIN and PUBLIC_APP_URL in .env to the
+# same https:// address, and BODY_SIZE_LIMIT=500M.
+konten.example.com {
+	encode zstd gzip
+
+	# Optional: the Instagram/TikTok login window of the publishing service (SOCIAL_TIKTOK_WINDOW=1).
+	handle /social-view/* {
+		reverse_proxy 127.0.0.1:3021
+	}
+
+	reverse_proxy 127.0.0.1:3000 {
+		# Uploads and renders can take a while.
+		transport http {
+			read_timeout 10m
+			write_timeout 10m
+		}
+	}
+}

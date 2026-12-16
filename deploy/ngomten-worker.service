@@ -1,26 +1,25 @@
+# Ngomten worker: downloads, captions, transcription, renders, publishing. Runs from source (no build).
+# Same account and install steps as ngomten-web.service. One worker per database.
 [Unit]
-Description=Ngomten background worker
-After=network.target mariadb.service
+Description=Ngomten worker
+After=network-online.target mariadb.service
 Wants=mariadb.service
 
 [Service]
 Type=simple
-# Never root. "ngomten" is a placeholder for an unprivileged account that owns
-# /var/www/ngomten and its storage, e.g. `useradd --system --home /var/www/ngomten ngomten`.
-# Production does not use this file; adapt it before installing.
-User=ngomten
-Group=ngomten
-WorkingDirectory=/var/www/ngomten
-EnvironmentFile=/var/www/ngomten/.env
-Environment=YT_DLP_PATH=/var/www/ngomten/.tools/yt-dlp-2026.08.19
-# bun installed where that account can run it (not under /root).
-ExecStart=/usr/local/bin/bun apps/worker/src/index.ts
+WorkingDirectory=%h/ngomten
+Environment=PATH=%h/.bun/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.bun/bin/bun --env-file=%h/ngomten/.env apps/worker/src/index.ts
 Restart=always
 RestartSec=5
+TimeoutStopSec=10
+# Renders run below the web app, so the editor stays quick while a video encodes.
+Nice=10
+CPUWeight=50
 NoNewPrivileges=true
 StandardOutput=journal
 StandardError=journal
 SyslogIdentifier=ngomten-worker
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=default.target

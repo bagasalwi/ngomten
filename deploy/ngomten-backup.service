@@ -1,0 +1,11 @@
+# Daily backup (scripts/backup-daily.sh): database dump, uploads snapshot, and the keys. User unit,
+# with ngomten-backup.timer; install like ngomten-web.service, then:
+#   systemctl --user enable --now ngomten-backup.timer
+[Unit]
+Description=Ngomten daily backup (database dump, uploads snapshot, keys)
+
+[Service]
+Type=oneshot
+ExecStart=%h/ngomten/scripts/backup-daily.sh
+Nice=10
+IOSchedulingClass=idle
