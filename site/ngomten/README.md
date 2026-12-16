@@ -1,7 +1,11 @@
 # Ngomten public page
 
-One static page (Indonesian with an English switch; `?lang=en` opens it in English) for the open
-source release. Logo files come from `docs/brand/`, fonts from `apps/web/static/fonts/`;
+A small static site (Indonesian with an English switch; `?lang=en` opens it in English) for the open
+source release: the home page `index.html` (with the Arah section: vision, mission, work in progress,
+bottlenecks; update its date when it changes) and the step-by-step guide `panduan/index.html`
+(install + daily use, "Sudah" marks kept in localStorage). Both share `site.css` and `site.js`
+(language, light/dark switch kept in localStorage `ngomten-theme`, copy buttons), served from
+`assets/` with a hash in the URL. Logo files come from `docs/brand/`, fonts from `apps/web/static/fonts/`;
 `scripts/site/build-ngomten.sh <out-dir>` puts everything into one folder.
 
 It lives at <https://ngomten.bagas.directory/>: Caddy serves `/var/www/ngomten` there (its own

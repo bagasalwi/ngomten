@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Assembles the Ngomten public page (site/ngomten/index.html) with its logo files, screenshots and fonts into one
+# Assembles the Ngomten public site (site/ngomten/index.html and panduan/) with its styles, logo files,
+# screenshots and fonts into one
 # folder that any static web server can serve, at the root of a domain or under a path.
 #
 #   scripts/site/build-ngomten.sh <out-dir>
@@ -10,8 +11,11 @@
 set -euo pipefail
 root="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 out="${1:?usage: build-ngomten.sh <out-dir>}"
-mkdir -p "$out/assets/brand" "$out/assets/fonts" "$out/assets/shots"
+mkdir -p "$out/assets/brand" "$out/assets/fonts" "$out/assets/shots" "$out/panduan"
 cp "$root/site/ngomten/index.html" "$out/"
+cp "$root/site/ngomten/panduan/index.html" "$out/panduan/"
+cp "$root/site/ngomten/site.css" "$root/site/ngomten/site.js" "$out/assets/"
+pages=("$out/index.html" "$out/panduan/index.html")
 for f in ngomten-logo.svg ngomten-logo-dark.svg ngomten-mark.svg ngomten-mark-dark.svg ngomten-icon.svg \
   ngomten-icon-180.png favicon-32.png ngomten-social.png; do
   cp "$root/docs/brand/$f" "$out/assets/brand/"
@@ -23,7 +27,12 @@ cp "$root"/site/ngomten/shots/*.webp "$out/assets/shots/"
 for f in "$out"/assets/shots/*.webp; do
   name="$(basename "$f")"
   hash="$(sha256sum "$f" | cut -c1-10)"
-  sed -i "s#assets/shots/${name}#assets/shots/${name}?v=${hash}#g" "$out/index.html"
+  sed -i "s#assets/shots/${name}#assets/shots/${name}?v=${hash}#g" "${pages[@]}"
+done
+# The shared stylesheet and script get the same treatment (assets are cached for a week).
+for f in site.css site.js; do
+  hash="$(sha256sum "$out/assets/$f" | cut -c1-10)"
+  sed -i "s#assets/${f}\"#assets/${f}?v=${hash}\"#g" "${pages[@]}"
 done
 cp "$root/apps/web/static/fonts/InterVariable.woff2" "$out/assets/fonts/inter.woff2"
 cp "$root/apps/web/static/fonts/Inter-LICENSE.txt" "$out/assets/fonts/"

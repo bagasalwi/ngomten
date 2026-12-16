@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-title-id="Ngomten — studio konten media sosial open source" data-title-en="Ngomten — open source social media content studio">
 <head>
 <meta charset="utf-8">
+<script>try{var t=localStorage.getItem("ngomten-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ngomten — studio konten media sosial open source</title>
 <meta name="description" content="Ngomten: studio konten media sosial yang di-host sendiri. Dari link, video, atau teks jadi Reels, carousel, dan post dengan caption AI, template brand, render di server, dan publikasi ke Instagram dan TikTok. Open source, AGPL-3.0.">
@@ -19,205 +20,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/newsreader-italic.woff2" as="font" type="font/woff2" crossorigin>
-<style>
-@font-face { font-family: "Inter"; src: url(assets/fonts/inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: "Newsreader"; font-style: italic; src: url(assets/fonts/newsreader-italic.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
-:root {
-  --bg: #FFF6E5; --surface: #FFFBF3; --raised: #FFFFFF; --text: #1A1A1A; --muted: #5E554A; --faint: #8A7D6B;
-  --line: #EADFCB; --yellow: #FFC53D; --orange: #FF7A45; --accent-ink: #B8431A; --code-bg: #1A1A1A; --code-text: #FFF6E5;
-  --card-front: #1A1A1A; --card-front-text: #FFF6E5;
-  --serif: "Newsreader", Georgia, "Times New Roman", serif; --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --radius: 14px; --wrap: 1120px; color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #121212; --surface: #1A1917; --raised: #211F1C; --text: #FFF6E5; --muted: #C9BEAD; --faint: #9A8F7F;
-    --line: #2F2B26; --accent-ink: #FF9A70; --code-bg: #0B0B0B; --code-text: #FFF6E5;
-    --card-front: #FFF6E5; --card-front-text: #1A1A1A; color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #121212; --surface: #1A1917; --raised: #211F1C; --text: #FFF6E5; --muted: #C9BEAD; --faint: #9A8F7F;
-  --line: #2F2B26; --accent-ink: #FF9A70; --code-bg: #0B0B0B; --code-text: #FFF6E5;
-  --card-front: #FFF6E5; --card-front-text: #1A1A1A; color-scheme: dark;
-}
-*, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; } }
-body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 var(--sans); -webkit-font-smoothing: antialiased; }
-a { color: inherit; }
-img, svg { display: block; max-width: 100%; }
-:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; border-radius: 6px; }
-.wrap { width: 100%; max-width: var(--wrap); margin: 0 auto; padding: 0 16px; }
-.wrap > * { min-width: 0; }
-@media (min-width: 720px) { .wrap { padding: 0 32px; } }
-.skip { position: absolute; left: -999px; top: 8px; background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 8px; z-index: 10; }
-.skip:focus { left: 8px; }
-[data-l="en"] { display: none; }
-html[lang="en"] [data-l="id"] { display: none; }
-html[lang="en"] [data-l="en"] { display: revert; }
-
-/* Header */
-.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid transparent; }
-.top.scrolled { border-bottom-color: var(--line); }
-.top .wrap { display: flex; align-items: center; gap: 16px; height: 64px; }
-.brand { display: inline-flex; text-decoration: none; }
-.brand img { height: 30px; width: auto; }
-.logo-dark { display: none !important; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .logo-light { display: none !important; } :root:not([data-theme="light"]) .logo-dark { display: block !important; } }
-:root[data-theme="dark"] .logo-light { display: none !important; }
-:root[data-theme="dark"] .logo-dark { display: block !important; }
-.nav { display: none; gap: 24px; margin-left: auto; font-size: 15px; }
-.nav a { text-decoration: none; color: var(--muted); }
-.nav a:hover { color: var(--text); }
-@media (min-width: 860px) { .nav { display: flex; } }
-.tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-@media (min-width: 860px) { .tools { margin-left: 8px; } }
-.lang { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--surface); }
-.lang button { font: 500 13px var(--sans); border: 0; background: transparent; color: var(--muted); padding: 6px 10px; border-radius: 999px; cursor: pointer; min-height: 32px; }
-.lang button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
-
-/* Buttons */
-.btn { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 12px 20px; border-radius: 999px; font: 600 15px var(--sans); text-decoration: none; border: 1.5px solid var(--text); transition: transform .15s ease, background .15s ease; }
-.btn:hover { transform: translateY(-1px); }
-.btn-primary { background: var(--text); color: var(--bg); }
-.btn-ghost { background: transparent; color: var(--text); }
-.btn-small { min-height: 40px; padding: 8px 14px; font-size: 14px; }
-.btn svg { width: 18px; height: 18px; flex: none; }
-
-/* Hero */
-.hero { padding: 40px 0 56px; }
-.hero .wrap { display: grid; gap: 40px; align-items: center; }
-@media (min-width: 960px) { .hero { padding: 72px 0 88px; } .hero .wrap { grid-template-columns: 1.05fr .95fr; gap: 56px; } }
-.eyebrow { display: inline-flex; align-items: center; gap: 8px; font: 600 13px var(--sans); letter-spacing: .02em; color: var(--accent-ink); background: color-mix(in srgb, var(--orange) 12%, transparent); padding: 6px 12px; border-radius: 999px; }
-.eyebrow i { width: 8px; height: 8px; border-radius: 2px; background: var(--orange); transform: rotate(-12deg); }
-h1, h2, h3 { margin: 0; line-height: 1.08; }
-h1 { font: 600 italic clamp(40px, 7vw, 72px)/1.02 var(--serif); letter-spacing: -0.025em; margin-top: 18px; text-wrap: balance; }
-h1 em { font-style: italic; color: var(--accent-ink); }
-.lead { font-size: clamp(17px, 2vw, 19px); color: var(--muted); max-width: 36em; margin: 20px 0 0; }
-.cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
-.aside { margin-top: 18px; font-size: 14px; color: var(--faint); }
-.aside b { font: 600 italic 15px var(--serif); color: var(--muted); }
-
-/* Hero visual: three fanned cards, like the logo */
-.hero { overflow-x: clip; }
-.stack { position: relative; aspect-ratio: 23 / 24; max-width: 460px; width: 100%; margin: 0 auto; }
-.card { position: absolute; border-radius: 22px; padding: 22px; box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 18px 40px -18px rgba(60,40,10,.35); display: flex; flex-direction: column; transition: transform .35s ease; }
-.card .chip { align-self: flex-start; font: 600 11px var(--sans); letter-spacing: .06em; text-transform: uppercase; padding: 5px 9px; border-radius: 999px; }
-.card .ttl { font: 600 italic 26px/1.08 var(--serif); letter-spacing: -0.02em; margin-top: auto; }
-.card .bar { height: 7px; border-radius: 4px; margin-top: 10px; }
-.c-post { width: 62%; aspect-ratio: 1; left: 3%; top: 5%; background: var(--yellow); color: #1A1A1A; transform: rotate(-14deg); }
-.c-post .chip { background: rgba(26,26,26,.1); }
-.c-post .bar { background: rgba(26,26,26,.18); width: 34%; }
-.c-post .bar.short { width: 22%; margin-top: 8px; }
-.card .big { font: 600 italic clamp(44px, 9vw, 64px)/.9 var(--serif); letter-spacing: -0.03em; margin-top: auto; }
-.c-carousel .big { font-size: clamp(28px, 5.4vw, 40px); }
-.c-carousel { width: 58%; aspect-ratio: 4 / 5; left: 15%; top: 9%; background: var(--orange); color: #1A1A1A; transform: rotate(-5deg); }
-.c-carousel .chip { background: rgba(26,26,26,.12); }
-.c-carousel .dots { display: flex; gap: 5px; margin-top: 12px; }
-.c-carousel .dots span { width: 7px; height: 7px; border-radius: 50%; background: rgba(26,26,26,.25); }
-.c-carousel .dots span:first-child { width: 18px; border-radius: 4px; background: #1A1A1A; }
-.c-reels { width: 52%; aspect-ratio: 9 / 16; right: 5%; top: 2%; background: var(--card-front); color: var(--card-front-text); transform: rotate(6deg); }
-.c-reels .chip { background: color-mix(in srgb, var(--card-front-text) 14%, transparent); }
-.c-reels .play { width: 54px; height: 54px; border-radius: 50%; background: var(--orange); display: grid; place-items: center; margin: auto auto 0; }
-.c-reels .play svg { width: 20px; height: 20px; margin-left: 3px; }
-.c-reels .ttl { font-size: clamp(17px, 4.4vw, 24px); margin-top: 18px; }
-.c-reels .cap { margin-top: 10px; font-size: 12.5px; line-height: 1.45; opacity: .75; }
-.c-reels .prog { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--card-front-text) 20%, transparent); margin-top: 14px; overflow: hidden; }
-.c-reels .prog i { display: block; width: 38%; height: 100%; background: var(--yellow); }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .stack:hover .c-post { transform: rotate(-19deg) translate(-12px, 4px); }
-  .stack:hover .c-carousel { transform: rotate(-8deg) translate(-6px, 0); }
-  .stack:hover .c-reels { transform: rotate(8deg) translate(8px, -4px); }
-}
-
-/* Sources strip */
-.sources { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); }
-.sources .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding-top: 18px; padding-bottom: 18px; }
-.sources .label { font: 600 italic 18px var(--serif); margin-right: 6px; }
-.pill { font-size: 14px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--raised); color: var(--muted); }
-
-/* Sections */
-section.block { padding: 72px 0; }
-@media (min-width: 960px) { section.block { padding: 104px 0; } }
-.head { max-width: 40em; margin-bottom: 40px; }
-.kicker { font: 600 13px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); }
-h2 { font: 600 italic clamp(32px, 5vw, 48px)/1.05 var(--serif); letter-spacing: -0.02em; margin-top: 10px; text-wrap: balance; }
-.head p { color: var(--muted); margin: 14px 0 0; font-size: 17px; }
-
-.grid { display: grid; gap: 16px; }
-@media (min-width: 640px) { .grid { grid-template-columns: repeat(2, 1fr); } }
-@media (min-width: 960px) { .grid { grid-template-columns: repeat(3, 1fr); gap: 20px; } }
-.feat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
-.feat .tag { width: 30px; height: 38px; border-radius: 6px; position: relative; margin-bottom: 18px; }
-.feat .tag::before, .feat .tag::after { content: ""; position: absolute; inset: 0; border-radius: 6px; }
-.feat .tag::before { background: var(--yellow); transform: rotate(-16deg) translateX(-6px); }
-.feat .tag::after { background: var(--orange); transform: rotate(-6deg) translateX(-2px); }
-.feat .tag span { position: absolute; inset: 0; border-radius: 6px; background: var(--card-front); transform: rotate(6deg) translateX(3px); z-index: 1; }
-h3 { font: 600 19px/1.3 var(--sans); letter-spacing: -0.01em; }
-.feat p { margin: 8px 0 0; color: var(--muted); font-size: 15.5px; }
-
-/* Steps */
-.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; counter-reset: s; }
-@media (min-width: 760px) { .steps { grid-template-columns: repeat(4, 1fr); } }
-.steps li { counter-increment: s; border-top: 2px solid var(--text); padding-top: 18px; }
-.steps li::before { content: counter(s, decimal-leading-zero); font: 600 italic 30px var(--serif); color: var(--accent-ink); display: block; margin-bottom: 8px; }
-.steps p { margin: 6px 0 0; color: var(--muted); font-size: 15.5px; }
-
-/* Self-host */
-.selfhost .wrap { display: grid; gap: 32px; }
-@media (min-width: 960px) { .selfhost .wrap { grid-template-columns: .9fr 1.1fr; gap: 56px; align-items: start; } }
-.reqs { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 10px; }
-.reqs li { position: relative; padding-left: 22px; font-size: 15.5px; }
-.reqs li::before { content: ""; position: absolute; left: 0; top: .5em; width: 9px; height: 11px; border-radius: 2px; background: var(--orange); transform: rotate(6deg); }
-.reqs .opt { color: var(--muted); }
-.reqs .opt::before { background: var(--line); }
-.code { background: var(--code-bg); color: var(--code-text); border-radius: var(--radius); overflow: hidden; }
-.code .bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 10px 18px; border-bottom: 1px solid rgba(255,246,229,.1); font: 500 13px var(--sans); color: rgba(255,246,229,.65); }
-.code .bar button { font: 600 13px var(--sans); color: #FFF6E5; background: rgba(255,246,229,.1); border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; min-height: 36px; }
-.code .bar button:hover { background: rgba(255,246,229,.18); }
-.code pre { margin: 0; padding: 18px; overflow-x: auto; font: 14px/1.7 var(--mono); }
-.code .c { color: rgba(255,246,229,.5); }
-.more { margin-top: 16px; font-size: 15px; color: var(--muted); }
-
-/* Open source */
-.oss { background: var(--surface); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.oss .wrap { display: grid; gap: 20px; }
-@media (min-width: 900px) { .oss .wrap { grid-template-columns: 1.2fr 1fr; gap: 56px; align-items: center; } }
-.oss p { color: var(--muted); font-size: 17px; margin: 14px 0 0; }
-.note { background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; font-size: 15px; color: var(--muted); }
-.note strong { color: var(--text); }
-.note p { font-size: 15px; margin: 8px 0 0; }
-.links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
-
-/* Footer */
-footer { padding: 40px 0 56px; font-size: 14px; color: var(--muted); }
-footer .wrap { display: grid; gap: 16px; }
-@media (min-width: 760px) { footer .wrap { grid-template-columns: auto 1fr; align-items: center; } footer .fine { text-align: right; } }
-footer .row { display: flex; align-items: center; gap: 12px; }
-footer .row img { height: 28px; width: auto; }
-footer a { color: var(--text); }
-.fine { font-size: 13px; color: var(--faint); }
-
-/* App screenshots (taken on a demo instance; light and dark files follow the page theme). */
-.shots .head { margin-bottom: 32px; }
-.shot { margin: 0; }
-.shot .frame { position: relative; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--raised); box-shadow: 0 1px 2px rgba(26,26,26,.05), 0 18px 48px -24px rgba(26,26,26,.28); }
-.shot .bar { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
-.shot .bar i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
-.shot .bar span { margin-left: 8px; font: 500 12px var(--sans); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.shot img { display: block; width: 100%; height: auto; }
-.shot .shot-dark { display: none; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .shot .shot-light { display: none; } :root:not([data-theme="light"]) .shot .shot-dark { display: block; } }
-:root[data-theme="dark"] .shot .shot-light { display: none; }
-:root[data-theme="dark"] .shot .shot-dark { display: block; }
-.shot figcaption { margin-top: 12px; color: var(--muted); font-size: 15px; }
-.shot figcaption b { color: var(--text); font-weight: 600; }
-.shot-row { display: grid; gap: 24px; margin-top: 24px; }
-@media (min-width: 860px) { .shot-row { grid-template-columns: 1fr 1fr; } }
-.shots .credit { margin-top: 20px; font-size: 13px; color: var(--faint); }
-</style>
+<link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
 <a class="skip" href="#main"><span data-l="id">Langsung ke isi</span><span data-l="en">Skip to content</span></a>
@@ -232,7 +35,8 @@ footer a { color: var(--text); }
       <a href="#aplikasi"><span data-l="id">Aplikasi</span><span data-l="en">The app</span></a>
       <a href="#fitur"><span data-l="id">Fitur</span><span data-l="en">Features</span></a>
       <a href="#cara-kerja"><span data-l="id">Cara kerja</span><span data-l="en">How it works</span></a>
-      <a href="#pasang"><span data-l="id">Pasang sendiri</span><span data-l="en">Self-host</span></a>
+      <a href="#arah"><span data-l="id">Arah</span><span data-l="en">Direction</span></a>
+      <a href="panduan/"><span data-l="id">Panduan</span><span data-l="en">Guide</span></a>
       <a href="#open-source">Open source</a>
     </nav>
     <div class="tools">
@@ -240,9 +44,13 @@ footer a { color: var(--text); }
         <button type="button" data-set-lang="id" aria-pressed="true">ID</button>
         <button type="button" data-set-lang="en" aria-pressed="false">EN</button>
       </div>
-      <a class="btn btn-primary btn-small" href="https://github.com/bagasalwi/ngomten">
+      <button type="button" class="theme" data-theme-toggle aria-label="Pakai tema gelap">
+        <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg>
+        <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+      <a class="btn btn-primary btn-small" href="https://github.com/bagasalwi/ngomten" aria-label="GitHub">
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg>
-        GitHub
+        <span class="github-label">GitHub</span>
       </a>
     </div>
   </div>
@@ -264,7 +72,7 @@ footer a { color: var(--text); }
             <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg>
             <span data-l="id">Lihat di GitHub</span><span data-l="en">View on GitHub</span>
           </a>
-          <a class="btn btn-ghost" href="#pasang"><span data-l="id">Pasang sendiri</span><span data-l="en">Self-host it</span></a>
+          <a class="btn btn-ghost" href="panduan/"><span data-l="id">Panduan langkah demi langkah</span><span data-l="en">Step-by-step guide</span></a>
         </div>
         <p class="aside" data-l="id"><b>ngomten</b> — slang Indonesia untuk <i>ngonten</i>, bikin konten.</p>
         <p class="aside" data-l="en"><b>ngomten</b> — Indonesian slang for <i>ngonten</i>, making content.</p>
@@ -444,9 +252,108 @@ INITIAL_ADMIN_PASSWORD='choose-16-chars-or-more' \
 bun run dev       <span class="c"># and in a second terminal:</span>
 bun run worker</code></pre>
         </div>
-        <p class="more" data-l="id">Buka <code>localhost:3000</code> dan masuk sebagai <code>admin</code>. Panduan lengkap: <a href="https://github.com/bagasalwi/ngomten/blob/main/docs/local-pull-and-run.md">jalankan di lokal</a> dan <a href="https://github.com/bagasalwi/ngomten/blob/main/PRODUCTION.md">pasang di VPS</a>.</p>
-        <p class="more" data-l="en">Open <code>localhost:3000</code> and sign in as <code>admin</code>. Full guides (in Indonesian): <a href="https://github.com/bagasalwi/ngomten/blob/main/docs/local-pull-and-run.md">local setup</a> and <a href="https://github.com/bagasalwi/ngomten/blob/main/PRODUCTION.md">production on a VPS</a>.</p>
+        <p class="more" data-l="id">Buka <code>localhost:3000</code> dan masuk sebagai <code>admin</code>. Mau pasang di server sungguhan? Ikuti <a href="panduan/#pasang">panduan langkah demi langkah</a>.</p>
+        <p class="more" data-l="en">Open <code>localhost:3000</code> and sign in as <code>admin</code>. Putting it on a real server? Follow the <a href="panduan/#pasang">step-by-step guide</a>.</p>
       </div>
+    </div>
+  </section>
+
+  <section class="block" id="arah" aria-labelledby="arah-h">
+    <div class="wrap">
+      <div class="head" style="max-width:none">
+        <span class="kicker"><span data-l="id">Arah</span><span data-l="en">Direction</span></span>
+        <h2 id="arah-h" class="sr-only"><span data-l="id">Visi dan misi</span><span data-l="en">Vision and mission</span></h2>
+        <p class="vision" data-l="id">Setiap tim kecil punya studio konten sendiri: <em>cepat</em>, konsisten dengan brand-nya, dan datanya tetap miliknya.</p>
+        <p class="vision" data-l="en">Every small team gets its own content studio: <em>fast</em>, true to its brand, and with its data still its own.</p>
+      </div>
+      <ol class="mission">
+        <li>
+          <h3><span data-l="id">Bahan mentah jadi siap tayang</span><span data-l="en">Raw material to ready post</span></h3>
+          <p data-l="id">Tempel link atau unggah file, lalu caption, judul, dan desain sudah terisi dalam hitungan menit.</p>
+          <p data-l="en">Paste a link or upload a file; the caption, title and design are filled in within minutes.</p>
+        </li>
+        <li>
+          <h3><span data-l="id">Brand konsisten tanpa desainer</span><span data-l="en">On-brand without a designer</span></h3>
+          <p data-l="id">Brand kit, template, dan aturan caption per workspace menjaga setiap post tetap terlihat dan terdengar sama.</p>
+          <p data-l="en">Brand kits, templates and caption rules per workspace keep every post looking and sounding the same.</p>
+        </li>
+        <li>
+          <h3><span data-l="id">Terbuka dan bisa dipasang sendiri</span><span data-l="en">Open and self-hosted</span></h3>
+          <p data-l="id">Semua yang dipakai redaksi ada di satu repo berlisensi AGPL, dan cukup jalan di VPS 4 GB.</p>
+          <p data-l="en">Everything the newsroom uses is in one AGPL repository, and it runs on a 4 GB VPS.</p>
+        </li>
+        <li>
+          <h3><span data-l="id">Dipakai dulu, baru dirilis</span><span data-l="en">Used first, released after</span></h3>
+          <p data-l="id">Setiap fitur lahir dari pekerjaan harian redaksi Mokultur, bukan dari daftar keinginan.</p>
+          <p data-l="en">Every feature comes from the Mokultur newsroom's daily work, not from a wish list.</p>
+        </li>
+      </ol>
+
+      <div class="board">
+        <div class="panel">
+          <h3><span data-l="id">Sedang dikerjakan</span><span data-l="en">In progress</span></h3>
+          <p data-l="id">Yang sedang dibangun dan yang berikutnya.</p>
+          <p data-l="en">What is being built now and what comes next.</p>
+          <ul class="items">
+            <li><span class="status s-run"><span data-l="id">Jalan</span><span data-l="en">Building</span></span>
+              <b><span data-l="id">Aplikasi Android</span><span data-l="en">Android app</span></b>
+              <p data-l="id">Buat konten, caption, render, dan unduh dari HP sudah bisa. Editor native di tahap 5 dari 8 (halaman carousel).</p>
+              <p data-l="en">Creating content, captions, renders and downloads already work from a phone. The native editor is at stage 5 of 8 (carousel pages).</p></li>
+            <li><span class="status s-ready"><span data-l="id">Siap</span><span data-l="en">Ready</span></span>
+              <b><span data-l="id">Penyimpanan bucket</span><span data-l="en">Bucket storage</span></b>
+              <p data-l="id">Cloudflare R2 atau S3 diatur dari Pengaturan → Penyimpanan, lengkap dengan pemindah file lama.</p>
+              <p data-l="en">Cloudflare R2 or S3 set up from Settings → Storage, with a tool that moves old files over.</p></li>
+            <li><span class="status s-run"><span data-l="id">Jalan</span><span data-l="en">Building</span></span>
+              <b><span data-l="id">Editor kanvas</span><span data-l="en">Canvas editor</span></b>
+              <p data-l="id">Editor ala Canva dan CapCut: zoom, ketik langsung di kanvas, timeline. Sebagian besar tahap sudah dipakai, tiga tahap lagi.</p>
+              <p data-l="en">A Canva- and CapCut-style editor: zoom, typing on the canvas, timeline. Most stages are in use, three to go.</p></li>
+            <li><span class="status s-run"><span data-l="id">Jalan</span><span data-l="en">Building</span></span>
+              <b><span data-l="id">Render di PC rumah</span><span data-l="en">Rendering on a home PC</span></b>
+              <p data-l="id">Render node untuk Windows dengan GPU, supaya video panjang tidak membebani server. Menunggu uji kecepatan.</p>
+              <p data-l="en">A render node for Windows with a GPU, so long videos stop weighing on the server. Waiting on a speed test.</p></li>
+            <li><span class="status s-next"><span data-l="id">Berikutnya</span><span data-l="en">Next</span></span>
+              <b><span data-l="id">Keamanan akun lanjutan</span><span data-l="en">More account security</span></b>
+              <p data-l="id">Passkey, daftar sesi per perangkat, dan konfirmasi saat email diganti.</p>
+              <p data-l="en">Passkeys, a sign-in list per device, and a check when the email address changes.</p></li>
+            <li><span class="status s-next"><span data-l="id">Berikutnya</span><span data-l="en">Next</span></span>
+              <b><span data-l="id">Cadangan di luar server</span><span data-l="en">Off-site backups</span></b>
+              <p data-l="id">Salinan harian database dan media ke penyimpanan terpisah.</p>
+              <p data-l="en">Daily copies of the database and media to separate storage.</p></li>
+          </ul>
+        </div>
+
+        <div class="panel block-panel">
+          <h3><span data-l="id">Yang memperlambat</span><span data-l="en">What slows us down</span></h3>
+          <p data-l="id">Hambatan terbesar saat ini, ditulis apa adanya.</p>
+          <p data-l="en">The biggest bottlenecks right now, stated plainly.</p>
+          <ul class="items">
+            <li><span class="num">1</span>
+              <b><span data-l="id">Satu pengembang utama</span><span data-l="en">One main developer</span></b>
+              <p data-l="id">Ngomten dikerjakan terutama oleh satu orang di sela produksi konten, jadi review dan rilis mengantre.</p>
+              <p data-l="en">Ngomten is built mostly by one person between content production, so reviews and releases queue up.</p></li>
+            <li><span class="num">2</span>
+              <b><span data-l="id">Pemeriksaan otomatis belum jalan</span><span data-l="en">No automated checks yet</span></b>
+              <p data-l="id">CI di GitHub belum berjalan dan beberapa tes lama masih gagal, jadi kontribusi masih dicek dengan tangan.</p>
+              <p data-l="en">CI on GitHub is not running yet and a few old tests still fail, so contributions are checked by hand.</p></li>
+            <li><span class="num">3</span>
+              <b><span data-l="id">Bergantung pada platform</span><span data-l="en">Platform dependence</span></b>
+              <p data-l="id">Unduh dan posting Instagram dan TikTok lewat klien tidak resmi yang bisa rusak saat platform berubah. YouTube memblokir unduhan dari IP server.</p>
+              <p data-l="en">Instagram and TikTok downloads and posting use unofficial clients that break when the platforms change. YouTube blocks downloads from server IPs.</p></li>
+            <li><span class="num">4</span>
+              <b><span data-l="id">Satu server kecil</span><span data-l="en">One small server</span></b>
+              <p data-l="id">Render video berjalan di VPS 2 vCPU dan 4 GB; video panjang membuat antrean. Render node baru mulai membantu.</p>
+              <p data-l="en">Video renders run on a 2 vCPU, 4 GB VPS; long videos make a queue. Render nodes are only starting to help.</p></li>
+            <li><span class="num">5</span>
+              <b><span data-l="id">Masih untuk penutur Indonesia</span><span data-l="en">Indonesian-first</span></b>
+              <p data-l="id">Tampilan dan dokumentasi berbahasa Indonesia dan mengasumsikan satu server Linux.</p>
+              <p data-l="en">The interface and docs are in Indonesian and assume one Linux server.</p></li>
+          </ul>
+          <p class="help" data-l="id">Bisa bantu salah satunya? Baca <a href="https://github.com/bagasalwi/ngomten/blob/main/CONTRIBUTING.md">panduan kontribusi</a> atau buka issue di GitHub.</p>
+          <p class="help" data-l="en">Can you help with one of these? Read the <a href="https://github.com/bagasalwi/ngomten/blob/main/CONTRIBUTING.md">contributing guide</a> or open an issue on GitHub.</p>
+        </div>
+      </div>
+      <p class="updated" data-l="id">Diperbarui 16 Desember 2026.</p>
+      <p class="updated" data-l="en">Updated 16 December 2026.</p>
     </div>
   </section>
 
@@ -486,39 +393,6 @@ bun run worker</code></pre>
   </div>
 </footer>
 
-<script>
-(function () {
-  var root = document.documentElement;
-  var titles = { id: "Ngomten — studio konten media sosial open source", en: "Ngomten — open source social media content studio" };
-  function setLang(lang, save) {
-    if (lang !== "en") lang = "id";
-    root.lang = lang;
-    document.title = titles[lang];
-    document.querySelectorAll("[data-set-lang]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.setLang === lang)); });
-    document.querySelectorAll("[data-alt-en]").forEach(function (el) {
-      if (!el.dataset.altId) el.dataset.altId = el.getAttribute("aria-label");
-      el.setAttribute("aria-label", lang === "en" ? el.dataset.altEn : el.dataset.altId);
-    });
-    if (save) { try { localStorage.setItem("ngomten-lang", lang); } catch (e) {} }
-  }
-  var start = new URLSearchParams(location.search).get("lang");
-  if (!start) { try { start = localStorage.getItem("ngomten-lang"); } catch (e) {} }
-  if (!start && navigator.language && !/^id|^ms/i.test(navigator.language)) start = "en";
-  setLang(start || "id", false);
-  document.querySelectorAll("[data-set-lang]").forEach(function (b) { b.addEventListener("click", function () { setLang(b.dataset.setLang, true); }); });
-
-  document.querySelectorAll("[data-copy]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var text = document.getElementById(b.dataset.copy).innerText;
-      var done = function () { var old = b.innerHTML; b.textContent = root.lang === "en" ? "Copied" : "Tersalin"; setTimeout(function () { b.innerHTML = old; }, 1600); };
-      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {});
-    });
-  });
-
-  var top = document.getElementById("top");
-  var onScroll = function () { top.classList.toggle("scrolled", window.scrollY > 8); };
-  window.addEventListener("scroll", onScroll, { passive: true }); onScroll();
-})();
-</script>
+<script src="assets/site.js" defer></script>
 </body>
 </html>
