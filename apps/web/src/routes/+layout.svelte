@@ -34,7 +34,7 @@
 
   const activePathname = $derived($page.url.pathname);
   // The sign-in pages (Masuk, Lupa password, password links, Amankan akun), public link-in-bio pages and,
-  // for visitors who are not signed in, the landing page draw their own layout.
+  // "/" (it only redirects) draw their own layout.
   const isAuthPage = $derived(
     activePathname === "/login" || activePathname === "/lupa-password" || activePathname.startsWith("/atur-password/") || activePathname === "/amankan-akun"
     || activePathname.startsWith("/b/") || (activePathname === "/" && !data?.user),
@@ -68,9 +68,9 @@
     { label: "Antrian proses", href: "/jobs", icon: "jobs", access: "appAdmin" },
     { label: "Workspace", href: "/workspaces", icon: "workspaces", access: "appAdmin" },
     { label: "Pengguna", href: "/users", icon: "users", access: "appAdmin" },
-    { label: "Waitlist", href: "/waitlist", icon: "inbox", access: "appAdmin" },
     { label: "Mesin render", href: "/render-nodes", icon: "monitor", access: "appAdmin" },
     { label: "Bank template", href: "/template-bank", icon: "bank", access: "appAdmin" },
+    { label: "Status sistem", href: "/status", icon: "activity", access: "appAdmin" },
     { label: "Pengaturan", href: "/settings", icon: "settings", access: "appAdmin" },
   ];
   const navGroupHeading: Record<Access, string> = { member: "", workspaceAdmin: "Workspace", appAdmin: "Admin aplikasi" };
@@ -79,12 +79,12 @@
   const isAppAdmin = $derived(Boolean(data?.isAppAdmin));
   const isWorkspaceAdmin = $derived(data?.workspaceRole === "admin");
   const navGroups = $derived.by((): NavGroup[] => {
-    const visible = navItems.filter((item) => item.access === "appAdmin" ? isAppAdmin
+    const visible = navItems.filter((item) => item.href === "/aplikasi" && !data?.androidApp && !isAppAdmin ? false
+      : item.access === "appAdmin" ? isAppAdmin
       : item.access === "workspaceAdmin" ? Boolean(activeWorkspace) && isWorkspaceAdmin
       : Boolean(activeWorkspace));
     const groups = (["member", "workspaceAdmin", "appAdmin"] as Access[])
-      .map((access) => ({ key: access, heading: navGroupHeading[access], items: visible.filter((item) => item.access === access)
-        .map((item) => item.href === "/waitlist" && data?.waitlistNew ? { ...item, badge: data.waitlistNew } : item) }))
+      .map((access) => ({ key: access, heading: navGroupHeading[access], items: visible.filter((item) => item.access === access) }))
       .filter((group) => group.items.length);
     return groups.length > 1 ? groups : groups.map((group) => ({ ...group, heading: "" }));
   });

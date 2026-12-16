@@ -36,6 +36,7 @@
     data?: {
       templateDefaults?: Record<string, Record<string, any>>; workspaceTemplates?: WorkspaceTemplateChoice[]; templateUsage?: TemplateUsage;
       layerTemplates?: Array<{ id: string; name: string; doc: LayerDoc }>;
+      disabledPlatforms?: string[];
 
     };
   } = $props();
@@ -291,8 +292,8 @@
       uploadNotice = "";
     }
   }
-  // YouTube links are off (DISABLED_VIDEO_PLATFORMS): say so before the editor submits one.
-  const youtubeLink = $derived(/^(https?:\/\/)?([a-z0-9-]+\.)?(youtube\.com|youtu\.be)(\/|$)/i.test(sourceUrl.trim()));
+  // YouTube links when this server turns them off (DISABLED_VIDEO_PLATFORMS): say so before the editor submits one.
+  const youtubeLink = $derived((data.disabledPlatforms || []).includes("youtube") && /^(https?:\/\/)?([a-z0-9-]+\.)?(youtube\.com|youtu\.be)(\/|$)/i.test(sourceUrl.trim()));
 </script>
 
 <svelte:head><title>Buat konten · Ngomten</title></svelte:head>
@@ -365,7 +366,7 @@
             <PasteLinkButton onlink={(link) => (sourceUrl = link)} />
           </div>
           {#if youtubeLink}
-            <p id="sourceUrl-hint" class="text-destructive text-xs" role="alert">Link YouTube sedang tidak bisa dipakai karena YouTube menolak unduhan dari server. Unduh videonya, lalu pilih <button type="button" class="underline underline-offset-2" onclick={() => (mode = "upload")}>Gambar atau video</button>.</p>
+            <p id="sourceUrl-hint" class="text-destructive text-xs" role="alert">Link YouTube dimatikan di server ini karena YouTube menolak unduhan dari server. Unduh videonya, lalu pilih <button type="button" class="underline underline-offset-2" onclick={() => (mode = "upload")}>Gambar atau video</button>.</p>
           {:else if articleUrl}
             <p id="sourceUrl-hint" class="text-xs"><Icon name="sparkles" size={13} class="me-1 inline" />Link artikel: dibedah dengan AI. Teks halaman, fakta, dan gambar diambil dari artikel (dicek di web), lalu caption ditulis. Bahan dari artikel tersimpan di menu Konten → Sumber.</p>
           {:else}

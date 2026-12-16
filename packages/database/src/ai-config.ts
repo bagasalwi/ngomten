@@ -1,4 +1,5 @@
 import type { StoredAiConfig } from "./settings";
+import { aiReady } from "@ngomten/shared/src/ai-chat";
 
 export function normalizeAiConfig(config: StoredAiConfig): StoredAiConfig {
   const apiBaseUrl = config.apiBaseUrl.trim().replace(/\/+$/, "");
@@ -15,7 +16,8 @@ export function normalizeAiConfig(config: StoredAiConfig): StoredAiConfig {
 export function toPublicAiConfig(config: StoredAiConfig) {
   // systemPrompt is a legacy key (ignored since 0017, when caption profiles took over the prompt).
   const { apiKey, searchApiKey, systemPrompt: _legacyPrompt, ...publicConfig } = config;
-  return { ...publicConfig, hasApiKey: Boolean(apiKey), hasSearchApiKey: Boolean(searchApiKey) };
+  // ready: a key, or a server on this machine/network that needs none ("AI belum diatur" otherwise).
+  return { ...publicConfig, hasApiKey: Boolean(apiKey), hasSearchApiKey: Boolean(searchApiKey), ready: aiReady(apiKey, config.apiBaseUrl) };
 }
 
 export function validateAiConfig(config: Partial<StoredAiConfig>): string | null {

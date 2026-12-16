@@ -17,7 +17,6 @@
   const contents = $derived(data.contents);
   const counts = $derived(data.counts);
   const todo = $derived(data.todo);
-  const waitlistNew = $derived(Number($page.data?.waitlistNew || 0));
   const workspaceName = $derived(String($page.data?.workspace?.name || ""));
   const today = new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Jakarta" });
   const firstName = $derived(String($page.data?.user?.name || $page.data?.user?.username || "").split(" ")[0]);
@@ -75,8 +74,9 @@
   // Siapkan workspace (admins): three first steps; hidden for good with "Sembunyikan" (this browser).
   const brand = $derived(($page.data?.brand || {}) as Record<string, string>);
   const setupSteps = $derived(data.setup ? [
+    ...(data.setup.aiReady === false ? [{ key: "ai", done: false, label: "Atur AI", hint: "Provider dan API key untuk caption, judul, dan saran AI. Tanpa ini caption tidak dibuat.", href: "/settings", action: "Atur" }] : []),
     { key: "brand", done: Boolean(brand.primaryLogoUrl && (brand.instagram || brand.tiktok || brand.website)), label: "Siapkan brand", hint: "Logo, warna, font, desain, dan gaya caption dalam enam langkah singkat.", href: "/brand/mulai", action: "Mulai" },
-    { key: "account", done: data.setup.accountConnected, label: "Hubungkan akun publikasi", hint: "Instagram atau TikTok, supaya hasil render bisa langsung diposting.", href: "/publishing", action: "Hubungkan" },
+    ...(data.setup.publishingAvailable ? [{ key: "account", done: data.setup.accountConnected, label: "Hubungkan akun publikasi", hint: "Instagram atau TikTok, supaya hasil render bisa langsung diposting.", href: "/publishing", action: "Hubungkan" }] : []),
     { key: "content", done: data.setup.hasContent, label: "Buat konten pertama", hint: "Tempel link, unggah media, atau tulis naskah.", href: "/content/new", action: "Buat konten" },
   ] : []);
   const setupKey = $derived(`ngomten_setup_hidden_${data.workspaceId}`);
@@ -104,9 +104,9 @@
       {:else if todos.length === 0}Tidak ada yang menunggu. {counts.all} konten, {counts.rendered} sudah dirender.
       {:else}{todos.length} hal menunggu dari {counts.all} konten. Yang paling mendesak ada di atas.{/if}
     </p>
-    {#if waitlistNew}
-      <a href="/waitlist" class="bg-muted hover:bg-accent text-foreground flex w-fit items-center gap-2 rounded-full px-3 py-1.5 text-sm no-underline">
-        <Icon name="inbox" size={15} /><strong class="font-semibold tabular-nums">{waitlistNew}</strong> pendaftar waitlist baru<Icon name="chevron-right" size={14} />
+    {#if data.system?.problems?.length}
+      <a href="/status" class="bg-destructive/10 text-foreground hover:bg-destructive/15 flex w-fit items-center gap-2 rounded-full px-3 py-1.5 text-sm no-underline" data-testid="dashboard-system">
+        <Icon name="warning" size={15} />Server: {data.system.problems.join(", ")}<Icon name="chevron-right" size={14} />
       </a>
     {/if}
   </header>

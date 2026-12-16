@@ -7,6 +7,7 @@ import { requireWorkspace } from "$lib/server/workspace";
 import { invitesForUser } from "$lib/server/members";
 import { listSocialAccounts } from "$lib/server/social-accounts";
 import { sourceDraftTopics } from "@ngomten/content-engine";
+import { essentialProblems, publishingAvailable } from "$lib/server/system-status";
 
 /** "5 topik hari ini": what two or more of the workspace's sources wrote about in the last 24 hours. */
 const TODAY_TOPICS = { windowMs: 24 * 3_600_000, minSources: 2, limit: 5 };
@@ -14,7 +15,7 @@ const quiet = <T>(label: string, fallback: T) => (error: any): T => { console.wa
 
 export const load: PageServerLoad = async ({ locals }) => {
   const { user, workspace, membership } = requireWorkspace(locals);
-  const [library, edited, shortcuts, failedRenders, incompleteRows, publishing, jobs, trend, invites, topics, [{ inboxDrafts }], accounts] = await Promise.all([
+  const [library, edited, shortcuts, failedRenders, incompleteRows, publishing, jobs, trend, invites, topics, [{ inboxDrafts }], accounts, system] = await Promise.all([
     listContents({ workspaceId: workspace.id, limit: 6 }),
     // Lanjutkan: what was touched last, whoever touched it.
     listContents({ workspaceId: workspace.id, sort: "updated", limit: 1 }),
@@ -33,6 +34,8 @@ export const load: PageServerLoad = async ({ locals }) => {
       .where(and(eq(schema.sourceMonitors.workspaceId, workspace.id), eq(schema.sourceMonitorItems.status, "inbox"))),
     // Siapkan workspace (admins): is an Instagram or TikTok account connected yet?
     membership.role === "admin" ? listSocialAccounts(workspace.id).catch(quiet("accounts", [])) : [],
+    // App Admins: the server problems worth a line on the dashboard (no tool is run here).
+    user.role === "admin" ? essentialProblems().catch(quiet("system", null)) : null,
   ]);
 
   // Name each job after its content, so the queue reads "Render video · <judul>" instead of a bare type.
@@ -57,7 +60,13 @@ export const load: PageServerLoad = async ({ locals }) => {
     },
     publishing,
     // Siapkan workspace: the admin's first steps; the card goes when all are done (or hidden).
-    setup: membership.role === "admin" ? { accountConnected: accounts.length > 0, hasContent: library.counts.all > 0 } : null,
+    setup: membership.role === "admin" ? {
+      accountConnected: accounts.length > 0, hasContent: library.counts.all > 0,
+      // Only offered where the publishing service is installed; AI only for App Admins (they set it).
+      publishingAvailable: publishingAvailable(),
+      aiReady: system ? system.aiReady : null,
+    } : null,
+    system: system ? { problems: system.problems } : null,
     workspaceId: workspace.id,
     trend: trend.map((week) => ({ start: week.start, count: week.count })),
     invites,

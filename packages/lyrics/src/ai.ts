@@ -1,4 +1,5 @@
 import { postChatCompletion } from "@ngomten/shared/src/ai-chat";
+import { aiReady } from "@ngomten/shared/src/ai-chat";
 /**
  * Minimal chat call (OpenAI-compatible or Anthropic, through postChatCompletion) with the same settings the caption engine uses
  * (`getAiConfig()` → apiBaseUrl, apiKey, model). Returns null on any failure so callers fall back.
@@ -25,7 +26,7 @@ export async function chatJson(
   messages: { role: "system" | "user"; content: string }[],
   options: { fetch?: FetchLike; timeoutMs?: number; maxTokens?: number } = {},
 ): Promise<string | null> {
-  if (!config?.apiKey || !config.apiBase || !config.model) return null;
+  if (!config || !aiReady(config.apiKey, config.apiBase) || !config.apiBase || !config.model) return null;
   const fetchImpl = options.fetch ?? (globalThis.fetch as FetchLike);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 60000);

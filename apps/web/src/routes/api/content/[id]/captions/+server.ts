@@ -2,6 +2,7 @@ import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { db, schema, getAiConfig } from "@ngomten/database";
+import { AI_NOT_CONFIGURED_MESSAGE } from "@ngomten/shared";
 import { workspaceBrand, workspaceCaptionProfile } from "@ngomten/content-engine";
 import { newCaptionId, persistManualFacts, saveCurrentCaption } from "$lib/server/caption-save";
 import {
@@ -99,7 +100,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
     },
   });
   // Never a template caption as if written ("karya ini: …"): no AI answer, nothing saved.
-  if (!report.usedAI) return json({ error: "AI tidak menjawab kali ini, jadi caption tidak disimpan. Coba lagi sebentar lagi." }, { status: 503 });
+  if (!report.usedAI) return json({ error: report.aiFailure === "unconfigured" ? AI_NOT_CONFIGURED_MESSAGE : "AI tidak menjawab kali ini, jadi caption tidak disimpan. Coba lagi sebentar lagi." }, { status: 503 });
   const captionResult = report.caption;
   const factWarnings = [...report.warnings, ...validateCaptionFacts(captionResult)];
 

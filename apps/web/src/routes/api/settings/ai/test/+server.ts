@@ -3,6 +3,7 @@ import type { RequestHandler } from "./$types";
 import { getAiConfig, validateAiConfig } from "@ngomten/database";
 import { adminGuard } from "$lib/server/auth";
 import { postChatCompletion } from "@ngomten/shared/src/ai-chat";
+import { aiReady } from "@ngomten/shared";
 
 export const POST: RequestHandler = async ({ request, locals }) => {
   const denied = await adminGuard(locals);
@@ -17,15 +18,15 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   const temperature = typeof body.temperature === "number" ? body.temperature : current.temperature;
   const validationError = validateAiConfig({ provider, apiBaseUrl: apiBase, model, temperature });
   if (validationError) return json({ success: false, error: validationError }, { status: 400 });
-  if (apiBase.replace(/\/+$/, "") !== current.apiBaseUrl.replace(/\/+$/, "") && !body.apiKey?.trim()) {
+  if (apiBase.replace(/\/+$/, "") !== current.apiBaseUrl.replace(/\/+$/, "") && !body.apiKey?.trim() && !aiReady("", apiBase)) {
     return json({ success: false, error: "Masukkan API key untuk endpoint baru sebelum menguji koneksi." }, { status: 400 });
   }
 
-  if (!apiKey) {
+  if (!aiReady(apiKey, apiBase)) {
     return json(
       {
         success: false,
-        error: "API Key belum diisi. Harap masukkan API Key sebelum menguji koneksi.",
+        error: "API Key belum diisi. Isi API Key, atau pakai server AI di mesin ini (mis. Ollama di http://127.0.0.1:11434/v1) yang tidak butuh key.",
       },
       { status: 400 }
     );

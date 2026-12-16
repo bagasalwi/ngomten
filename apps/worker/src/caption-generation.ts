@@ -98,6 +98,8 @@ export const CAPTION_AI_NO_ANSWER = "AI tidak menjawab kali ini. Isian Anda teta
 /** The AI service refused for lack of capacity (429/503/529), the backup model too when one is set. */
 export const CAPTION_AI_BUSY = "Layanan AI sedang penuh, jadi caption belum bisa dibuat. Isian Anda tetap tersimpan; coba lagi beberapa menit lagi.";
 export const CAPTION_AI_TIMEOUT = "AI terlalu lama menjawab, jadi caption belum bisa dibuat. Isian Anda tetap tersimpan; coba lagi sebentar lagi.";
+/** No API key and no server on this machine: nothing to retry until an App Admin sets one. */
+export const CAPTION_AI_UNCONFIGURED = "AI belum diatur, jadi caption belum bisa dibuat. App Admin bisa mengisinya di Pengaturan → AI untuk caption. Isian Anda tetap tersimpan.";
 export const CAPTION_AI_UNREADABLE = "Jawaban AI tidak bisa dibaca sebagai caption (formatnya tidak lengkap). Isian Anda tetap tersimpan; coba Buat 3 pilihan lagi.";
 
 /** A refusal worth another try: busy, a timeout, a server error, an unreadable answer (never a 4xx like a bad key). */
@@ -109,6 +111,7 @@ export function retryableFailure(failure: AiFailure | undefined, status?: number
 
 /** The last failure in words: its cause, the provider's status when it refused, and how many tries were made. */
 export function captionFailureMessage(failure: AiFailure | undefined, status: number | undefined, attempts: number): string {
+  if (failure === "unconfigured") return CAPTION_AI_UNCONFIGURED;
   const base = failure === "busy" ? CAPTION_AI_BUSY
     : failure === "timeout" ? CAPTION_AI_TIMEOUT
     : failure === "empty" ? CAPTION_AI_UNREADABLE

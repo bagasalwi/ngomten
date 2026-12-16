@@ -1,4 +1,5 @@
 import { chatJson, extractJson, type LyricsAiConfig } from "./ai";
+import { aiReady } from "@ngomten/shared/src/ai-chat";
 
 /** What the source says about the clip; any field may be missing. */
 export interface SongContext {
@@ -115,7 +116,7 @@ export async function identifySong(
   deps: { ai?: LyricsAiConfig | null; fetch?: (input: string, init?: RequestInit) => Promise<Response>; search?: (query: string) => Promise<string | undefined> } = {},
 ): Promise<SongIdentification | null> {
   const guess = guessSongFromTitle(context.title) ?? guessSongFromTitle(context.filename);
-  if (!deps.ai?.apiKey) return guess;
+  if (!deps.ai || !aiReady(deps.ai.apiKey, deps.ai.apiBase)) return guess;
   const query = (context.known ? [context.known.title, context.known.artist] : [context.title, context.heardLyrics?.slice(0, 80)]).filter(Boolean).join(" ").trim();
   const searchResults = deps.search && query ? await deps.search(`${query} lagu penyanyi`).catch(() => undefined) : undefined;
   const raw = await chatJson(deps.ai, buildIdentifyMessages(context, searchResults), { fetch: deps.fetch, maxTokens: 1024 });

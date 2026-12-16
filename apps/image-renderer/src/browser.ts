@@ -108,10 +108,24 @@ export async function withBrowserContext<
   }
 }
 
+/** Browsers a distribution installs, tried in this order after CHROME_PATH. */
+export const SYSTEM_CHROME_PATHS = ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/snap/bin/chromium"];
+
+/**
+ * CHROME_PATH, else an installed Chrome/Chromium, else undefined: Playwright's own Chromium
+ * (`bunx playwright install chromium`). Status sistem shows which one renders use.
+ */
+export async function systemChromePath(): Promise<string | undefined> {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  for (const candidate of SYSTEM_CHROME_PATHS) {
+    if (await fs.access(candidate).then(() => true, () => false)) return candidate;
+  }
+  return undefined;
+}
+
 const idleSetting = Number(process.env.RENDER_BROWSER_IDLE_MS ?? 60_000);
 export const renderBrowserPool = createBrowserPool(async () => {
-  const executablePath = process.env.CHROME_PATH || await fs.access("/usr/bin/google-chrome")
-    .then(() => "/usr/bin/google-chrome").catch(() => undefined);
+  const executablePath = await systemChromePath();
   return chromium.launch({
     headless: true, executablePath,
     args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],

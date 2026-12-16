@@ -16,13 +16,19 @@ const hosts: Record<VideoPlatform, Set<string>> = {
   facebook: new Set(["facebook.com", "www.facebook.com", "m.facebook.com", "web.facebook.com", "fb.watch", "www.fb.watch"]),
 };
 
+/** The platforms named in a DISABLED_VIDEO_PLATFORMS value ("youtube,facebook"). */
+export function parseDisabledVideoPlatforms(value: string | undefined): VideoPlatform[] {
+  return (value || "").split(",").map((part) => part.trim().toLowerCase()).filter((part): part is VideoPlatform => part in hosts);
+}
+
 /**
- * Platforms whose links are turned off. YouTube asks a data-centre server to sign in ("confirm
- * you're not a bot"), so its downloads fail; editors upload the video file instead.
+ * Platforms whose links this server turns off (env DISABLED_VIDEO_PLATFORMS, none by default). A
+ * platform that asks a data-centre server to sign in (YouTube: "confirm you're not a bot") fails
+ * every download there; editors then upload the video file instead. Empty in the browser.
  */
-export const DISABLED_VIDEO_PLATFORMS: readonly VideoPlatform[] = ["youtube"];
-export const DISABLED_VIDEO_PLATFORM_MESSAGE = "Link YouTube sedang tidak bisa dipakai karena YouTube menolak unduhan dari server. Unduh videonya, lalu unggah lewat \"Gambar atau video\".";
-export const isVideoPlatformDisabled = (link: Pick<VideoLink, "platform"> | null | undefined) => Boolean(link && DISABLED_VIDEO_PLATFORMS.includes(link.platform));
+export const DISABLED_VIDEO_PLATFORMS: readonly VideoPlatform[] = parseDisabledVideoPlatforms(typeof process !== "undefined" ? process.env?.DISABLED_VIDEO_PLATFORMS : undefined);
+export const DISABLED_VIDEO_PLATFORM_MESSAGE = "Link dari platform ini dimatikan di server ini, biasanya karena platformnya menolak unduhan dari server. Unduh videonya, lalu unggah lewat \"Gambar atau video\".";
+export const isVideoPlatformDisabled = (link: Pick<VideoLink, "platform"> | null | undefined, disabled: readonly VideoPlatform[] = DISABLED_VIDEO_PLATFORMS) => Boolean(link && disabled.includes(link.platform));
 
 export function parseVideoLink(input: string): VideoLink | null {
   if (typeof input !== "string" || input.length > 2048) return null;

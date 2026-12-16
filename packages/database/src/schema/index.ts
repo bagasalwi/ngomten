@@ -714,17 +714,6 @@ export const sourceMonitorItems = mysqlTable("source_monitor_items", {
   index("source_monitor_items_duplicate_idx").on(table.duplicateOf),
 ]);
 
-// 20. waitlist_signups — emails left on the public landing page ("Want to try it?").
-export const waitlistSignups = mysqlTable("waitlist_signups", {
-  id: varchar("id", { length: 128 }).primaryKey(),
-  email: varchar("email", { length: 320 }).notNull(),
-  source: varchar("source", { length: 64 }).notNull().default("landing"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => [
-  uniqueIndex("waitlist_signups_email_unique").on(table.email),
-  index("waitlist_signups_created_idx").on(table.createdAt),
-]);
-
 /**
  * Template builder designs (template-engine layers.ts), owned by one workspace. Outputs render
  * them through the bank row "tmpl_layers" with a copy of `doc` in their config.

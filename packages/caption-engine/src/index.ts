@@ -1,5 +1,5 @@
 import { sliceText, wellFormedJson } from "@ngomten/shared/src/well-formed";
-import { postChatCompletion } from "@ngomten/shared/src/ai-chat";
+import { aiReady, postChatCompletion } from "@ngomten/shared/src/ai-chat";
 import { formatSourcePostForPrompt, originInstruction } from "@ngomten/shared/src/source-post";
 import type {
   StructuredCaption,
@@ -535,6 +535,8 @@ export interface CaptionGenerationReport {
   workKind?: { id: WorkKindId; source: "identity" | "detected" } | null;
   /** The editorial bans in force, the retries they caused and what was taken out (editorial-rules.ts). */
   editorial?: EditorialReport;
+  /** Why no AI caption came back ("unconfigured": no key and no local AI server). */
+  aiFailure?: AiFailure;
 }
 
 export type CaptionVariantStage = "facts" | "writing" | "checking";
@@ -568,7 +570,7 @@ export interface CaptionVariantsReport extends Omit<CaptionGenerationReport, "ca
   aiStatus?: number;
 }
 
-export type AiFailure = "busy" | "error" | "timeout" | "empty";
+export type AiFailure = "busy" | "error" | "timeout" | "empty" | "unconfigured";
 /** What a completion attempt reports back (requestAIText's `outcome`). */
 interface AiOutcome { model?: string; failure?: AiFailure; status?: number }
 
@@ -930,8 +932,9 @@ export class CaptionEngine {
     // A work named in the reference ("Anime: Frieren") is the title hint when Identitas gave none.
     const input = withReferenceTitle(rawInput);
     const { grounding, facts, fill, extras, useAI, editorial } = await this.prepareGeneration(input);
+    const singleOutcome: AiOutcome = {};
     if (useAI) {
-      const ai = await this.requestAIText(input, facts, fill, { editorial });
+      const ai = await this.requestAIText(input, facts, fill, { editorial, outcome: singleOutcome });
       if (ai) {
         const first = { angle: "", ...this.checkedCaption(ai.content, input, facts, grounding, fill, ai.webGrounding) };
         // A caption that breaks an editorial ban is written again (the violations named), then cleaned.
@@ -945,7 +948,7 @@ export class CaptionEngine {
     }
     const fallback = this.generateDeterministic(input, facts);
     const { caption, warnings, provenance, copyrightSuggestions } = enforceVerifiedMetadata(fallback, facts, grounding, fill);
-    return { caption, facts, warnings, usedAI: false, provenance, copyrightSuggestions, ...extras };
+    return { caption, facts, warnings, usedAI: false, provenance, copyrightSuggestions, ...(singleOutcome.failure ? { aiFailure: singleOutcome.failure } : {}), ...extras };
   }
 
   /**
@@ -1012,8 +1015,8 @@ export class CaptionEngine {
     const cfg = input.aiConfig || {};
     const apiKey = cfg.apiKey || process.env.AI_API_KEY || "";
     const useAI = input.useAI !== false && (process.env.NODE_ENV !== "test" || input.useAI === true);
-    if (!apiKey || !useAI) return null;
     const apiBase = cfg.apiBase || process.env.AI_API_BASE || "https://ai.sumopod.com/v1";
+    if (!aiReady(apiKey, apiBase) || !useAI) return null;
     const model = cfg.model || process.env.AI_MODEL || "MiniMax-M2.7-highspeed";
     const sources = [
       input.context ? `Konteks editorial: ${input.context}` : "",
@@ -1083,8 +1086,8 @@ export class CaptionEngine {
     const cfg = input.aiConfig || {};
     const apiKey = cfg.apiKey || process.env.AI_API_KEY || "";
     const useAI = input.useAI !== false && (process.env.NODE_ENV !== "test" || input.useAI === true);
-    if (!apiKey || !useAI) return fallback;
     const apiBase = cfg.apiBase || process.env.AI_API_BASE || "https://ai.sumopod.com/v1";
+    if (!aiReady(apiKey, apiBase) || !useAI) return fallback;
     const model = cfg.model || process.env.AI_MODEL || "MiniMax-M2.7-highspeed";
     const source = sliceText([input.context, input.sourceText && input.sourceText !== input.context ? input.sourceText : ""].filter(Boolean).join("\n\n"), 3000);
     const options = variants.map((variant, index) => [
@@ -1185,7 +1188,7 @@ export class CaptionEngine {
     const profile = input.profile ?? STARTER_CAPTION_PROFILE;
     const systemPrompt = assembleCaptionSystemPrompt(profile);
 
-    if (!apiKey) { if (extra.outcome) extra.outcome.failure = "error"; return null; }
+    if (!aiReady(apiKey, apiBase)) { if (extra.outcome) extra.outcome.failure = "unconfigured"; return null; }
 
     const context = input.context || input.sourceText || DEFAULT_CONTEXT;
     const notes = [...new Set([input.additionalInstruction, input.customNotes].map((n) => n?.trim()).filter(Boolean))];

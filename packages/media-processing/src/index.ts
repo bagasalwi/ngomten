@@ -87,6 +87,9 @@ async function bufferMediaFiles(media: DownloadedMediaFile[]): Promise<Downloade
   })));
 }
 
+/** yt-dlp is not on this server: links from TikTok, Facebook and X videos need it. */
+export const YT_DLP_MISSING_MESSAGE = "yt-dlp belum terpasang di server, jadi video dari link ini tidak bisa diunduh. App Admin: jalankan deploy/install-yt-dlp.sh atau isi YT_DLP_PATH (lihat Status sistem).";
+
 export class VideoImportRejection extends Error {
   constructor(message: string) {
     super(message);
@@ -107,11 +110,27 @@ export function ytDlpImpersonateArgs(env: Record<string, string | undefined> = p
   return /^[a-z0-9][a-z0-9.:-]{0,40}$/i.test(target) ? ["--impersonate", target] : [];
 }
 
+/** The newest copy deploy/install-yt-dlp.sh put in the checkout's .tools folder, or "". */
+function toolsYtDlp(): string {
+  let dir = process.cwd();
+  for (let i = 0; i < 6; i++) {
+    const tools = path.join(dir, ".tools");
+    try {
+      const copies = fsSync.readdirSync(tools).filter((name) => /^yt-dlp-\d{4}\.\d{2}\.\d{2}$/.test(name)).sort();
+      if (copies.length) return path.join(tools, copies.at(-1)!);
+    } catch { /* no .tools here */ }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return "";
+}
+
 export function ytDlpPath(): string {
   // YT_DLP_PATH or the desktop app's yt-dlp.exe first (platform layer), then the server's copies.
   const resolved = toolPath("yt-dlp");
   if (resolved !== "yt-dlp") return resolved;
-  const paths = [path.resolve(process.cwd(), ".tools/yt-dlp-2026.08.19"), "/usr/local/bin/yt-dlp", "/usr/bin/yt-dlp", "yt-dlp"];
+  const paths = [toolsYtDlp(), "/usr/local/bin/yt-dlp", "/usr/bin/yt-dlp", "yt-dlp"];
   return paths.find((candidate) => candidate && (candidate === "yt-dlp" || fsSync.existsSync(candidate))) || "yt-dlp";
 }
 
@@ -224,7 +243,11 @@ export class MediaProcessingService {
         if (stdout.length > 8 * 1024 * 1024) stop("Metadata video terlalu besar.");
       });
       proc.stderr!.on("data", (chunk) => { stderr = (stderr + chunk.toString()).slice(-16_000); });
-      proc.on("error", (error) => { finish(); reject(error); });
+      proc.on("error", (error: NodeJS.ErrnoException) => {
+        finish();
+        // Not installed: no point retrying, and the person should see what to install.
+        reject(error.code === "ENOENT" ? new VideoImportRejection(YT_DLP_MISSING_MESSAGE) : error);
+      });
       proc.on("close", (code) => {
         finish();
         if (code === 0 && !limitError) resolve(stdout);

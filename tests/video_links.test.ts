@@ -44,22 +44,20 @@ test("yt-dlp impersonation is opt-in and only accepts a plain target name", asyn
   expect(ytDlpImpersonateArgs({ YT_DLP_IMPERSONATE: "chrome --exec rm" })).toEqual([]);
 });
 
-import { DISABLED_VIDEO_PLATFORM_MESSAGE, isVideoPlatformDisabled } from "../packages/shared/src/video-links";
-import { MediaProcessingService, VideoImportRejection } from "../packages/media-processing/src";
+import { DISABLED_VIDEO_PLATFORM_MESSAGE, isVideoPlatformDisabled, parseDisabledVideoPlatforms } from "../packages/shared/src/video-links";
 
-describe("YouTube is turned off", () => {
-  test("YouTube links are recognised but disabled; the others stay on", () => {
-    expect(isVideoPlatformDisabled(parseVideoLink("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))).toBe(true);
-    expect(isVideoPlatformDisabled(parseVideoLink("https://youtu.be/dQw4w9WgXcQ"))).toBe(true);
-    expect(isVideoPlatformDisabled(parseVideoLink("https://www.tiktok.com/@a/video/7300000000000000000"))).toBe(false);
-    expect(isVideoPlatformDisabled(parseVideoLink("https://x.com/a/status/123"))).toBe(false);
-  });
-
-  test("the downloader refuses a YouTube link with the editor-facing message", async () => {
-    const service = new MediaProcessingService();
-    const attempt = service.downloadVideoFromUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
-    await expect(attempt).rejects.toBeInstanceOf(VideoImportRejection);
-    await expect(service.downloadVideoFromUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ")).rejects.toThrow(DISABLED_VIDEO_PLATFORM_MESSAGE);
+describe("Platforms a server turns off (DISABLED_VIDEO_PLATFORMS)", () => {
+  test("none by default; a listed platform is recognised but disabled, the others stay on", () => {
+    const youtube = parseVideoLink("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    expect(parseDisabledVideoPlatforms(undefined)).toEqual([]);
+    expect(isVideoPlatformDisabled(youtube, [])).toBe(false);
+    const off = parseDisabledVideoPlatforms(" YouTube, nope ,facebook");
+    expect(off).toEqual(["youtube", "facebook"]);
+    expect(isVideoPlatformDisabled(youtube, off)).toBe(true);
+    expect(isVideoPlatformDisabled(parseVideoLink("https://youtu.be/dQw4w9WgXcQ"), off)).toBe(true);
+    expect(isVideoPlatformDisabled(parseVideoLink("https://www.tiktok.com/@a/video/7300000000000000000"), off)).toBe(false);
+    expect(isVideoPlatformDisabled(parseVideoLink("https://x.com/a/status/123"), off)).toBe(false);
+    expect(DISABLED_VIDEO_PLATFORM_MESSAGE).toContain("Gambar atau video");
   });
 });
 

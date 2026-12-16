@@ -2,6 +2,7 @@ import type { TimedLine } from "@ngomten/shared";
 import { chatJson, extractJson, type LyricsAiConfig } from "./ai";
 import { needsRomanization } from "./text";
 import { addLocalRomaji } from "./romaji";
+import { aiReady } from "@ngomten/shared/src/ai-chat";
 
 export interface LineExtras { romanized?: string; translation?: string }
 
@@ -50,7 +51,7 @@ export async function addRomanizationAndTranslation(
     console.warn("[lyrics] Local romaji failed:", error instanceof Error ? error.message : error);
     return lines;
   });
-  if (!deps.ai?.apiKey || song.language === "id") return lines;
+  if (!deps.ai || !aiReady(deps.ai.apiKey, deps.ai.apiBase) || song.language === "id") return lines;
   const pending = lines
     .map((line, index) => ({ line, index }))
     .filter(({ line }) => !line.translation || (needsRomanization(line.text) && !line.romanized));

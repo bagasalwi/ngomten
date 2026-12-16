@@ -99,9 +99,10 @@ export const handle: Handle = async ({ event, resolve }) => {
     // Lupa password and the password links from email (reset, a new member's first password).
     pathname === "/lupa-password" ||
     pathname.startsWith("/atur-password/") ||
-    // The landing page and its waitlist form (signed-in visitors go on to the dashboard).
+    // "/" only redirects: to the dashboard or the sign-in page.
     pathname === "/" ||
-    pathname === "/api/waitlist" ||
+    // Health check for monitors and the updater (database + worker, nothing secret).
+    pathname === "/healthz" ||
     pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/api/storage/") ||
     // Render nodes (the Ngomten render app) sign in with their own token, not a session.

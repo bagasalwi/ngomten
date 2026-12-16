@@ -21,12 +21,13 @@ import {
   type RewritablePart,
 } from "@ngomten/caption-engine";
 import type { StructuredCaption } from "@ngomten/shared";
+import { aiReady } from "@ngomten/shared";
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 /** The provider's chat for a rewrite, or null when no AI is set up. A little warmth so "Versi lain" differs. */
 export function captionChatFor(settings: Pick<StoredAiConfig, "apiBaseUrl" | "apiKey" | "model" | "temperature" | "maxTokens"> & Partial<Pick<StoredAiConfig, "provider" | "fallbackModel">>, fetchImpl: FetchLike = globalThis.fetch as FetchLike): CaptionChatFn | null {
-  if (!settings.apiKey || !settings.apiBaseUrl || !settings.model) return null;
+  if (!aiReady(settings.apiKey, settings.apiBaseUrl) || !settings.apiBaseUrl || !settings.model) return null;
   return async (messages) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 45_000);

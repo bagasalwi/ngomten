@@ -27,6 +27,7 @@ import { sha256File } from "./media-file";
 import { bootstrapSourceMonitorPoll, createSourceMonitorPollDeps, runSourceMonitorPoll } from "./source-monitor";
 import { runLyricsResolveJob } from "./lyrics";
 import { workerLanes, type WorkerLane } from "./lanes";
+import { writeWorkerHeartbeat } from "./heartbeat";
 import { ensureVideoFrames } from "./video-frames";
 import { importLinkedMedia } from "./media-import";
 import { regenerateContent, type DownloadedFile } from "./regenerate";
@@ -70,7 +71,13 @@ export class JobWorker {
     let lastRenderSweep = 0;
     let lastSocialSweep = 0;
     let lastPreviewSweep = 0;
+    let lastHeartbeat = 0;
     while (this.isRunning) {
+      // Main lane: "still alive" for Status sistem and /healthz, every 30 s.
+      if (this.lane.bootstrap && Date.now() - lastHeartbeat > 30 * 1000) {
+        lastHeartbeat = Date.now();
+        void writeWorkerHeartbeat(lanes.map((lane) => lane.name)).catch((error) => console.warn("[JobWorker] Heartbeat skipped:", error?.message || error));
+      }
       // Main lane: H.264 copies for source videos the browser cannot play (HEVC), in the background.
       if (this.lane.bootstrap && Date.now() - lastPreviewSweep > 30 * 1000) {
         lastPreviewSweep = Date.now();
@@ -464,6 +471,11 @@ export class JobWorker {
             }, captionStyle);
             const autoReport = auto.report;
             if (!autoReport.usedAI) {
+              // AI not set up at all: nothing to retry; the caption panel says where to set it.
+              if (autoReport.aiFailure === "unconfigured") {
+                const { CAPTION_AI_UNCONFIGURED } = await import("./caption-generation");
+                throw new Error(CAPTION_AI_UNCONFIGURED);
+              }
               // No AI answer: no template caption is saved (it read like a real one, "karya ini: …").
               // A run queued 20 s later retries by itself and applies its best option; the editor
               // shows it in the caption panel meanwhile.

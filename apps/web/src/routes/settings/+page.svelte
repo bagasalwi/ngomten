@@ -184,11 +184,18 @@
             <Card.Description>Provider LLM, endpoint API, API key, model, dan parameter untuk pembuatan caption otomatis.</Card.Description>
           </div>
           <div class="ml-auto flex items-center gap-2">
-            <StatusBadge label={`${aiFormData.provider.toUpperCase()} aktif`} />
+            {#if aiConfig?.ready}<StatusBadge tone="success" label={`${aiFormData.provider.toUpperCase()} aktif`} />{:else}<StatusBadge tone="warning" label="Belum diatur" />{/if}
             {#if aiConfig?.hasApiKey}<span class="text-xs text-emerald-700 dark:text-emerald-400">API key tersimpan</span>{/if}
           </div>
         </Card.Header>
         <Card.Content class="grid gap-6">
+          {#if !aiConfig?.ready && !aiStatusMessage}
+            <Alert.Root role="status">
+              <Icon name="info" />
+              <Alert.Title>AI belum diatur</Alert.Title>
+              <Alert.Description>Tanpa API key, caption, judul, dan saran AI lainnya tidak dibuat. Pilih provider, isi API key, lalu tekan Tes koneksi AI. AI yang jalan di server ini (mis. Ollama) tidak butuh key.</Alert.Description>
+            </Alert.Root>
+          {/if}
           {#if aiStatusMessage}
             <Alert.Root variant={aiStatusMessage.type === "success" ? "default" : "destructive"} role={aiStatusMessage.type === "success" ? "status" : "alert"}>
               <Icon name={aiStatusMessage.type === "success" ? "check-circle" : "warning"} />

@@ -40,6 +40,22 @@ export interface ChatCompletionAnswer {
   busy: boolean;
 }
 
+/**
+ * Whether the AI settings can reach a model: an API key, or a server on this machine or the local
+ * network (Ollama, vLLM, a proxy on 127.0.0.1) that needs none. False means "AI belum diatur".
+ */
+export function aiReady(apiKey: string | undefined, apiBase: string | undefined): boolean {
+  if ((apiKey || "").trim()) return true;
+  let host = "";
+  try { host = new URL(apiBase || "").hostname.toLowerCase(); } catch { return false; }
+  return host === "localhost" || host === "::1" || host === "[::1]" || /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host)
+    || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host)
+    || host.endsWith(".local") || host.endsWith(".internal") || (!!host && !host.includes("."));
+}
+
+/** What the person sees when nothing is set: where to fix it. */
+export const AI_NOT_CONFIGURED_MESSAGE = "AI belum diatur. App Admin bisa mengisinya di Pengaturan → AI untuk caption.";
+
 export function isAnthropicProvider(provider: string | undefined): boolean {
   return provider === "anthropic";
 }
@@ -84,7 +100,7 @@ export async function postChatCompletion(request: ChatCompletionRequest): Promis
     if (!anthropic) {
       return fetchImpl(`${base}/chat/completions`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${request.apiKey}` },
+        headers: { "Content-Type": "application/json", ...(request.apiKey ? { Authorization: `Bearer ${request.apiKey}` } : {}) },
         body: wellFormedJson({ ...request.body, model }),
         signal: request.signal,
       });

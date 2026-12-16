@@ -1,5 +1,6 @@
 import { parseOutputRequests } from "$lib/output-formats";
 import { publicFetch } from "@ngomten/shared/src/public-fetch";
+import { parseDisabledVideoPlatforms } from "@ngomten/shared/src/video-links";
 import { createSourceMonitorStore, enabledTemplateIds, ensureSourceMonitorPoll, type SourceMonitor } from "@ngomten/content-engine";
 import {
   MONITOR_KINDS,
@@ -25,13 +26,15 @@ export interface MonitorKindInfo {
 export function monitorKinds(env: Record<string, string | undefined> = process.env): MonitorKindInfo[] {
   const tiktok = isTiktokMonitoringEnabled(env);
   return [
-    // YouTube asks this server to sign in, so its videos cannot be downloaded (see DISABLED_VIDEO_PLATFORMS).
-    { kind: "youtube", enabled: false, note: "Sementara nonaktif: YouTube menolak unduhan dari server." },
+    // Off where the server turns YouTube links off (DISABLED_VIDEO_PLATFORMS): its videos cannot be downloaded there.
+    parseDisabledVideoPlatforms(env.DISABLED_VIDEO_PLATFORMS).includes("youtube")
+      ? { kind: "youtube", enabled: false, note: "Dimatikan di server ini: YouTube menolak unduhan dari server." }
+      : { kind: "youtube", enabled: true },
     { kind: "rss", enabled: true },
     { kind: "x", enabled: true, beta: true, note: "Lewat layanan publik FxTwitter (tanpa API berbayar). Bisa gagal sementara jika layanan itu dibatasi." },
     tiktok
       ? { kind: "tiktok", enabled: true, beta: true, note: "Lewat yt-dlp. Akun privat tidak bisa dipantau." }
-      : { kind: "tiktok", enabled: false, note: "Segera. Butuh yt-dlp versi 2025 ke atas di server; versi terpasang belum bisa membaca profil TikTok." },
+      : { kind: "tiktok", enabled: false, note: "Mati. Butuh yt-dlp versi 2025 ke atas di server, lalu SOURCE_MONITOR_TIKTOK=1 di .env." },
   ];
 }
 

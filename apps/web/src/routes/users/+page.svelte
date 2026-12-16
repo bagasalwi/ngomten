@@ -36,7 +36,7 @@
     { key: "none", label: "Tanpa workspace", short: "Tanpa" },
   ];
   const TIER_INFO: Array<{ key: Tier; icon: string; title: string; body: string }> = [
-    { key: "app-admin", icon: "shield", title: "App Admin", body: "Mengelola seluruh aplikasi: workspace, pengguna, pengaturan AI, waitlist, antrian proses, dan bank template." },
+    { key: "app-admin", icon: "shield", title: "App Admin", body: "Mengelola seluruh aplikasi: workspace, pengguna, pengaturan AI, antrian proses, dan bank template." },
     { key: "workspace-admin", icon: "workspace", title: "Admin workspace", body: "Mengelola satu workspace: template, brand, sumber otomatis, profil caption, dan anggotanya." },
     { key: "creator", icon: "pen", title: "Creator", body: "Membuat, mengedit, merender, dan mengunduh konten di workspace tempat ia bergabung." },
   ];
@@ -116,7 +116,7 @@
 
   async function setAppAdmin(user: User, appAdmin: boolean) {
     const ok = await confirmAction(appAdmin
-      ? { title: `Jadikan ${user.name} App Admin?`, description: "App Admin bisa mengelola seluruh aplikasi: semua workspace, pengguna, pengaturan AI, waitlist, dan antrian proses. Ia perlu masuk ulang.", confirmLabel: "Jadikan App Admin" }
+      ? { title: `Jadikan ${user.name} App Admin?`, description: "App Admin bisa mengelola seluruh aplikasi: semua workspace, pengguna, pengaturan AI, dan antrian proses. Ia perlu masuk ulang.", confirmLabel: "Jadikan App Admin" }
       : { title: `Cabut App Admin dari ${user.name}?`, description: "Ia hanya bisa masuk ke workspace tempat ia menjadi anggota, dengan perannya di sana. Ia perlu masuk ulang.", confirmLabel: "Cabut App Admin", destructive: true });
     if (!ok) return;
     const response = await fetch(`/api/users/${user.id}/app-role`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ appAdmin }) });

@@ -1,4 +1,5 @@
 import type { PageServerLoad } from "./$types";
+import { DISABLED_VIDEO_PLATFORMS } from "@ngomten/shared";
 import { IMAGE_DESIGNS } from "@ngomten/template-engine";
 import { listWorkspaceTemplates } from "@ngomten/content-engine";
 import { requireWorkspace } from "$lib/server/workspace";
@@ -24,5 +25,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     templateUsage,
     // Template builder designs, offered with the single-image templates.
     layerTemplates: layerTemplates.map(({ id, name, doc }) => ({ id, name, doc })),
+    // Links of these platforms are off on this server (DISABLED_VIDEO_PLATFORMS).
+    disabledPlatforms: [...DISABLED_VIDEO_PLATFORMS],
   };
 };

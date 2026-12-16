@@ -8,6 +8,7 @@ import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { isSameOrigin } from "$lib/server/users";
 import { LIMITS, rateLimited } from "$lib/server/rate-limit";
 import { translateSubtitleLines } from "$lib/server/subtitle-translate";
+import { aiReady } from "@ngomten/shared";
 
 /**
  * POST { assetId?, lines? } — "Buat CC Indonesia": the subtitle lines (sent, else the ready speech
@@ -31,7 +32,7 @@ export const POST: RequestHandler = async ({ params, request, locals, url }) => 
   }
   if (!lines.length) return json({ error: "Belum ada subtitle untuk diterjemahkan. Buat transkripnya dulu." }, { status: 400 });
   const settings = await getAiConfig();
-  if (!settings.apiKey) return json({ error: "AI belum diatur. Terjemahkan sendiri di baris subtitle." }, { status: 503 });
+  if (!aiReady(settings.apiKey, settings.apiBaseUrl)) return json({ error: "AI belum diatur. Terjemahkan sendiri di baris subtitle." }, { status: 503 });
   const ai: LyricsAiConfig = { provider: settings.provider, apiBase: settings.apiBaseUrl, apiKey: settings.apiKey, model: settings.model, fallbackModel: settings.fallbackModel, maxTokens: settings.maxTokens };
   const result = await translateSubtitleLines(lines, (messages) => chatJson(ai, messages, { maxTokens: 4096, timeoutMs: 90_000 }), language);
   if (!result.translated) return json({ error: "AI belum memberi terjemahan. Coba lagi." }, { status: 502 });
