@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from "$app/stores";
-  import { DEFAULT_TIME_ZONE } from "@ngomten/shared";
+  import { DEFAULT_TIME_ZONE } from "@ngomten/shared/src/timezone";
   import { untrack } from "svelte";
   import { invalidateAll } from "$app/navigation";
   import { toast } from "svelte-sonner";

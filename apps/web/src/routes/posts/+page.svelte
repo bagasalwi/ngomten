@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DEFAULT_TIME_ZONE, fromWallTime, toWallTime } from "@ngomten/shared";
+  import { DEFAULT_TIME_ZONE, fromWallTime, toWallTime } from "@ngomten/shared/src/timezone";
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
   import { onMount } from "svelte";

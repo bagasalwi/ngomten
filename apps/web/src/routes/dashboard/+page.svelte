@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from "$app/stores";
-  import { DEFAULT_TIME_ZONE } from "@ngomten/shared";
+  import { DEFAULT_TIME_ZONE } from "@ngomten/shared/src/timezone";
   import Icon from "$lib/components/Icon.svelte";
   import StatusBadge, { TONE_FROM_COLOR, type StatusTone } from "$lib/components/StatusBadge.svelte";
   import QuickActions from "$lib/components/QuickActions.svelte";

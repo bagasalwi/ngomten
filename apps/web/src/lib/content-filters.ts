@@ -14,7 +14,7 @@
  * "WIB" here means the app's time zone (APP_TIMEZONE, default Asia/Jakarta): every day function
  * takes it as its last argument, defaulting to appTimeZone().
  */
-import { appTimeZone, dayInTimeZone, startOfDayInTimeZone } from "@ngomten/shared";
+import { appTimeZone, dayInTimeZone, startOfDayInTimeZone } from "@ngomten/shared/src/timezone";
 
 export const DATE_PRESETS = ["today", "yesterday", "7d", "30d"] as const;
 export type DatePreset = (typeof DATE_PRESETS)[number];

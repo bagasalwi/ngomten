@@ -2,7 +2,7 @@
   import { onMount, untrack } from "svelte";
   import { goto, invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
-  import { DEFAULT_TIME_ZONE } from "@ngomten/shared";
+  import { DEFAULT_TIME_ZONE } from "@ngomten/shared/src/timezone";
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";

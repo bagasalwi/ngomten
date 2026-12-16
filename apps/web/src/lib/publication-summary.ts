@@ -4,7 +4,7 @@
  * IG 19.40", "Terjadwal 19.00 · Instagram"). Client-safe: the server summary
  * (`$lib/server/content-publications`) and the pages share it.
  */
-import { appTimeZone } from "@ngomten/shared";
+import { appTimeZone } from "@ngomten/shared/src/timezone";
 
 /** StatusBadge tones (kept here so the server can use this module without Svelte files). */
 export type StatusTone = "neutral" | "info" | "success" | "warning" | "danger";
