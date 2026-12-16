@@ -18,7 +18,7 @@ interface is in **Bahasa Indonesia**; the code, comments and most technical docs
 > **Status:** works in production, but it is a young project with one main maintainer. Expect rough
 > edges, Indonesian-only UI copy and docs that assume a single Linux server.
 
-**Website:** <https://mokusocial.mokultur.com/ngomten/> · **Ringkasan (Bahasa Indonesia)** — lihat [di bawah](#bahasa-indonesia).
+**Website:** <https://ngomten.bagas.directory/> · **Ringkasan (Bahasa Indonesia)** — lihat [di bawah](#bahasa-indonesia).
 
 ## Features
 

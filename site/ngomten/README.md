@@ -4,9 +4,9 @@ One static page (Indonesian with an English switch; `?lang=en` opens it in Engli
 source release. Logo files come from `docs/brand/`, fonts from `apps/web/static/fonts/`;
 `scripts/site/build-ngomten.sh <out-dir>` puts everything into one folder.
 
-It lives at <https://mokusocial.mokultur.com/ngomten/> until Ngomten has its own domain: Caddy
-serves `/var/www/ngomten` there (`handle_path /ngomten/*` in the `mokusocial.mokultur.com` block),
-in front of the Ngomten app. To update it on the server:
+It lives at <https://ngomten.bagas.directory/>: Caddy serves `/var/www/ngomten` there (its own
+`ngomten.bagas.directory` block). The old address `https://mokusocial.mokultur.com/ngomten/…`
+redirects there. To update it on the server:
 
 ```bash
 scripts/site/build-ngomten.sh /tmp/ngomten-site
