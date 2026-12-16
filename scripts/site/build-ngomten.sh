@@ -36,7 +36,7 @@ for f in site.css site.js; do
 done
 cp "$root/apps/web/static/fonts/InterVariable.woff2" "$out/assets/fonts/inter.woff2"
 cp "$root/apps/web/static/fonts/Inter-LICENSE.txt" "$out/assets/fonts/"
-cp "$root/apps/web/static/fonts/google/s/newsreader/v26/cY9CfjOCX1hbuyalUrK439vCjohC.woff2" "$out/assets/fonts/newsreader-italic.woff2"
+cp "$root/apps/web/static/fonts/google/s/newsreader/v26/cY9AfjOCX1hbuyalUrK4397yjA.woff2" "$out/assets/fonts/newsreader.woff2"
 cp "$root/apps/web/static/fonts/google/Newsreader-OFL.txt" "$out/assets/fonts/"
 chmod -R a+rX "$out"
 echo "built $(find "$out" -type f | wc -l) files in $out"
