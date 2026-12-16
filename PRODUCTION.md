@@ -1,332 +1,218 @@
-# Ngomten — Production Runbook
+# Ngomten — Pasang di server sendiri
 
-Dokumen ini menjelaskan deployment production untuk Ngomten: web app SvelteKit, background worker, MariaDB, dan media storage.
+Panduan memasang dan merawat Ngomten di satu server Linux. Versi langkah-demi-langkah dengan tombol
+salin ada di <https://ngomten.bagas.directory/panduan/>.
 
-## 1. Arsitektur
+## 1. Gambaran
 
-Production menjalankan dua proses aplikasi yang berbagi environment dan database yang sama:
-
-| Komponen | Tugas | Port |
+| Bagian | Tugas | Wajib |
 | --- | --- | --- |
-| Web | UI dan API SvelteKit | `3000` (internal) |
-| Worker | Memproses source, AI Caption, Studio/Reels, dan job queue | — |
-| MariaDB/MySQL | Data content, job, caption, output, dan audit | `3306` |
-| Storage | Source media dan hasil render | local atau S3-compatible |
+| Web (`apps/web`, SvelteKit) | Tampilan dan API, port `3000` di 127.0.0.1 | ya |
+| Worker (`apps/worker`) | Unduh sumber, caption AI, transkripsi, render, publikasi | ya |
+| MariaDB 10.11+ / MySQL 8 | Data | ya |
+| Penyimpanan | Disk server, atau bucket S3/R2/MinIO | ya |
+| Reverse proxy (Caddy/Nginx) | HTTPS dan domain | ya |
+| Layanan publikasi (`apps/social-service`, Python) | Posting ke Instagram/TikTok | tidak |
+| Steel (`deploy/ngomten-steel.service`) | Jendela login TikTok | tidak |
 
-Gunakan reverse proxy (Nginx, Caddy, atau load balancer) untuk TLS dan domain publik. Jangan expose port database ke internet.
+Server 2 vCPU / 4 GB RAM cukup. Semua bagian berjalan sebagai **systemd user unit** milik satu
+akun (contoh di sini: `ngomten`, checkout di `~/ngomten`). Hanya susunan ini yang mendukung
+pembaruan dari Pengaturan dan jendela login TikTok.
 
-## 2. Prasyarat server
-
-- Linux server dengan Bun versi yang kompatibel dengan lockfile repository.
-- MariaDB/MySQL yang dapat diakses oleh aplikasi.
-- `ffmpeg` untuk probing dan rendering video.
-- `yt-dlp` untuk fallback download media X.
-- Chromium yang dapat dijalankan Playwright. Jika browser tidak berada di lokasi default, set `CHROME_PATH`.
-- Direktori storage persisten, atau bucket S3-compatible.
-- Browser pengguna dashboard: Chrome/Edge 119+, Safari 16.4+, atau Firefox 128+ (UI memakai Tabler 1.6 dengan `light-dark()` dan relative color CSS).
-
-Contoh instalasi dependency OS (Ubuntu/Debian):
+## 2. Prasyarat
 
 ```bash
 sudo apt update
-sudo apt install -y ffmpeg yt-dlp nginx
+sudo apt install -y git curl unzip ffmpeg mariadb-server python3 rsync
+sudo adduser --disabled-password --gecos "" ngomten
+sudo loginctl enable-linger ngomten        # user unit tetap jalan tanpa login
+sudo -iu ngomten                           # langkah berikutnya sebagai akun ini
+curl -fsSL https://bun.sh/install | bash   # Bun 1.4+ di ~/.bun
 ```
 
-## 3. Checkout dan dependency
+Perlu ffmpeg 6.1 atau lebih baru (Ubuntu 24.04 sudah).
+
+## 3. Kode dan dependensi
 
 ```bash
-git clone <repository-url> /srv/ngomten
-cd /srv/ngomten
+git clone https://github.com/bagasalwi/ngomten.git ~/ngomten
+cd ~/ngomten
 bun install --frozen-lockfile
 bunx playwright install chromium
+sudo bunx playwright install-deps chromium   # dari akun yang boleh sudo
 ```
 
-Simpan source code di direktori yang tidak dihapus saat deployment. Storage local harus berada di luar direktori release jika deployment menggunakan symlink atau directory swap.
+Chrome/Chromium yang sudah terpasang di sistem juga dipakai bila ada (atau isi `CHROME_PATH`).
 
-## 4. Environment production
+## 4. Database
 
 ```bash
-cp .env.example .env
-chmod 600 .env
+sudo mariadb -e "
+  CREATE DATABASE ngomten CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+  CREATE USER 'ngomten'@'127.0.0.1' IDENTIFIED BY 'PASSWORD';
+  GRANT ALL PRIVILEGES ON ngomten.* TO 'ngomten'@'127.0.0.1';"
 ```
 
-Minimal ubah nilai berikut:
+Jangan buka port 3306 ke internet.
+
+## 5. Pengaturan (`.env`)
+
+```bash
+cp .env.example .env && chmod 600 .env
+openssl rand -hex 32      # SESSION_SECRET
+openssl rand -base64 32   # STORAGE_SECRETS_KEY
+```
+
+Yang wajib diisi:
 
 ```dotenv
+DATABASE_URL=mysql://ngomten:PASSWORD@127.0.0.1:3306/ngomten
 NODE_ENV=production
 HOST=127.0.0.1
 PORT=3000
-PUBLIC_APP_URL=https://app.example.com
-SESSION_SECRET=<random-secret-minimal-32-karakter>
-
-DATABASE_URL=mysql://ngomten:<password>@127.0.0.1:3306/ngomten
-
-AI_API_BASE=https://ai.sumopod.com/v1
-AI_API_KEY=<production-api-key>
-AI_MODEL=MiniMax-M2.7-highspeed
-
-# Meta Graph API (Instagram/Facebook)
-META_GRAPH_API_VERSION=v26.0
-
+PUBLIC_APP_URL=https://konten.example.com
+ORIGIN=https://konten.example.com        # wajib di balik proxy: tanpa ini semua tombol simpan ditolak
+BODY_SIZE_LIMIT=500M                     # tanpa ini unggahan video gagal (bawaan 512 KB)
+SESSION_SECRET=<openssl rand -hex 32>
 STORAGE_DRIVER=local
 STORAGE_LOCAL_DIR=/var/lib/ngomten/uploads
-WORKER_POLL_INTERVAL_MS=2000
+STORAGE_SECRETS_KEY=<openssl rand -base64 32>
 ```
 
-Email (opsional, untuk Lupa password, link undangan anggota baru, dan pemberitahuan masuk dari
-perangkat baru). Tanpa ini admin tetap membagikan password sementara. Uji lewat Pengaturan → Akun &
-keamanan → "Kirim email uji".
+`sudo install -d -o ngomten -g ngomten /var/lib/ngomten` membuat folder datanya. Karakter khusus di
+kata sandi database harus di-*percent-encode* (`@` → `%40`).
 
-```dotenv
-SMTP_HOST=mail.example.com
-SMTP_PORT=465
-SMTP_USER=no-reply@example.com
-SMTP_PASSWORD=<password-akun-email>
-MAIL_FROM="Ngomten <no-reply@example.com>"
-```
+**Simpan `SESSION_SECRET`, `STORAGE_SECRETS_KEY`, dan `SOCIAL_SECRETS_KEY`.** Mengganti
+`SESSION_SECRET` mengeluarkan semua orang dan mematikan verifikasi dua langkah; dua kunci lainnya
+membuka kunci bucket dan sesi Instagram/TikTok. Cadangan harian (§11) ikut menyimpannya.
 
-`SESSION_SECRET`, `DATABASE_URL`, dan `AI_API_KEY` wajib diganti dari contoh. Jangan commit `.env` atau API key ke repository.
+Semua pengaturan lain (zona waktu, alat, publikasi, push) dijelaskan di `.env.example`.
 
-### S3/MinIO (opsional)
-
-Untuk storage object, gunakan konfigurasi berikut dan siapkan bucket terlebih dahulu:
-
-```dotenv
-STORAGE_DRIVER=s3
-S3_ENDPOINT=https://s3.example.com
-S3_REGION=auto
-S3_BUCKET=ngomten
-AWS_ACCESS_KEY_ID=<access-key>
-AWS_SECRET_ACCESS_KEY=<secret-key>
-STORAGE_PUBLIC_URL_BASE=https://cdn.example.com
-```
-
-Alternatif variable `MINIO_ENDPOINT`, `MINIO_BUCKET`, `MINIO_ACCESS_KEY`, dan `MINIO_SECRET_KEY` juga didukung.
-
-## 5. Database dan migration
-
-Buat database dan user dengan privilege minimum yang diperlukan, lalu backup database sebelum migration:
-
-```bash
-mysqldump --single-transaction --routines --triggers \
-  -h 127.0.0.1 -u root -p ngomten > /var/backups/ngomten-$(date +%F-%H%M).sql
-```
-
-Jalankan migration data content satu kali pada database production:
-
-```bash
-mysql -h 127.0.0.1 -u root -p ngomten \
-  < packages/database/drizzle/0001_create_contents.sql
-```
-
-Migration ini mengubah `content_projects` menjadi `contents`, memindahkan foreign key ke `content_id`, dan memperbarui payload job. Jangan menjalankannya ulang pada database yang sudah berhasil dimigrasikan.
-
-`bun run db:push` hanya untuk database yang masih kosong (instalasi baru): perintah itu membaca `DATABASE_URL` dari `.env` di root dan membuat semua tabel. Pada database production yang sudah berisi tabel, perubahan struktur dijalankan lewat berkas SQL di `packages/database/drizzle/`, bukan `db:push` (di MariaDB perintah itu gagal saat membaca struktur yang ada).
+## 6. Tabel dan admin pertama
 
 ```bash
 bun run db:push
+INITIAL_ADMIN_PASSWORD='minimal-16-karakter-acak' INITIAL_WORKSPACE_NAME='Nama brand' bun run db:seed
 ```
 
-Validasi koneksi tanpa mengubah data:
+`db:push` membuat semua tabel di database kosong **dan** menandai semua file migrasi sebagai sudah
+diterapkan (tabel `schema_migrations`), jadi pembaruan nanti hanya menjalankan migrasi baru.
+`db:seed` membuat App Admin `admin`, satu workspace, profil caption awal, dan semua template.
+Keduanya hanya untuk database baru.
+
+## 7. Build
 
 ```bash
-bun --env-file=.env -e 'import { poolConnection } from "./packages/database/src/client.ts"; await poolConnection.query("SELECT 1"); console.log("database ok"); await poolConnection.end();'
+NODE_OPTIONS=--max-old-space-size=2560 bun run build
 ```
 
-### Sumber otomatis (`/sources`)
+Butuh sekitar 2 GB memori; di server 4 GB batas di atas mencegah build berhenti di tengah.
 
-Migration aditif `packages/database/drizzle/0013_source_monitors.sql` membuat tabel `source_monitors` dan `source_monitor_items` (`CREATE TABLE IF NOT EXISTS`, aman diulang). Sebelum migration ini dijalankan, halaman `/sources` hanya menampilkan pemberitahuan dan worker melewati bootstrap poll.
-
-- Worker menjalankan job `source-monitor.poll` yang menjadwalkan dirinya sendiri (paling lambat tiap 5 menit, hanya selama ada sumber aktif).
-- YouTube (feed RSS resmi), RSS/Atom, dan X (lewat API publik FxTwitter) aktif tanpa konfigurasi.
-- TikTok butuh yt-dlp 2025 ke atas (build 2024.04.09 di `/usr/bin` gagal membaca profil). Pasang yt-dlp terbaru (mis. `.tools/yt-dlp-2026.08.19` atau `YT_DLP_PATH`), lalu set `SOURCE_MONITOR_TIKTOK=1` di `.env` dan restart web + worker.
-
-### Workspace (`0016_workspaces.sql`)
-
-Migration 0016 membuat tabel `workspaces`, `workspace_members` dan `workspace_templates`, menambah `workspace_id` ke `contents`, `brand_kits`, `caption_profiles`, `source_monitors`, `social_accounts` dan `jobs`, lalu memindahkan semua data lama ke workspace `ws_mokultur` ("Mokultur"). Semua user menjadi anggota Mokultur (user `admin` → admin, lainnya → creator) dan default template saat ini disalin ke `workspace_templates`. Jalankan **sekali**, dengan web dan worker berhenti, setelah backup:
+## 8. Layanan
 
 ```bash
-mysqldump --single-transaction --routines --triggers ngomten | gzip > backups/ngomten-before-0016-$(date +%Y%m%d-%H%M%S).sql.gz
-mysql ngomten < packages/database/drizzle/0016_workspaces.sql
+mkdir -p ~/.config/systemd/user
+cp deploy/ngomten-web.service deploy/ngomten-worker.service deploy/ngomten-backup.service deploy/ngomten-backup.timer ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now ngomten-web ngomten-worker ngomten-backup.timer
+curl -sI http://127.0.0.1:3000/login | head -1     # HTTP/1.1 200 OK
+journalctl --user -u ngomten-web -u ngomten-worker -f
 ```
 
-Kode baru membutuhkan migration ini (tanpa tabel `workspaces` semua halaman gagal), jadi urutannya: stop → backup → migration → build → start. SQL rollback ada di header file migration. Bukti migrasi bisa diulang pada salinan data dengan `scripts/verify-0016.ts` (hanya mau berjalan pada database `*_preview`/`*_test`).
+Kalau `systemctl --user` mengeluh soal bus, buka sesi dengan `sudo machinectl shell ngomten@` atau
+`export XDG_RUNTIME_DIR=/run/user/$(id -u)`.
 
-File di `/api/storage/...` tetap publik dan tidak dicek per workspace: renderer, crawler sosial dan tag `<img>`/`<video>` memuatnya tanpa sesi. Path berisi ID konten/output yang tidak tercantum di halaman workspace lain, tetapi siapa pun yang memegang URL-nya bisa membukanya.
+## 9. Domain dan HTTPS
 
-`bun run db:seed` hanya ditujukan untuk database baru/non-production dan tidak boleh dijalankan pada database production yang sudah berisi data. Isinya: satu App Admin, workspace Mokultur dan Ngobrolin Kultur, profil caption, dan semua template. `bun run db:seed:templates` hanya menambah template yang belum ada (katalog, daftar per workspace, desain siap pakai) dan tidak mengubah yang sudah ada; lihat [docs/local-pull-and-run.md](docs/local-pull-and-run.md). Setelah menambah template atau mengubah default yang perlu ikut ke instalasi baru, perbarui berkas seed dengan `bun --env-file=.env scripts/export-template-seed.ts` dan commit hasilnya.
+Arahkan DNS ke server, lalu pakai `deploy/Caddyfile.example` (Caddy mengurus sertifikat sendiri) atau
+`deploy/ngomten.nginx` (dengan certbot). Keduanya meneruskan ke `127.0.0.1:3000` dan, untuk jendela
+login publikasi, `/social-view/*` ke `127.0.0.1:3021`.
 
-## 6. Build dan start
+## 10. Masuk dan cek
 
-Build semua workspace:
+1. Buka `https://konten.example.com/login`, masuk sebagai `admin`.
+2. **Status sistem** (menu Admin aplikasi, `/status`) memeriksa database dan migrasi, worker,
+   penyimpanan, `ORIGIN`/`BODY_SIZE_LIMIT`, ffmpeg, Chromium, yt-dlp, transkripsi, AI, riset web,
+   email, push, publikasi, dan pembaruan, masing-masing dengan cara membereskannya.
+3. **Pengaturan → AI untuk caption**: pilih provider, isi API key, Tes koneksi AI. AI di server
+   sendiri (Ollama, vLLM) tidak butuh key.
+4. **Brand → Panduan singkat**: nama, topik konten, logo, warna, font, desain, gaya caption.
+
+`GET /healthz` (publik) menjawab `{"ok":true,"database":true,"worker":true}` untuk monitor.
+
+## 11. Cadangan dan pemulihan
+
+`ngomten-backup.timer` menjalankan `scripts/backup-daily.sh` tiap 03.17 ke `/var/lib/ngomten/backups`
+(atur dengan `BACKUP_DIR`): dump database (14 hari), **kunci** (`.env` dan pengaturan penyimpanan,
+mode 600, 14 hari), dan snapshot folder unggahan (7 snapshot, hard link). Semuanya di disk yang sama:
+salin juga ke tempat lain (rclone, rsync ke server lain).
+
+Memulihkan ke server baru: pasang sampai §4, kembalikan `.env` dari arsip kunci, lalu
 
 ```bash
-bun run build
+gunzip -c ngomten-<waktu>.sql.gz | mysql ngomten
+rsync -a /backup/uploads/<tanggal>/ /var/lib/ngomten/uploads/
+bun run db:migrate        # menjalankan migrasi yang lebih baru dari cadangannya
 ```
 
-Build butuh sekitar 1,8 GB memori JavaScript, pas di batas bawaan Node pada server 4 GB. Kalau build
-berhenti dengan `JavaScript heap out of memory`, jalankan dengan
-`NODE_OPTIONS=--max-old-space-size=2560 bun run build` (tombol Pembaruan aplikasi sudah memakainya).
+lalu §7–§9.
 
-Start web app hasil adapter-node:
+## 12. Pembaruan
+
+**Dari Pengaturan** (App Admin, `SELF_UPDATE=1` di `.env`): Periksa pembaruan → Perbarui sekarang.
+`scripts/self-update.sh` menghentikan layanan, mencadangkan database bila ada migrasi, menarik kode,
+`bun install`, `bun run db:migrate`, menambah template bawaan yang baru, memasang Chromium baru bila
+Playwright naik versi, build, lalu menyalakan dan mengecek lagi (`SELF_UPDATE_HEALTH_URL`, bawaan
+`/login`). Gagal di tengah jalan: kode dan build lama dikembalikan otomatis. Syarat: user unit dengan
+linger dan `git fetch` tanpa kata sandi.
+
+**Lewat SSH:**
 
 ```bash
-NODE_ENV=production HOST=127.0.0.1 PORT=3000 bun build/index.js
+cd ~/ngomten && git pull --ff-only
+bun install --frozen-lockfile
+bun run db:status && bun run db:migrate
+bun scripts/seed-templates.ts --catalogue-only    # template bawaan baru saja, tanpa workspace
+NODE_OPTIONS=--max-old-space-size=2560 bun run build
+systemctl --user restart ngomten-web ngomten-worker
 ```
 
-Start worker pada proses/host terpisah:
+Kalau `git pull` menolak karena riwayat repo publik ditulis ulang (jarang, diumumkan di rilis) dan
+tidak ada perubahan sendiri di server: `git fetch origin && git reset --hard origin/main`.
+
+**Instalasi dari sebelum ada `schema_migrations`:** setelah semua migrasi sampai versi itu
+diterapkan, tandai sekali dengan `bun run db:migrate --baseline`. Tanpa itu `db:migrate` menolak
+berjalan supaya file lama tidak dijalankan ulang.
+
+## 13. Akun terkunci
 
 ```bash
-NODE_ENV=production bun run worker
+bun run admin list
+bun run admin reset-password admin            # password sementara, keluar dari semua perangkat
+bun run admin reset-password admin --no-2fa   # juga mematikan verifikasi dua langkah
+bun run admin create pemilik pemilik@example.com --name "Pemilik"
 ```
 
-Web dan worker harus berjalan bersamaan. Web hanya membuat/enqueue job; worker yang mengeksekusi download source, AI Caption, dan pembuatan output video.
+Password sementara tampil sekali dan wajib diganti saat masuk.
 
-## 7. Contoh systemd
+## 14. Fitur tambahan
 
-Simpan environment production di `/etc/ngomten/ngomten.env`, lalu batasi permission:
+| Fitur | Yang perlu |
+| --- | --- |
+| Impor link TikTok, Facebook, video X | `bash deploy/install-yt-dlp.sh` (salinan teruji di `.tools/`, ditemukan otomatis) |
+| Subtitle otomatis | `scripts/setup-whisper.sh`, atau API Groq/OpenAI di Pengaturan → Transkripsi audio |
+| Email (Lupa password, undangan) | `SMTP_*` dan `MAIL_FROM`; uji di Pengaturan |
+| Bucket R2/S3 | Pengaturan → Penyimpanan (butuh `STORAGE_SECRETS_KEY`), lalu Pindahkan file lama |
+| Notifikasi push | `bun scripts/generate-vapid-keys.ts`, isi `VAPID_*` |
+| Posting Instagram/TikTok | `docs/social-publishing.md`, `deploy/ngomten-social.service` (dan Steel untuk TikTok) |
+| Zona waktu selain WIB | `APP_TIMEZONE=Europe/Amsterdam` (nama IANA) |
+| Platform yang menolak unduhan dari server | `DISABLED_VIDEO_PLATFORMS=youtube` |
+| Mesin render di PC lain | halaman Mesin render (`/render-nodes`) |
 
-```bash
-sudo install -m 600 .env /etc/ngomten/ngomten.env
-```
+## 15. Catatan operasional
 
-`/etc/systemd/system/ngomten-web.service`:
-
-```ini
-[Unit]
-Description=Ngomten Web
-After=network.target mariadb.service
-Requires=mariadb.service
-
-[Service]
-Type=simple
-User=ngomten
-Group=ngomten
-WorkingDirectory=/srv/ngomten
-EnvironmentFile=/etc/ngomten/ngomten.env
-ExecStart=/usr/local/bin/bun build/index.js
-Restart=always
-RestartSec=5
-NoNewPrivileges=true
-
-[Install]
-WantedBy=multi-user.target
-```
-
-`/etc/systemd/system/ngomten-worker.service`:
-
-```ini
-[Unit]
-Description=Ngomten Worker
-After=network.target mariadb.service
-Requires=mariadb.service
-
-[Service]
-Type=simple
-User=ngomten
-Group=ngomten
-WorkingDirectory=/srv/ngomten
-EnvironmentFile=/etc/ngomten/ngomten.env
-ExecStart=/usr/local/bin/bun run worker
-Restart=always
-RestartSec=5
-NoNewPrivileges=true
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Aktifkan dan cek log:
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now ngomten-web ngomten-worker
-sudo systemctl status ngomten-web ngomten-worker
-sudo journalctl -u ngomten-web -u ngomten-worker -f
-```
-
-## 8. Reverse proxy Nginx
-
-```nginx
-server {
-    listen 80;
-    server_name app.example.com;
-
-    client_max_body_size 500M;
-
-    location / {
-        proxy_pass http://127.0.0.1:3000;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-    }
-}
-```
-
-Pasang TLS menggunakan Certbot atau certificate manager yang dipakai platform hosting.
-
-## 9. Smoke test setelah deploy
-
-```bash
-curl -fsS https://app.example.com/ > /dev/null
-curl -fsS https://app.example.com/api/content
-systemctl is-active --quiet ngomten-web
-systemctl is-active --quiet ngomten-worker
-```
-
-Uji alur end-to-end dengan satu source kecil:
-
-1. Buat content dari URL X, upload, atau text.
-2. Pastikan job `content.process` muncul dan worker mengambilnya.
-3. Pastikan status berubah dari `preparing` ke `caption_ready`/`editing`.
-4. Untuk video, pastikan caption dan draft Studio & Reels dibuat otomatis.
-5. Render output sebelum publish. Output berstatus `draft` tidak boleh dipublish.
-
-## 10. Pembaruan dari halaman Pengaturan
-
-App Admin bisa memperbarui instalasi dari **Pengaturan → Pembaruan aplikasi**: "Periksa pembaruan" menampilkan commit baru di `origin/<branch>`, "Perbarui sekarang" menjalankan `scripts/self-update.sh`. Skrip itu mengikuti urutan deploy manual:
-
-1. Pemeriksaan: checkout bersih, bisa fast-forward. Kalau tidak, berhenti sebelum menyentuh layanan.
-2. Layanan dihentikan (`ngomten-web`, `ngomten-worker`). Aplikasi tidak bisa dibuka selama beberapa menit.
-3. Bila pembaruan membawa berkas baru di `packages/database/drizzle/`: database dicadangkan ke `backups/ngomten-before-update-<waktu>.sql.gz`.
-4. `git merge --ff-only`, `bun install --frozen-lockfile`, berkas migrasi baru dijalankan berurutan, `apps/web` dibangun ulang.
-5. Layanan dinyalakan dan dicek lewat `SELF_UPDATE_HEALTH_URL`.
-
-Kalau satu langkah gagal setelah layanan berhenti, kode dikembalikan ke commit sebelumnya, build yang tadi berjalan dipasang lagi (disimpan sementara di `apps/web/build.prev-update`), dan layanan dinyalakan kembali. Migrasi yang sudah telanjur berjalan **tidak** dibatalkan; nama berkasnya dan lokasi cadangan tampil di kartu. Catatan lengkap ada di `.update/update.log`.
-
-Mengaktifkan (sekali, lewat SSH):
-
-```dotenv
-SELF_UPDATE=1
-# Hanya bila berbeda dari bawaan:
-# SELF_UPDATE_SERVICES=ngomten-web ngomten-worker
-# SELF_UPDATE_SYSTEMCTL=systemctl --user
-# SELF_UPDATE_HEALTH_URL=http://127.0.0.1:3005/login
-```
-
-Syarat di server:
-
-- Layanan web berjalan sebagai unit `systemd --user` milik pemilik checkout (dengan `loginctl enable-linger <user>`), karena pembaruan dimulai lewat `systemd-run --user` supaya tidak ikut mati saat layanan web dihentikan.
-- User itu bisa `git fetch` tanpa ditanya kata sandi (deploy key tanpa passphrase), dan punya `python3`, `curl`, `flock`, serta `mysql`/`mysqldump` bila ada migrasi.
-- Migrasi yang butuh langkah khusus (memindahkan data, verifikasi seperti 0016–0020) tetap dijalankan dengan skrip deploy-nya sendiri lewat SSH; tombol ini hanya menjalankan berkas SQL apa adanya.
-- Migrasi yang sudah pernah dijalankan dengan tangan sebelum kodenya ditarik akan dijalankan lagi oleh pembaruan dan bisa gagal (pembaruan lalu kembali ke versi sebelumnya). Untuk kasus itu, tarik lewat SSH.
-
-Mencoba tanpa mengubah apa pun: `CHECK_ONLY=1 bash scripts/self-update.sh`, lalu baca `.update/status.json`.
-
-Pemasangan pertama fitur ini tetap lewat SSH (kode ini harus sudah ada di server), termasuk migrasi 0047 dan 0048 bila belum dijalankan.
-
-## 11. Operasional dan rollback
-
-- Pantau `ngomten-web` dan `ngomten-worker` melalui systemd/log aggregation.
-- Backup MariaDB dan storage secara terjadwal; keduanya diperlukan untuk recovery content.
-- Gunakan satu worker aktif per database kecuali memang sudah menguji concurrency/locking job.
-- Saat deploy: backup → pull release → `bun install --frozen-lockfile` → migration (jika ada) → `bun run build` → restart web dan worker.
-- Sebelum deploy: `apps/web/scripts/preview.sh` (build + preview di port 3006, lalu smoke test SSR otomatis). Jangan deploy kalau muncul `SMOKE FAILED`.
-- Setelah restart: `cd apps/web && SMOKE_URL=https://mokusocial.mokultur.com bun --env-file=../../.env scripts/smoke.ts` harus `N/N pages OK` (hanya request GET).
-- Tes yang menulis ke database (`worker`, `canva_workflow`, `render`, dan tes `RUN_*_DB_TESTS` lainnya) hanya jalan bila flag-nya `=1` **dan** `DATABASE_URL` menunjuk database bernama `…_test` atau `…_preview`, mis. `RUN_WORKER_DB_TESTS=1 bun --env-file=.env.preview test tests/worker.test.ts`. Terhadap database produksi tes ini selalu dilewati.
-- Jika build gagal, jangan restart service yang sedang sehat. Jika runtime gagal, kembalikan release code dan restore backup database hanya bila migration sudah mengubah data secara tidak kompatibel.
-- Set `MOCK_PUBLISHING` hanya untuk staging/test; jangan mengaktifkannya di production.
+- Satu worker per database.
+- Render berjalan di worker dengan prioritas rendah (`Nice=10`): editor tetap lancar.
+- Tes yang menulis ke database hanya jalan dengan flag `RUN_*_DB_TESTS=1` **dan** database bernama
+  `…_test`/`…_preview`. `bun test` tanpa argumen memuat `.env` di root: jangan jalankan di server
+  produksi tanpa database tes.

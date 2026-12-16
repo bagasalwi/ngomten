@@ -1,7 +1,7 @@
 ---
 name: Ngomten
 description: Editorial content workbench on shadcn-svelte (Tailwind v4), paper-and-ink theme from the public page. Calm chrome, posts as the loudest thing on screen.
-updated: 2026-12-14 (Hapus file and Buat ulang on Konten: a content's files removed with its record kept, fetched again from the link and rendered again. Before: Penyimpanan in Pengaturan: a bucket (Cloudflare R2, Amazon S3, MinIO) tried before it is saved, turned on for new files, old files moved in the background and then removed from the server. Before: Masuk di aplikasi: a one-time QR code on /aplikasi signs the Android app in. Before: Aplikasi Android: /aplikasi for every member, the APK from the server's downloads folder behind sign-in, install steps and a QR code to open the page on the phone. Before: Akun & keamanan: Akun page, forced password change on /amankan-akun, Lupa password and password links by email, two-step verification with recovery codes, sign-in history, Keluar by POST. Before: Paper and ink: the app takes the public page's colours, a cream sidebar, warm page, white cards and warm near-black, with a neutral --canvas for the editor and builder stages. Before: Siapkan workspace in six steps: Isi dari website, category and watermark, Versi latar gelap for logos (also on Brand), Desain and Caption steps, a browser draft to pick up later, Undang tim on the done card. Before: Default kit on new images: "Pakai juga untuk gambar dan carousel baru" in Siapkan workspace and the brand kit form, colours and fonts in the plain designs, each design keeping its light or dark. Before: Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
+updated: 2026-12-16 (Self-hosting: Status sistem at /status for App Admins, a server pill and Atur AI on the dashboard, Topik konten on Brand → Identitas and in the setup wizard, no landing page at /. Before: Hapus file and Buat ulang on Konten: a content's files removed with its record kept, fetched again from the link and rendered again. Before: Penyimpanan in Pengaturan: a bucket (Cloudflare R2, Amazon S3, MinIO) tried before it is saved, turned on for new files, old files moved in the background and then removed from the server. Before: Masuk di aplikasi: a one-time QR code on /aplikasi signs the Android app in. Before: Aplikasi Android: /aplikasi for every member, the APK from the server's downloads folder behind sign-in, install steps and a QR code to open the page on the phone. Before: Akun & keamanan: Akun page, forced password change on /amankan-akun, Lupa password and password links by email, two-step verification with recovery codes, sign-in history, Keluar by POST. Before: Paper and ink: the app takes the public page's colours, a cream sidebar, warm page, white cards and warm near-black, with a neutral --canvas for the editor and builder stages. Before: Siapkan workspace in six steps: Isi dari website, category and watermark, Versi latar gelap for logos (also on Brand), Desain and Caption steps, a browser draft to pick up later, Undang tim on the done card. Before: Default kit on new images: "Pakai juga untuk gambar dan carousel baru" in Siapkan workspace and the brand kit form, colours and fonts in the plain designs, each design keeping its light or dark. Before: Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -278,9 +278,13 @@ App-level building blocks:
 
 ### Dashboard (`/dashboard`)
 - The serif greeting, then one sentence that counts what waits ("2 hal menunggu dari 14 konten.").
-- **Siapkan workspace** (workspace admins, until done or hidden with "Sembunyikan"): Siapkan
-  brand (opens the guided setup, `/brand/mulai`), Hubungkan akun publikasi, Buat konten pertama;
+- **Siapkan workspace** (workspace admins, until done or hidden with "Sembunyikan"): Atur AI (App
+  Admins, only while AI is not set up), Siapkan brand (opens the guided setup, `/brand/mulai`),
+  Hubungkan akun publikasi (only where the publishing service is installed), Buat konten pertama;
   a done step is struck through.
+- App Admins see one destructive-tinted pill under the lead when the server needs attention
+  ("Server: AI belum diatur, worker tidak berjalan") linking to Status sistem. Nothing else on the
+  dashboard talks about the server.
 - **Perlu dikerjakan** (two thirds) beside **Lanjutkan** (the content touched last, with its
   thumbnail, stage and a full-width "Buka editor"). Perlu dikerjakan lists only what has
   something in it, most urgent first: render gagal, publikasi perlu dicek (danger), konten perlu
@@ -294,6 +298,12 @@ App-level building blocks:
   tooltip per bar; absent with no renders).
 - `WeekBars` is the only chart: one series, neutral ink, 2 px gaps, 4 px rounded tops, zero as a
   2 px line, the numbers repeated in the `aria-label`. Do not add a second series or a colour.
+
+### Topik konten (Brand → Identitas, setup wizard step Nama)
+
+- One free-text field (120 characters), "Contoh: kopi dan kuliner Bandung". The hint says what it
+  changes: the AI writes captions, titles, facts and image searches as an editor for that topic;
+  empty means a general topic. It is not a category and never appears on a design.
 
 ### Siapkan workspace (`/brand/mulai`)
 The guided version of Brand for a new workspace (workspace admins). Opened from the dashboard's
@@ -1862,6 +1872,17 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   last 12 published posts (3:4 thumbnails, platform icons, opening the post on Instagram or
   TikTok; Stories left out; posts marked by hand count once they have a link). Switched off, the
   address is a 404. Links must be http(s).
+
+## 12d. Status sistem (`/status`, App Admin)
+
+- One card per group (Server, Alat, Layanan), each row: label · what was found · how to fix it
+  (muted) · "Buka pengaturannya" when a page in the app sets it · a `StatusBadge` on the right
+  (OK success, Perlu dicek warning, Bermasalah danger, Mati neutral). On phones the badge goes
+  under the text.
+- The lead counts what needs fixing and says when it was checked; "Periksa lagi" skips the 30 s
+  cache. "Mati" is for optional features (email, push, publishing, updates), never a problem.
+- Fix texts name the exact setting or command (`ORIGIN`, `bun run db:migrate`); they are for the
+  App Admin, so technical words are fine here and nowhere else.
 
 ## 12e. Mesin render (App Admin)
 

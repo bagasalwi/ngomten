@@ -117,8 +117,8 @@
         <div class="part-head">
           <span class="kicker"><span data-l="id">Jalur 1</span><span data-l="en">Track 1</span></span>
           <h2 id="pasang-h"><span data-l="id">Pasang sendiri</span><span data-l="en">Install it</span></h2>
-          <p data-l="id">Contoh di sini memakai Ubuntu 24.04, folder <code>/var/www/ngomten</code>, user sistem <code>ngomten</code>, dan alamat <code>konten.example.com</code>. Ganti dengan punyamu.</p>
-          <p data-l="en">The examples use Ubuntu 24.04, the folder <code>/var/www/ngomten</code>, a system user <code>ngomten</code> and the address <code>konten.example.com</code>. Swap in your own.</p>
+          <p data-l="id">Contoh di sini memakai Ubuntu 24.04, akun <code>ngomten</code> dengan checkout di <code>~/ngomten</code>, dan alamat <code>konten.example.com</code>. Ganti dengan punyamu.</p>
+          <p data-l="en">The examples use Ubuntu 24.04, an <code>ngomten</code> account with the checkout in <code>~/ngomten</code>, and the address <code>konten.example.com</code>. Swap in your own.</p>
           <div class="need">
             <span class="pill"><span data-l="id">VPS Linux · 2 vCPU · 4 GB RAM</span><span data-l="en">Linux VPS · 2 vCPU · 4 GB RAM</span></span>
             <span class="pill"><span data-l="id">Disk ±20 GB + media</span><span data-l="en">~20 GB disk + media</span></span>
@@ -131,13 +131,18 @@
           <span class="n">01</span>
           <div>
             <h3><span data-l="id">Siapkan server</span><span data-l="en">Prepare the server</span><span class="time">5 min</span></h3>
-            <p data-l="id">Pasang Git, ffmpeg, MariaDB, dan Bun. Bun dipasang di <code>/usr/local</code> supaya user layanan nanti bisa memakainya.</p>
-            <p data-l="en">Install Git, ffmpeg, MariaDB and Bun. Bun goes into <code>/usr/local</code> so the service user can run it later.</p>
+            <p data-l="id">Pasang Git, ffmpeg, dan MariaDB, lalu buat akun khusus <code>ngomten</code> (jangan jalankan sebagai root) dan pasang Bun di akun itu. <code>enable-linger</code> membuat layanannya tetap jalan tanpa ada yang login.</p>
+            <p data-l="en">Install Git, ffmpeg and MariaDB, then create a dedicated <code>ngomten</code> account (never run it as root) and install Bun there. <code>enable-linger</code> keeps its services running with nobody logged in.</p>
             <div class="code"><div class="bar"><span>Terminal</span><button type="button" data-copy="c-p1"><span data-l="id">Salin</span><span data-l="en">Copy</span></button></div>
 <pre id="c-p1"><code>sudo apt update
-sudo apt install -y git curl unzip ffmpeg mariadb-server
-curl -fsSL https://bun.sh/install | sudo env BUN_INSTALL=/usr/local bash</code></pre></div>
-            <p class="check"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span><span data-l="id">Berhasil kalau <code>bun --version</code> menunjukkan 1.4 atau lebih baru dan <code>ffmpeg -version</code> 6.1 atau lebih baru.</span><span data-l="en">Done when <code>bun --version</code> shows 1.4 or newer and <code>ffmpeg -version</code> 6.1 or newer.</span></span></p>
+sudo apt install -y git curl unzip ffmpeg mariadb-server python3 rsync
+sudo adduser --disabled-password --gecos "" ngomten
+sudo loginctl enable-linger ngomten
+sudo install -d -o ngomten -g ngomten /var/lib/ngomten
+sudo -iu ngomten                         <span class="c"># langkah berikutnya sebagai akun ini</span>
+curl -fsSL https://bun.sh/install | bash
+source ~/.bashrc</code></pre></div>
+            <p class="check"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span><span data-l="id">Berhasil kalau <code>~/.bun/bin/bun --version</code> menunjukkan 1.4 atau lebih baru dan <code>ffmpeg -version</code> 6.1 atau lebih baru.</span><span data-l="en">Done when <code>~/.bun/bin/bun --version</code> shows 1.4 or newer and <code>ffmpeg -version</code> 6.1 or newer.</span></span></p>
             <button type="button" class="done-btn" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span data-l="id">Sudah</span><span data-l="en">Done</span></button>
           </div>
         </article>
@@ -146,17 +151,15 @@ curl -fsSL https://bun.sh/install | sudo env BUN_INSTALL=/usr/local bash</code><
           <span class="n">02</span>
           <div>
             <h3><span data-l="id">Ambil kodenya</span><span data-l="en">Get the code</span><span class="time">5 min</span></h3>
-            <p data-l="id">Buat user khusus (jangan jalankan sebagai root), lalu clone repo, pasang dependensi, dan Chromium untuk render.</p>
-            <p data-l="en">Create a dedicated user (never run it as root), then clone the repository, install dependencies and Chromium for rendering.</p>
+            <p data-l="id">Masih sebagai <code>ngomten</code>: clone repo ke <code>~/ngomten</code>, pasang dependensi, dan Chromium untuk render. Perintah terakhir butuh sudo (dari akun admin server).</p>
+            <p data-l="en">Still as <code>ngomten</code>: clone the repository into <code>~/ngomten</code>, install dependencies and Chromium for rendering. The last command needs sudo (from the server's admin account).</p>
             <div class="code"><div class="bar"><span>Terminal</span><button type="button" data-copy="c-p2"><span data-l="id">Salin</span><span data-l="en">Copy</span></button></div>
-<pre id="c-p2"><code>sudo useradd --system --home-dir /var/www/ngomten --shell /usr/sbin/nologin ngomten
-sudo mkdir -p /var/www/ngomten /var/lib/ngomten/uploads
-sudo chown -R ngomten: /var/www/ngomten /var/lib/ngomten
-sudo -u ngomten git clone https://github.com/bagasalwi/ngomten.git /var/www/ngomten
-cd /var/www/ngomten
-sudo -u ngomten bun install --frozen-lockfile
-sudo -u ngomten bunx playwright install chromium
-sudo bunx playwright install-deps chromium</code></pre></div>
+<pre id="c-p2"><code>git clone https://github.com/bagasalwi/ngomten.git ~/ngomten
+cd ~/ngomten
+bun install --frozen-lockfile
+bunx playwright install chromium
+<span class="c"># dari akun admin server:</span>
+sudo /home/ngomten/.bun/bin/bunx playwright install-deps chromium</code></pre></div>
             <p class="check"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span><span data-l="id">Berhasil kalau <code>bun install</code> selesai tanpa error dan folder <code>node_modules</code> ada.</span><span data-l="en">Done when <code>bun install</code> finishes without errors and a <code>node_modules</code> folder exists.</span></span></p>
             <button type="button" class="done-btn" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span data-l="id">Sudah</span><span data-l="en">Done</span></button>
           </div>
@@ -166,8 +169,8 @@ sudo bunx playwright install-deps chromium</code></pre></div>
           <span class="n">03</span>
           <div>
             <h3><span data-l="id">Buat database</span><span data-l="en">Create the database</span><span class="time">2 min</span></h3>
-            <p data-l="id">Satu database <code>utf8mb4</code> dan satu user yang hanya bisa membuka database itu. Ganti <code>PASSWORD</code> dengan kata sandi acak.</p>
-            <p data-l="en">One <code>utf8mb4</code> database and one user that can only open that database. Replace <code>PASSWORD</code> with a random one.</p>
+            <p data-l="id">Dari akun admin server (yang bisa sudo): satu database <code>utf8mb4</code> dan satu user yang hanya bisa membuka database itu. Ganti <code>PASSWORD</code> dengan kata sandi acak.</p>
+            <p data-l="en">From the server's admin account (the one with sudo): one <code>utf8mb4</code> database and one user that can only open that database. Replace <code>PASSWORD</code> with a random one.</p>
             <div class="code"><div class="bar"><span>Terminal</span><button type="button" data-copy="c-p3"><span data-l="id">Salin</span><span data-l="en">Copy</span></button></div>
 <pre id="c-p3"><code>sudo mariadb -e "
   CREATE DATABASE ngomten CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -186,12 +189,12 @@ sudo bunx playwright install-deps chromium</code></pre></div>
             <p data-l="id">Salin contoh pengaturan, kunci aksesnya, lalu buat dua kunci acak.</p>
             <p data-l="en">Copy the example settings, lock their permissions, then make two random keys.</p>
             <div class="code"><div class="bar"><span>Terminal</span><button type="button" data-copy="c-p4a"><span data-l="id">Salin</span><span data-l="en">Copy</span></button></div>
-<pre id="c-p4a"><code>sudo -u ngomten cp .env.example .env
-sudo chmod 600 .env
+<pre id="c-p4a"><code>cp .env.example .env
+chmod 600 .env
 openssl rand -hex 32      <span class="c"># → SESSION_SECRET</span>
 openssl rand -base64 32   <span class="c"># → STORAGE_SECRETS_KEY</span></code></pre></div>
-            <p data-l="id">Buka <code>.env</code> (<code>sudo -u ngomten nano .env</code>) dan ubah baris-baris ini:</p>
-            <p data-l="en">Open <code>.env</code> (<code>sudo -u ngomten nano .env</code>) and change these lines:</p>
+            <p data-l="id">Buka <code>.env</code> (<code>nano .env</code>) dan ubah baris-baris ini:</p>
+            <p data-l="en">Open <code>.env</code> (<code>nano .env</code>) and change these lines:</p>
             <div class="code"><div class="bar"><span>.env</span><button type="button" data-copy="c-p4b"><span data-l="id">Salin</span><span data-l="en">Copy</span></button></div>
 <pre id="c-p4b"><code>DATABASE_URL=mysql://ngomten:PASSWORD@127.0.0.1:3306/ngomten
 NODE_ENV=production
@@ -216,15 +219,15 @@ STORAGE_SECRETS_KEY=<span class="c">&lt;openssl rand -base64 32&gt;</span></code
           <span class="n">05</span>
           <div>
             <h3><span data-l="id">Buat tabel dan admin pertama</span><span data-l="en">Create the tables and the first admin</span><span class="time">2 min</span></h3>
-            <p data-l="id">Perintah pertama membuat semua tabel di database yang masih kosong. Yang kedua membuat App Admin, workspace pertama, dan semua template. Kata sandi minimal 16 karakter.</p>
-            <p data-l="en">The first command creates every table in the still-empty database. The second creates the App Admin, a first workspace and every template. The password needs at least 16 characters.</p>
+            <p data-l="id">Perintah pertama membuat semua tabel di database yang masih kosong dan mencatat semua migrasi sebagai sudah jalan, jadi pembaruan nanti hanya menjalankan yang baru. Yang kedua membuat App Admin, workspace pertama, dan semua template. Kata sandi minimal 16 karakter.</p>
+            <p data-l="en">The first command creates every table in the still-empty database and records every migration as done, so later updates only run new ones. The second creates the App Admin, a first workspace and every template. The password needs at least 16 characters.</p>
             <div class="code"><div class="bar"><span>Terminal</span><button type="button" data-copy="c-p5"><span data-l="id">Salin</span><span data-l="en">Copy</span></button></div>
-<pre id="c-p5"><code>sudo -u ngomten bun run db:push
-sudo -u ngomten env INITIAL_ADMIN_PASSWORD='minimal-16-karakter-acak' \
+<pre id="c-p5"><code>bun run db:push
+INITIAL_ADMIN_PASSWORD='minimal-16-karakter-acak' \
   INITIAL_WORKSPACE_NAME='Nama brand kamu' bun run db:seed</code></pre></div>
             <p class="check"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span><span data-l="id">Berhasil kalau muncul <code>Seeded App Admin "admin"</code>.</span><span data-l="en">Done when you see <code>Seeded App Admin "admin"</code>.</span></span></p>
-            <p class="tip" data-l="id"><b>Hanya untuk database baru.</b> Jangan jalankan <code>db:push</code> atau <code>db:seed</code> di database yang sudah berisi data; pembaruan struktur tabel lewat berkas SQL di <code>packages/database/drizzle/</code>.</p>
-            <p class="tip" data-l="en"><b>New databases only.</b> Never run <code>db:push</code> or <code>db:seed</code> on a database with data in it; later table changes come as SQL files in <code>packages/database/drizzle/</code>.</p>
+            <p class="tip" data-l="id"><b>Hanya untuk database baru.</b> Jangan jalankan <code>db:push</code> atau <code>db:seed</code> di database yang sudah berisi data; setelah pembaruan, jalankan <code>bun run db:migrate</code>.</p>
+            <p class="tip" data-l="en"><b>New databases only.</b> Never run <code>db:push</code> or <code>db:seed</code> on a database with data in it; after an update, run <code>bun run db:migrate</code>.</p>
             <button type="button" class="done-btn" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span data-l="id">Sudah</span><span data-l="en">Done</span></button>
           </div>
         </article>
@@ -236,7 +239,7 @@ sudo -u ngomten env INITIAL_ADMIN_PASSWORD='minimal-16-karakter-acak' \
             <p data-l="id">Build butuh sekitar 2 GB memori. Di server 4 GB, naikkan batasnya supaya tidak berhenti di tengah jalan.</p>
             <p data-l="en">The build needs about 2 GB of memory. On a 4 GB server, raise the limit so it does not stop halfway.</p>
             <div class="code"><div class="bar"><span>Terminal</span><button type="button" data-copy="c-p6"><span data-l="id">Salin</span><span data-l="en">Copy</span></button></div>
-<pre id="c-p6"><code>sudo -u ngomten env NODE_OPTIONS=--max-old-space-size=2560 bun run build</code></pre></div>
+<pre id="c-p6"><code>NODE_OPTIONS=--max-old-space-size=2560 bun run build</code></pre></div>
             <p class="check"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span><span data-l="id">Berhasil kalau berkas <code>apps/web/build/index.js</code> ada.</span><span data-l="en">Done when the file <code>apps/web/build/index.js</code> exists.</span></span></p>
             <button type="button" class="done-btn" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span data-l="id">Sudah</span><span data-l="en">Done</span></button>
           </div>
@@ -246,16 +249,18 @@ sudo -u ngomten env INITIAL_ADMIN_PASSWORD='minimal-16-karakter-acak' \
           <span class="n">07</span>
           <div>
             <h3><span data-l="id">Jalankan sebagai layanan</span><span data-l="en">Run it as services</span><span class="time">3 min</span></h3>
-            <p data-l="id">Ngomten punya dua proses yang harus jalan bersamaan: <b>web</b> (tampilan dan API) dan <b>worker</b> (unduh sumber, caption, render). Contoh unit systemd ada di folder <code>deploy/</code>.</p>
-            <p data-l="en">Ngomten has two processes that must run together: <b>web</b> (interface and API) and <b>worker</b> (source downloads, captions, renders). Example systemd units are in <code>deploy/</code>.</p>
+            <p data-l="id">Ngomten punya dua proses yang harus jalan bersamaan: <b>web</b> (tampilan dan API) dan <b>worker</b> (unduh sumber, caption, render), plus cadangan harian. Unitnya ada di <code>deploy/</code>, dipasang sebagai <i>user unit</i> akun <code>ngomten</code> (syarat pembaruan dari Pengaturan).</p>
+            <p data-l="en">Ngomten has two processes that must run together: <b>web</b> (interface and API) and <b>worker</b> (source downloads, captions, renders), plus a daily backup. The units are in <code>deploy/</code>, installed as <i>user units</i> of the <code>ngomten</code> account (needed for updates from Settings).</p>
             <div class="code"><div class="bar"><span>Terminal</span><button type="button" data-copy="c-p7"><span data-l="id">Salin</span><span data-l="en">Copy</span></button></div>
-<pre id="c-p7"><code>sudo cp deploy/ngomten-web.service deploy/ngomten-worker.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now ngomten-web ngomten-worker
+<pre id="c-p7"><code>mkdir -p ~/.config/systemd/user
+cp deploy/ngomten-web.service deploy/ngomten-worker.service \
+   deploy/ngomten-backup.service deploy/ngomten-backup.timer ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now ngomten-web ngomten-worker ngomten-backup.timer
 curl -sI http://127.0.0.1:3000/login | head -1</code></pre></div>
-            <p class="check"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span><span data-l="id">Berhasil kalau baris terakhir menunjukkan <code>HTTP/1.1 200 OK</code>. Kalau tidak, lihat log: <code>journalctl -u ngomten-web -u ngomten-worker -f</code>.</span><span data-l="en">Done when the last line shows <code>HTTP/1.1 200 OK</code>. If not, read the log: <code>journalctl -u ngomten-web -u ngomten-worker -f</code>.</span></span></p>
-            <p class="tip" data-l="id"><b>Belum memasang yt-dlp?</b> Hapus baris <code>Environment=YT_DLP_PATH=…</code> di unit worker, atau pasang dulu (lihat Opsional di bawah).</p>
-            <p class="tip" data-l="en"><b>No yt-dlp yet?</b> Remove the <code>Environment=YT_DLP_PATH=…</code> line from the worker unit, or install it first (see Optional below).</p>
+            <p class="check"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span><span data-l="id">Berhasil kalau baris terakhir menunjukkan <code>HTTP/1.1 200 OK</code>. Kalau tidak, lihat log: <code>journalctl --user -u ngomten-web -u ngomten-worker -f</code>.</span><span data-l="en">Done when the last line shows <code>HTTP/1.1 200 OK</code>. If not, read the log: <code>journalctl --user -u ngomten-web -u ngomten-worker -f</code>.</span></span></p>
+            <p class="tip" data-l="id"><b><code>systemctl --user</code> mengeluh soal bus?</b> Masuk ulang dengan <code>sudo machinectl shell ngomten@</code>, atau jalankan <code>export XDG_RUNTIME_DIR=/run/user/$(id -u)</code>.</p>
+            <p class="tip" data-l="en"><b><code>systemctl --user</code> complains about the bus?</b> Log in again with <code>sudo machinectl shell ngomten@</code>, or run <code>export XDG_RUNTIME_DIR=/run/user/$(id -u)</code>.</p>
             <button type="button" class="done-btn" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span data-l="id">Sudah</span><span data-l="en">Done</span></button>
           </div>
         </article>
@@ -264,14 +269,15 @@ curl -sI http://127.0.0.1:3000/login | head -1</code></pre></div>
           <span class="n">08</span>
           <div>
             <h3><span data-l="id">Domain dan HTTPS</span><span data-l="en">Domain and HTTPS</span><span class="time">5 min</span></h3>
-            <p data-l="id">Arahkan DNS domainmu (record A) ke IP server. Caddy mengurus sertifikat HTTPS sendiri, jadi cukup tiga baris.</p>
-            <p data-l="en">Point your domain's DNS (an A record) at the server's IP. Caddy handles the HTTPS certificate itself, so three lines are enough.</p>
+            <p data-l="id">Arahkan DNS domainmu (record A) ke IP server. Dari akun admin server, pasang Caddy; ia mengurus sertifikat HTTPS sendiri.</p>
+            <p data-l="en">Point your domain's DNS (an A record) at the server's IP. From the server's admin account, install Caddy; it handles the HTTPS certificate itself.</p>
             <div class="code"><div class="bar"><span>/etc/caddy/Caddyfile</span><button type="button" data-copy="c-p8"><span data-l="id">Salin</span><span data-l="en">Copy</span></button></div>
 <pre id="c-p8"><code>konten.example.com {
+	encode zstd gzip
 	reverse_proxy 127.0.0.1:3000
 }</code></pre></div>
-            <p data-l="id">Pasang dengan <code>sudo apt install -y caddy</code>, simpan berkas di atas, lalu <code>sudo systemctl reload caddy</code>. Lebih suka Nginx? Contohnya ada di <code>deploy/ngomten.nginx</code> (set <code>client_max_body_size 500M</code> untuk unggah video).</p>
-            <p data-l="en">Install it with <code>sudo apt install -y caddy</code>, save the file above, then <code>sudo systemctl reload caddy</code>. Prefer Nginx? There is an example in <code>deploy/ngomten.nginx</code> (set <code>client_max_body_size 500M</code> for video uploads).</p>
+            <p data-l="id">Pasang dengan <code>sudo apt install -y caddy</code>, simpan berkas di atas, lalu <code>sudo systemctl reload caddy</code>. Contoh lengkap (dengan jendela login publikasi) ada di <code>deploy/Caddyfile.example</code>; lebih suka Nginx? Pakai <code>deploy/ngomten.nginx</code>.</p>
+            <p data-l="en">Install it with <code>sudo apt install -y caddy</code>, save the file above, then <code>sudo systemctl reload caddy</code>. A full example (with the publishing login window) is in <code>deploy/Caddyfile.example</code>; prefer Nginx? Use <code>deploy/ngomten.nginx</code>.</p>
             <p class="check"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span><span data-l="id">Berhasil kalau <code>https://konten.example.com/login</code> terbuka dengan gembok di browser.</span><span data-l="en">Done when <code>https://konten.example.com/login</code> opens with a padlock in the browser.</span></span></p>
             <button type="button" class="done-btn" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span data-l="id">Sudah</span><span data-l="en">Done</span></button>
           </div>
@@ -284,12 +290,14 @@ curl -sI http://127.0.0.1:3000/login | head -1</code></pre></div>
             <ul data-l="id">
               <li>Masuk sebagai <code>admin</code> dengan kata sandi dari langkah 5.</li>
               <li>Buka <b>Akun</b> dari menu profil, nyalakan <b>verifikasi dua langkah</b>, dan simpan kode pemulihannya.</li>
-              <li>Buka <b>Pengaturan</b>: isi API AI untuk caption (layanan apa saja yang kompatibel dengan OpenAI), lalu coba buat satu konten.</li>
+              <li>Buka <b>Status sistem</b> (menu Admin aplikasi): setiap baris yang belum OK menjelaskan cara membereskannya.</li>
+              <li>Buka <b>Pengaturan → AI untuk caption</b>: pilih provider, isi API key, lalu Tes koneksi AI. AI di server sendiri (Ollama) tidak butuh key.</li>
             </ul>
             <ul data-l="en">
               <li>Sign in as <code>admin</code> with the password from step 5.</li>
               <li>Open <b>Akun</b> (Account) from the profile menu, turn on <b>two-step verification</b> and keep the recovery codes.</li>
-              <li>Open <b>Pengaturan</b> (Settings): add an AI API for captions (any OpenAI-compatible service), then try making one post.</li>
+              <li>Open <b>Status sistem</b> (App Admin menu): every row that isn't OK says how to fix it.</li>
+              <li>Open <b>Pengaturan → AI untuk caption</b> (Settings): pick a provider, enter the API key, then test it. A local AI server (Ollama) needs no key.</li>
             </ul>
             <button type="button" class="done-btn" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span data-l="id">Sudah</span><span data-l="en">Done</span></button>
           </div>
@@ -302,13 +310,15 @@ curl -sI http://127.0.0.1:3000/login | head -1</code></pre></div>
             <p data-l="id">Ngomten sudah bisa dipakai. Tambahkan ini saat kamu butuh:</p>
             <p data-l="en">Ngomten works now. Add these when you need them:</p>
             <div class="extras">
-              <div class="extra"><b><span data-l="id">Impor dari link</span><span data-l="en">Imports from links</span></b><p data-l="id"><code>sudo -u ngomten bash deploy/install-yt-dlp.sh</code> untuk TikTok, Instagram, dan X.</p><p data-l="en"><code>sudo -u ngomten bash deploy/install-yt-dlp.sh</code> for TikTok, Instagram and X.</p></div>
+              <div class="extra"><b><span data-l="id">Impor dari link</span><span data-l="en">Imports from links</span></b><p data-l="id"><code>bash deploy/install-yt-dlp.sh</code> untuk TikTok, Facebook, dan video X.</p><p data-l="en"><code>bash deploy/install-yt-dlp.sh</code> for TikTok, Facebook and X videos.</p></div>
               <div class="extra"><b><span data-l="id">Subtitle otomatis</span><span data-l="en">Automatic subtitles</span></b><p data-l="id"><code>scripts/setup-whisper.sh</code> memasang whisper.cpp di server, tanpa layanan luar.</p><p data-l="en"><code>scripts/setup-whisper.sh</code> installs whisper.cpp on the server, no outside service.</p></div>
               <div class="extra"><b><span data-l="id">Email</span><span data-l="en">Email</span></b><p data-l="id">Isi <code>SMTP_*</code> dan <code>MAIL_FROM</code> untuk Lupa password dan undangan lewat email. Uji di Pengaturan.</p><p data-l="en">Set <code>SMTP_*</code> and <code>MAIL_FROM</code> for password resets and email invites. Test it in Settings.</p></div>
               <div class="extra"><b><span data-l="id">Bucket R2 / S3</span><span data-l="en">R2 / S3 bucket</span></b><p data-l="id">Pengaturan → Penyimpanan: coba, simpan, lalu pindahkan file lama dari disk.</p><p data-l="en">Settings → Storage: test, save, then move the old files off the disk.</p></div>
               <div class="extra"><b><span data-l="id">Posting ke Instagram dan TikTok</span><span data-l="en">Posting to Instagram and TikTok</span></b><p data-l="id">Layanan Python di <code>apps/social-service</code> dengan unit <code>deploy/ngomten-social.service</code> dan <code>SOCIAL_SECRETS_KEY</code>.</p><p data-l="en">The Python service in <code>apps/social-service</code> with the <code>deploy/ngomten-social.service</code> unit and <code>SOCIAL_SECRETS_KEY</code>.</p></div>
               <div class="extra"><b><span data-l="id">Notifikasi push</span><span data-l="en">Push notifications</span></b><p data-l="id"><code>bun scripts/generate-vapid-keys.ts</code>, lalu isi <code>VAPID_*</code> di <code>.env</code>.</p><p data-l="en"><code>bun scripts/generate-vapid-keys.ts</code>, then set <code>VAPID_*</code> in <code>.env</code>.</p></div>
-              <div class="extra"><b><span data-l="id">Cadangan</span><span data-l="en">Backups</span></b><p data-l="id">Database dan folder upload sama-sama perlu dicadangkan. Lihat <a href="https://github.com/bagasalwi/ngomten/blob/main/docs/ops/backups.md">docs/ops/backups.md</a>.</p><p data-l="en">Back up both the database and the upload folder. See <a href="https://github.com/bagasalwi/ngomten/blob/main/docs/ops/backups.md">docs/ops/backups.md</a>.</p></div>
+              <div class="extra"><b><span data-l="id">Cadangan</span><span data-l="en">Backups</span></b><p data-l="id">Timer dari langkah 7 menyimpan database, kunci (<code>.env</code>), dan folder unggahan tiap malam. Salin juga ke tempat lain: <a href="https://github.com/bagasalwi/ngomten/blob/main/docs/ops/backups.md">docs/ops/backups.md</a>.</p><p data-l="en">The timer from step 7 saves the database, the keys (<code>.env</code>) and the upload folder every night. Copy them elsewhere too: <a href="https://github.com/bagasalwi/ngomten/blob/main/docs/ops/backups.md">docs/ops/backups.md</a>.</p></div>
+              <div class="extra"><b><span data-l="id">Akun terkunci</span><span data-l="en">Locked out</span></b><p data-l="id"><code>bun run admin reset-password admin</code> memberi password sementara (tambahkan <code>--no-2fa</code> bila HP hilang).</p><p data-l="en"><code>bun run admin reset-password admin</code> gives a temporary password (add <code>--no-2fa</code> for a lost phone).</p></div>
+              <div class="extra"><b><span data-l="id">Zona waktu lain</span><span data-l="en">Another time zone</span></b><p data-l="id"><code>APP_TIMEZONE=Europe/Amsterdam</code> di <code>.env</code> (bawaan WIB).</p><p data-l="en"><code>APP_TIMEZONE=Europe/Amsterdam</code> in <code>.env</code> (default WIB).</p></div>
               <div class="extra"><b><span data-l="id">Pembaruan satu tombol</span><span data-l="en">One-click updates</span></b><p data-l="id"><code>SELF_UPDATE=1</code> menyalakan Pengaturan → Pembaruan aplikasi. Syaratnya di <a href="https://github.com/bagasalwi/ngomten/blob/main/PRODUCTION.md">PRODUCTION.md</a>.</p><p data-l="en"><code>SELF_UPDATE=1</code> turns on Settings → App updates. Requirements in <a href="https://github.com/bagasalwi/ngomten/blob/main/PRODUCTION.md">PRODUCTION.md</a>.</p></div>
             </div>
           </div>

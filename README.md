@@ -57,9 +57,10 @@ The full design is in [`TECHNICAL_SPEC.md`](TECHNICAL_SPEC.md) (Indonesian/Engli
 
 - [Bun](https://bun.sh) 1.4 or newer
 - MariaDB 10.11+ or MySQL 8
-- ffmpeg 6.1+ and Playwright's Chromium (`bunx playwright install chromium`)
+- ffmpeg 6.1+ and Chromium (`bunx playwright install chromium`, or an installed Chrome/Chromium)
+- An AI for captions: any OpenAI-compatible API, Anthropic, or a local server such as Ollama
 - Optional: `yt-dlp` (link imports), `whisper.cpp` (local subtitles), Python 3.12 (publishing service),
-  an OpenAI-compatible API key (captions), S3/R2/MinIO (instead of local storage)
+  S3/R2/MinIO (instead of local storage)
 
 ## Quick start (local)
 
@@ -67,7 +68,7 @@ The full design is in [`TECHNICAL_SPEC.md`](TECHNICAL_SPEC.md) (Indonesian/Engli
 git clone https://github.com/bagasalwi/ngomten.git
 cd ngomten
 bun install --frozen-lockfile
-cp .env.example .env   # then set DATABASE_URL, SESSION_SECRET and PUBLIC_APP_URL
+cp .env.example .env   # then set DATABASE_URL, SESSION_SECRET, PUBLIC_APP_URL and ORIGIN
 ```
 
 Create an empty database (`utf8mb4`), then create the tables and the first admin:
@@ -87,12 +88,30 @@ bun run dev
 bun run worker
 ```
 
-Open <http://localhost:3000> and sign in as `admin`. The seed also adds two example workspaces and
-the full template catalogue.
+Open <http://localhost:3000> and sign in as `admin`. The seed also adds a first workspace and the
+full template catalogue. Then:
 
-More detail (in Indonesian): [local setup](docs/local-pull-and-run.md),
-[production on one VPS](PRODUCTION.md) with systemd units in [`deploy/`](deploy), and
-[backups](docs/ops/backups.md).
+- **Status sistem** (`/status`, App Admin) lists what this install has and lacks (database and
+  migrations, worker, storage, ffmpeg, Chromium, yt-dlp, transcription, AI, email, publishing…),
+  each with how to fix it. `GET /healthz` is a public health check for monitors.
+- **Pengaturan → AI untuk caption**: pick a provider and key (a local Ollama needs no key).
+- **Brand → Panduan singkat**: name, *topic* (what the AI writes as an editor for), logos,
+  colours, fonts, designs and caption voice.
+
+## Self-hosting
+
+Step by step with copy buttons: <https://ngomten.bagas.directory/panduan/>. The runbook (in
+Indonesian) is [PRODUCTION.md](PRODUCTION.md): systemd user units and proxy examples in
+[`deploy/`](deploy), [backups](docs/ops/backups.md) that also keep the keys, and
+[local setup](docs/local-pull-and-run.md). In short:
+
+| Task | Command |
+| --- | --- |
+| Update the database after a pull | `bun run db:status`, `bun run db:migrate` |
+| Add new built-in templates | `bun scripts/seed-templates.ts --catalogue-only` |
+| Locked out | `bun run admin reset-password admin [--no-2fa]` |
+| Another time zone | `APP_TIMEZONE=Europe/Amsterdam` in `.env` |
+| A platform blocks your server | `DISABLED_VIDEO_PLATFORMS=youtube` in `.env` |
 
 ## Tests and checks
 

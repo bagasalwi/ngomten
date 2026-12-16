@@ -118,10 +118,10 @@ bun run db:push
 INITIAL_ADMIN_PASSWORD='ganti-minimal-16-karakter' bun run db:seed
 ```
 
-`db:push` membuat semua tabel dari `packages/database/src/schema`. `db:seed` lalu mengisi:
+`db:push` membuat semua tabel dari `packages/database/src/schema` dan menandai semua file migrasi sebagai sudah diterapkan (tabel `schema_migrations`). `db:seed` lalu mengisi:
 
 - satu App Admin yang bisa login (username `admin`, password dari `INITIAL_ADMIN_PASSWORD`; username, email dan nama bisa diganti lewat `INITIAL_ADMIN_USERNAME`, `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_NAME`);
-- workspace Mokultur dan Ngobrolin Kultur, beserta profil caption Mokultur;
+- satu workspace ("Workspace saya", atau nama dari `INITIAL_WORKSPACE_NAME`) dengan profil caption awal;
 - semua template: katalog (bank template), daftar template tiap workspace dengan default tersimpannya, dan desain siap pakai Kaca + Kreatif di Template buatan.
 
 Kedua perintah membaca `DATABASE_URL` dari `.env` di root. Jangan jalankan `db:seed` pada database production atau database yang sudah berisi data penting.
