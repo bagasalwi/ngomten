@@ -310,3 +310,33 @@ footer a { color: var(--text); }
 .g-end h2 { font-size: clamp(28px, 3.6vw, 36px); }
 .g-end p { color: var(--muted); margin: 10px 0 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* AI Assisted */
+.ai h2 em { font-style: normal; font-weight: 700; color: var(--accent-ink); }
+.asks { display: grid; gap: 16px; }
+@media (min-width: 960px) { .asks { grid-template-columns: repeat(3, 1fr); gap: 20px; } }
+.ask { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
+.ask .q { margin: 0; font: 500 clamp(24px, 2.6vw, 28px)/1.15 var(--serif); letter-spacing: -0.015em; }
+.ask .q::before { content: ""; display: block; width: 30px; height: 4px; border-radius: 2px; background: var(--orange); margin-bottom: 16px; }
+.ask ul { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 12px; }
+.ask li { position: relative; padding-left: 18px; color: var(--muted); font-size: 15px; }
+.ask li::before { content: ""; position: absolute; left: 0; top: .6em; width: 7px; height: 9px; border-radius: 2px; background: var(--yellow); transform: rotate(6deg); }
+.ask b { color: var(--text); font-weight: 600; }
+.ask code, .prov code { font: .88em var(--mono); background: var(--raised); border: 1px solid var(--line); padding: 1px 5px; border-radius: 5px; color: var(--text); }
+.providers { margin-top: 40px; border-top: 2px solid var(--text); padding-top: 28px; }
+.prov-head { display: grid; gap: 6px; }
+@media (min-width: 900px) { .prov-head { grid-template-columns: 1fr 1fr; gap: 40px; align-items: end; } }
+.prov-head h3 { font: 500 clamp(26px, 3vw, 32px)/1.1 var(--serif); letter-spacing: -0.015em; }
+.prov-head p { margin: 0; color: var(--muted); font-size: 15.5px; }
+.prov { margin: 20px 0 0; }
+.prov > div { display: grid; gap: 10px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+@media (min-width: 900px) { .prov > div { grid-template-columns: 260px 1fr; gap: 24px; align-items: start; } }
+.prov dt { font-weight: 600; font-size: 16px; }
+.prov dt small { display: block; font-weight: 400; font-size: 13.5px; color: var(--faint); margin-top: 2px; }
+.prov dd { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.pill-soft { background: transparent; border-style: dashed; }
+.prov-note { margin: 18px 0 0; font-size: 15px; color: var(--muted); }
+.prov-note b { color: var(--text); }
+/* Lists that set their own display must still hide the other language. */
+html:not([lang="en"]) .ask [data-l="en"], html[lang="en"] .ask [data-l="id"] { display: none; }
+html[lang="en"] .ask ul[data-l="en"] { display: grid; }

@@ -34,7 +34,7 @@
     <nav class="nav" aria-label="Utama">
       <a href="#aplikasi"><span data-l="id">Aplikasi</span><span data-l="en">The app</span></a>
       <a href="#fitur"><span data-l="id">Fitur</span><span data-l="en">Features</span></a>
-      <a href="#cara-kerja"><span data-l="id">Cara kerja</span><span data-l="en">How it works</span></a>
+      <a href="#ai">AI</a>
       <a href="#arah"><span data-l="id">Arah</span><span data-l="en">Direction</span></a>
       <a href="panduan/"><span data-l="id">Panduan</span><span data-l="en">Guide</span></a>
       <a href="#open-source">Open source</a>
@@ -191,6 +191,86 @@
           <p data-l="id">Workspace, peran App Admin, admin, dan kreator, token API untuk agen otomatis, notifikasi push, dan halaman link-in-bio.</p>
           <p data-l="en">Workspaces, App Admin, admin and creator roles, API tokens for automation agents, push notifications and a link-in-bio page.</p>
         </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="block ai" id="ai" aria-labelledby="ai-h" style="padding-top:0">
+    <div class="wrap">
+      <div class="head">
+        <span class="kicker">AI Assisted</span>
+        <h2 id="ai-h"><span data-l="id">AI membantu, <em>kamu yang memutuskan.</em></span><span data-l="en">AI helps, <em>you decide.</em></span></h2>
+        <p data-l="id">Tiga hal yang paling sering bikin posting tertunda, dan cara Ngomten membantunya. Setiap saran AI tetap bisa kamu ubah sebelum tayang.</p>
+        <p data-l="en">The three things that hold posts up most often, and how Ngomten helps. Every AI suggestion stays yours to change before it goes out.</p>
+      </div>
+      <div class="asks">
+        <article class="ask">
+          <p class="q"><span data-l="id">Bingung buat caption?</span><span data-l="en">Stuck on the caption?</span></p>
+          <ul data-l="id">
+            <li>Caption pertama langsung ditulis begitu bahan masuk, mengikuti <b>profil caption</b> workspace: aturan redaksi, contoh yang ditandai bagus, dan gaya yang diingat.</li>
+            <li>Tiga mode: <b>Berita</b>, <b>Informatif</b>, atau <b>Ikuti referensi</b>. Minta <b>3 pilihan</b> sekaligus, lalu pilih satu.</li>
+            <li><b>Tulis ulang bagian ini</b> untuk satu paragraf saja, dan <b>Saran AI</b> untuk tiga ide judul.</li>
+          </ul>
+          <ul data-l="en">
+            <li>The first caption is written as soon as the material arrives, following the workspace's <b>caption profile</b>: house rules, examples marked as good, and a remembered style.</li>
+            <li>Three modes: <b>news</b>, <b>explainer</b> or <b>follow the reference</b>. Ask for <b>3 options</b> at once and pick one.</li>
+            <li><b>Rewrite this part</b> for a single paragraph, and <b>AI suggestions</b> for three headline ideas.</li>
+          </ul>
+        </article>
+        <article class="ask">
+          <p class="q"><span data-l="id">Bingung cek validitas datanya?</span><span data-l="en">Not sure the facts hold up?</span></p>
+          <ul data-l="id">
+            <li><b>Riset dengan pencarian web</b> sebelum menulis: studio, tanggal rilis, pemegang hak cipta. Hanya fakta yang punya sumber yang masuk caption.</li>
+            <li><b>Bedah artikel</b> membaca artikel sumber, mengecek faktanya di web, lalu menyiapkan bahan.</li>
+            <li>Fakta yang disarankan AI untuk Reels menahan render sampai kamu tandai <b>sudah dicek</b>. Judul anime dicocokkan dengan MyAnimeList.</li>
+          </ul>
+          <ul data-l="en">
+            <li><b>Web research</b> before writing: studio, release date, rights holder. Only facts with a source make it into the caption.</li>
+            <li><b>Article breakdown</b> reads the source article, checks its facts on the web and prepares the material.</li>
+            <li>Facts the AI suggests for Reels hold the render until you mark them <b>checked</b>. Anime titles are matched against MyAnimeList.</li>
+          </ul>
+        </article>
+        <article class="ask">
+          <p class="q"><span data-l="id">Bingung cantumin sumber?</span><span data-l="en">Unsure how to credit sources?</span></p>
+          <ul data-l="id">
+            <li>Tab Caption punya <b>Sumber fakta</b>: asal setiap data teknis di caption.</li>
+            <li>Gambar dari <b>Cari gambar dengan AI</b> otomatis menambah baris <code>Sumber gambar: CBR</code> di caption.</li>
+            <li>Video dari X dapat saran <code>Sumber: X / @akun</code>, dan kolom Sumber di desain terisi dari caption.</li>
+          </ul>
+          <ul data-l="en">
+            <li>The Caption tab has <b>fact sources</b>: where each technical detail in the caption came from.</li>
+            <li>Pictures from <b>AI image search</b> add a <code>Sumber gambar: CBR</code> credit line to the caption.</li>
+            <li>Videos from X get a suggested <code>Sumber: X / @handle</code>, and the design's source field fills in from the caption.</li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="providers" aria-labelledby="prov-h">
+        <div class="prov-head">
+          <h3 id="prov-h"><span data-l="id">AI yang bisa dipakai</span><span data-l="en">AI you can plug in</span></h3>
+          <p data-l="id">Pilih sendiri dari Pengaturan, pakai kunci API milikmu. Kunci tersimpan di servermu, bukan di layanan kami.</p>
+          <p data-l="en">Pick your own in Settings, with your own API keys. The keys stay on your server, not with us.</p>
+        </div>
+        <dl class="prov">
+          <div>
+            <dt><span data-l="id">Menulis</span><span data-l="en">Writing</span><small><span data-l="id">caption, judul, Bedah, terjemahan</span><span data-l="en">captions, headlines, breakdowns, translation</span></small></dt>
+            <dd><span class="pill">Anthropic Claude</span><span class="pill">OpenAI GPT</span><span class="pill">Google Gemini</span><span class="pill">Groq</span><span class="pill">MiniMax</span><span class="pill">DeepSeek</span><span class="pill">Ollama</span><span class="pill">vLLM</span><span class="pill pill-soft"><span data-l="id">API apa saja yang kompatibel dengan OpenAI</span><span data-l="en">Any OpenAI-compatible API</span></span></dd>
+          </div>
+          <div>
+            <dt><span data-l="id">Riset web dan gambar</span><span data-l="en">Web research and images</span><small><span data-l="id">cek fakta, Cari gambar</span><span data-l="en">fact checks, image search</span></small></dt>
+            <dd><span class="pill">Tavily</span><span class="pill"><span data-l="id">Google Search lewat Gemini</span><span data-l="en">Google Search via Gemini</span></span><span class="pill">Google Custom Search</span></dd>
+          </div>
+          <div>
+            <dt><span data-l="id">Suara jadi teks</span><span data-l="en">Speech to text</span><small><span data-l="id">subtitle, lirik</span><span data-l="en">subtitles, lyrics</span></small></dt>
+            <dd><span class="pill"><span data-l="id">whisper.cpp di servermu (gratis)</span><span data-l="en">whisper.cpp on your server (free)</span></span><span class="pill">Groq Whisper</span><span class="pill">OpenAI Whisper</span></dd>
+          </div>
+          <div>
+            <dt><span data-l="id">Data rujukan</span><span data-l="en">Reference data</span><small><span data-l="id">bukan AI, untuk mencocokkan fakta</span><span data-l="en">not AI, for matching facts</span></small></dt>
+            <dd><span class="pill">MyAnimeList (Jikan)</span><span class="pill">AniList</span><span class="pill">LRCLIB</span></dd>
+          </div>
+        </dl>
+        <p class="prov-note" data-l="id"><b>Model cadangan:</b> kalau model utama sedang penuh, Ngomten otomatis mencoba model kedua yang kamu pilih, jadi caption tidak macet.</p>
+        <p class="prov-note" data-l="en"><b>Backup model:</b> when the main model is busy, Ngomten tries the second model you picked, so captions don't stall.</p>
       </div>
     </div>
   </section>
