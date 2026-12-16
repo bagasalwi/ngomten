@@ -143,17 +143,22 @@
       <div class="grid gap-2">
         <Label for="brand-tagline">Tagline berita</Label>
         <Input id="brand-tagline" maxlength={BRAND_LIMITS.tagline} placeholder="NAMAMEDIA NEWS" bind:value={brand.tagline} />
-        <span class={hint}>Label berita di reels dan poster berita.</span>
+        <span class={hint}>Label berita di reels, poster berita, dan desain Bincang.</span>
       </div>
       <div class="grid gap-2">
         <Label for="brand-byline">Byline</Label>
         <Input id="brand-byline" maxlength={BRAND_LIMITS.byline} placeholder="Redaksi" bind:value={brand.byline} />
         <span class={hint}>Penulis bawaan “Oleh …” pada gambar dari sumber otomatis.</span>
       </div>
+      <div class="grid gap-2 sm:col-span-2">
+        <Label for="brand-topic">Topik konten</Label>
+        <Input id="brand-topic" maxlength={BRAND_LIMITS.topic} placeholder="Contoh: kopi dan kuliner Bandung" bind:value={brand.topic} />
+        <span class={hint}>Apa yang biasa dibahas workspace ini. AI menulis caption, judul, fakta, dan saran gambar sebagai editor untuk topik ini; kosong berarti topik umum.</span>
+      </div>
       <div class="grid gap-2">
         <Label for="brand-category">Kategori utama</Label>
-        <Input id="brand-category" maxlength={BRAND_LIMITS.category} placeholder="Contoh: Pop Culture" bind:value={brand.category} />
-        <span class={hint}>Kategori pertama di setiap caption, mis. “{brand.category || "Pop Culture"}, Anime”.</span>
+        <Input id="brand-category" maxlength={BRAND_LIMITS.category} placeholder="Contoh: Info" bind:value={brand.category} />
+        <span class={hint}>Kategori pertama di setiap caption, mis. “{brand.category || "Info"}, Berita”.</span>
       </div>
     </Card.Content>
   </Card.Root>

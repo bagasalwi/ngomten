@@ -106,7 +106,7 @@ export function buildIdentifyMessages(context: SongContext, searchResults?: stri
     "title/artist memakai ejaan resmi yang dipakai platform musik. originalTitle = judul dalam aksara asli bila berbeda. label = label rekaman / pemegang hak. Jika tidak yakin, isi null; jangan menebak.",
   ].filter(Boolean).join("\n\n");
   return [
-    { role: "system" as const, content: "Kamu mengidentifikasi lagu dari klip video untuk kredit postingan media pop culture. Balas hanya JSON yang valid." },
+    { role: "system" as const, content: "Kamu mengidentifikasi lagu dari klip video untuk kredit postingan media sosial. Balas hanya JSON yang valid." },
     { role: "user" as const, content: user },
   ];
 }

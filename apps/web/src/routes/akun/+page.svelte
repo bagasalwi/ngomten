@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { page } from "$app/stores";
+  import { DEFAULT_TIME_ZONE } from "@ngomten/shared";
   import { untrack } from "svelte";
   import { invalidateAll } from "$app/navigation";
   import { toast } from "svelte-sonner";
@@ -129,7 +131,8 @@
 
   // ── Riwayat masuk ─────────────────────────────────────────────────────────
   const METHOD: Record<string, string> = { password: "Password", two_factor: "Password + kode", recovery: "Kode pemulihan", link: "Link undangan", app_qr: "Kode QR aplikasi" };
-  const when = (value: string) => new Date(value).toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
+  const timeZone = $derived(String($page.data?.timeZone || DEFAULT_TIME_ZONE));
+  const when = (value: string) => new Date(value).toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone });
 
   async function signOutOthers() {
     const confirmed = await confirmAction({

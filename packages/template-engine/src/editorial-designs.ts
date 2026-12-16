@@ -49,7 +49,7 @@ export function easyCoverContent(design: ImageDesignDefinition["design"] | "laye
   if (design === "ranking-list") return defaultRankingContent() as unknown as Record<string, unknown>;
   return {
     // Bincang's labels default per layout (Kabar kultur, Fakta, Nostalgia…) while the badge is empty.
-    badge: design === "bincang" || design === "stiker" || design === "clean" ? "" : "KULTUR", title: "", subtitle: "", source: "", image: "", cropX: 50, cropY: 50,
+    badge: design === "bincang" || design === "stiker" || design === "clean" ? "" : "BERITA", title: "", subtitle: "", source: "", image: "", cropX: 50, cropY: 50,
     ...(design === "single-image" ? { author, bylinePrefix: "Oleh" } : {}),
   };
 }

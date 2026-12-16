@@ -3,6 +3,7 @@ import type { StructuredCaption } from "@ngomten/shared";
 import { isImageCreditLine } from "@ngomten/shared/src/image-credit";
 import { normalizeCaptionText, renderStructuredCaption } from "./render";
 import { cleanEditorialViolations, findEditorialViolations, formatEditorialRetryNote, type EditorialCheck } from "./editorial-rules";
+import { editorRole } from "@ngomten/shared/src/editor-role";
 
 /**
  * Editing a structured caption part by part: the parts and their labels, a clean merge that
@@ -312,6 +313,8 @@ export interface PartRewriteInput {
   instruction: string;
   /** The workspace's caption profile prompt, as a guide to its voice (not its output format). */
   styleGuide?: string;
+  /** The workspace's topic (Brand → Topik konten). */
+  topic?: string;
   /** Profile language, e.g. "id". */
   language?: string | null;
   /** The workspace's style rules and editorial bans as prompt text (banned phrases, approved examples of the type). */
@@ -332,7 +335,7 @@ export function buildPartRewriteMessages(input: PartRewriteInput): ChatMessage[]
     {
       role: "system",
       content: [
-        "Kamu editor caption media sosial untuk media budaya pop Indonesia (film, anime, game, musik, internet).",
+        `Kamu ${editorRole(input.topic, "editor caption media sosial Indonesia")}.`,
         "Tugasmu menulis ulang SATU bagian caption. Jawab hanya dengan teks baru bagian itu: tanpa label, tanpa tanda kutip, tanpa penjelasan, tanpa bagian lain.",
         "Jangan menambah fakta, nama, angka, tanggal, atau kutipan yang tidak ada di caption. Jangan gunakan tanda pisah panjang (—) atau tanda bintang.",
         language !== "id" ? `Tulis dalam bahasa yang sama dengan caption (${language}).` : "Tulis dalam Bahasa Indonesia.",

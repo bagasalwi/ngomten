@@ -19,6 +19,8 @@ import {
 export interface BincangFotoInput {
   /** The workspace name (bincangMark). */
   brandName?: string;
+  /** The workspace tagline (Brand → Identitas), the "KABAR …" label; default "KABAR TERKINI". */
+  brandTagline?: string;
   layout: BincangFotoLayout;
   slideType?: string;
   headline?: string;
@@ -140,7 +142,7 @@ export function renderBincangFotoHtml(input: BincangFotoInput): string {
     accent = cover && p.onUtama === p.krem ? p.sorot : p.accentOnUtama;
     const meta = cover ? badge : [badge, source].filter(Boolean).join(" · ");
     parts = `${photo(slots, main, box(0, 0, 1080, 1440))}
-      ${cover ? number(p, input) : label(p, "KABAR KULTUR", "merah", s.label, top)}
+      ${cover ? number(p, input) : label(p, input.brandTagline || "KABAR TERKINI", "merah", s.label, top)}
       <div class="panel fit" style="left:${u(80)};bottom:${u(80)};width:${u(920)};max-height:${u(1128)};padding:${u(48)};gap:${u(cover ? 20 : 24)};background:${p.utama};color:${onRed}">
         ${meta ? `<p class="meta" style="color:${softOnRed}">${esc(meta)}</p>` : ""}
         <h1 class="hs" style="font-size:${t(title(cover ? 96 : 84))}">${headline}</h1>
@@ -150,7 +152,7 @@ export function renderBincangFotoHtml(input: BincangFotoInput): string {
     // 14:14 Berita · Foto atas: photo 820 high, then meta, title, summary and source on cream.
     background = p.krem;
     parts = `${photo(slots, main, box(0, 0, 1080, tall(820)))}
-      ${label(p, "KABAR KULTUR", "merah", s.label, top)}
+      ${label(p, input.brandTagline || "KABAR TERKINI", "merah", s.label, top)}
       <div class="col fit" style="left:${u(80)};top:${u(tall(820) + 60)};bottom:${u(80)};width:${u(920)};gap:${u(28)};color:${p.arang}">
         ${badge ? `<p class="meta" style="color:${p.utama}">${esc(badge)}</p>` : ""}
         <h1 class="hs" style="font-size:${t(title(80))}">${headline}</h1>

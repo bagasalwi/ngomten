@@ -1,18 +1,18 @@
 import { db, schema } from "@ngomten/database";
 import { and, count, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import { JobType } from "@ngomten/shared";
+import { appTimeZone, fromWallTime, toWallTime } from "@ngomten/shared/src/timezone";
 
 const DAY = 86_400_000;
-const WIB = 7 * 3_600_000;
 const RENDER_DONE = ["ready", "completed", "rendered"];
 const POST_WAITING = ["pending", "scheduled", "queued", "publishing", "processing"];
 const POST_TROUBLE = ["failed", "needs_action"];
 
-/** The Monday (WIB) of the week `date` falls in, as a UTC instant. */
-export function weekStart(date: Date): Date {
-  const local = new Date(date.getTime() + WIB);
-  const day = (local.getUTCDay() + 6) % 7; // Monday = 0
-  return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() - day) - WIB);
+/** The Monday (app time zone, WIB by default) of the week `date` falls in, as a UTC instant. */
+export function weekStart(date: Date, timeZone = appTimeZone()): Date {
+  const local = new Date(toWallTime(date, timeZone));
+  const day = (local.getUTCDay() + 6) % 7;
+  return new Date(fromWallTime(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() - day), timeZone));
 }
 
 /** Renders finished per week (WIB, Monday first) over the last `weeks` weeks, oldest first; the last entry is this week. */

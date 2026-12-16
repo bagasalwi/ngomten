@@ -7,6 +7,7 @@ import { createSessionToken, isHttpsRequest, signValue, verifySignedValue, SESSI
 import { clientAddress } from "./rate-limit";
 import { composeMail, mailEnabled, appUrl, sendMail } from "./mail";
 import { describeUserAgent } from "$lib/user-agent";
+import { appTimeZone, timeZoneLabel } from "@ngomten/shared";
 
 /**
  * Signing in, after the password was checked: either straight in, or (two-step verification on)
@@ -96,7 +97,7 @@ async function recordSignIn(user: AuthUser, input: { method: string; ip: string 
   if (seenAny && !seenDevice) void newDeviceNotice(user, input, now);
 }
 
-const timeText = (date: Date) => new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(date) + " WIB";
+const timeText = (date: Date, timeZone = appTimeZone()) => new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone }).format(date) + ` ${timeZoneLabel(timeZone, date)}`;
 
 async function newDeviceNotice(user: AuthUser, input: { ip: string | null; userAgent: string; origin: string }, now: Date) {
   const device = describeUserAgent(input.userAgent);

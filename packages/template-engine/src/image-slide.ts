@@ -119,7 +119,7 @@ function renderSlideDocument(input: ImageSlideInput): string {
       ],
       photoSplit: num(c.photoSplit), photoArrange: typeof c.photoArrange === "string" ? c.photoArrange : undefined, productInfo: text(c.productInfo),
       event: { date: text(c.eventDate), place: text(c.eventPlace), label: text(c.momentLabel), handle: text(c.handle), stats: Array.isArray(c.stats) ? c.stats : [] },
-      slideNumber: input.slideNumber, slideCount: input.slideCount, style, imageSlots, slideId, brandName: brand?.name,
+      slideNumber: input.slideNumber, slideCount: input.slideCount, style, imageSlots, slideId, brandName: brand?.name, brandTagline: brand?.tagline,
     });
   }
 
@@ -130,7 +130,7 @@ function renderSlideDocument(input: ImageSlideInput): string {
       slideType: input.slideType, headline, summary, badge: text(c.badge), source: text(c.source),
       imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY),
       secondaryImageUrl: images.secondary, secondaryCropX: num(c.secondaryCropX), secondaryCropY: num(c.secondaryCropY), itemPhoto: c.nkPhoto, numberText: text(c.nkNumber), extra: text(c.nkExtra),
-      slideNumber: input.slideNumber, slideCount: input.slideCount, style, imageSlots, slideId, brandName: brand?.name,
+      slideNumber: input.slideNumber, slideCount: input.slideCount, style, imageSlots, slideId, brandName: brand?.name, brandTagline: brand?.tagline,
     });
   }
 

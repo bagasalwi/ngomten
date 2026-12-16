@@ -93,8 +93,8 @@ export const DEFAULT_WORK_KINDS: Record<WorkKindId, WorkKindPreset> = {
     hashtagGuide: "Hashtag: nama perusahaan (tanpa spasi), lalu bidangnya dan temanya.",
   },
   general: {
-    id: "general", label: "Berita / topik umum", hint: "Topik budaya pop yang bukan satu karya: tren, komunitas, kabar industri.", badge: null, dataBlock: false, searchHint: "",
-    guidance: `Topik umum budaya pop. Tulis sebagai kabar: pembuka inti kabarnya dalam satu kalimat, isi fakta dari sumber dan konteksnya untuk pembaca Indonesia, ajakan pendapat di kolom komentar. ${NO_BLOCK}`,
+    id: "general", label: "Berita / topik umum", hint: "Topik yang bukan satu karya: tren, komunitas, kabar industri.", badge: null, dataBlock: false, searchHint: "",
+    guidance: `Topik umum. Tulis sebagai kabar: pembuka inti kabarnya dalam satu kalimat, isi fakta dari sumber dan konteksnya untuk pembaca Indonesia, ajakan pendapat di kolom komentar. ${NO_BLOCK}`,
     hashtags: ["#berita", "#kulturpop", "#popculture"],
     hashtagGuide: "Hashtag: topik atau namanya (tanpa spasi), lalu #kulturpop dan temanya.",
   },

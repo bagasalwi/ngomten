@@ -9,6 +9,7 @@
  */
 import { extractJson } from "@ngomten/lyrics";
 import { REELS_TEXT_LIMITS, type ReelsFact } from "@ngomten/template-engine";
+import { editorRole } from "@ngomten/shared";
 
 export type ChatFn = (messages: { role: "system" | "user"; content: string }[]) => Promise<string | null>;
 
@@ -46,6 +47,8 @@ export async function translateQuote(text: string, language: string | undefined,
 }
 
 export interface FactsMaterial {
+  /** The workspace's topic (Brand → Topik konten). */
+  topic?: string | null;
   title?: string | null;
   sourceText?: string | null;
   context?: string | null;
@@ -71,9 +74,9 @@ export function factsMaterialText(material: FactsMaterial): string {
   return parts.join("\n\n");
 }
 
-export function buildFactsMessages(material: string, count = 3) {
+export function buildFactsMessages(material: string, count = 3, topic?: string | null) {
   return [
-    { role: "system" as const, content: "Kamu editor media budaya pop Indonesia yang teliti. Kamu tidak pernah mengarang fakta. Balas hanya JSON yang valid." },
+    { role: "system" as const, content: `Kamu ${editorRole(topic)} yang teliti. Kamu tidak pernah mengarang fakta. Balas hanya JSON yang valid.` },
     {
       role: "user" as const,
       content: [
@@ -105,6 +108,6 @@ export async function suggestFacts(material: FactsMaterial, chat: ChatFn | null,
   const text = factsMaterialText(material);
   if (!text) return { drafts: [], message: "Belum ada bahan untuk fakta (teks sumber, konteks, caption, atau transkrip). Tulis faktanya sendiri." };
   if (!chat) return { drafts: [], message: "AI belum diatur. Tulis faktanya sendiri." };
-  const drafts = parseFactDrafts(await chat(buildFactsMessages(text, count)), count);
+  const drafts = parseFactDrafts(await chat(buildFactsMessages(text, count, material.topic)), count);
   return drafts.length ? { drafts } : { drafts: [], message: "AI tidak menemukan fakta yang bisa dipastikan dari bahan konten ini. Tulis faktanya sendiri." };
 }

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { page } from "$app/stores";
+  import { DEFAULT_TIME_ZONE } from "@ngomten/shared";
+
   /**
    * One series over a few weeks as thin bars (the dashboard's "Render per minggu"): neutral ink,
    * the current week in full ink, a tooltip per bar, and the same numbers as a list for screen
@@ -7,7 +10,8 @@
   let { weeks, unit = "render" }: { weeks: Array<{ start: string | Date; count: number }>; unit?: string } = $props();
 
   const max = $derived(Math.max(1, ...weeks.map((week) => week.count)));
-  const day = (value: string | Date) => new Date(value).toLocaleDateString("id-ID", { day: "numeric", month: "short", timeZone: "Asia/Jakarta" });
+  const timeZone = $derived(String($page.data?.timeZone || DEFAULT_TIME_ZONE));
+  const day = (value: string | Date) => new Date(value).toLocaleDateString("id-ID", { day: "numeric", month: "short", timeZone });
   const label = (week: { start: string | Date; count: number }, index: number) => `${index === weeks.length - 1 ? "Minggu ini" : `Minggu ${day(week.start)}`}: ${week.count} ${unit}`;
   let hovered = $state(-1);
 </script>

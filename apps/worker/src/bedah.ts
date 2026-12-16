@@ -14,6 +14,8 @@ import { contentEngine } from "@ngomten/content-engine";
 import { getStorageProvider, StoragePath } from "@ngomten/storage";
 import { cleanLayoutFor, imageDesignForTemplate, stikerLayoutFor, bincangLayoutFor } from "../../../packages/template-engine/src/index";
 import { runRenderProcess } from "../../video-renderer/src/process";
+import { editorRole } from "@ngomten/shared";
+import { workspaceBrand } from "@ngomten/content-engine";
 
 /**
  * Bedah: read a content's source article (Draft sumber), check it on the web (Tavily), let the AI
@@ -52,9 +54,12 @@ export interface BedahInput {
   web?: WebGrounding;
   /** How many content pages (Teks + foto) the outputs want; the AI writes about that many. */
   pages: number;
+  /** The workspace's topic (Brand → Topik konten). */
+  topic?: string;
 }
 
 export function buildBedahMessages(input: BedahInput): { role: "system" | "user"; content: string }[] {
+  const topic = input.topic;
   const article = input.article;
   const web = input.web?.supports?.length
     ? input.web.supports.slice(0, 6).map((support, index) => `[web ${index + 1}] ${support.text}`).join("\n")
@@ -63,7 +68,7 @@ export function buildBedahMessages(input: BedahInput): { role: "system" | "user"
     {
       role: "system",
       content: [
-        "Kamu editor media pop culture Indonesia (film, anime, game, musik, internet). Gaya: santai tapi tahu, kritis bukan sinis, Bahasa Indonesia yang enak dibaca.",
+        `Kamu ${editorRole(topic)}. Gaya: santai tapi tahu, kritis bukan sinis, Bahasa Indonesia yang enak dibaca.`,
         "Tugas: bedah satu artikel menjadi bahan konten media sosial. Jawab HANYA satu objek JSON valid, tanpa teks lain.",
         "Aturan mutlak: jangan mengarang fakta, angka, nama, tanggal, atau kutipan. Pakai hanya yang ada di artikel atau di hasil cek web. Kalau tidak ada, isi string kosong atau array kosong.",
         "Kutipan harus berasal dari artikel (boleh diterjemahkan ke Bahasa Indonesia), sebutkan siapa yang mengatakan.",
@@ -318,7 +323,8 @@ export async function runBedah(contentId: string, deps: BedahDeps): Promise<Cont
       slidesByOutput.set(output.id, (await db.select().from(schema.carouselSlides).where(eq(schema.carouselSlides.outputId, output.id)).orderBy(asc(schema.carouselSlides.position))) as any);
     }
     const wanted = Math.max(3, ...[...slidesByOutput.values()].map((slides) => slides.filter((slide) => slide.templateSlideType === "textImage").length));
-    const input: BedahInput = { url, siteName, feed, article, web, pages: Math.min(wanted, 6) };
+    const topic = (await workspaceBrand(content.workspaceId).catch(() => null))?.topic || "";
+    const input: BedahInput = { url, siteName, feed, article, web, pages: Math.min(wanted, 6), topic };
     const reading = parseBedahReply(await deps.ai(buildBedahMessages(input))) || fallbackBrief(input);
     const images = article ? await importImages(contentId, article.images, deps) : [];
     const brief: ContentBrief = {

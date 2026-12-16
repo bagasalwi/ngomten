@@ -2,6 +2,7 @@
   import { onMount, untrack } from "svelte";
   import { goto, invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
+  import { DEFAULT_TIME_ZONE } from "@ngomten/shared";
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
@@ -27,6 +28,8 @@
   import { DEFAULT_WORK_KINDS, WORK_KIND_IDS } from "@ngomten/caption-engine/src/work-kinds";
 
   let { data } = $props();
+  // The app's zone (APP_TIMEZONE, default Asia/Jakarta) for dates and times on this page.
+  const timeZone = $derived(String($page.data?.timeZone || DEFAULT_TIME_ZONE));
 
   const stageTabs = [
     { key: "all", label: "Semua", short: "Semua" },
@@ -192,7 +195,7 @@
   function quickLook(content: any) { quickLookContent = { id: content.id, displayTitle: content.displayTitle }; quickLookOpen = true; }
 
   // --- Tanggal: presets, picked days, and which day counts (made, rendered, downloaded). ---
-  const dateLabel = $derived(data.date ? `${dateFilterLabel(data.date)}${data.dateBy !== "created" ? ` · ${DATE_FIELD_SHORT[data.dateBy as DateField]}` : ""}` : "Tanggal");
+  const dateLabel = $derived(data.date ? `${dateFilterLabel(data.date, new Date(), timeZone)}${data.dateBy !== "created" ? ` · ${DATE_FIELD_SHORT[data.dateBy as DateField]}` : ""}` : "Tanggal");
   const dateValue = $derived(!data.date ? "all" : isDatePreset(data.date.key) ? data.date.key : "custom");
   const activeChips = $derived([
     ...(data.kind !== "all" ? [{ key: "kind", label: kindOptions.find((option) => option.key === data.kind)?.label ?? data.kind, clear: { kind: "all" } }] : []),
@@ -239,11 +242,11 @@
   }
 
   /** "18 Okt" this year, "18 Okt 2025" before: the year only when it says something. */
-  const thisYear = new Date().toLocaleDateString("id-ID", { year: "numeric", timeZone: "Asia/Jakarta" });
+  const thisYear = $derived(new Date().toLocaleDateString("id-ID", { year: "numeric", timeZone }));
   function formatDate(value: string | Date) {
     const date = new Date(value);
-    const sameYear = date.toLocaleDateString("id-ID", { year: "numeric", timeZone: "Asia/Jakarta" }) === thisYear;
-    return date.toLocaleDateString("id-ID", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone: "Asia/Jakarta" });
+    const sameYear = date.toLocaleDateString("id-ID", { year: "numeric", timeZone }) === thisYear;
+    return date.toLocaleDateString("id-ID", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone });
   }
 
   // --- Hapus → Tempat sampah (0045): confirm first; "Urungkan" in the toast restores. ---
@@ -251,7 +254,7 @@
   const itemOf = (id: string) => contentItems.find((content) => content.id === id);
   const nameOf = (id: string) => itemOf(id)?.displayTitle || "Konten";
   /** Downloaded or live: the server refuses these without force, so the dialog says it first. */
-  const inUse = (content: any) => Boolean(content?.downloaded) || publicationState(content?.publication)?.label === "Tayang";
+  const inUse = (content: any) => Boolean(content?.downloaded) || publicationState(content?.publication, new Date(), timeZone)?.label === "Tayang";
   const hide = (ids: string[]) => {
     hiddenIds = new Set([...hiddenIds, ...ids]);
     selectedIds = new Set([...selectedIds].filter((id) => !ids.includes(id)));
@@ -395,7 +398,7 @@
   }
   type Downloaded = { count: number; at: string; label: string; channel: string; freshness: DownloadFreshness; note: string | null } | null;
   /** Rendered (something to download), never downloaded, and not posted: "Belum diunduh". */
-  const waitingDownload = (content: any) => Boolean(content.downloads?.length) && !content.downloaded && !publicationState(content.publication);
+  const waitingDownload = (content: any) => Boolean(content.downloads?.length) && !content.downloaded && !publicationState(content.publication, new Date(), timeZone);
 
   // --- Tandai sudah diunduh: files taken before downloads were recorded, or outside Ngomten. ---
   let marking = $state(false);
@@ -672,7 +675,7 @@
 {/snippet}
 
 {#snippet publicationCell(content: any)}
-  {@const state = publicationState(content.publication)}
+  {@const state = publicationState(content.publication, new Date(), timeZone)}
   {@const downloaded = content.downloaded as Downloaded}
   {#if state || downloaded || waitingDownload(content)}
     <span class="grid justify-items-start gap-0.5">
@@ -757,7 +760,7 @@
         <DropdownMenu.RadioGroup value={dateValue} onValueChange={(value) => { if (value === "all") void filterTo({ date: null }); else if (isDatePreset(value)) void filterTo({ date: { key: value, from: null, to: null } }); }}>
           <DropdownMenu.RadioItem value="all">Semua waktu</DropdownMenu.RadioItem>
           {#each DATE_PRESETS as preset (preset)}<DropdownMenu.RadioItem value={preset}>{DATE_PRESET_LABEL[preset]}</DropdownMenu.RadioItem>{/each}
-          {#if data.date && !isDatePreset(data.date.key)}<DropdownMenu.RadioItem value="custom">{dateFilterLabel(data.date)}</DropdownMenu.RadioItem>{/if}
+          {#if data.date && !isDatePreset(data.date.key)}<DropdownMenu.RadioItem value="custom">{dateFilterLabel(data.date, new Date(), timeZone)}</DropdownMenu.RadioItem>{/if}
         </DropdownMenu.RadioGroup>
         <DropdownMenu.Item data-testid="pick-date" onSelect={openDatePicker}><Icon name="calendar" />Pilih tanggal…</DropdownMenu.Item>
         <DropdownMenu.Separator />
@@ -979,7 +982,7 @@
         {#each visibleItems as content (content.id)}
           {@const selected = selectedIds.has(content.id)}
           {@const updated = new Date(content.updatedAt || content.createdAt)}
-          {@const live = publicationState(content.publication)}
+          {@const live = publicationState(content.publication, new Date(), timeZone)}
           <li class={cn("bg-card group/card relative flex flex-col overflow-hidden rounded-lg border transition-shadow hover:shadow-sm", selected && "ring-ring ring-2")} data-state={selected ? "selected" : undefined}>
             <a href={data.trash ? undefined : `/content/${content.id}`} class="bg-muted relative block aspect-[4/5] overflow-hidden" tabindex="-1" aria-hidden="true">
               {#if content.thumbAssetId && !brokenThumbs.has(content.thumbAssetId)}
@@ -1086,7 +1089,7 @@
   </div>
 </div>
 
-<!-- Pilih tanggal: one day, or days from–to (WIB), counted by the "Hitung dari" choice. -->
+<!-- Pilih tanggal: one day, or days from–to (the app's zone, WIB by default), counted by the "Hitung dari" choice. -->
 <ContentQuickLook bind:open={quickLookOpen} content={quickLookContent} />
 
 <Dialog.Root bind:open={saveViewOpen}>

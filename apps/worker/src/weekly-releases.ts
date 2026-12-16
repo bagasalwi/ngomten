@@ -13,6 +13,7 @@ import { lookup } from "node:dns/promises";
 import { db, schema } from "@ngomten/database";
 import { eq } from "drizzle-orm";
 import {
+import { appTimeZone, timeZoneLabel } from "@ngomten/shared/src/timezone";
   WEEKLY_RELEASE_CREATOR,
   WEEKLY_RUN_MAX_ATTEMPTS,
   WEEKLY_RUN_RETRY_MS,
@@ -182,7 +183,7 @@ export async function createWeeklyReleaseDraft(input: WeeklyDraftInput, fetchDep
     sourceKey: `weekly-releases:anime:${window.weekKey}`,
     title: weeklyReleaseTitle(window),
     sourceText: weeklyReleaseSourceText(window, shows, settings.titleLanguage),
-    context: "Jadwal tayang anime minggu ini dari AniList (jam WIB).",
+    context: `Jadwal tayang anime minggu ini dari AniList (jam ${timeZoneLabel(appTimeZone())}).`,
     createdBy: WEEKLY_RELEASE_CREATOR,
     // No processing: the title stays, nothing is rendered or published. The caption is written in the editor.
     enqueueProcessing: false,

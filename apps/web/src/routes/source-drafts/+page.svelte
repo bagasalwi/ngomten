@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { page } from "$app/stores";
+  import { DEFAULT_TIME_ZONE } from "@ngomten/shared";
   import { onMount, untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
@@ -61,12 +63,13 @@
   });
 
   const TABS: Array<[Status, string]> = [["inbox", "Baru"], ["created", "Sudah jadi konten"], ["dismissed", "Diabaikan"]];
+  const timeZone = $derived(String($page.data?.timeZone || DEFAULT_TIME_ZONE));
   const when = (value: string | null) => {
     if (!value) return "";
     const minutes = Math.round((Date.now() - new Date(value).getTime()) / 60_000);
     if (minutes < 60) return `${Math.max(1, minutes)} menit lalu`;
     if (minutes < 24 * 60) return `${Math.round(minutes / 60)} jam lalu`;
-    return new Date(value).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
+    return new Date(value).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone });
   };
   // Feed texts can keep HTML entities ("&hellip;", "&#8217;"); show them as characters.
   const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", hellip: "…", mdash: "—", ndash: "–", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“" };

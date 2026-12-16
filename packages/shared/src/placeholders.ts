@@ -6,7 +6,8 @@
  */
 
 /** The sample headlines (and the template caption's) a design may still show. */
-const PLACEHOLDER_HEADLINES = ["JUDUL BERITA UTAMA", "BERITA KULTUR TERBARU"];
+// The last two are the seeds of earlier versions, still in older contents.
+const PLACEHOLDER_HEADLINES = ["JUDUL BERITA UTAMA", "KABAR TERKINI", "BERITA KULTUR TERBARU", "KABAR KULTUR TERKINI"];
 const PLACEHOLDER_HEADLINE_PATTERNS: RegExp[] = [
   /^\s*karya ini\s*:/i,
   /Ketika Batas Antara Realitas dan Ekspektasi Perlahan Memudar/i,

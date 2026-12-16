@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import { goto } from "$app/navigation";
+  import { page } from "$app/stores";
+  import { DEFAULT_TIME_ZONE } from "@ngomten/shared";
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
   import StatusBadge, { type StatusTone } from "$lib/components/StatusBadge.svelte";
@@ -42,11 +44,14 @@
   // A run left "running" for 30 minutes was cut off (worker restart): "Buat sekarang" may take it over.
   const thisWeekBusy = $derived(thisWeek?.status === "running" && Date.now() - Date.parse(thisWeek.updatedAt) < 30 * 60_000);
 
-  const wibFormat = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  // Times in the app's zone (APP_TIMEZONE, "WIB" for the default Asia/Jakarta).
+  const timeZone = $derived(String($page.data?.timeZone || DEFAULT_TIME_ZONE));
+  const zoneLabel = $derived(String($page.data?.timeZoneLabel || "WIB"));
+  const wibFormat = $derived(new Intl.DateTimeFormat("id-ID", { timeZone, weekday: "long", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }));
   function wib(iso: string | null): string {
     if (!iso) return "";
     const parts = Object.fromEntries(wibFormat.formatToParts(new Date(iso)).map((part) => [part.type, part.value]));
-    return `${parts.weekday}, ${parts.day} ${parts.month} ${parts.hour}.${parts.minute} WIB`;
+    return `${parts.weekday}, ${parts.day} ${parts.month} ${parts.hour}.${parts.minute} ${zoneLabel}`;
   }
 
   function runStatus(run: Run): { tone: StatusTone; label: string } {
@@ -143,7 +148,7 @@
   <Card.Header class="flex items-start justify-between gap-3 border-b py-4">
     <div class="grid gap-1">
       <Card.Title id="weekly-heading" class="text-base">Rilis minggu ini</Card.Title>
-      <Card.Description>Anime yang tayang minggu ini jadi satu draft carousel di Konten: cover, satu halaman per anime (judul, hari dan jam WIB, episode, cover dari AniList) dan penutup. Tidak ada yang dipublikasikan otomatis.</Card.Description>
+      <Card.Description>Anime yang tayang minggu ini jadi satu draft carousel di Konten: cover, satu halaman per anime (judul, hari dan jam {zoneLabel}, episode, cover dari AniList) dan penutup. Tidak ada yang dipublikasikan otomatis.</Card.Description>
     </div>
     {#if overview}
       <StatusBadge tone={overview.settings.enabled ? "success" : "neutral"} label={overview.settings.enabled ? "Aktif" : "Mati"} class="shrink-0" />
@@ -167,7 +172,7 @@
         <Switch id="weekly-enabled" bind:checked={form.enabled} class="mt-0.5" disabled={!templates.length && !form.enabled} />
         <Label for="weekly-enabled" class="grid min-w-0 gap-1 font-normal">
           <span class="font-medium">Buat otomatis setiap minggu</span>
-          <span class="text-muted-foreground text-xs leading-snug">Pada hari dan jam di bawah (WIB), untuk minggu Senin–Minggu itu. Satu draft per minggu; draft yang Anda hapus tidak dibuat lagi.</span>
+          <span class="text-muted-foreground text-xs leading-snug">Pada hari dan jam di bawah ({zoneLabel}), untuk minggu Senin–Minggu itu. Satu draft per minggu; draft yang Anda hapus tidak dibuat lagi.</span>
         </Label>
       </div>
 
@@ -196,7 +201,7 @@
           </NativeSelect.Root>
         </div>
         <div class="grid gap-2">
-          <Label for="weekly-time">Jam (WIB)</Label>
+          <Label for="weekly-time">Jam ({zoneLabel})</Label>
           <Input id="weekly-time" type="time" step={300} class="tabular-nums" bind:value={form.time} />
         </div>
         <div class="flex items-start gap-2 sm:col-span-2 lg:pt-7">

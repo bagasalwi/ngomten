@@ -10,7 +10,12 @@
  *
  * Unduhan: ?downloaded=ready (rendered, never downloaded, not posted: what is left to take out),
  * true, stale (downloaded, but the design changed or was rendered again since), false.
+ *
+ * "WIB" here means the app's time zone (APP_TIMEZONE, default Asia/Jakarta): every day function
+ * takes it as its last argument, defaulting to appTimeZone().
  */
+import { appTimeZone, dayInTimeZone, startOfDayInTimeZone } from "@ngomten/shared";
+
 export const DATE_PRESETS = ["today", "yesterday", "7d", "30d"] as const;
 export type DatePreset = (typeof DATE_PRESETS)[number];
 export const DATE_FIELDS = ["created", "rendered", "downloaded"] as const;
@@ -24,11 +29,10 @@ export interface DateFilter {
   to: string | null;
 }
 
-const WIB_OFFSET_MS = 7 * 3_600_000;
 const DAY_MS = 86_400_000;
 
-/** Today's (or that moment's) date in WIB, YYYY-MM-DD. */
-export const wibDay = (at: Date = new Date()) => new Date(at.getTime() + WIB_OFFSET_MS).toISOString().slice(0, 10);
+/** Today's (or that moment's) date in the app's zone (WIB by default), YYYY-MM-DD. */
+export const wibDay = (at: Date = new Date(), timeZone: string = appTimeZone()) => dayInTimeZone(at, timeZone);
 export const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 /** A real calendar day written YYYY-MM-DD (2026-02-30 is not). */
 export function isDay(value: unknown): value is string {
@@ -39,8 +43,8 @@ export function isDay(value: unknown): value is string {
 export const isDatePreset = (value: unknown): value is DatePreset => DATE_PRESETS.includes(value as DatePreset);
 export const parseDateField = (value: string | null | undefined): DateField => (DATE_FIELDS.includes(value as DateField) ? (value as DateField) : "created");
 
-export function presetRange(preset: DatePreset, now = new Date()): { from: string; to: string } {
-  const today = wibDay(now);
+export function presetRange(preset: DatePreset, now = new Date(), timeZone: string = appTimeZone()): { from: string; to: string } {
+  const today = wibDay(now, timeZone);
   if (preset === "yesterday") return { from: addDays(today, -1), to: addDays(today, -1) };
   if (preset === "7d") return { from: addDays(today, -6), to: today };
   if (preset === "30d") return { from: addDays(today, -29), to: today };
@@ -51,10 +55,10 @@ export function presetRange(preset: DatePreset, now = new Date()): { from: strin
  * The URL's Tanggal filter, or null for any time. `error` when a value is there but is not a
  * preset or a day (the API answers 400; the page ignores it).
  */
-export function parseDateFilter(params: { date?: string | null; from?: string | null; to?: string | null }, now = new Date()): { filter: DateFilter | null; error?: string } {
+export function parseDateFilter(params: { date?: string | null; from?: string | null; to?: string | null }, now = new Date(), timeZone: string = appTimeZone()): { filter: DateFilter | null; error?: string } {
   const date = params.date?.trim() || "";
   if (date) {
-    if (isDatePreset(date)) return { filter: { key: date, ...presetRange(date, now) } };
+    if (isDatePreset(date)) return { filter: { key: date, ...presetRange(date, now, timeZone) } };
     if (isDay(date)) return { filter: { key: "day", from: date, to: date } };
     return { filter: null, error: `date harus ${DATE_PRESETS.join(", ")}, atau tanggal YYYY-MM-DD.` };
   }
@@ -67,11 +71,11 @@ export function parseDateFilter(params: { date?: string | null; from?: string | 
   return { filter: { key: from && from === to ? "day" : "range", from, to } };
 }
 
-/** UTC instants for SQL: the start of `from` in WIB, and the start of the day after `to`. */
-export function dateBounds(filter: Pick<DateFilter, "from" | "to">): { start: Date | null; end: Date | null } {
+/** UTC instants for SQL: the start of `from` in the app's zone (WIB), and the start of the day after `to`. */
+export function dateBounds(filter: Pick<DateFilter, "from" | "to">, timeZone: string = appTimeZone()): { start: Date | null; end: Date | null } {
   return {
-    start: filter.from ? new Date(Date.parse(`${filter.from}T00:00:00+07:00`)) : null,
-    end: filter.to ? new Date(Date.parse(`${filter.to}T00:00:00+07:00`) + DAY_MS) : null,
+    start: filter.from ? startOfDayInTimeZone(filter.from, timeZone) : null,
+    end: filter.to ? startOfDayInTimeZone(addDays(filter.to, 1), timeZone) : null,
   };
 }
 
@@ -90,20 +94,21 @@ export const DATE_FIELD_SHORT: Record<DateField, string> = { created: "dibuat", 
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 /** "5 Nov", or "5 Nov 2025" outside this year (WIB). */
-export function shortDay(day: string, now = new Date()): string {
+export function shortDay(day: string, now = new Date(), timeZone: string = appTimeZone()): string {
   const [year, month, date] = day.split("-").map(Number);
-  return `${date} ${MONTHS[month - 1]}${String(year) === wibDay(now).slice(0, 4) ? "" : ` ${year}`}`;
+  return `${date} ${MONTHS[month - 1]}${String(year) === wibDay(now, timeZone).slice(0, 4) ? "" : ` ${year}`}`;
 }
 
 /** "Hari ini", "5 Nov", "1–5 Nov", "Sejak 1 Nov", "Sampai 5 Nov". */
-export function dateFilterLabel(filter: DateFilter, now = new Date()): string {
+export function dateFilterLabel(filter: DateFilter, now = new Date(), timeZone: string = appTimeZone()): string {
   if (isDatePreset(filter.key)) return DATE_PRESET_LABEL[filter.key];
+  const short = (day: string) => shortDay(day, now, timeZone);
   if (filter.from && filter.to) {
-    if (filter.from === filter.to) return shortDay(filter.from, now);
+    if (filter.from === filter.to) return short(filter.from);
     const sameMonth = filter.from.slice(0, 7) === filter.to.slice(0, 7);
-    return sameMonth ? `${Number(filter.from.slice(8))}–${shortDay(filter.to, now)}` : `${shortDay(filter.from, now)} – ${shortDay(filter.to, now)}`;
+    return sameMonth ? `${Number(filter.from.slice(8))}–${short(filter.to)}` : `${short(filter.from)} – ${short(filter.to)}`;
   }
-  return filter.from ? `Sejak ${shortDay(filter.from, now)}` : `Sampai ${shortDay(filter.to!, now)}`;
+  return filter.from ? `Sejak ${short(filter.from)}` : `Sampai ${short(filter.to!)}`;
 }
 
 /** Unduhan filter keys in the page (the URL says ?downloaded=ready|true|stale|false). */

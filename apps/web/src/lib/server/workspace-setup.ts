@@ -16,7 +16,7 @@ import { REQUIRED_SETUP_TEMPLATES, SETUP_TEMPLATE_IDS } from "$lib/setup-templat
 /** The identity keys the wizard may set; texts such as byline or tagline stay on /brand. */
 export const SETUP_IDENTITY_KEYS = [
   "primaryLogoUrl", "primaryLogoName", "primaryLogoDarkUrl", "secondaryLogoUrl", "secondaryLogoName", "secondaryLogoDarkUrl",
-  "instagram", "tiktok", "website", "youtube", "x", "category", "watermark",
+  "instagram", "tiktok", "website", "youtube", "x", "category", "watermark", "topic",
 ] as const satisfies readonly BrandTextKey[];
 
 export interface WorkspaceSetupStores {

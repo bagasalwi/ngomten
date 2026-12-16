@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DEFAULT_TIME_ZONE } from "@ngomten/shared";
   import { page } from "$app/stores";
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
@@ -50,7 +51,8 @@
     { id: "instagram", name: "Instagram", icon: "instagram", body: "Foto, carousel, video, reels, dan story." },
     { id: "tiktok", name: "TikTok", icon: "tiktok", body: "Video dengan caption, privasi, dan label AI." },
   ] as const;
-  const when = (value: string | null) => (value ? new Date(value).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }) : "Belum pernah");
+  const timeZone = $derived(String($page.data?.timeZone || DEFAULT_TIME_ZONE));
+  const when = (value: string | null) => (value ? new Date(value).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone }) : "Belum pernah");
 
   // --- Instagram connect: a login window on the server (Steel), a pasted session, or the password ---
   let igOpen = $state(false);

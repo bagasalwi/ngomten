@@ -8,6 +8,7 @@ import { contentDownloads, fileStem } from "$lib/server/render-downloads";
 import { zipStream } from "$lib/server/zip";
 import { recordDownload } from "$lib/server/content-downloads";
 import { actorOf } from "$lib/server/actor";
+import { appTimeZone } from "@ngomten/shared";
 
 /** Most contents in one archive, and the most bytes (a stored ZIP without ZIP64 stops at 4 GB). */
 const BULK_DOWNLOAD_LIMIT = 50;
@@ -55,7 +56,7 @@ export const GET: RequestHandler = async ({ url, locals, request }) => {
         .catch((cause) => console.warn("[download] not recorded:", cause));
     }
   }
-  const stamp = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" });
+  const stamp = new Date().toLocaleDateString("sv-SE", { timeZone: appTimeZone() });
   const filename = `Ngomten ${owned.length} konten ${stamp}.zip`;
   return new Response(zipStream(entries.map((entry) => ({ name: entry.name, open: async () => (await storage.getStream(entry.key)).body }))), {
     headers: {

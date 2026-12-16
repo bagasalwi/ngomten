@@ -1,6 +1,7 @@
 import type { StructuredCaption } from "@ngomten/shared";
 import { CONTENT_TYPE_IDS, type ContentTypeId } from "./content-types";
 import { renderStructuredCaption } from "./render";
+import { appTimeZone, timeZoneOffsetMinutes, toWallTime } from "@ngomten/shared/src/timezone";
 
 /**
  * Editorial policy for captions (Bagas, 7 Nov 2026): a caption reads like the media's own content,
@@ -117,13 +118,13 @@ const ANY_DATE = new RegExp([
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** The post's date in every form a caption writes it (its UTC day and its WIB day). */
+/** The post's date in every form a caption writes it (its UTC day and its day in the app's time zone). */
 export function postDatePattern(createdAt: string | null | undefined): RegExp | null {
   if (!createdAt) return null;
   const time = new Date(createdAt).getTime();
   if (!Number.isFinite(time)) return null;
   const days = new Map<string, { d: number; m: number; y: number }>();
-  for (const offset of [0, 7 * 3600_000]) {
+  for (const offset of [0, timeZoneOffsetMinutes(appTimeZone(), new Date(time)) * 60_000]) {
     const at = new Date(time + offset);
     const day = { d: at.getUTCDate(), m: at.getUTCMonth() + 1, y: at.getUTCFullYear() };
     days.set(`${day.y}-${day.m}-${day.d}`, day);
@@ -143,12 +144,12 @@ export function postDatePattern(createdAt: string | null | undefined): RegExp | 
   return new RegExp(forms.join("|"), "gi");
 }
 
-/** "2 November 2026": the post's day in WIB, for the prompt. */
+/** "2 November 2026": the post's day in the app's time zone (WIB by default), for the prompt. */
 export function postDateLabel(createdAt: string | null | undefined): string {
   if (!createdAt) return "";
   const time = new Date(createdAt).getTime();
   if (!Number.isFinite(time)) return "";
-  const at = new Date(time + 7 * 3600_000);
+  const at = new Date(toWallTime(time, appTimeZone()));
   const month = ID_MONTHS[at.getUTCMonth()];
   return `${at.getUTCDate()} ${month[0].toUpperCase()}${month.slice(1)} ${at.getUTCFullYear()}`;
 }

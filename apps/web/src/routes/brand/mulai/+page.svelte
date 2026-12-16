@@ -462,6 +462,11 @@
               <Input id="setup-name" bind:value={name} maxlength={100} autocomplete="organization" disabled={!data.canRename} />
               <span class={hint}>{data.canRename ? "Nama media Anda. Juga teks alternatif logo dan logo teks di desain Bincang." : "Hanya App Admin yang bisa mengganti nama workspace."}</span>
             </div>
+            <div class="grid gap-2">
+              <Label for="setup-topic">Topik konten</Label>
+              <Input id="setup-topic" value={brand.topic} placeholder="Contoh: kopi dan kuliner Bandung" maxlength={120} autocomplete="off" oninput={(event) => (brand = { ...brand, topic: event.currentTarget.value })} />
+              <span class={hint}>Apa yang biasa Anda bahas. AI menulis caption, judul, dan saran lain sebagai editor untuk topik ini. Kosongkan untuk topik umum.</span>
+            </div>
             <fieldset class="grid gap-3">
               <legend class="mb-1 text-sm font-medium">Akun media sosial</legend>
               {#each [{ key: "instagram", label: "Instagram", icon: "instagram" }, { key: "tiktok", label: "TikTok", icon: "tiktok" }, { key: "youtube", label: "YouTube", icon: "youtube" }, { key: "x", label: "X", icon: "x" }] as field (field.key)}
@@ -478,8 +483,8 @@
               <div class="grid gap-3 sm:grid-cols-2">
                 <div class="grid content-start gap-1.5">
                   <Label for="setup-category">Kategori utama</Label>
-                  <Input id="setup-category" value={brand.category} placeholder="Info Kultur" maxlength={40} autocomplete="off" oninput={(event) => (brand = { ...brand, category: event.currentTarget.value })} />
-                  <span class={hint}>Badge kategori bawaan, misalnya “{brand.category || "Info Kultur"}, Anime”.</span>
+                  <Input id="setup-category" value={brand.category} placeholder="Info" maxlength={40} autocomplete="off" oninput={(event) => (brand = { ...brand, category: event.currentTarget.value })} />
+                  <span class={hint}>Badge kategori bawaan, misalnya “{brand.category || "Info"}, Berita”.</span>
                 </div>
                 <div class="grid content-start gap-1.5">
                   <Label for="setup-watermark">Watermark</Label>

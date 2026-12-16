@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from "$app/stores";
+  import { DEFAULT_TIME_ZONE } from "@ngomten/shared";
   import Icon from "$lib/components/Icon.svelte";
   import StatusBadge, { TONE_FROM_COLOR, type StatusTone } from "$lib/components/StatusBadge.svelte";
   import QuickActions from "$lib/components/QuickActions.svelte";
@@ -18,7 +19,8 @@
   const counts = $derived(data.counts);
   const todo = $derived(data.todo);
   const workspaceName = $derived(String($page.data?.workspace?.name || ""));
-  const today = new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Jakarta" });
+  const timeZone = $derived(String($page.data?.timeZone || DEFAULT_TIME_ZONE));
+  const today = $derived(new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", timeZone }));
   const firstName = $derived(String($page.data?.user?.name || $page.data?.user?.username || "").split(" ")[0]);
 
   const stageLabel: Record<string, string> = workflowStageLabel;
@@ -40,15 +42,15 @@
     if (hours < 24) return `${hours} jam lalu`;
     return new Date(value).toLocaleDateString("id-ID", { day: "numeric", month: "short" });
   }
-  /** "Hari ini 19.30", "Besok 08.00", "Kam, 5 Des 19.30" (WIB). */
+  /** "Hari ini 19.30", "Besok 08.00", "Kam, 5 Des 19.30" (the app's zone, WIB by default). */
   function scheduleTime(value: string | Date | null) {
     if (!value) return "Segera";
     const at = new Date(value);
-    const dayKey = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
-    const clock = at.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
+    const dayKey = (date: Date) => date.toLocaleDateString("en-CA", { timeZone });
+    const clock = at.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone });
     if (dayKey(at) === dayKey(new Date())) return `Hari ini ${clock}`;
     if (dayKey(at) === dayKey(new Date(Date.now() + 86_400_000))) return `Besok ${clock}`;
-    return `${at.toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Jakarta" })} ${clock}`;
+    return `${at.toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", timeZone })} ${clock}`;
   }
 
   // Perlu dikerjakan: only what has something in it, the most urgent first.

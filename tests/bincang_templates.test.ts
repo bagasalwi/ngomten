@@ -67,7 +67,10 @@ test("Figma photo layouts: logo slot, label, photo frames and the Reels safe are
   const html = (slug: string, input: Record<string, any>) => renderImageSlideHtml({ design: "bincang", slideType: "cover", images: {}, style: style(slug), ...input } as any);
   const penuh = html("bincang-berita-penuh", { content: { title: "Judul **singkat**", badge: "Film", source: "Variety" }, images: { primary: "/a.jpg" } });
   expect(penuh).toContain("aspect-ratio:1080/1440");
-  expect(penuh).toContain(">KABAR KULTUR<");
+  // The label is the workspace tagline (Brand → Identitas), "KABAR TERKINI" without one.
+  expect(penuh).toContain(">KABAR TERKINI<");
+  const tagged = html("bincang-berita-penuh", { content: { title: "x" }, images: { primary: "/a.jpg" }, brand: normalizeBrand({ tagline: "KABAR KULTUR" }, "Ngobrolin") });
+  expect(tagged).toContain(">KABAR KULTUR<");
   expect(penuh).toContain(">Film · Variety<");
   expect(penuh).toContain("<strong>singkat</strong>");
   expect(penuh).toContain('src="/a.jpg"');

@@ -4,6 +4,8 @@
  * IG 19.40", "Terjadwal 19.00 · Instagram"). Client-safe: the server summary
  * (`$lib/server/content-publications`) and the pages share it.
  */
+import { appTimeZone } from "@ngomten/shared";
+
 /** StatusBadge tones (kept here so the server can use this module without Svelte files). */
 export type StatusTone = "neutral" | "info" | "success" | "warning" | "danger";
 
@@ -92,19 +94,18 @@ export function summarizeRows(rows: PublicationRowLike[]): PublicationSummary | 
 export const PLATFORM_NAME: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", x: "X", threads: "Threads" };
 /** Short names for the editor's badge. */
 const PLATFORM_SHORT: Record<string, string> = { instagram: "IG", facebook: "FB", tiktok: "TikTok", youtube: "YouTube", x: "X", threads: "Threads" };
-const ZONE = "Asia/Jakarta";
-const dayOf = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: ZONE });
+const dayOf = (date: Date, timeZone: string) => date.toLocaleDateString("en-CA", { timeZone });
 
 /**
- * "19.40" today (with `today`), "28 Okt 19.40" this year, "28 Okt 2025 19.40" before (WIB, as
- * DESIGN.md §9 writes times).
+ * "19.40" today (with `today`), "28 Okt 19.40" this year, "28 Okt 2025 19.40" before (in the app's
+ * zone, WIB by default, as DESIGN.md §9 writes times).
  */
-export function formatPublicationTime(value: string | Date, now = new Date(), { today = false } = {}): string {
+export function formatPublicationTime(value: string | Date, now = new Date(), { today = false, timeZone = appTimeZone() }: { today?: boolean; timeZone?: string } = {}): string {
   const date = new Date(value);
-  const time = date.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: ZONE });
-  if (today && dayOf(date) === dayOf(now)) return time;
-  const sameYear = date.toLocaleDateString("en-CA", { year: "numeric", timeZone: ZONE }) === now.toLocaleDateString("en-CA", { year: "numeric", timeZone: ZONE });
-  const day = date.toLocaleDateString("id-ID", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone: ZONE });
+  const time = date.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone });
+  if (today && dayOf(date, timeZone) === dayOf(now, timeZone)) return time;
+  const sameYear = date.toLocaleDateString("en-CA", { year: "numeric", timeZone }) === now.toLocaleDateString("en-CA", { year: "numeric", timeZone });
+  const day = date.toLocaleDateString("id-ID", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone });
   return `${day} ${time}`;
 }
 
@@ -112,24 +113,24 @@ const platformList = (summary: PublicationSummary) => summary.platforms
   .map((platform) => `${PLATFORM_NAME[platform] || platform}${summary.manual.includes(platform) ? " (manual)" : ""}`).join(", ");
 
 /** Konten's Publikasi column: live wins over scheduled over failed. */
-export function publicationState(summary: PublicationSummary | null | undefined, now = new Date()): { tone: StatusTone; label: string; detail: string } | null {
+export function publicationState(summary: PublicationSummary | null | undefined, now = new Date(), timeZone: string = appTimeZone()): { tone: StatusTone; label: string; detail: string } | null {
   if (!summary) return null;
-  if (summary.published) return { tone: "success", label: "Tayang", detail: [platformList(summary), summary.lastPublishedAt ? formatPublicationTime(summary.lastPublishedAt, now) : ""].filter(Boolean).join(" · ") };
-  if (summary.scheduled) return { tone: "info", label: "Terjadwal", detail: summary.nextScheduledAt ? formatPublicationTime(summary.nextScheduledAt, now) : `${summary.scheduled} antre` };
+  if (summary.published) return { tone: "success", label: "Tayang", detail: [platformList(summary), summary.lastPublishedAt ? formatPublicationTime(summary.lastPublishedAt, now, { timeZone }) : ""].filter(Boolean).join(" · ") };
+  if (summary.scheduled) return { tone: "info", label: "Terjadwal", detail: summary.nextScheduledAt ? formatPublicationTime(summary.nextScheduledAt, now, { timeZone }) : `${summary.scheduled} antre` };
   if (summary.failed) return { tone: "danger", label: "Gagal", detail: `${summary.failed} posting gagal` };
   return null;
 }
 
 /** The editor's badge near the primary action: "Sudah diposting · IG 19.40", "Terjadwal 19.00 · Instagram". */
-export function publicationBadge(summary: PublicationSummary | null | undefined, now = new Date()): { tone: StatusTone; label: string; title: string } | null {
+export function publicationBadge(summary: PublicationSummary | null | undefined, now = new Date(), timeZone: string = appTimeZone()): { tone: StatusTone; label: string; title: string } | null {
   if (!summary) return null;
   if (summary.published) {
     const where = summary.platforms.map((platform) => PLATFORM_SHORT[platform] || platform).join(", ");
-    const at = summary.lastPublishedAt ? formatPublicationTime(summary.lastPublishedAt, now, { today: true }) : "";
+    const at = summary.lastPublishedAt ? formatPublicationTime(summary.lastPublishedAt, now, { today: true, timeZone }) : "";
     return { tone: "success", label: ["Sudah diposting", [where, at].filter(Boolean).join(" ")].filter(Boolean).join(" · "), title: `Tayang di ${platformList(summary)}` };
   }
   if (summary.scheduled) {
-    const at = summary.nextScheduledAt ? ` ${formatPublicationTime(summary.nextScheduledAt, now, { today: true })}` : "";
+    const at = summary.nextScheduledAt ? ` ${formatPublicationTime(summary.nextScheduledAt, now, { today: true, timeZone })}` : "";
     const where = summary.nextScheduledPlatform ? ` · ${PLATFORM_NAME[summary.nextScheduledPlatform] || summary.nextScheduledPlatform}` : "";
     return { tone: "info", label: `Terjadwal${at}${where}`, title: `${summary.scheduled} post menunggu jadwal` };
   }

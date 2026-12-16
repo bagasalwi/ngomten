@@ -116,11 +116,11 @@ export const EDITORIAL_V1: TemplateDefinition = {
       defaultContent: {
         title: "Judul Eksplorasi",
         subtitle: "Sebuah telaah mendalam terhadap kultur dan narasi",
-        badge: "KULTUR",
+        badge: "BERITA",
         image: "",
       },
       fields: [
-        { key: "badge", label: "Category Badge", type: "text", default: "KULTUR" },
+        { key: "badge", label: "Category Badge", type: "text", default: "BERITA" },
         { key: "title", label: "Title", type: "text", required: true },
         { key: "subtitle", label: "Subtitle", type: "textarea", required: false },
         { key: "image", label: "Cover Image", type: "asset" },

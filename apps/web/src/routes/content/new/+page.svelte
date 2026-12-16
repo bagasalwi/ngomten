@@ -347,7 +347,7 @@
                   {#if "doc" in template && template.doc}
                     <LayerTemplatePreview doc={template.doc} />
                   {:else}
-                    <ScaledPreview baseWidth={240} ratio={template.design === "bincang" || template.design === "stiker" ? `1080 / ${easyStyle(template.id).height || 1440}` : "4 / 5"}><EditorialPreview input={{ design: template.design as any, ...templatePreviewSample(template.id, { headline: "Judul berita di sini", category: "KULTUR", source: "© Pemilik karya" }), style: easyStyle(template.id) }} /></ScaledPreview>
+                    <ScaledPreview baseWidth={240} ratio={template.design === "bincang" || template.design === "stiker" ? `1080 / ${easyStyle(template.id).height || 1440}` : "4 / 5"}><EditorialPreview input={{ design: template.design as any, ...templatePreviewSample(template.id, { headline: "Judul berita di sini", category: "BERITA", source: "© Pemilik karya" }), style: easyStyle(template.id) }} /></ScaledPreview>
                   {/if}
                 </span>
                 <strong class="block truncate text-xs font-semibold">{template.name}</strong>

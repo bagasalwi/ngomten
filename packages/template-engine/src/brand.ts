@@ -40,6 +40,11 @@ export interface WorkspaceBrand {
   tagline: string;
   /** Category every caption gets first ("Info Kultur, Anime") and the badge fallback. */
   category: string;
+  /**
+   * What the workspace posts about ("budaya pop: anime, film, game", "kopi dan kuliner"): the AI
+   * writes as an editor for that topic. Empty: a general social media editor.
+   */
+  topic: string;
   /** Emphasis colour (bold headline words). Empty: the template's own colour. */
   accent: string;
   /** Headline ink. */
@@ -51,19 +56,19 @@ export interface WorkspaceBrand {
 export type BrandTextKey = Exclude<keyof WorkspaceBrand, "name">;
 export const BRAND_KEYS: BrandTextKey[] = [
   "primaryLogoUrl", "primaryLogoName", "secondaryLogoUrl", "secondaryLogoName", "primaryLogoDarkUrl", "secondaryLogoDarkUrl", "socialFooterUrl",
-  "instagram", "website", "tiktok", "youtube", "x", "watermark", "byline", "tagline", "category", "accent", "ink", "highlight",
+  "instagram", "website", "tiktok", "youtube", "x", "watermark", "byline", "tagline", "category", "topic", "accent", "ink", "highlight",
 ];
 export const BRAND_URL_KEYS = ["primaryLogoUrl", "secondaryLogoUrl", "primaryLogoDarkUrl", "secondaryLogoDarkUrl", "socialFooterUrl"] as const;
 export const BRAND_HANDLE_KEYS = ["instagram", "website", "tiktok", "youtube", "x"] as const;
 export const BRAND_COLOR_KEYS = ["accent", "ink", "highlight"] as const;
 
-export const BRAND_LIMITS = { name: 60, handle: 60, website: 100, watermark: 30, byline: 60, tagline: 40, category: 40 } as const;
+export const BRAND_LIMITS = { name: 60, handle: 60, website: 100, watermark: 30, byline: 60, tagline: 40, category: 40, topic: 120 } as const;
 
 /** A workspace that has not entered its brand yet: no logos, no handles, no texts. */
 export const EMPTY_BRAND: WorkspaceBrand = Object.freeze({
   name: "", primaryLogoUrl: "", primaryLogoName: "", secondaryLogoUrl: "", secondaryLogoName: "", primaryLogoDarkUrl: "", secondaryLogoDarkUrl: "", socialFooterUrl: "",
   instagram: "", website: "", tiktok: "", youtube: "", x: "",
-  watermark: "", byline: "", tagline: "", category: "", accent: "", ink: "", highlight: "",
+  watermark: "", byline: "", tagline: "", category: "", topic: "", accent: "", ink: "", highlight: "",
 }) as WorkspaceBrand;
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -81,11 +86,11 @@ const LABELS: Record<BrandTextKey, string> = {
   primaryLogoUrl: "Logo utama", primaryLogoName: "Nama logo utama", secondaryLogoUrl: "Logo kedua", secondaryLogoName: "Nama logo kedua",
   primaryLogoDarkUrl: "Logo utama untuk latar gelap", secondaryLogoDarkUrl: "Logo kedua untuk latar gelap",
   socialFooterUrl: "Gambar footer media sosial", instagram: "Instagram", website: "Website", tiktok: "TikTok", youtube: "YouTube", x: "X",
-  watermark: "Watermark", byline: "Byline", tagline: "Tagline", category: "Kategori utama", accent: "Warna aksen", ink: "Warna tinta", highlight: "Warna sorotan",
+  watermark: "Watermark", byline: "Byline", tagline: "Tagline", category: "Kategori utama", topic: "Topik konten", accent: "Warna aksen", ink: "Warna tinta", highlight: "Warna sorotan",
 };
 const maxLength = (key: BrandTextKey): number =>
   key === "website" ? BRAND_LIMITS.website : key === "watermark" ? BRAND_LIMITS.watermark : key === "byline" ? BRAND_LIMITS.byline
-    : key === "tagline" ? BRAND_LIMITS.tagline : key === "category" ? BRAND_LIMITS.category
+    : key === "tagline" ? BRAND_LIMITS.tagline : key === "category" ? BRAND_LIMITS.category : key === "topic" ? BRAND_LIMITS.topic
     : key === "primaryLogoName" || key === "secondaryLogoName" ? BRAND_LIMITS.name : BRAND_LIMITS.handle;
 
 /** Returns an Indonesian message for the first problem, or null when the brand can be saved. */

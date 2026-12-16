@@ -1,5 +1,6 @@
 import { sliceText, wellFormedJson } from "@ngomten/shared/src/well-formed";
 import { aiReady, postChatCompletion } from "@ngomten/shared/src/ai-chat";
+import { editorRole } from "@ngomten/shared/src/editor-role";
 import { formatSourcePostForPrompt, originInstruction } from "@ngomten/shared/src/source-post";
 import type {
   StructuredCaption,
@@ -63,7 +64,7 @@ import { withReferenceTitle, writtenWorkKind } from "./reference";
 export type { CaptionAiConfig };
 
 /** The context a caption is written from when the content has none (neutral: not every content is an anime). */
-const DEFAULT_CONTEXT = "Kabar budaya pop terbaru";
+const DEFAULT_CONTEXT = "Kabar terbaru";
 /** Hashtags per caption: five is the house rule; up to eight when a kind asks for more (an artist's Japanese name, a campaign tag). */
 export const HASHTAG_MIN = 5;
 export const HASHTAG_MAX = 8;
@@ -456,7 +457,7 @@ export const STARTER_CAPTION_PROFILE: Required<{ [K in keyof CaptionProfileInput
   description: "Profil awal. Sesuaikan gaya bahasa, format dan penutup dengan media Anda.",
   trigger: "CAPTION",
   language: "id",
-  systemPrompt: `Kamu editor media sosial untuk media budaya pop. Tulis caption Instagram dari konteks yang diberikan.
+  systemPrompt: `Kamu editor media sosial. Tulis caption Instagram dari konteks yang diberikan.
 
 Susunan output (wajib, dipisahkan satu baris kosong):
 ## [Judul yang menarik dan jelas]
@@ -465,6 +466,7 @@ Susunan output (wajib, dipisahkan satu baris kosong):
 
 [Satu sampai dua paragraf penjelasan singkat]
 
+(Hanya bila konten membahas satu karya: film, serial, anime, game, musik, atau buku)
 Anime/Film: [Judul resmi]
 Studio: [Studio]
 Genre/Status: [Genre / Status]
@@ -478,7 +480,7 @@ Release: [Tanggal atau periode rilis]
 
 #hashtag1 #hashtag2 #hashtag3 #hashtag4 #hashtag5
 
-Jangan menulis teks lain di luar susunan ini. Jangan mengarang fakta: kalau studio, rilis, atau hak cipta tidak bisa dipastikan, tulis "Belum diumumkan" dan jangan tulis baris ©.`,
+Jangan menulis teks lain di luar susunan ini, dan jangan tulis keterangan dalam tanda kurung di atas. Jangan mengarang fakta: kalau studio, rilis, atau hak cipta tidak bisa dipastikan, tulis "Belum diumumkan" dan jangan tulis baris ©.`,
   formatInstruction: "Hashtag: tepat 5, huruf kecil semua, tanpa spasi. Jangan tulis label seperti \"Hook:\" atau \"Engagement:\".",
   styleInstruction: "Gaya bahasa: santai, jelas, informatif, tidak terlalu formal. Jangan gunakan tanda pisah panjang (—).",
   footerInstruction: "",
@@ -1042,7 +1044,7 @@ export class CaptionEngine {
         provider: cfg.provider, apiBase, apiKey, model, fallbackModel: cfg.fallbackModel, signal: controller.signal,
         body: {
           messages: [
-            { role: "system", content: "Kamu pemeriksa fakta redaksi media pop culture Indonesia. Teliti dan konservatif: hanya tandai kalimat yang benar-benar tidak didukung sumber." },
+            { role: "system", content: `Kamu pemeriksa fakta ${editorRole(input.brandTopic, "redaksi media sosial Indonesia")}. Teliti dan konservatif: hanya tandai kalimat yang benar-benar tidak didukung sumber.` },
             { role: "user", content: prompt },
           ],
           temperature: 0,
@@ -1107,7 +1109,7 @@ export class CaptionEngine {
         provider: cfg.provider, apiBase, apiKey, model, fallbackModel: cfg.fallbackModel, signal: controller.signal,
         body: {
           messages: [
-            { role: "system", content: "Kamu redaktur media pop culture Indonesia yang teliti. Kamu memilih caption Instagram terbaik untuk sebuah berita." },
+            { role: "system", content: `Kamu ${editorRole(input.brandTopic, "redaktur media sosial Indonesia")} yang teliti. Kamu memilih caption Instagram terbaik untuk sebuah berita.` },
             { role: "user", content: prompt },
           ],
           temperature: 0.2,
@@ -1286,7 +1288,7 @@ export class CaptionEngine {
       headline = blocks[0].replace(/^#+\s*/, "").trim();
       headlineBlock = blocks[0];
     }
-    if (!headline) headline = "KABAR KULTUR TERKINI";
+    if (!headline) headline = "KABAR TERKINI";
 
     // 2. Hashtags: 5 to 8, lowercase; Japanese and Korean letters count (#ミレイ for an artist's name).
     const rawTags = cleaned.replace(/^##[^\n]*$/gm, "").match(HASHTAG_IN_TEXT) || [];

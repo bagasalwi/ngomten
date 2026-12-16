@@ -200,7 +200,7 @@
       name: "Headline Atas (Klasik)",
       icon: "newspaper",
       desc: "Kategori & judul tebal di atas, video di tengah dengan background blur, rangkuman di bawah.",
-      category: "BERITA KULTUR",
+      category: "BERITA",
       categoryBg: "#F1FF32",
       categoryColor: "#000000",
       headlineBg: "transparent",
@@ -489,7 +489,7 @@
   $: coverImageAssets = (assets || []).filter((a) => a.type === "image" && !isRenderedRole(a.role));
   // Cover designs (Bincang's Reels covers) the workspace has switched on.
   $: coverTemplates = (templates || []).filter((template: any) => template.isActive && isReelsCoverTemplate(template.id)).map((template: any) => ({ id: template.id, name: template.name }));
-  $: previewBadge = (config.category || "KULTUR").split(/[,/]/).map((value: string) => value.trim()).find(Boolean) || "KULTUR";
+  $: previewBadge = (config.category || "BERITA").split(/[,/]/).map((value: string) => value.trim()).find(Boolean) || "BERITA";
   $: renderedVideoAsset = (assets || []).find((a) => a.outputId === output?.id && a.role === "render" && (!output?.activeRenderId || a.renderId === output.activeRenderId) && (a.type === "video" || a.mimeType?.includes("video")));
   $: renderedCoverAsset = renderedVideoAsset ? (assets || []).find((a) => a.outputId === output?.id && a.role === "cover" && a.renderId === renderedVideoAsset.renderId) || null : null;
 
@@ -2084,7 +2084,7 @@
           >
             <!-- Category Pills in #F1FF32 (Pill Standar, Bersih Tanpa Shadow / Bukan Italic) -->
             <div class="flex items-center justify-center flex-wrap" data-cw-part="badge" style="gap: {8 / 3}px; {cwShift('badge', cw)}">
-              {#each (config.showCategory === false ? "" : cw.category || "BERITA KULTUR").split(/[,/]/) as cat}
+              {#each (config.showCategory === false ? "" : cw.category || "BERITA").split(/[,/]/) as cat}
                 {#if cat.trim()}
                   <span
                     class="rounded-full font-bold inline-block"
@@ -2165,7 +2165,7 @@
           <!-- Bottom Breaking News Bar -->
           <div class="absolute bottom-4 left-3 right-3 z-20 flex flex-col">
             <div class="self-start flex items-center gap-1 flex-wrap z-10 -mb-[1px]">
-              {#each (config.showCategory === false ? "" : config.category || "BERITA KULTUR").split(/[,/]/) as cat}
+              {#each (config.showCategory === false ? "" : config.category || "BERITA").split(/[,/]/) as cat}
                 {#if cat.trim()}
                   <span
                     class="rounded-t-lg font-black uppercase tracking-wider inline-block leading-none transition-all"
@@ -2206,7 +2206,7 @@
           <!-- Split View Top Bar -->
           <div class="absolute top-5 left-[13px] right-[13px] z-20 flex items-center justify-between pointer-events-none">
             <div class="flex items-center gap-1 flex-wrap">
-              {#each (config.showCategory === false ? "" : config.category || "BERITA KULTUR").split(/[,/]/) as cat}
+              {#each (config.showCategory === false ? "" : config.category || "BERITA").split(/[,/]/) as cat}
                 {#if cat.trim()}
                   <span
                     class="rounded-full font-black uppercase tracking-wider inline-block leading-none transition-all"
@@ -2293,7 +2293,7 @@
             style="bottom: {config.footerType !== 'none' ? '36px' : '16px'};"
           >
             <div class="flex items-center gap-1 flex-wrap">
-              {#each (config.showCategory === false ? "" : config.category || "BERITA KULTUR").split(/[,/]/) as cat}
+              {#each (config.showCategory === false ? "" : config.category || "BERITA").split(/[,/]/) as cat}
                 {#if cat.trim()}
                   <span
                     class="rounded-full font-black uppercase tracking-wider shadow-lg inline-block leading-none transition-all"
@@ -2349,7 +2349,7 @@
           <div class="absolute top-4 left-3 right-3 z-20 space-y-2 pointer-events-none">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-1 flex-wrap">
-                {#each (config.showCategory === false ? "" : config.category || "BERITA KULTUR").split(/[,/]/) as cat}
+                {#each (config.showCategory === false ? "" : config.category || "BERITA").split(/[,/]/) as cat}
                   {#if cat.trim()}
                     <span
                       class="rounded-full font-black uppercase tracking-wider shadow-md inline-block leading-none transition-all"

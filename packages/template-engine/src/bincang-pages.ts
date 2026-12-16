@@ -23,6 +23,8 @@ import type { ExtraPageType } from "./extra-page-types";
 export interface BincangPageInput {
   /** The workspace name (bincangMark). */
   brandName?: string;
+  /** The workspace tagline; Bincang pages draw no label of their own (accepted for one call shape). */
+  brandTagline?: string;
   slideType: ExtraPageType;
   headline?: string;
   summary?: string;

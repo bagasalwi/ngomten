@@ -8,7 +8,7 @@ import { isContentTypeId, type ContentTypeId } from "@ngomten/caption-engine";
 import { isContentOrigin } from "@ngomten/shared/src/source-post";
 import { setContentOrigin } from "$lib/server/agent-api";
 import { getStorageProvider, StoragePath } from "@ngomten/storage";
-import { JobType, WorkIdentitySchema, articleLink, siteNameFromUrl } from "@ngomten/shared";
+import { JobType, WorkIdentitySchema, appTimeZone, articleLink, siteNameFromUrl } from "@ngomten/shared";
 import { createHash } from "node:crypto";
 import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, upgradeTemplateKey, upgradeTemplateKeys, easyCoverContent, layerDocPages, easyImageTemplate, resolveTemplateConfig, templateRegistry } from "@ngomten/template-engine";
@@ -90,7 +90,7 @@ export const GET: RequestHandler = async ({ url, locals }) => {
     limit,
     maxLimit: CONTENT_PAGE_MAX,
     filters: {
-      date: query.date ? { from: query.date.from, to: query.date.to, by: query.dateBy, timeZone: "Asia/Jakarta" } : null,
+      date: query.date ? { from: query.date.from, to: query.date.to, by: query.dateBy, timeZone: appTimeZone() } : null,
       downloaded: query.downloaded ?? null,
     },
   });

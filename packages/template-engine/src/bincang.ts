@@ -38,6 +38,8 @@ export const BINCANG_TEMPLATE_DEFINITIONS = BINCANG_TEMPLATES.map((template) => 
 export interface BincangInput {
   /** The workspace name: the logo slot's wordmark and bubble (bincangMark). */
   brandName?: string;
+  /** The workspace tagline (Brand → Identitas), the "KABAR …" label; default "KABAR TERKINI". */
+  brandTagline?: string;
   layout: BincangLayout;
   slideType?: string;
   headline?: string;
@@ -163,7 +165,7 @@ export function renderBincangHtml(input: BincangInput): string {
   let right = "";
   let body = "";
   if (layout === "kabar") {
-    right = `<span class="pill tag" style="background:${p.utama};color:${p.onUtama}">KABAR KULTUR</span>`;
+    right = `<span class="pill tag" style="background:${p.utama};color:${p.onUtama}">${esc(input.brandTagline || "KABAR TERKINI")}</span>`;
     body = `<div class="col gap-47">
       ${badge ? `<span class="kicker">${esc(badge)}</span>` : ""}
       ${photo(input, slots, "kabar-photo", "[FOTO BERITA]", photoHeight)}

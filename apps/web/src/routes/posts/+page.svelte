@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DEFAULT_TIME_ZONE, fromWallTime, toWallTime } from "@ngomten/shared";
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
   import { onMount } from "svelte";
@@ -27,7 +28,9 @@
   };
   const KIND: Record<string, string> = { photo: "Foto", carousel: "Carousel", video: "Video", reels: "Reels", story: "Story" };
   const NAME: Record<string, string> = { instagram: "Instagram", tiktok: "TikTok" };
-  const time = (value: string | Date | null) => (value ? new Date(value).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }) : "");
+  const timeZone = $derived(String($page.data?.timeZone || DEFAULT_TIME_ZONE));
+  const zoneLabel = $derived(String($page.data?.timeZoneLabel || "WIB"));
+  const time = (value: string | Date | null) => (value ? new Date(value).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone }) : "");
 
   // Live status while anything is still on its way.
   const active = $derived(posts.some((post) => post.targets.some((target) => target.status === "queued" || target.status === "processing")));
@@ -38,9 +41,11 @@
 
   let editing = $state("");
   let newTime = $state("");
-  const localInput = (value: string | Date | null) => value ? new Date(new Date(value).getTime() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : "";
+  // The input shows and takes the time in the app's zone (as its label says), whatever the browser's zone.
+  const localInput = (value: string | Date | null) => value ? new Date(toWallTime(new Date(value), timeZone)).toISOString().slice(0, 16) : "";
   async function reschedule(post: Post) {
-    const response = await fetch(`/api/social/posts/${post.id}/schedule`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scheduledAt: new Date(newTime).toISOString() }) });
+    const scheduledAt = fromWallTime(Date.parse(`${newTime.slice(0, 16)}:00Z`), timeZone).toISOString();
+    const response = await fetch(`/api/social/posts/${post.id}/schedule`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scheduledAt }) });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) { toast.error(body.error || "Jadwal gagal diubah."); return; }
     editing = "";
@@ -114,7 +119,7 @@
             {#if post.scheduledAt && post.targets.some((target) => target.status === "queued")}
               {#if editing === post.id}
                 <form class="mt-1 flex flex-wrap items-center gap-2" onsubmit={(event) => { event.preventDefault(); void reschedule(post); }}>
-                  <input type="datetime-local" bind:value={newTime} class="border-input h-8 rounded-md border bg-transparent px-2 text-sm" aria-label="Jadwal baru (WIB)" required />
+                  <input type="datetime-local" bind:value={newTime} class="border-input h-8 rounded-md border bg-transparent px-2 text-sm" aria-label="Jadwal baru ({zoneLabel})" required />
                   <Button size="sm" type="submit">Simpan</Button>
                   <Button size="sm" variant="ghost" type="button" onclick={() => (editing = "")}>Batal</Button>
                 </form>

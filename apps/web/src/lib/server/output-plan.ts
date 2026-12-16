@@ -58,7 +58,7 @@ export function buildImageOutputInput(input: {
     cropX: 50, cropY: 50, secondaryCropX: 50, secondaryCropY: 50, tertiaryCropX: 50, tertiaryCropY: 50,
   };
   // The Stiker kit's badge is a score, an episode number or a tag label: it starts empty.
-  const kitBadge = stikerLayoutFor(imageTemplateId) || cleanLayoutFor(imageTemplateId) ? "" : "KULTUR";
+  const kitBadge = stikerLayoutFor(imageTemplateId) || cleanLayoutFor(imageTemplateId) ? "" : "BERITA";
   const slideImages = sourceAssetIds.length > 0 ? sourceAssetIds : imageMode === "carousel" ? ["", ""] : [""];
   // Bincang carousels start as their five pages; more source images add items before the last page.
   const nkLayout = imageMode === "carousel" ? bincangLayoutFor(imageTemplateId) : undefined;
@@ -120,7 +120,7 @@ export function buildLayerOutputInput(input: {
     return {
       templateSlideType: "cover" as const,
       content: {
-        badge: "KULTUR", title: index === 0 ? input.title : "", subtitle: index === 0 ? "" : input.summary, source: "",
+        badge: "BERITA", title: index === 0 ? input.title : "", subtitle: index === 0 ? "" : input.summary, source: "",
         image: input.sourceAssetIds[index] || "", secondaryImage: carousel ? "" : input.sourceAssetIds[1] || "",
         tertiaryImage: carousel ? "" : input.sourceAssetIds[2] || "",
         cropX: 50, cropY: 50, ...(page.id ? { layerPage: page.id } : {}),

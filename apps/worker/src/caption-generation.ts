@@ -54,6 +54,7 @@ export interface CaptionGenerationContext {
   profile: CaptionProfileInput;
   profileRow: { id: string; version: number } | null;
   brandCategory?: string;
+  brandTopic?: string;
   storedFacts: VerifiedFacts;
   /** The imported post (X) and the content's origin, for the prompt. */
   sourcePost?: SourcePost | null;
@@ -155,6 +156,7 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
       profile,
       brandHashtag: workspaceHashtag(loaded.workspaceSlug),
       brandCategory: loaded.brandCategory,
+      brandTopic: loaded.brandTopic,
       aiConfig: {
         provider: ai.provider, apiBase: ai.apiBaseUrl, apiKey: ai.apiKey, model: ai.model, fallbackModel: ai.fallbackModel,
         temperature: ai.temperature, maxTokens: ai.maxTokens, webSearch: ai.webSearch, searchApiKey: ai.searchApiKey,
@@ -336,6 +338,7 @@ export function defaultCaptionGenerationDeps(): CaptionGenerationDeps {
         profile,
         profileRow: profileRow ? { id: profileRow.id, version: profileRow.version } : null,
         brandCategory: brand.category,
+        brandTopic: brand.topic,
         storedFacts: factsFromMetadataRows(metadataRows),
         sourcePost: sourcePostFromMetadata(metadataRows),
         contentOrigin: contentOriginFromMetadata(metadataRows)?.origin ?? null,

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { customFontFace } from "@ngomten/template-engine";
+  import { setAppTimeZone } from "@ngomten/shared/src/timezone";
   import Wordmark from "$lib/components/shell/Wordmark.svelte";
   import "../app.css";
   import { navigating, page } from "$app/stores";
@@ -24,6 +25,9 @@
   import { startPwa } from "$lib/pwa";
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
+  // The app's time zone (APP_TIMEZONE) for every date helper the browser runs; same on the server.
+  // One value per server (it never changes while a page is open), so the first read is the value.
+  setAppTimeZone(untrack(() => (data as { timeZone?: string }).timeZone ?? null));
 
   // Installable app: the service worker (push and share target only, no caching) and the install prompt.
   onMount(startPwa);

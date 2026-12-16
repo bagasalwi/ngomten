@@ -87,6 +87,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
     profile,
     brandHashtag: workspaceHashtag(workspace.slug),
     brandCategory: brand.category,
+    brandTopic: brand.topic,
     aiConfig: {
       provider: aiConfig.provider,
       apiBase: aiConfig.apiBaseUrl,

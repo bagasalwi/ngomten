@@ -8,6 +8,7 @@ import { factsFromMetadataRows, usableFact } from "@ngomten/caption-engine";
 import { isReelsFacts } from "@ngomten/template-engine";
 import { and, desc, eq } from "drizzle-orm";
 import { suggestFacts } from "$lib/server/reels-ai";
+import { workspaceBrand } from "@ngomten/content-engine";
 
 /**
  * POST — "Saran AI" for Reels Facts: up to three draft facts from the content's own material
@@ -41,6 +42,7 @@ export const POST: RequestHandler = async ({ params, locals }) => {
   const settings = await getAiConfig();
   const ai: LyricsAiConfig | null = settings.apiKey ? { provider: settings.provider, apiBase: settings.apiBaseUrl, apiKey: settings.apiKey, model: settings.model, fallbackModel: settings.fallbackModel, maxTokens: settings.maxTokens } : null;
   const result = await suggestFacts({
+    topic: (await workspaceBrand(workspace.id)).topic,
     title: content?.title,
     sourceText: content?.sourceText,
     context: content?.context,

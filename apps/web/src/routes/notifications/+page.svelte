@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { page } from "$app/stores";
+  import { DEFAULT_TIME_ZONE } from "@ngomten/shared";
   import { onMount, untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
@@ -42,8 +44,9 @@
     currentHash = subscription ? await endpointHash(subscription.endpoint) : null;
   });
 
+  const timeZone = $derived(String($page.data?.timeZone || DEFAULT_TIME_ZONE));
   const when = (value: string | Date | null) => value
-    ? new Date(value).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })
+    ? new Date(value).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone })
     : "";
 
   async function api(path: string, init: RequestInit = {}) {

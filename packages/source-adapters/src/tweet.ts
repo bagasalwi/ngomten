@@ -1,3 +1,4 @@
+import { appTimeZone, toWallTime } from "@ngomten/shared/src/timezone";
 /**
  * One post from X for the Tweet template: its author as X shows them (name, @handle, avatar,
  * badge), its text, time, counts and photos, read from the public FxTwitter API. Network access
@@ -49,10 +50,10 @@ export function formatTweetCount(value: unknown): string {
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-/** "05.35 · 24 Okt 2026" in WIB. */
-export function formatTweetDate(seconds: number): string {
+/** "05.35 · 24 Okt 2026" in the app's time zone (APP_TIMEZONE, WIB by default). */
+export function formatTweetDate(seconds: number, timeZone = appTimeZone()): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return "";
-  const wib = new Date((seconds + 7 * 3600) * 1000);
+  const wib = new Date(toWallTime(seconds * 1000, timeZone));
   const pad = (x: number) => String(x).padStart(2, "0");
   return `${pad(wib.getUTCHours())}.${pad(wib.getUTCMinutes())} · ${wib.getUTCDate()} ${MONTHS[wib.getUTCMonth()]} ${wib.getUTCFullYear()}`;
 }

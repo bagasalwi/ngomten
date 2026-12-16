@@ -11,8 +11,11 @@
  */
 import { extractJson } from "@ngomten/lyrics";
 import type { ChatFn } from "./reels-ai";
+import { editorRole } from "@ngomten/shared";
 
 export interface TitleMaterial {
+  /** The workspace's topic (Brand → Topik konten): who the AI writes as. */
+  topic?: string | null;
   title?: string | null;
   sourceText?: string | null;
   context?: string | null;
@@ -60,7 +63,7 @@ const ORIGIN_LINE: Record<string, string> = {
   fan_made: "Konten ini BUATAN FAN: setiap judul harus menyebutnya (\"Seorang fan membuat …\", \"Fans membuat …\"), tanpa menyiratkan resmi.",
 };
 
-export function buildTitleIdeasMessages(material: string, rules: TitleRules, current = "", extra: Pick<TitleMaterial, "type" | "origin" | "examples"> = {}) {
+export function buildTitleIdeasMessages(material: string, rules: TitleRules, current = "", extra: Pick<TitleMaterial, "type" | "origin" | "examples" | "topic"> = {}) {
   const typeLine = extra.type
     ? `Tipe konten: ${extra.type.label}. Pola judulnya: ${clip(extra.type.headline, 600)}`
     : "Tipe konten belum dipilih: perlakukan sebagai momen dari sebuah klip.";
@@ -69,7 +72,7 @@ export function buildTitleIdeasMessages(material: string, rules: TitleRules, cur
     : "menyebut momennya (\"Momen … Bikin …\" atau \"Masih Ingat … \"), tanpa kata \"kembali\" atau kesan ada rilis baru";
   const examples = (extra.examples || []).map((item) => clip(item, 200)).filter(Boolean).slice(0, 5);
   return [
-    { role: "system" as const, content: "Kamu editor media budaya pop Indonesia (film, anime, game, musik, internet). Judulmu membaca adegan dan perasaan di dalamnya, bukan hanya mengulang kabarnya; jelas, tidak menipu, dan tidak pernah mengarang fakta. Balas hanya JSON yang valid." },
+    { role: "system" as const, content: `Kamu ${editorRole(extra.topic)}. ` + "Judulmu membaca adegan dan perasaan di dalamnya, bukan hanya mengulang kabarnya; jelas, tidak menipu, dan tidak pernah mengarang fakta. Balas hanya JSON yang valid." },
     {
       role: "user" as const,
       content: [

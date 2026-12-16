@@ -9,6 +9,7 @@ import { CaptionRewriteError, captionFromStored, contentTypeFromMetadata, isRewr
 import { sourcePostFromMetadata } from "@ngomten/shared/src/source-post";
 import { eq } from "drizzle-orm";
 import { captionChatFor, rewritePartWithProfile } from "$lib/server/caption-rewrite";
+import { workspaceBrand } from "@ngomten/content-engine";
 
 /**
  * POST { part, preset?, instruction?, draft? } — "Tulis ulang bagian ini": new text for one part
@@ -33,6 +34,7 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
     .from(schema.contentMetadata).where(eq(schema.contentMetadata.contentId, existing.contentId));
   try {
     const text = await rewritePartWithProfile({
+    topic: (await workspaceBrand(workspace.id)).topic,
       caption, part: body.part, preset: body.preset, instruction: body.instruction, profile,
       rules, type: contentTypeFromMetadata(metadataRows), postCreatedAt: sourcePostFromMetadata(metadataRows)?.createdAt ?? null,
     }, captionChatFor(await getAiConfig()));

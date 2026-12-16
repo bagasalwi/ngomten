@@ -9,6 +9,7 @@
 import { extractJson } from "@ngomten/lyrics";
 import { fallbackImageQuery, IMAGE_QUERY_MAX, parseImageSearchResponse, type FoundImage } from "@ngomten/shared";
 import { publicFetch, PublicUrlError, type PublicFetchOptions } from "@ngomten/shared/src/public-fetch";
+import { editorRole } from "@ngomten/shared";
 
 /** An error whose message is for the person (Indonesian, says what to do next). */
 export class WebImageError extends Error {
@@ -22,6 +23,8 @@ export type ImageChatFn = (messages: { role: "system" | "user"; content: string 
 
 /** What the AI reads to write the search words: the open page, then the content. */
 export interface ImageQueryMaterial {
+  /** The workspace's topic (Brand → Topik konten). */
+  topic?: string | null;
   /** The page's title (its `**emphasis**` marks are dropped). */
   title?: string | null;
   /** The page's small line under the title ("Via : Comic Batman #134 (published in 2023)"). */
@@ -47,7 +50,7 @@ export function buildImageQueryMessages(material: ImageQueryMaterial): { role: "
     {
       role: "system",
       content: [
-        "Kamu membantu editor media budaya pop Indonesia mencari gambar di web untuk satu halaman desain.",
+        `Kamu membantu ${editorRole(material.topic)} mencari gambar di web untuk satu halaman desain.`,
         "Dari bahan di bawah, tulis SATU kueri pencarian gambar dalam bahasa Inggris: nama karya atau tokohnya, nomor edisi, episode, atau tahun bila disebut, lalu jenis gambar yang dicari (comic panel, cover, movie still, poster, screenshot).",
         "Paling banyak 12 kata, tanpa tanda kutip, tanpa nama situs, tanpa penjelasan.",
         'Jawab hanya dengan JSON: {"query":"..."}',

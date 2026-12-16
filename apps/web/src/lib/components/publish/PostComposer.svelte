@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DEFAULT_TIME_ZONE, fromWallTime, toWallTime } from "@ngomten/shared";
   import type { Snippet } from "svelte";
   import { page } from "$app/stores";
   import { untrack } from "svelte";
@@ -179,7 +180,11 @@
   const igProblems = $derived(toInstagram ? validateSocialMedia("instagram", igKind, files, caption) : []);
   const ttProblems = $derived(toTiktok ? validateSocialMedia("tiktok", "video", files, ttCaption) : []);
   const warnings = $derived(toTiktok ? socialMediaWarnings("tiktok", files) : []);
-  const scheduleProblem = $derived(when === "later" && (!scheduleLocal || new Date(scheduleLocal).getTime() < Date.now() + 60_000) ? "Pilih waktu jadwal minimal 1 menit dari sekarang." : "");
+  // The input shows the app's time zone (APP_TIMEZONE, WIB by default), whatever the browser's is.
+  const zone = $derived(($page.data as { timeZone?: string }).timeZone || DEFAULT_TIME_ZONE);
+  const zoneLabel = $derived(($page.data as { timeZoneLabel?: string }).timeZoneLabel || "WIB");
+  const scheduledInstant = (local: string) => fromWallTime(Date.parse(`${local.slice(0, 16)}:00Z`), zone);
+  const scheduleProblem = $derived(when === "later" && (!scheduleLocal || scheduledInstant(scheduleLocal).getTime() < Date.now() + 60_000) ? "Pilih waktu jadwal minimal 1 menit dari sekarang." : "");
   const canSubmit = $derived((toInstagram || toTiktok) && files.length > 0 && !igProblems.length && !ttProblems.length && !scheduleProblem && !igExtrasProblem && !busy);
 
   let submitting = $state(false);
@@ -197,7 +202,7 @@
       ];
       const response = await fetch("/api/social/posts", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ caption, instagramKind: igKind, targets, ...payload(), scheduledAt: when === "later" ? new Date(scheduleLocal).toISOString() : null }),
+        body: JSON.stringify({ caption, instagramKind: igKind, targets, ...payload(), scheduledAt: when === "later" ? scheduledInstant(scheduleLocal).toISOString() : null }),
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) { serverProblems = body.problems?.length ? body.problems : [body.error || body.message || "Post gagal dibuat."]; return; }
@@ -206,7 +211,7 @@
     } finally { submitting = false; }
   }
 
-  const minSchedule = $derived(new Date(Date.now() + 5 * 60_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16));
+  const minSchedule = $derived(new Date(toWallTime(Date.now() + 5 * 60_000, zone)).toISOString().slice(0, 16));
   const mediaUrl = (file: Facts) => `/api/storage/${file.storageKey}`;
 </script>
 
@@ -252,9 +257,9 @@
               {/each}
             </div>
             {#if when === "later"}
-              <Label for="post-when" class="sr-only">Tanggal dan jam (WIB)</Label>
+              <Label for="post-when" class="sr-only">Tanggal dan jam ({zoneLabel})</Label>
               <Input id="post-when" type="datetime-local" bind:value={scheduleLocal} min={minSchedule} class="w-56" />
-              <span class="text-muted-foreground text-xs">WIB</span>
+              <span class="text-muted-foreground text-xs">{zoneLabel}</span>
             {/if}
           </div>
         </Card.Content>

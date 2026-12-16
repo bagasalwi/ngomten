@@ -1,5 +1,5 @@
 /**
- * Rilis minggu ini: every week (Asia/Jakarta), for each workspace that turned it on, the anime
+ * Rilis minggu ini: every week (in the app's zone: APP_TIMEZONE, default Asia/Jakarta = WIB), for each workspace that turned it on, the anime
  * airing that week become ONE draft carousel content, "Tayang minggu ini · <tanggal>": a cover, a
  * page per anime and a closing page. Nothing is published; the draft waits in Konten.
  *
@@ -11,14 +11,17 @@
  */
 import { db, schema } from "@ngomten/database";
 import { and, desc, eq, inArray, lt } from "drizzle-orm";
-import { JobStatus, JobType } from "@ngomten/shared";
+import { JobStatus, JobType, appTimeZone, fromWallTime, timeZoneLabel, toWallTime } from "@ngomten/shared";
 import { IMAGE_DESIGNS, imageDesignForTemplate, stikerLayoutFor, bincangLayoutFor } from "@ngomten/template-engine";
 import { planPollJobs, type PendingPollJob, type PollJobPlan } from "./source-monitors";
 
 export const WEEKLY_RELEASE_KIND = "anime";
 /** contents.created_by of the drafts. */
 export const WEEKLY_RELEASE_CREATOR = "weekly-releases:anime";
-/** Asia/Jakarta is UTC+7 all year (no daylight saving). */
+/**
+ * Asia/Jakarta is UTC+7 all year (no daylight saving). Kept for callers; the week math below uses
+ * the app's zone (appTimeZone()) through toWallTime / fromWallTime, which is this for Jakarta.
+ */
 export const WIB_OFFSET_MS = 7 * 60 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -79,26 +82,30 @@ const isoDay = (utcMidnight: number) => {
   return `${day.getUTCFullYear()}-${pad(day.getUTCMonth() + 1)}-${pad(day.getUTCDate())}`;
 };
 
-/** The Monday-to-Sunday week (WIB) that `now` falls in. */
-export function weekWindowWib(now: Date): WeekWindow {
-  const wib = new Date(now.getTime() + WIB_OFFSET_MS);
+/** Monday 00:00 (wall clock, as UTC ms) to the next Monday 00:00, as instants in `timeZone`. */
+const windowFromMonday = (monday: number, weekKey: string, timeZone: string): WeekWindow =>
+  ({ from: fromWallTime(monday, timeZone), to: fromWallTime(monday + 7 * DAY_MS, timeZone), weekKey });
+
+/** The Monday-to-Sunday week (WIB, or the app's zone) that `now` falls in. */
+export function weekWindowWib(now: Date, timeZone: string = appTimeZone()): WeekWindow {
+  const wib = new Date(toWallTime(now, timeZone));
   const sinceMonday = (wib.getUTCDay() + 6) % 7;
   const monday = Date.UTC(wib.getUTCFullYear(), wib.getUTCMonth(), wib.getUTCDate() - sinceMonday);
-  return { from: new Date(monday - WIB_OFFSET_MS), to: new Date(monday + 7 * DAY_MS - WIB_OFFSET_MS), weekKey: isoDay(monday) };
+  return windowFromMonday(monday, isoDay(monday), timeZone);
 }
 
 /** The week a key names; null unless it is a real Monday ("2026-10-26"). */
-export function weekWindowForKey(weekKey: unknown): WeekWindow | null {
+export function weekWindowForKey(weekKey: unknown, timeZone: string = appTimeZone()): WeekWindow | null {
   const match = typeof weekKey === "string" ? WEEK_KEY.exec(weekKey) : null;
   if (!match) return null;
   const monday = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
   if (isoDay(monday) !== weekKey || new Date(monday).getUTCDay() !== 1) return null;
-  return { from: new Date(monday - WIB_OFFSET_MS), to: new Date(monday + 7 * DAY_MS - WIB_OFFSET_MS), weekKey };
+  return windowFromMonday(monday, weekKey, timeZone);
 }
 
 /** "26 Okt–1 Nov 2026", "2–8 Nov 2026", "29 Des 2025–4 Jan 2026"; withYear false drops the year. */
-export function formatWeekRange(window: Pick<WeekWindow, "from">, withYear = true): string {
-  const start = new Date(window.from.getTime() + WIB_OFFSET_MS);
+export function formatWeekRange(window: Pick<WeekWindow, "from">, withYear = true, timeZone: string = appTimeZone()): string {
+  const start = new Date(toWallTime(window.from, timeZone));
   const end = new Date(start.getTime() + 6 * DAY_MS);
   const day = (date: Date, month: boolean) => `${date.getUTCDate()}${month ? ` ${MONTHS_ID[date.getUTCMonth()]}` : ""}`;
   const sameYear = start.getUTCFullYear() === end.getUTCFullYear();
@@ -111,9 +118,9 @@ export function weeklyReleaseTitle(window: Pick<WeekWindow, "from">): string {
   return `Tayang minggu ini · ${formatWeekRange(window)}`;
 }
 
-/** An airing time (unix seconds) in WIB: "Senin", "27 Okt", "22.00". */
-export function wibParts(unixSeconds: number): { weekday: string; date: string; time: string } {
-  const at = new Date(unixSeconds * 1000 + WIB_OFFSET_MS);
+/** An airing time (unix seconds) in WIB (the app's zone): "Senin", "27 Okt", "22.00". */
+export function wibParts(unixSeconds: number, timeZone: string = appTimeZone()): { weekday: string; date: string; time: string } {
+  const at = new Date(toWallTime(unixSeconds * 1000, timeZone));
   return {
     weekday: WEEKDAYS_ID[(at.getUTCDay() + 6) % 7],
     date: `${at.getUTCDate()} ${MONTHS_ID[at.getUTCMonth()]}`,
@@ -121,15 +128,16 @@ export function wibParts(unixSeconds: number): { weekday: string; date: string; 
   };
 }
 
-/** The next weekday + time (WIB) strictly after `now`. */
-export function nextWeeklyRunAt(schedule: Pick<WeeklyReleaseOptions, "weekday" | "time">, now: Date): Date {
+/** The next weekday + time (WIB, or the app's zone) strictly after `now`. */
+export function nextWeeklyRunAt(schedule: Pick<WeeklyReleaseOptions, "weekday" | "time">, now: Date, timeZone: string = appTimeZone()): Date {
   const [hours, minutes] = (TIME.test(schedule.time) ? schedule.time : WEEKLY_RELEASE_DEFAULTS.time).split(":").map(Number);
   const weekday = Number.isInteger(schedule.weekday) && schedule.weekday >= 1 && schedule.weekday <= 7 ? schedule.weekday : 1;
-  const wib = new Date(now.getTime() + WIB_OFFSET_MS);
+  const wib = new Date(toWallTime(now, timeZone));
   const today = (wib.getUTCDay() + 6) % 7 + 1;
-  let at = Date.UTC(wib.getUTCFullYear(), wib.getUTCMonth(), wib.getUTCDate() + ((weekday - today + 7) % 7), hours, minutes) - WIB_OFFSET_MS;
-  if (at <= now.getTime()) at += 7 * DAY_MS;
-  return new Date(at);
+  const wall = Date.UTC(wib.getUTCFullYear(), wib.getUTCMonth(), wib.getUTCDate() + ((weekday - today + 7) % 7), hours, minutes);
+  const at = fromWallTime(wall, timeZone);
+  // Same weekday, time already past: next week's (again on the wall clock, so DST keeps the hour).
+  return at.getTime() <= now.getTime() ? fromWallTime(wall + 7 * DAY_MS, timeZone) : at;
 }
 
 // --- settings -------------------------------------------------------------------------------------
@@ -238,7 +246,7 @@ export function showPageLines(show: ReleaseShow, language: TitleLanguage, withOt
   const other = withOtherTitle ? otherTitleOf(show.media, language) : "";
   return [
     other.length && other.length <= 70 ? other : "",
-    `${when.weekday}, ${when.date} · ${when.time} WIB`,
+    `${when.weekday}, ${when.date} · ${when.time} ${timeZoneLabel(appTimeZone(), show.airingAt * 1000)}`,
     episodeLabel(show.episodes, show.media.episodes),
     [show.media.studio, show.media.genres.slice(0, 2).join(", ")].filter(Boolean).join(" · "),
   ].filter(Boolean);
@@ -278,7 +286,7 @@ export function buildWeeklyReleaseSlides(input: {
       badge: kit ? "" : `Anime · ${formatWeekRange(input.window, false)}`,
       title: "Anime yang tayang **minggu ini**",
       // Bincang's cover line is its swipe hint (empty = "Geser →").
-      subtitle: bincang ? "" : `${formatWeekRange(input.window)} · jam tayang WIB`,
+      subtitle: bincang ? "" : `${formatWeekRange(input.window)} · jam tayang ${timeZoneLabel(appTimeZone(), input.window.from)}`,
       ...(kit ? {} : { source }),
       ...photo(byPopularity[0]),
     },
@@ -289,7 +297,7 @@ export function buildWeeklyReleaseSlides(input: {
     return {
       templateSlideType: "textImage",
       content: {
-        ...(multiline ? {} : { badge: `${when.weekday} · ${when.time} WIB` }),
+        ...(multiline ? {} : { badge: `${when.weekday} · ${when.time} ${timeZoneLabel(appTimeZone(), show.airingAt * 1000)}` }),
         heading: titleOf(show.media, language),
         body: showPageLines(show, language, multiline).join(multiline ? "\n" : " · "),
         source,
@@ -320,7 +328,7 @@ export function weeklyReleaseSourceText(window: Pick<WeekWindow, "from">, shows:
     const other = otherTitleOf(show.media, language);
     return `${index + 1}. ${titleOf(show.media, language)}${other ? ` (${other})` : ""} — ${showPageLines(show, language, false).join(" · ")} · ${show.media.url}`;
   });
-  return [`Anime yang tayang minggu ini, ${formatWeekRange(window)} (jam WIB). Data jadwal: AniList.`, lines.join("\n")].join("\n\n").slice(0, 8000);
+  return [`Anime yang tayang minggu ini, ${formatWeekRange(window)} (jam ${timeZoneLabel(appTimeZone(), window.from)}). Data jadwal: AniList.`, lines.join("\n")].join("\n\n").slice(0, 8000);
 }
 
 export function weeklyReleaseOutputName(templateId: string): string {

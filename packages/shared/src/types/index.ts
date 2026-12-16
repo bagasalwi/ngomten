@@ -289,6 +289,8 @@ export interface CaptionGenerationInput {
   brandHashtag?: string;
   /** The workspace brand's category, the first caption tag (e.g. "Info Kultur"). */
   brandCategory?: string;
+  /** The workspace's topic (Brand → Topik konten): who the fact check and the judge write as. */
+  brandTopic?: string;
   useAI?: boolean;
   aiConfig?: CaptionAiConfig;
   /** Facts supplied by caller (manual UI + verified content_metadata). Highest priority. */

@@ -8,6 +8,7 @@ import { db, schema, getAiConfig } from "@ngomten/database";
 import { captionFromStored } from "@ngomten/caption-engine";
 import { chatJson, type LyricsAiConfig } from "@ngomten/lyrics";
 import { desc, eq } from "drizzle-orm";
+import { workspaceBrand } from "@ngomten/content-engine";
 
 /**
  * POST { query?, title?, subtitle? } — "Cari gambar": pictures from the web for a page of this
@@ -37,6 +38,7 @@ export const POST: RequestHandler = async ({ params, request, locals, url }) => 
     // One short answer: the search does not wait long for it (the title and Via line are used instead).
     const chat: ImageChatFn | null = ai ? (messages) => chatJson(ai, messages, { timeoutMs: 20_000, maxTokens: 300 }) : null;
     const suggested = await suggestImageQuery({
+    topic: (await workspaceBrand(workspace.id)).topic,
       title: text(body?.title, 300), subtitle: text(body?.subtitle, 200),
       contentTitle: content.title, context: content.context || content.sourceText,
       caption: parts ? [parts.hook, parts.body].filter(Boolean).join(" ") : "",

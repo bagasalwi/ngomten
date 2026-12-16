@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { page } from "$app/stores";
+  import { DEFAULT_TIME_ZONE } from "@ngomten/shared";
   import { goto, invalidateAll } from "$app/navigation";
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
@@ -155,7 +157,8 @@
   }
 
   const initials = (user: User) => (user.name || user.email).split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
-  const created = (value: string | Date) => new Date(value).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
+  const timeZone = $derived(String($page.data?.timeZone || DEFAULT_TIME_ZONE));
+  const created = (value: string | Date) => new Date(value).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone });
 </script>
 
 <svelte:head><title>Pengguna · Ngomten</title></svelte:head>

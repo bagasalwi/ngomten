@@ -12,6 +12,7 @@ import { chatJson, type LyricsAiConfig } from "@ngomten/lyrics";
 import { desc, eq } from "drizzle-orm";
 import { loadContentBrief } from "$lib/server/content-brief";
 import { suggestTitles } from "$lib/server/title-ai";
+import { workspaceBrand } from "@ngomten/content-engine";
 
 /**
  * POST { current?, maxLength?, emphasis? } — "Saran AI" for Judul: three alternative titles from the
@@ -49,6 +50,7 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
   const editorial = { rules: activeEditorialRules(rules.editorial, contentType), postCreatedAt: post?.createdAt ?? null };
   const keepsRules = (title: string) => !findEditorialViolations({ headline: title, hook: "", body: "", engagement: "", metadata: {}, copyright: [] }, editorial).length;
   const ideas = await suggestTitles({
+    topic: (await workspaceBrand(workspace.id)).topic,
     title: content?.title, context: content?.context,
     caption: { headline: structured.headline, hook: structured.hook, body: structured.body },
     brief: briefData ? { headline: briefData.headline, summary: briefData.summary, points: Array.isArray(briefData.points) ? briefData.points : [] } : null,

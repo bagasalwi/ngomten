@@ -13,5 +13,5 @@
 </script>
 
 <ScaledPreview {baseWidth} ratio={`${size.width} / ${size.height}`}>
-  <EditorialPreview input={{ design: "layers", headline: "Judul berita **di sini**", category: "KULTUR", source: "© Pemilik karya", summary: "Ringkasan singkat konten.", imageUrl: photos[0], secondaryImageUrl: photos[1], style: { layerDoc: doc } }} />
+  <EditorialPreview input={{ design: "layers", headline: "Judul berita **di sini**", category: "BERITA", source: "© Pemilik karya", summary: "Ringkasan singkat konten.", imageUrl: photos[0], secondaryImageUrl: photos[1], style: { layerDoc: doc } }} />
 </ScaledPreview>

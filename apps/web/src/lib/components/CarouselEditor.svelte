@@ -1643,7 +1643,7 @@
           </div>
         {:else if currentSlide.templateSlideType === "cover"}
           <div class="flex items-center justify-between text-[11px] font-bold tracking-widest text-slate-400 border-b border-white/10 pb-3">
-            <span class="bg-[#F1FF32] text-black font-bold px-2 py-0.5 rounded text-[10px]">{currentSlide.content.badge || brandLabel($workspaceBrand, "KULTUR")}</span>
+            <span class="bg-[#F1FF32] text-black font-bold px-2 py-0.5 rounded text-[10px]">{currentSlide.content.badge || brandLabel($workspaceBrand, "BERITA")}</span>
             <span>{$workspaceBrand.watermark}</span>
           </div>
           <div class="my-auto space-y-3">

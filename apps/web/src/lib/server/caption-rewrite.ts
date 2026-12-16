@@ -73,6 +73,8 @@ export async function rewritePartWithProfile(input: {
   type?: ContentTypeId | null;
   /** The imported post's time (x_post), so its date is never written. */
   postCreatedAt?: string | null;
+  /** The workspace's topic (Brand → Topik konten). */
+  topic?: string | null;
 }, chat: CaptionChatFn | null): Promise<string> {
   const editorial = input.rules ? { rules: activeEditorialRules(input.rules.editorial, input.type ?? null), postCreatedAt: input.postCreatedAt ?? null } : undefined;
   const rules = input.rules && editorial
@@ -86,5 +88,6 @@ export async function rewritePartWithProfile(input: {
     language: input.profile.language,
     rules,
     editorial,
+    topic: input.topic || undefined,
   }, chat);
 }

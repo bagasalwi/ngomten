@@ -457,6 +457,7 @@ export class JobWorker {
               profile,
               brandHashtag: workspaceHashtag(workspaceSlug),
               brandCategory: brand.category,
+              brandTopic: brand.topic,
               aiConfig: {
                 provider: aiConfig.provider,
                 apiBase: aiConfig.apiBaseUrl,
@@ -739,8 +740,8 @@ export class JobWorker {
               position: index + 1,
               templateSlideType: index === 0 ? "cover" : "textImage",
               content: index === 0
-                ? { badge: "KULTUR", title: generatedCaption?.headline || fallbackHeadline, image: asset.id, source: generatedCaption?.copyright?.[0] || "" }
-                : { badge: "KULTUR", heading: generatedCaption?.headline || fallbackHeadline, body: content.context || content.sourceText || "", image: asset.id, source: generatedCaption?.copyright?.[0] || "" },
+                ? { badge: "BERITA", title: generatedCaption?.headline || fallbackHeadline, image: asset.id, source: generatedCaption?.copyright?.[0] || "" }
+                : { badge: "BERITA", heading: generatedCaption?.headline || fallbackHeadline, body: content.context || content.sourceText || "", image: asset.id, source: generatedCaption?.copyright?.[0] || "" },
               styleOverrides: { variantId },
               createdAt: new Date(),
               updatedAt: new Date(),
@@ -852,6 +853,7 @@ export class JobWorker {
           profile: captionProfile,
           brandHashtag: workspaceHashtag(captionContent?.slug),
           brandCategory: captionBrand.category,
+          brandTopic: captionBrand.topic,
           aiConfig: {
             provider: aiConfig.provider,
             apiBase: aiConfig.apiBaseUrl,
