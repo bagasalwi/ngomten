@@ -81,7 +81,7 @@
     </div>
     <div class="grid gap-2">
       <Label for="source-ask-reference">Referensi</Label>
-      <Textarea id="source-ask-reference" bind:value={reference} rows={3} disabled={busy !== ""} class="min-h-24" aria-describedby="source-ask-reference-hint" placeholder={"Apa yang ada di video atau foto ini?\nNama karya boleh ditulis, misalnya:\nAnime: Chainsaw Man"} />
+      <Textarea id="source-ask-reference" bind:value={reference} rows={3} disabled={busy !== ""} class="min-h-24" aria-describedby="source-ask-reference-hint" placeholder={"Apa yang ada di video atau foto ini?\nNama karya boleh ditulis, misalnya:\nAnime: Frieren"} />
       <p id="source-ask-reference-hint" class="text-muted-foreground text-xs">Bahan caption dan judul. Caption pertama ditulis dari teks ini.</p>
     </div>
     {#if failure}
