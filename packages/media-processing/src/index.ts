@@ -97,6 +97,19 @@ export class VideoImportRejection extends Error {
   }
 }
 
+/**
+ * The link gave no usable video or photo (the post could not be opened, or its video could not be
+ * downloaded). Nothing is saved and nothing stands in: the content page asks the person to upload
+ * the media and say what the content is (askForSource in the import_failed audit details).
+ */
+export class SourceMediaMissing extends VideoImportRejection {
+  readonly askForSource = true;
+  constructor(message: string) {
+    super(message);
+    this.name = "SourceMediaMissing";
+  }
+}
+
 const MAX_VIDEO_BYTES = 300 * 1024 * 1024;
 const MAX_VIDEO_DURATION = 20 * 60;
 

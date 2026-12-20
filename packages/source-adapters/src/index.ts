@@ -1,5 +1,16 @@
 import type { SourceResult, SourceMedia } from "@ngomten/shared";
 
+/**
+ * The link's post could not be read (removed, private, age-restricted, or the lookup service is
+ * down). Nothing stands in for it: the worker asks the person what the content is instead.
+ */
+export class SourceUnavailableError extends Error {
+  constructor(message: string, readonly status: number | null = null) {
+    super(message);
+    this.name = "SourceUnavailableError";
+  }
+}
+
 export interface SourceAdapter {
   canHandle(input: string): boolean;
   fetch(input: string): Promise<SourceResult>;
@@ -20,13 +31,16 @@ export class XSourceAdapter implements SourceAdapter {
     const username = match[1];
     const tweetId = match[2];
 
+    let status: number | null = null;
     try {
-      // 1. Try fxtwitter / vxtwitter public API for rich data & direct video/photo URLs
+      // fxtwitter's public API: the post's text and direct video/photo URLs.
       const fxUrl = `https://api.fxtwitter.com/${username}/status/${tweetId}`;
       const res = await fetch(fxUrl, {
         headers: { "User-Agent": "Ngomten/1.0" },
+        signal: AbortSignal.timeout(30_000),
       });
 
+      status = res.status;
       if (res.ok) {
         const json = (await res.json()) as any;
         if (json.tweet) {
@@ -71,15 +85,6 @@ export class XSourceAdapter implements SourceAdapter {
             });
           }
 
-          if (media.length === 0) {
-            media.push({
-              url: "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=1080&q=80",
-              type: "image",
-              width: 1080,
-              height: 1350,
-            });
-          }
-
           return {
             platform: "x",
             externalId: tweetId,
@@ -100,31 +105,16 @@ export class XSourceAdapter implements SourceAdapter {
         }
       }
     } catch (err) {
-      console.warn("FxTwitter fetch failed, trying syndication or fallback mock", err);
+      console.warn("[source] fxtwitter fetch failed", err);
     }
 
-    // 2. Fallback mock / simulated tweet data for offline or testing
-    return {
-      platform: "x",
-      externalId: tweetId,
-      url: trimmed,
-      author: {
-        name: username === "Nintendo" ? "Nintendo of America" : username,
-        username: username,
-      },
-      text: `Manga & Anime update for status ${tweetId}: Official announcement and visual reveal.`,
-      media: [
-        {
-          url: "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=1080&q=80",
-          type: "image",
-          width: 1080,
-          height: 1350,
-        },
-      ],
-      metadata: {
-        source: "syndication_fallback",
-      },
-    };
+    // No stand-in post (a stock photo and made-up text used to fill in here, 20 Dec 2026).
+    throw new SourceUnavailableError(
+      status === 404
+        ? "Post X ini tidak bisa dibuka dari server: mungkin ditandai sensitif, dikunci, atau sudah dihapus."
+        : "Post X ini belum bisa dibaca dari server. Coba lagi sebentar lagi.",
+      status,
+    );
   }
 }
 

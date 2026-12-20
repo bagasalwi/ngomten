@@ -31,6 +31,7 @@
   import { shareStem } from "$lib/share-render";
   import { INSTAGRAM_CAROUSELS_PAUSED } from "@ngomten/shared/src/social-limits";
   import ContentBriefCard from "$lib/components/ContentBriefCard.svelte";
+  import SourceAskCard from "$lib/components/SourceAskCard.svelte";
   import ContentHeader from "$lib/components/ContentHeader.svelte";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import * as Empty from "$lib/components/ui/empty/index.js";
@@ -611,6 +612,8 @@
     return generationId && !firstCaptionReviewed(generationId) ? Number((captions[0].generationMetadata as any)?.variant?.of) || 0 : 0;
   })());
   let auditLogs = $derived(data.auditLogs || []);
+  // The last import failure; askForSource: the link gave no usable media, so the page asks for it.
+  const importFailure = $derived(auditLogs.find((entry: any) => entry.eventType === "content.import_failed") as { details?: { message?: string; askForSource?: boolean } } | undefined);
   let templates = $derived(data.templates || []);
   // Video templates for a reel; image templates that allow the chosen mode for carousel / single image.
   // Reels covers are chosen in the Reels editor's Cover panel, never as an output.
@@ -841,6 +844,8 @@
       <Alert.Title>Menyiapkan konten…</Alert.Title>
       <Alert.Description>Sumber sedang diproses dan caption AI sedang dibuat. Studio muncul otomatis begitu media siap.</Alert.Description>
     </Alert.Root>
+  {:else if content.contentStatus === "ingest_failed" && importFailure?.details?.askForSource}
+    <SourceAskCard contentId={content.id} reason={importFailure.details.message || "Video atau foto dari link ini tidak bisa diambil."} context={content.context} />
   {:else if ["ingest_failed", "processing_failed"].includes(content.contentStatus)}
     <Alert.Root variant="destructive">
       <Icon name="x-circle" />

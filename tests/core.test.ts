@@ -199,11 +199,5 @@ describe("Source Adapters (Section 8 & 9)", () => {
     expect(uploadAdapter.canHandle("upload://custom-asset-1")).toBe(true);
     expect(uploadAdapter.canHandle("manual://context-note")).toBe(true);
   });
-
-  it("fetches source data from X URL", async () => {
-    const result = await xAdapter.fetch("https://x.com/Nintendo/status/1234567890");
-    expect(result.platform).toBe("x");
-    expect(result.externalId).toBe("1234567890");
-    expect(result.media.length).toBeGreaterThanOrEqual(1);
-  });
+  // Fetching an X post: tests/x_source.test.ts (no network; no stand-in post since 20 Dec 2026).
 });

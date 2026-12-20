@@ -4,8 +4,9 @@ import { db, schema, getAiConfig, poolConnection } from "@ngomten/database";
 import { eq, and, lte, sql, inArray, notInArray } from "drizzle-orm";
 import { JobType, JobStatus, ContentStatus } from "@ngomten/shared";
 import { isWorkIdentityType } from "@ngomten/shared/src/work-identity";
-import { parseTweetUrl, sourceAdapters } from "@ngomten/source-adapters";
-import { mediaProcessingService, VideoImportRejection } from "@ngomten/media-processing";
+import { parseTweetUrl, sourceAdapters, SourceUnavailableError } from "@ngomten/source-adapters";
+import { mediaProcessingService, SourceMediaMissing, VideoImportRejection } from "@ngomten/media-processing";
+import { missingXMedia } from "./source-gate";
 import { sweepBrowserPreviews } from "./browser-preview";
 import { getStorageProvider, StoragePath } from "@ngomten/storage";
 import { renderCarousel } from "@ngomten/image-renderer";
@@ -201,7 +202,8 @@ export class JobWorker {
             entityType: "content",
             entityId: contentId,
             actorId: "system",
-            details: { message: err.message || "Source tidak dapat diproses." },
+            // askForSource: the content page asks for the video/photo and what the content is.
+            details: { message: err.message || "Source tidak dapat diproses.", ...(err?.askForSource ? { askForSource: true } : {}) },
             // DB default is the server time (WIB); timestamps are UTC (drizzle).
             createdAt: new Date(),
           });
@@ -267,6 +269,9 @@ export class JobWorker {
         if (content.sourceUrl) {
           let importedVideo: Awaited<ReturnType<typeof mediaProcessingService.downloadVideoFileFromUrl>> | null = null;
           let importedX: Awaited<ReturnType<typeof mediaProcessingService.downloadMediaFilesFromX>> | null = null;
+          // Why the link's post could not be read; the direct download below may still get its media.
+          let unreadable: string | null = null;
+          const isXLink = /twitter\.com|x\.com/i.test(content.sourceUrl);
           try {
             if (isVideoPlatform) {
               if (assets.length === 0 || forceRefresh) importedVideo = await mediaProcessingService.downloadVideoFileFromUrl(content.sourceUrl);
@@ -279,7 +284,14 @@ export class JobWorker {
               };
             } else {
               const adapter = sourceAdapters.resolve(content.sourceUrl);
-              sourceResult = await adapter.fetch(content.sourceUrl);
+              try {
+                sourceResult = await adapter.fetch(content.sourceUrl);
+              } catch (error) {
+                // No stand-in post. Media already on the content (uploaded after "Apa isi kontennya?")
+                // carries on with the content's own text and Referensi.
+                if (!(error instanceof SourceUnavailableError)) throw error;
+                unreadable = error.message;
+              }
             }
             await db
               .update(schema.contents)
@@ -294,7 +306,7 @@ export class JobWorker {
 
             if (assets.length === 0 || forceRefresh) {
               let downloaded: Array<any> = importedVideo?.media || [];
-              if (/twitter\.com|x\.com/i.test(content.sourceUrl)) {
+              if (isXLink) {
                 try {
                   importedX = await mediaProcessingService.downloadMediaFilesFromX(content.sourceUrl);
                   downloaded = importedX.media || [];
@@ -305,6 +317,11 @@ export class JobWorker {
                   }
                 } catch (error) {
                   console.warn("[JobWorker] Direct X download failed; using adapter media fallback", error);
+                }
+                // Nothing usable from the link: stop before saving anything and ask (SourceMediaMissing).
+                if (assets.length === 0) {
+                  const missing = missingXMedia({ unreadable, downloaded, listed: sourceResult.media || [] });
+                  if (missing) throw new SourceMediaMissing(missing);
                 }
               }
 
@@ -335,9 +352,16 @@ export class JobWorker {
                   });
                 }
               } else {
+                // An X post's video first: when it cannot be fetched, nothing is saved yet and the
+                // content asks for it (instead of a photo-only post or a raw error).
+                if (isXLink) sourceResult.media = [...(sourceResult.media || [])].sort((a: any, b: any) => Number(b.type === "video") - Number(a.type === "video"));
+                let savedFromPost = 0;
                 for (let index = 0; index < (sourceResult.media || []).length; index++) {
                   const media = sourceResult.media[index];
-                  const downloadedMedia = await mediaProcessingService.downloadRemoteMediaFile(media.url);
+                  const downloadedMedia = await mediaProcessingService.downloadRemoteMediaFile(media.url).catch((error) => {
+                    if (isXLink && media.type === "video" && savedFromPost === 0) throw new SourceMediaMissing("Video di post X ini tidak bisa diunduh dari server.");
+                    throw error;
+                  });
                   try {
                     const sourceChecksum = await sha256File(downloadedMedia.filePath);
                     if (assets.some((asset: any) => asset.metadata?.sourceChecksum === sourceChecksum)) continue;
@@ -367,6 +391,7 @@ export class JobWorker {
                         probe: probed,
                       },
                     });
+                    savedFromPost++;
                   } finally {
                     await downloadedMedia.cleanup();
                   }
