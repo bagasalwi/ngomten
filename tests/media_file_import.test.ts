@@ -126,3 +126,24 @@ test("X direct video import returns streamed files with cleanup", async () => {
   } finally { await result.cleanup(); }
   expect(await fs.exists(path.dirname(result.media[0].filePath))).toBe(false);
 });
+
+// fxtwitter v1 answered 404 for the CHAINSAWMAN_PR trailer while v2 (conversation) served it (20 Dec 2026).
+test("X import takes the video from fxtwitter's v2 conversation when v1 answers 404", async () => {
+  const { fixture } = await fakeDownloader();
+  const bytes = await fs.readFile(fixture);
+  globalThis.fetch = (async (input: any) => {
+    const url = String(input);
+    if (url.includes("/2/conversation/")) return Response.json({ code: 200, status: { text: "Trailer", author: { name: "PR", screen_name: "pr" }, media: { videos: [{ url: "https://video.example/v2.mp4", width: 1920, height: 1080, duration: 106 }] } } });
+    if (url.includes("api.fxtwitter.com")) return Response.json({ code: 404, message: "NOT_FOUND", tweet: null }, { status: 404 });
+    return new Response(bytes, { headers: { "content-type": "video/mp4" } });
+  }) as typeof fetch;
+  const result = await new MediaProcessingService().downloadMediaFilesFromX("https://x.com/pr/status/123");
+  try {
+    expect(result.tweetText).toBe("Trailer");
+    expect(result.authorUsername).toBe("pr");
+    expect(result.media).toHaveLength(1);
+    expect(result.media[0].type).toBe("video");
+    expect(result.media[0].metadata?.provider).toBe("fxtwitter");
+    expect(result.media[0].metadata?.sourceUrl).toBe("https://video.example/v2.mp4");
+  } finally { await result.cleanup(); }
+});

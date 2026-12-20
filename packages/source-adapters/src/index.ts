@@ -41,68 +41,74 @@ export class XSourceAdapter implements SourceAdapter {
       });
 
       status = res.status;
-      if (res.ok) {
-        const json = (await res.json()) as any;
-        if (json.tweet) {
-          const tweet = json.tweet;
-          const media: SourceMedia[] = [];
+      let tweet: any = res.ok ? ((await res.json()) as any).tweet ?? null : null;
+      // fxtwitter's v1 answers 404 for some public posts its v2 conversation API still serves
+      // (CHAINSAWMAN_PR trailer, 20 Dec 2026): same text, author and media fields.
+      if (!tweet) {
+        const v2 = await fetch(`https://api.fxtwitter.com/2/conversation/${tweetId}`, {
+          headers: { "User-Agent": "Ngomten/1.0" },
+          signal: AbortSignal.timeout(30_000),
+        });
+        if (v2.ok) tweet = ((await v2.json()) as any).status ?? null;
+      }
+      if (tweet) {
+        const media: SourceMedia[] = [];
 
-          if (tweet.media?.photos) {
-            for (const photo of tweet.media.photos) {
-              let photoUrl = photo.url;
-              if (photoUrl.includes("pbs.twimg.com") && !photoUrl.includes("name=orig")) {
-                const urlObj = new URL(photoUrl);
-                urlObj.searchParams.set("name", "orig");
-                photoUrl = urlObj.toString();
-              }
-              media.push({
-                url: photoUrl,
-                type: "image",
-                width: photo.width,
-                height: photo.height,
-              });
+        if (tweet.media?.photos) {
+          for (const photo of tweet.media.photos) {
+            let photoUrl = photo.url;
+            if (photoUrl.includes("pbs.twimg.com") && !photoUrl.includes("name=orig")) {
+              const urlObj = new URL(photoUrl);
+              urlObj.searchParams.set("name", "orig");
+              photoUrl = urlObj.toString();
             }
-          }
-
-          if (tweet.media?.videos) {
-            for (const vid of tweet.media.videos) {
-              media.push({
-                url: vid.url,
-                type: "video",
-                width: vid.width,
-                height: vid.height,
-                duration: vid.duration,
-              });
-            }
-          }
-
-          if (media.length === 0 && tweet.author?.avatar_url) {
             media.push({
-              url: tweet.author.avatar_url,
+              url: photoUrl,
               type: "image",
-              width: 400,
-              height: 400,
+              width: photo.width,
+              height: photo.height,
             });
           }
-
-          return {
-            platform: "x",
-            externalId: tweetId,
-            url: trimmed,
-            author: {
-              name: tweet.author?.name || username,
-              username: tweet.author?.screen_name || username,
-            },
-            text: tweet.text || "",
-            media,
-            metadata: {
-              likes: tweet.likes,
-              retweets: tweet.retweets,
-              replies: tweet.replies,
-              createdAt: tweet.created_at,
-            },
-          };
         }
+
+        if (tweet.media?.videos) {
+          for (const vid of tweet.media.videos) {
+            media.push({
+              url: vid.url,
+              type: "video",
+              width: vid.width,
+              height: vid.height,
+              duration: vid.duration,
+            });
+          }
+        }
+
+        if (media.length === 0 && tweet.author?.avatar_url) {
+          media.push({
+            url: tweet.author.avatar_url,
+            type: "image",
+            width: 400,
+            height: 400,
+          });
+        }
+
+        return {
+          platform: "x",
+          externalId: tweetId,
+          url: trimmed,
+          author: {
+            name: tweet.author?.name || username,
+            username: tweet.author?.screen_name || username,
+          },
+          text: tweet.text || "",
+          media,
+          metadata: {
+            likes: tweet.likes,
+            retweets: tweet.retweets ?? tweet.reposts,
+            replies: tweet.replies,
+            createdAt: tweet.created_at,
+          },
+        };
       }
     } catch (err) {
       console.warn("[source] fxtwitter fetch failed", err);

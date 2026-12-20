@@ -33,6 +33,26 @@ describe("XSourceAdapter", () => {
     } finally { restore(); }
   });
 
+  // fxtwitter v1 answered 404 for the CHAINSAWMAN_PR trailer while v2 served it with its video.
+  it("falls back to fxtwitter's v2 conversation when v1 answers 404", async () => {
+    const realFetch = globalThis.fetch;
+    const asked: string[] = [];
+    globalThis.fetch = (async (input: any) => {
+      const url = String(input);
+      asked.push(url);
+      if (url.includes("/2/conversation/")) return new Response(JSON.stringify({ code: 200, status: { text: "TVアニメ『チェンソーマン 刺客篇』", reposts: 12, author: { name: "Chainsaw Man PR", screen_name: "CHAINSAWMAN_PR" }, media: { videos: [{ url: "https://video.twimg.com/b.mp4", width: 1920, height: 1080, duration: 106.7 }] } } }), { status: 200 });
+      return new Response(JSON.stringify({ code: 404, message: "NOT_FOUND", tweet: null }), { status: 404 });
+    }) as unknown as typeof fetch;
+    try {
+      const result = await adapter.fetch("https://x.com/CHAINSAWMAN_PR/status/2134491329862537594");
+      expect(asked).toEqual(["https://api.fxtwitter.com/CHAINSAWMAN_PR/status/2134491329862537594", "https://api.fxtwitter.com/2/conversation/2134491329862537594"]);
+      expect(result.text).toBe("TVアニメ『チェンソーマン 刺客篇』");
+      expect(result.author?.username).toBe("CHAINSAWMAN_PR");
+      expect(result.metadata?.retweets).toBe(12);
+      expect(result.media).toEqual([{ url: "https://video.twimg.com/b.mp4", type: "video", width: 1920, height: 1080, duration: 106.7 }]);
+    } finally { globalThis.fetch = realFetch; }
+  });
+
   it("gives no stand-in picture for a post without media or avatar", async () => {
     const restore = withFetch(() => new Response(JSON.stringify({ tweet: { text: "Teks saja", author: { name: "A", screen_name: "a" } } }), { status: 200 }));
     try {

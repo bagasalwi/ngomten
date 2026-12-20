@@ -295,6 +295,8 @@ export class MediaProcessingService {
     try {
       let metadata: Record<string, any> = {};
       let post: SourcePost | null = null;
+      // The v2 answer's post: its media is used when v1 answers 404 (20 Dec 2026, see step 1).
+      let conversationStatus: any = null;
 
       // 0. The post with its replies (fxtwitter v2): the caption's source, the credit and origin
       // suggestions (an uploader's "Yep" to "Is this ai?"). Best effort: media never waits on it.
@@ -303,7 +305,11 @@ export class MediaProcessingService {
           headers: { "User-Agent": "Ngomten/1.0" },
           signal: AbortSignal.timeout(20_000),
         });
-        if (conversation.ok) post = sourcePostFromFxtwitter(await conversation.json(), trimmed);
+        if (conversation.ok) {
+          const answer = (await conversation.json()) as any;
+          post = sourcePostFromFxtwitter(answer, trimmed);
+          conversationStatus = answer?.status ?? null;
+        }
       } catch (err) {
         console.warn("fxtwitter conversation fetch error:", err);
       }
@@ -314,72 +320,76 @@ export class MediaProcessingService {
           headers: { "User-Agent": "Ngomten/1.0" },
           signal: AbortSignal.timeout(90_000),
         });
+        let data: any = null;
         if (fxRes.ok) {
-          const data = (await fxRes.json()) as any;
+          data = (await fxRes.json()) as any;
           if (!post) post = sourcePostFromFxtwitter(data, trimmed);
-          if (data.tweet) {
-            tweetText = data.tweet.text || "";
-            authorName = data.tweet.author?.name || username;
-            authorUsername = data.tweet.author?.screen_name || username;
-            metadata = {
-              likes: data.tweet.likes,
-              retweets: data.tweet.retweets,
-              replies: data.tweet.replies,
-              createdAt: data.tweet.created_at,
-            };
+        }
+        // fxtwitter's v1 answers 404 for some public posts its v2 conversation API still serves
+        // (CHAINSAWMAN_PR trailer, 20 Dec 2026); v2's post has the same text, author and media fields.
+        if (!data?.tweet && conversationStatus) data = { tweet: conversationStatus };
+        if (data?.tweet) {
+          tweetText = data.tweet.text || "";
+          authorName = data.tweet.author?.name || username;
+          authorUsername = data.tweet.author?.screen_name || username;
+          metadata = {
+            likes: data.tweet.likes,
+            retweets: data.tweet.retweets ?? data.tweet.reposts,
+            replies: data.tweet.replies,
+            createdAt: data.tweet.created_at,
+          };
 
-            // Try downloading videos from fxtwitter metadata if available
-            if (data.tweet.media?.videos && data.tweet.media.videos.length > 0) {
-              for (let i = 0; i < data.tweet.media.videos.length; i++) {
-                const vid = data.tweet.media.videos[i];
-                try {
-                  const dl = await this.downloadRemoteMediaFile(vid.url);
-                  cleanups.push(dl.cleanup);
-                  const probed = await this.probeMedia(dl.filePath, "mp4");
-                  media.push({
-                    type: "video",
-                    filePath: dl.filePath,
-                    size: dl.size,
-                    filename: `x-video-${tweetId}-${i + 1}.mp4`,
-                    contentType: dl.contentType || "video/mp4",
-                    width: probed.width ?? vid.width,
-                    height: probed.height ?? vid.height,
-                    duration: probed.duration ?? vid.duration,
-                    metadata: { provider: "fxtwitter", mediaIndex: i, sourceUrl: vid.url, probe: probed },
-                  });
-                } catch (dlErr) {
-                  console.warn("Failed to download video from fxtwitter URL, will try yt-dlp", dlErr);
-                }
+          // Try downloading videos from fxtwitter metadata if available
+          if (data.tweet.media?.videos && data.tweet.media.videos.length > 0) {
+            for (let i = 0; i < data.tweet.media.videos.length; i++) {
+              const vid = data.tweet.media.videos[i];
+              try {
+                const dl = await this.downloadRemoteMediaFile(vid.url);
+                cleanups.push(dl.cleanup);
+                const probed = await this.probeMedia(dl.filePath, "mp4");
+                media.push({
+                  type: "video",
+                  filePath: dl.filePath,
+                  size: dl.size,
+                  filename: `x-video-${tweetId}-${i + 1}.mp4`,
+                  contentType: dl.contentType || "video/mp4",
+                  width: probed.width ?? vid.width,
+                  height: probed.height ?? vid.height,
+                  duration: probed.duration ?? vid.duration,
+                  metadata: { provider: "fxtwitter", mediaIndex: i, sourceUrl: vid.url, probe: probed },
+                });
+              } catch (dlErr) {
+                console.warn("Failed to download video from fxtwitter URL, will try yt-dlp", dlErr);
               }
             }
+          }
 
-            // If photos are present, download each in highest resolution (?name=orig)
-            if (data.tweet.media?.photos && data.tweet.media.photos.length > 0) {
-              for (let i = 0; i < data.tweet.media.photos.length; i++) {
-                const photo = data.tweet.media.photos[i];
-                let photoUrl = photo.url;
-                if (photoUrl.includes("pbs.twimg.com") && !photoUrl.includes("name=orig")) {
-                  const parsed = new URL(photoUrl);
-                  parsed.searchParams.set("name", "orig");
-                  photoUrl = parsed.toString();
-                }
-                try {
-                  const dl = await this.downloadRemoteMediaFile(photoUrl);
-                  cleanups.push(dl.cleanup);
-                  const probed = await this.probeMedia(dl.filePath, "jpg");
-                  media.push({
-                    type: "image",
-                    filePath: dl.filePath,
-                    size: dl.size,
-                    filename: `x-photo-${tweetId}-${i + 1}.jpg`,
-                    contentType: dl.contentType,
-                    width: probed.width ?? photo.width,
-                    height: probed.height ?? photo.height,
-                    metadata: { provider: "fxtwitter", mediaIndex: i, sourceUrl: photoUrl, probe: probed },
-                  });
-                } catch (err) {
-                  console.warn("Failed to download photo from X", photoUrl, err);
-                }
+          // If photos are present, download each in highest resolution (?name=orig)
+          if (data.tweet.media?.photos && data.tweet.media.photos.length > 0) {
+            for (let i = 0; i < data.tweet.media.photos.length; i++) {
+              const photo = data.tweet.media.photos[i];
+              let photoUrl = photo.url;
+              if (photoUrl.includes("pbs.twimg.com") && !photoUrl.includes("name=orig")) {
+                const parsed = new URL(photoUrl);
+                parsed.searchParams.set("name", "orig");
+                photoUrl = parsed.toString();
+              }
+              try {
+                const dl = await this.downloadRemoteMediaFile(photoUrl);
+                cleanups.push(dl.cleanup);
+                const probed = await this.probeMedia(dl.filePath, "jpg");
+                media.push({
+                  type: "image",
+                  filePath: dl.filePath,
+                  size: dl.size,
+                  filename: `x-photo-${tweetId}-${i + 1}.jpg`,
+                  contentType: dl.contentType,
+                  width: probed.width ?? photo.width,
+                  height: probed.height ?? photo.height,
+                  metadata: { provider: "fxtwitter", mediaIndex: i, sourceUrl: photoUrl, probe: probed },
+                });
+              } catch (err) {
+                console.warn("Failed to download photo from X", photoUrl, err);
               }
             }
           }
