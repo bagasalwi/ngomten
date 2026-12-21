@@ -15,6 +15,11 @@
   import { cn } from "$lib/utils.js";
   import { flattenForTiktok, INSTAGRAM_CAROUSEL_PAUSED, SOCIAL_LIMITS, socialMediaWarnings, validateSocialMedia, type MediaFacts, type SocialKind } from "@ngomten/shared/src/social-limits";
   import { META_COPY } from "@ngomten/publishing/src/meta";
+  import StepBar from "$lib/components/StepBar.svelte";
+  import StoryEditor from "./StoryEditor.svelte";
+  import StoryPreview from "./StoryPreview.svelte";
+  import { storyVideoReason } from "$lib/story-frame";
+  import { BUILTIN_STORY_DEFAULTS, defaultStoryContent, readStorySettings, storySummary, storyVideoFits, type StoryDefaults, type StorySettings } from "@ngomten/shared/src/story-settings";
 
   type Account = { id: string; platform: "instagram" | "tiktok"; username: string | null; status: string; metadata?: Record<string, any> | null };
   type FacebookPage = { id: string; name: string; type: "PAGE" | "USER" };
@@ -22,10 +27,10 @@
   type Facts = MediaFacts & { storageKey: string; name?: string };
 
   /**
-   * The post composer shared by Buat post (/posts/new) and the editor's Publikasikan dialog:
-   * targets and time, Instagram and TikTok options, the caption (with its TikTok tab), preview,
-   * live checks and the one submit button. The caller owns the media card (`media`) and says
-   * what the post sends (`payload`: an outputId or uploads).
+   * Buat post as six steps (Konten · Tujuan · Caption · Story · Waktu · Cek & kirim), shared by
+   * /posts/new and the editor's Publikasikan dialog: the same state, checks and request as the
+   * composer it replaced, plus the Story after the post. The caller owns the media (`media`, the
+   * Konten step's body) and says what the post sends (`payload`: an outputId or uploads).
    */
   let {
     accounts,
@@ -38,6 +43,11 @@
     notify = true,
     onCreated,
     onShare = undefined,
+    start = 0,
+    contentLocked = false,
+    storyDefaults = null,
+    contentThumb = null,
+    dirty = $bindable(false),
   }: {
     accounts: Account[];
     files: Facts[];
@@ -54,6 +64,16 @@
     onCreated: (post: { id: string }, scheduled: boolean) => void | Promise<void>;
     /** The editor's Simpan / Bagikan, offered where Instagram carousels are paused (post it by hand instead). */
     onShare?: () => void;
+    /** The step to open at (the editor's dialog opens at Tujuan: its content is chosen). */
+    start?: number;
+    /** The content can't be changed here (the editor's dialog). */
+    contentLocked?: boolean;
+    /** The workspace's saved Story defaults (Jadikan bawaan), or null. */
+    storyDefaults?: StoryDefaults | null;
+    /** The content's thumbnail, for the Story preview when the media can't be read. */
+    contentThumb?: string | null;
+    /** Choices were made and not sent yet (the page warns before leaving). */
+    dirty?: boolean;
   } = $props();
 
   const igAccount = $derived(accounts.find((a) => a.platform === "instagram" && a.status !== "disconnected") || null);
@@ -81,8 +101,6 @@
 
   let collaboratorsText = $state("");
   let shareToFacebook = $state(false);
-  /** After the feed post is out: a "Post baru" story with the post as a tappable sticker. */
-  let shareToStory = $state(false);
   // Facebook destinations saved on the Instagram account; the composer starts from the last one used.
   let fbPages = $state<FacebookPage[]>(untrack(() => savedPages(accounts.find((a) => a.platform === "instagram")?.metadata)));
   let fbChoice = $state(untrack(() => { const last = String(accounts.find((a) => a.platform === "instagram")?.metadata?.facebookLast || ""); return fbPages.some((page) => page.id === last) ? last : ""; }));
@@ -151,6 +169,30 @@
   const collaborators = $derived(collaboratorsText.split(/[\s,]+/).map((name) => name.trim().replace(/^@/, "")).filter(Boolean));
   const igExtrasProblem = $derived(!toInstagram ? "" : collaborators.length > SOCIAL_LIMITS.instagram.maxCollaborators ? `Maksimal ${SOCIAL_LIMITS.instagram.maxCollaborators} kolaborator.` : "");
 
+  // --- Story after the post (StoryEditor): starts as the workspace's default says, off without one ---
+  const connection = $derived(viaMeta ? ("meta_token" as const) : ("session" as const));
+  const videoFits = $derived(storyVideoFits(igKind, files[0]));
+  const defaults = untrack(() => storyDefaults) ?? BUILTIN_STORY_DEFAULTS;
+  let storyEnabled = $state(untrack(() => defaults.enabled && !storyRefused));
+  let storySettings = $state<StorySettings>(untrack(() => readStorySettings({}, { connection, videoFits, defaults })));
+  // Until the person picks what goes to Story, it follows the account and the media (same video when it fits).
+  let storyContentPicked = false;
+  let lastContent = untrack(() => storySettings.content);
+  $effect.pre(() => {
+    const content = storySettings.content;
+    untrack(() => { if (content !== lastContent) { storyContentPicked = true; lastContent = content; } });
+  });
+  $effect.pre(() => {
+    const wanted = defaultStoryContent(connection, videoFits);
+    untrack(() => {
+      const allowed = connection === "session" ? ["sticker", "card"] : videoFits ? ["video", "card"] : ["card"];
+      if (!storyContentPicked || !allowed.includes(storySettings.content)) { storySettings.content = wanted; lastContent = wanted; }
+    });
+  });
+  /** Admins: save these Story choices as the workspace's default once the post is sent. */
+  let makeDefault = $state<boolean | undefined>(untrack(() => ($page.data?.workspaceRole === "admin" ? false : undefined)));
+  const storyOn = $derived(toInstagram && igKind !== "story" && storyEnabled && !storyRefused);
+
   let ttPrivate = $state(false);
   let ttComment = $state(true);
   let ttDuet = $state(false);
@@ -193,13 +235,20 @@
   const canSubmit = $derived((toInstagram || toTiktok) && files.length > 0 && !igProblems.length && !ttProblems.length && !scheduleProblem && !igExtrasProblem && !busy);
 
   let submitting = $state(false);
+  let created = $state(false);
+  async function saveStoryDefaults() {
+    const { content: _content, ...look } = $state.snapshot(storySettings);
+    const response = await fetch("/api/workspace-prefs", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ storyDefaults: { enabled: storyEnabled, ...look } }) }).catch(() => null);
+    if (!response?.ok) toast.error("Post terkirim, tetapi bawaan Story belum tersimpan.");
+  }
   let serverProblems = $state<string[]>([]);
   async function submit() {
     submitting = true; serverProblems = [];
     try {
       const targets = [
         ...(toInstagram ? [{ platform: "instagram", options: igKind === "story" ? {} : {
-          collaborators, shareToFacebook: shareToFacebook && !viaMeta, shareToStory: shareToStory && !storyRefused,
+          collaborators, shareToFacebook: shareToFacebook && !viaMeta, shareToStory: storyOn,
+          ...(storyOn ? { story: $state.snapshot(storySettings) } : {}),
           ...(shareToFacebook && fbPage && !viaMeta ? { fbDestinationId: fbPage.id, fbDestinationType: fbPage.type } : {}),
           ...(music && musicAllowed && !viaMeta ? { music: { audioAssetId: music.audioAssetId, audioClusterId: music.audioClusterId, title: music.title, artist: music.artist, musicCanonicalId: music.musicCanonicalId || undefined, durationMs: music.durationMs, startMs: music.startMs } } : {}),
         } }] : []),
@@ -211,6 +260,8 @@
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) { serverProblems = body.problems?.length ? body.problems : [body.error || body.message || "Post gagal dibuat."]; return; }
+      created = true;
+      if (makeDefault) await saveStoryDefaults();
       if (notify) toast.success(when === "later" ? "Post dijadwalkan." : "Post masuk antrean dan segera diunggah.");
       await onCreated(body.post, when === "later");
     } finally { submitting = false; }
@@ -218,6 +269,46 @@
 
   const minSchedule = $derived(new Date(toWallTime(Date.now() + 5 * 60_000, zone)).toISOString().slice(0, 16));
   const mediaUrl = (file: Facts) => `/api/storage/${file.storageKey}`;
+
+  // --- steps ---
+  const STEPS = [
+    { id: "konten", label: "Konten", title: "Apa yang mau diposting?", text: "Pilih hasil render dari konten, atau unggah foto dan video." },
+    { id: "tujuan", label: "Tujuan", title: "Ke mana?", text: "Centang akun tujuan, lalu atur jenis post." },
+    { id: "caption", label: "Caption", title: "Caption", text: "Ditulis sekali; TikTok bisa punya caption sendiri." },
+    { id: "story", label: "Story", title: "Story setelah post tayang", text: "Story dibuat otomatis begitu post feed tayang." },
+    { id: "waktu", label: "Waktu", title: "Kapan?", text: "Kirim sekarang, atau jadwalkan sampai 90 hari ke depan." },
+    { id: "kirim", label: "Cek & kirim", title: "Cek sekali lagi", text: "Periksa ringkasannya. Ubah langsung dari barisnya." },
+  ] as const;
+  type StepId = (typeof STEPS)[number]["id"];
+  const at = (id: StepId) => STEPS.findIndex((item) => item.id === id);
+  let step = $state(untrack(() => start));
+  const current = $derived(STEPS[step]);
+  const storySkipped = $derived(!toInstagram || igKind === "story");
+  const stepItems = $derived(STEPS.map((item) => ({ id: item.id, label: item.label, skipped: item.id === "story" && storySkipped })));
+  const isSkipped = (index: number) => STEPS[index].id === "story" && storySkipped;
+  function go(target: number) {
+    step = Math.max(0, Math.min(STEPS.length - 1, target));
+    queueMicrotask(() => document.getElementById("post-step-title")?.focus());
+  }
+  const next = () => { let index = step + 1; while (index < STEPS.length - 1 && isSkipped(index)) index++; go(index); };
+  const back = () => { let index = step - 1; while (index > 0 && isSkipped(index)) index--; go(index); };
+
+  // Problems, each with the step that fixes it (Cek & kirim lists them; the steps say theirs).
+  const captionLike = (problem: string) => /caption|hashtag|mention/i.test(problem);
+  const problems = $derived<Array<{ step: StepId; text: string }>>([
+    ...(!files.length ? [{ step: "konten" as const, text: "Pilih konten atau unggah file." }] : []),
+    ...(busy ? [{ step: "konten" as const, text: "Tunggu unggahan selesai." }] : []),
+    ...(!toInstagram && !toTiktok ? [{ step: "tujuan" as const, text: "Pilih minimal satu akun tujuan." }] : []),
+    ...[...igProblems, ...ttProblems].filter((problem) => files.length || problem !== "Pilih media untuk diunggah.").map((text) => ({ step: captionLike(text) ? ("caption" as const) : ("tujuan" as const), text })),
+    ...(igExtrasProblem ? [{ step: "tujuan" as const, text: igExtrasProblem }] : []),
+    ...(scheduleProblem ? [{ step: "waktu" as const, text: scheduleProblem }] : []),
+  ]);
+  const problemsAt = (id: StepId) => problems.filter((problem) => problem.step === id);
+  const hashtagCount = $derived((caption.match(/#[\p{L}\p{N}_]+/gu) || []).length);
+  const firstLine = $derived(caption.trim().split("\n")[0] || "");
+  const whenText = $derived(when === "later" && scheduleLocal ? `${new Date(scheduledInstant(scheduleLocal)).toLocaleString("id-ID", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: zone })} ${zoneLabel}` : "Sekarang");
+  const aspect = $derived(files[0]?.width && files[0]?.height ? files[0].width / files[0].height : 0.8);
+  $effect(() => { dirty = !created && (step > untrack(() => start) || caption.trim() !== untrack(() => offeredCaption).trim()); });
 </script>
 
 {#snippet targetCard(platform: "instagram" | "tiktok", account: Account | null, ready: boolean)}
@@ -228,52 +319,69 @@
     <span class="grid min-w-0 flex-1">
       <span class="truncate text-sm font-medium">{name}</span>
       <span class="text-muted-foreground truncate text-xs">
-        {#if account && ready}@{account.username}{:else if account}Perlu login ulang{:else}Belum terhubung{/if}
+        {#if account && ready}@{account.username}{:else if account}Perlu dihubungkan ulang{:else}Belum terhubung{/if}
       </span>
     </span>
-    {#if !ready && isAdmin}<a href="/publishing" class="shrink-0 text-xs underline underline-offset-4">Hubungkan</a>{/if}
+    {#if !ready && isAdmin}<a href="/publishing/mulai" class="shrink-0 text-xs underline underline-offset-4">{account ? "Hubungkan ulang" : "Hubungkan"}</a>{/if}
   </label>
 {/snippet}
 
+{#snippet stepProblems(id: StepId)}
+  {@const list = problemsAt(id)}
+  {#if list.length && id !== "konten"}
+    <ul class="border-destructive/40 bg-destructive/5 text-destructive grid gap-1 rounded-lg border p-3 text-sm" data-testid={`problems-${id}`}>
+      {#each list as problem (problem.text)}<li class="flex items-start gap-2"><Icon name="alert-triangle" size={14} class="mt-0.5 shrink-0" />{problem.text}</li>{/each}
+    </ul>
+  {/if}
+{/snippet}
+
+{#snippet mediaPreview()}
+  {#if files[0]}
+    {@const tall = files[0].height && files[0].width ? files[0].height / files[0].width > 1.4 : files[0].mimeType.startsWith("video/")}
+    <!-- The media's own shape (9:16 reels/story, 4:5 feed), never cropped, at most ~58% of the screen high. -->
+    <div class={cn("bg-muted relative mx-auto w-full overflow-hidden rounded-lg border", tall ? "aspect-[9/16] max-w-[calc(58vh*9/16)]" : "aspect-[4/5] max-w-[calc(58vh*4/5)]")}>
+      {#if files[0].mimeType.startsWith("video/")}
+        <video src={mediaUrl(files[0])} class="absolute inset-0 size-full object-contain" controls muted playsinline preload="metadata"></video>
+      {:else}
+        <img src={mediaUrl(files[0])} alt="Media pertama" class="absolute inset-0 size-full object-contain" />
+      {/if}
+    </div>
+    {#if files.length > 1}<p class="text-muted-foreground mt-2 text-center text-xs">+{files.length - 1} media lain</p>{/if}
+  {:else}
+    <p class="text-muted-foreground text-sm">Belum ada media.</p>
+  {/if}
+{/snippet}
+
 {#if !igAccount && !ttAccount}
-  <Alert.Root><Icon name="info" /><Alert.Description>Belum ada akun Instagram atau TikTok yang terhubung. {isAdmin ? "Hubungkan di halaman Akun publikasi." : "Minta admin workspace menghubungkannya."}</Alert.Description></Alert.Root>
+  <Alert.Root><Icon name="info" /><Alert.Description>
+    <span>Belum ada akun Instagram atau TikTok yang terhubung. {isAdmin ? "" : "Minta admin workspace menghubungkannya."}</span>
+    {#if isAdmin}<Button size="sm" variant="outline" class="text-foreground mt-2 w-fit" href="/publishing/mulai"><Icon name="sparkles" />Siapkan publikasi</Button>{/if}
+  </Alert.Description></Alert.Root>
 {/if}
 
-<!-- lg: settings + caption on the left, preview on the right; xl: settings | caption | preview. -->
-<div class="grid items-start gap-4 lg:grid-cols-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(15rem,18rem)]">
-  <div class="grid min-w-0 gap-3 lg:col-span-7 xl:col-span-1">
-    <Card.Root class="gap-3 py-4">
-      <Card.Header class="px-4"><Card.Title>Media</Card.Title></Card.Header>
-      <Card.Content class="grid gap-3 px-4">{@render media()}</Card.Content>
-    </Card.Root>
+<div class="grid min-w-0 gap-4" data-testid="post-wizard">
+  <StepBar id="post-steps" label="Langkah Buat post" steps={stepItems} current={step} onselect={go} />
 
-      <Card.Root class="gap-3 py-4">
-        <Card.Header class="px-4"><Card.Title>Tujuan dan waktu</Card.Title></Card.Header>
-        <!-- Side by side only when the column is wide enough (the editor's dialog column is narrower than the page's). -->
-        <Card.Content class="@container grid gap-3 px-4">
+  <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,18rem)]">
+    <Card.Root class="min-w-0" role="region" aria-labelledby="post-step-title" data-testid={`post-step-${current.id}`}>
+      <Card.Header>
+        <Card.Title id="post-step-title" tabindex={-1} class="text-lg outline-none">{current.title}</Card.Title>
+        <Card.Description>{current.text}</Card.Description>
+      </Card.Header>
+      <Card.Content class="@container grid grid-cols-[minmax(0,1fr)] gap-4">
+        {#if current.id === "konten"}
+          {@render media()}
+          {#if contentLocked}<p class="text-muted-foreground text-xs">Konten ini dari editor. Untuk memposting yang lain, pakai <a href="/posts/new" class="underline underline-offset-4">Buat post</a>.</p>{/if}
+          {#if busy}<p class="text-muted-foreground text-sm" role="status">Tunggu unggahan selesai, lalu lanjut.</p>{/if}
+
+        {:else if current.id === "tujuan"}
           <div class="grid gap-2 @md:grid-cols-2">
             {@render targetCard("instagram", igAccount, igReady)}
             {@render targetCard("tiktok", ttAccount, ttReady)}
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <div class="bg-muted grid h-9 w-56 grid-cols-2 rounded-lg p-[3px]" role="radiogroup" aria-label="Waktu publikasi">
-              {#each [["now", "Sekarang"], ["later", "Jadwalkan"]] as const as [id, label] (id)}
-                <button type="button" role="radio" aria-checked={when === id} onclick={() => (when = id)} class="text-muted-foreground aria-checked:bg-background aria-checked:text-foreground rounded-md text-sm font-medium aria-checked:shadow-sm">{label}</button>
-              {/each}
-            </div>
-            {#if when === "later"}
-              <Label for="post-when" class="sr-only">Tanggal dan jam ({zoneLabel})</Label>
-              <Input id="post-when" type="datetime-local" bind:value={scheduleLocal} min={minSchedule} class="w-56" />
-              <span class="text-muted-foreground text-xs">{zoneLabel}</span>
-            {/if}
-          </div>
-        </Card.Content>
-      </Card.Root>
-
-      {#if toInstagram}
-        <Card.Root class="gap-3 py-4">
-          <Card.Header class="px-4"><Card.Title class="flex items-center gap-2"><Icon name="instagram" size={16} />Instagram</Card.Title></Card.Header>
-          <Card.Content class="grid gap-3 px-4">
+          {#if toInstagram}
+            <section class="grid gap-3 rounded-lg border p-3" aria-label="Pilihan Instagram">
+              <h3 class="flex items-center gap-2 text-sm font-semibold"><Icon name="instagram" size={16} />Instagram</h3>
             <div class="grid gap-2">
               <Label>Jenis post</Label>
               <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Jenis post Instagram">
@@ -290,15 +398,12 @@
                 <Input id="ig-collab" bind:value={collaboratorsText} placeholder="@akun1 @akun2" autocomplete="off" />
                 <p class="text-muted-foreground text-xs">Post tampil di profil mereka setelah undangan diterima.{igKind === "reels" && !viaMeta ? " Reels: lewat jalur tidak resmi." : ""}</p>
               </div>
-              {#if storyRefused}
-                <p class="text-xs text-amber-700 dark:text-amber-400">{META_COPY.storyBusiness}</p>
-              {:else}
-                <label class="flex w-fit cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" class="accent-primary size-4" bind:checked={shareToStory} />Bagikan juga ke Story setelah tayang</label>
-                {#if shareToStory}<p class="text-muted-foreground -mt-1 text-xs">{viaMeta ? "Story berisi video/gambar yang sama dibuat otomatis setelah post tayang." : "Story \"Post baru\" dibuat otomatis dari gambar post ini, dengan stiker yang bisa diketuk ke post-nya."}</p>{/if}
-              {/if}
               {#if viaMeta}
                 <p class="text-muted-foreground text-xs">Lewat token Meta: musik Instagram dan bagikan ke Facebook tidak tersedia.</p>
               {:else}
+              <details class="group text-sm">
+                <summary class="text-muted-foreground hover:text-foreground w-fit cursor-pointer text-sm font-medium">Pilihan lain <span class="font-normal">(musik, Facebook)</span></summary>
+                <div class="mt-3 grid gap-3">
               <label class="flex w-fit cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" class="accent-primary size-4" bind:checked={shareToFacebook} />Bagikan juga ke Facebook</label>
               {#if shareToFacebook}
                 <div class="grid gap-2 ps-6">
@@ -369,16 +474,18 @@
                   <audio bind:this={player} onended={() => (playing = "")} preload="none" class="hidden"></audio>
                 </div>
               {/if}
+                </div>
+              </details>
               {/if}
             {/if}
-          </Card.Content>
-        </Card.Root>
-      {/if}
-
-      {#if toTiktok}
-        <Card.Root class="gap-3 py-4">
-          <Card.Header class="px-4"><Card.Title class="flex items-center gap-2"><Icon name="tiktok" size={16} />TikTok</Card.Title></Card.Header>
-          <Card.Content class="grid gap-2 px-4 text-sm">
+            </section>
+          {/if}
+          {#if toTiktok}
+            <section class="grid gap-2 rounded-lg border p-3 text-sm" aria-label="Pilihan TikTok">
+              <h3 class="flex items-center gap-2 text-sm font-semibold"><Icon name="tiktok" size={16} />TikTok</h3>
+              <details>
+                <summary class="text-muted-foreground hover:text-foreground w-fit cursor-pointer text-sm font-medium">Pilihan lain <span class="font-normal">(privasi, komentar, duet)</span></summary>
+                <div class="mt-3 grid gap-2">
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
               <span class="text-muted-foreground w-16 text-xs">Privasi</span>
               <label class="flex cursor-pointer items-center gap-2"><input type="checkbox" class="accent-primary size-4" bind:checked={ttPrivate} />Hanya saya</label>
@@ -390,14 +497,15 @@
               <label class="flex cursor-pointer items-center gap-2"><input type="checkbox" class="accent-primary size-4" bind:checked={ttDuet} />Duet</label>
               <label class="flex cursor-pointer items-center gap-2"><input type="checkbox" class="accent-primary size-4" bind:checked={ttStitch} />Stitch</label>
             </div>
-          </Card.Content>
-        </Card.Root>
-      {/if}
-    </div>
+                </div>
+              </details>
+            </section>
+          {/if}
+          {@render stepProblems("tujuan")}
 
-    <Card.Root class="min-w-0 gap-3 py-4 lg:col-span-7 xl:col-span-1 xl:col-start-2 xl:row-start-1">
-      <Card.Header class="flex flex-wrap items-center justify-between gap-2 px-4">
-        <Card.Title>Caption</Card.Title>
+        {:else if current.id === "caption"}
+          {#if toTiktok}
+            <div class="flex justify-end">
         {#if toTiktok}
           <div class="bg-muted grid h-8 grid-cols-2 rounded-lg p-[3px]" role="tablist" aria-label="Caption per platform">
             {#each [["main", toInstagram ? "Instagram" : "Utama"], ["tiktok", "TikTok"]] as const as [id, label] (id)}
@@ -405,8 +513,8 @@
             {/each}
           </div>
         {/if}
-      </Card.Header>
-      <Card.Content class="grid gap-2 px-4">
+            </div>
+          {/if}
         {#if captionTab === "tiktok" && toTiktok}
           <Label for="tt-caption" class="sr-only">Caption TikTok</Label>
           <Textarea id="tt-caption" value={ttCaption} oninput={(event) => { ttCaptionText = event.currentTarget.value; ttCaptionEdited = true; }} maxlength={2200} placeholder="Caption untuk TikTok…" class="h-72 resize-y [field-sizing:fixed] xl:h-[min(56vh,34rem)]" />
@@ -428,48 +536,107 @@
           <Textarea id="post-caption" bind:value={caption} maxlength={2200} placeholder="Tulis caption, hashtag, dan mention…" class="h-72 resize-y [field-sizing:fixed] xl:h-[min(56vh,34rem)]" />
           <p class="text-muted-foreground flex justify-between gap-2 text-xs"><span>{toInstagram ? "Instagram: maks. 30 hashtag dan 20 mention." : "Caption utama."}{toTiktok ? " TikTok punya tab sendiri." : ""}</span><span class="tabular-nums">{caption.length}/2200</span></p>
         {/if}
+          {@render stepProblems("caption")}
+
+        {:else if current.id === "story"}
+          {#if storySkipped}
+            <p class="text-muted-foreground text-sm">{!toInstagram ? "Story hanya untuk Instagram, dan Instagram tidak dicentang di langkah Tujuan." : "Post ini sendiri sebuah Story, jadi tidak ada Story tambahan."}</p>
+          {:else}
+            <StoryEditor bind:enabled={storyEnabled} bind:settings={storySettings} {connection} {videoFits} videoReason={storyVideoReason(igKind, files[0])}
+              refused={storyRefused ? META_COPY.storyBusiness : ""} username={igAccount?.username || null} bind:makeDefault idPrefix="post-story" />
+          {/if}
+
+        {:else if current.id === "waktu"}
+          <div class="grid gap-2 @md:grid-cols-2" role="radiogroup" aria-label="Waktu publikasi">
+            {#each [["now", "Sekarang", "Diunggah begitu Anda klik Kirim."], ["later", "Jadwalkan", `Pilih tanggal dan jam (${zoneLabel}).`]] as const as [id, label, text] (id)}
+              <button type="button" role="radio" aria-checked={when === id} onclick={() => (when = id)}
+                class="bg-card hover:bg-muted/40 aria-checked:border-foreground/80 grid gap-0.5 rounded-xl border p-3 text-start aria-checked:shadow-sm">
+                <span class="flex items-center gap-2 text-sm font-medium"><Icon name={id === "now" ? "send" : "clock"} size={16} />{label}</span>
+                <span class="text-muted-foreground text-xs">{text}</span>
+              </button>
+            {/each}
+          </div>
+          {#if when === "later"}
+            <div class="flex flex-wrap items-center gap-2">
+              <Label for="post-when" class="sr-only">Tanggal dan jam ({zoneLabel})</Label>
+              <Input id="post-when" type="datetime-local" bind:value={scheduleLocal} min={minSchedule} class="w-56" />
+              <span class="text-muted-foreground text-xs">{zoneLabel}</span>
+            </div>
+          {/if}
+          {@render stepProblems("waktu")}
+
+        {:else if current.id === "kirim"}
+          {#snippet row(label: string, target: StepId, value: Snippet)}
+            <div class="grid gap-1 p-3 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:items-start">
+              <dt class="text-muted-foreground text-sm">{label}</dt>
+              <dd class="min-w-0 text-sm">{@render value()}</dd>
+              <dd><Button variant="ghost" size="sm" class="h-7" onclick={() => go(at(target))} aria-label={`Ubah ${label}`}>Ubah</Button></dd>
+            </div>
+          {/snippet}
+          {#snippet kontenValue()}
+            <span class="flex items-center gap-2">
+              {#if contentThumb}<img src={contentThumb} alt="" class="h-10 w-8 shrink-0 rounded border object-cover" />{/if}
+              <span class="min-w-0">{files.length ? `${files.length} file · ${KINDS.find((kind) => kind.id === igKind)?.label || igKind}` : "Belum dipilih"}</span>
+            </span>
+          {/snippet}
+          {#snippet tujuanValue()}{[toInstagram && igAccount ? `Instagram @${igAccount.username}` : "", toTiktok && ttAccount ? `TikTok @${ttAccount.username}` : ""].filter(Boolean).join(" · ") || "Belum dipilih"}{#if toInstagram && collaborators.length}<span class="text-muted-foreground block text-xs">Kolaborasi dengan {collaborators.map((name) => `@${name}`).join(", ")}</span>{/if}{/snippet}
+          {#snippet captionValue()}<span class="line-clamp-2 break-words">{firstLine || "Tanpa caption"}</span><span class="text-muted-foreground block text-xs">{caption.length} karakter · {hashtagCount} hashtag</span>{/snippet}
+          {#snippet storyValue()}{storySkipped ? "Tidak berlaku" : storyOn ? `${storySummary(storySettings)}, setelah post tayang` : "Tanpa Story"}{/snippet}
+          {#snippet waktuValue()}{whenText}{/snippet}
+          <dl class="divide-y rounded-lg border" data-testid="post-summary">
+            {@render row("Konten", "konten", kontenValue)}
+            {@render row("Tujuan", "tujuan", tujuanValue)}
+            {@render row("Caption", "caption", captionValue)}
+            {#if toInstagram}{@render row("Story", "story", storyValue)}{/if}
+            {@render row("Waktu", "waktu", waktuValue)}
+          </dl>
+          {#if problems.length || serverProblems.length}
+            <Alert.Root variant="destructive">
+              <Icon name="alert-triangle" />
+              <Alert.Title>Belum bisa dikirim</Alert.Title>
+              <Alert.Description>
+                <ul class="grid gap-1.5">
+                  {#each serverProblems as problem (problem)}<li>{problem}</li>{/each}
+                  {#each problems as problem (problem.text)}
+                    <li class="flex flex-wrap items-center gap-x-2">{problem.text}<button type="button" class="text-foreground text-xs underline underline-offset-4" onclick={() => go(at(problem.step))}>Ke langkah {STEPS[at(problem.step)].label}</button></li>
+                  {/each}
+                </ul>
+                {#if onShare && igProblems.includes(INSTAGRAM_CAROUSEL_PAUSED)}
+                  <!-- Paused carousel: save the pages to the phone or share them to Instagram, then mark it as posted. -->
+                  <Button size="sm" variant="outline" class="text-foreground mt-2" onclick={() => onShare?.()}><Icon name="share" />Simpan / Bagikan</Button>
+                {/if}
+              </Alert.Description>
+            </Alert.Root>
+          {:else if warnings.length}
+            <Alert.Root class="border-amber-500/50"><Icon name="info" /><Alert.Description>{warnings.join(" ")}</Alert.Description></Alert.Root>
+          {/if}
+        {/if}
       </Card.Content>
+      <Card.Footer class="flex flex-wrap items-center gap-2 border-t">
+        {#if step > 0}<Button variant="ghost" onclick={back}><Icon name="chevron-left" size={16} />Kembali</Button>{/if}
+        <div class="ms-auto">
+          {#if current.id === "kirim"}
+            <Button disabled={!canSubmit || submitting} onclick={submit} data-testid="post-submit">
+              <Icon name={when === "later" ? "clock" : "send"} />{submitting ? "Mengirim…" : when === "later" ? "Jadwalkan" : "Kirim"}
+            </Button>
+          {:else}
+            <Button onclick={next} disabled={current.id === "konten" && (!files.length || busy)}>Lanjut<Icon name="chevron-right" size={16} /></Button>
+          {/if}
+        </div>
+      </Card.Footer>
     </Card.Root>
 
-    <aside class="grid min-w-0 gap-3 lg:sticky lg:top-4 lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1 xl:col-span-1 xl:col-start-3 xl:row-span-1" aria-label="Pratinjau dan pemeriksaan">
-      <Card.Root class="gap-3 py-4">
-        <Card.Header class="px-4"><Card.Title>Pratinjau</Card.Title></Card.Header>
-        <Card.Content class="px-4">
-          {#if files[0]}
-            {@const tall = files[0].height && files[0].width ? files[0].height / files[0].width > 1.4 : files[0].mimeType.startsWith("video/")}
-            <!-- The media's own shape (9:16 reels/story, 4:5 feed), never cropped, at most ~58% of the screen high. -->
-            <div class={cn("bg-muted relative mx-auto w-full overflow-hidden rounded-lg border", tall ? "aspect-[9/16] max-w-[calc(58vh*9/16)]" : "aspect-[4/5] max-w-[calc(58vh*4/5)]")}>
-              {#if files[0].mimeType.startsWith("video/")}
-                <video src={mediaUrl(files[0])} class="absolute inset-0 size-full object-contain" controls muted playsinline preload="metadata"></video>
-              {:else}
-                <img src={mediaUrl(files[0])} alt="Media pertama" class="absolute inset-0 size-full object-contain" />
-              {/if}
-            </div>
-            {#if files.length > 1}<p class="text-muted-foreground mt-2 text-center text-xs">+{files.length - 1} media lain</p>{/if}
-          {:else}
-            <p class="text-muted-foreground text-sm">Belum ada media.</p>
-          {/if}
-        </Card.Content>
-      </Card.Root>
-
-      {#if igProblems.length || ttProblems.length || serverProblems.length || scheduleProblem || igExtrasProblem}
-        <Alert.Root variant="destructive">
-          <Icon name="alert-triangle" />
-          <Alert.Title>Belum bisa dikirim</Alert.Title>
-          <Alert.Description>
-            <ul class="list-disc ps-4">{#each [...serverProblems, ...igProblems, ...ttProblems, ...(igExtrasProblem ? [igExtrasProblem] : []), ...(scheduleProblem ? [scheduleProblem] : [])] as problem}<li>{problem}</li>{/each}</ul>
-            {#if onShare && igProblems.includes(INSTAGRAM_CAROUSEL_PAUSED)}
-              <!-- Paused carousel: save the pages to the phone or share them to Instagram, then mark it as posted. -->
-              <Button size="sm" variant="outline" class="text-foreground mt-2" onclick={() => onShare?.()}><Icon name="share" />Simpan / Bagikan</Button>
-            {/if}
-          </Alert.Description>
-        </Alert.Root>
-      {:else if warnings.length}
-        <Alert.Root class="border-amber-500/50"><Icon name="info" /><Alert.Description>{warnings.join(" ")}</Alert.Description></Alert.Root>
+    <aside class={cn("grid min-w-0 gap-3 lg:sticky lg:top-4", current.id === "story" && !storySkipped ? "max-lg:order-first" : "max-lg:hidden")} aria-label="Pratinjau">
+      {#if current.id === "story" && !storySkipped}
+        {#if storyEnabled && !storyRefused}
+          <StoryPreview settings={storySettings} file={files[0] || null} thumbUrl={contentThumb} username={igAccount?.username || null} {aspect} />
+        {:else}
+          <p class="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-sm">Story mati untuk post ini.</p>
+        {/if}
+      {:else}
+        <p class="text-muted-foreground text-xs font-medium">Pratinjau</p>
+        {@render mediaPreview()}
       {/if}
-
-      <Button size="lg" disabled={!canSubmit || submitting} onclick={submit}>
-        <Icon name={when === "later" ? "clock" : "send"} />{submitting ? "Mengirim…" : when === "later" ? "Jadwalkan" : "Publikasikan"}
-      </Button>
     </aside>
   </div>
+</div>

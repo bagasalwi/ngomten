@@ -5,15 +5,18 @@
   import * as Alert from "$lib/components/ui/alert/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
-  import PostComposer from "./PostComposer.svelte";
+  import PostWizard from "./PostWizard.svelte";
   import type { MediaFacts } from "@ngomten/shared/src/social-limits";
+  import type { StoryDefaults } from "@ngomten/shared/src/story-settings";
 
   type Facts = MediaFacts & { storageKey: string };
   type Selection = { outputId: string; name: string; kind: string; stale: boolean; caption: string; files: Facts[] };
 
   /**
-   * Publikasikan from the editor: the composer for this output's render, without leaving the page.
-   * The caption starts from the one the editor shows (else the content's newest).
+   * Publikasikan from the editor: Buat post's wizard for this output's render, without leaving the
+   * page. It opens at Tujuan; Konten shows this output and can't be changed here (posting something
+   * else is done from Buat post). The caption starts from the one the editor shows (else the
+   * content's newest).
    */
   let { open = $bindable(false), outputId, caption = "", onShare = undefined }: {
     open?: boolean;
@@ -25,6 +28,7 @@
 
   let selected = $state<Selection | null>(null);
   let accounts = $state<any[]>([]);
+  let storyDefaults = $state<StoryDefaults | null>(null);
   let loading = $state(false);
   let problem = $state("");
   let loadedFor = "";
@@ -41,7 +45,7 @@
       const response = await fetch(`/api/outputs/${id}/publish`);
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.message || "Hasil render belum bisa dibuka.");
-      selected = body.selected; accounts = body.accounts;
+      selected = body.selected; accounts = body.accounts; storyDefaults = body.storyDefaults ?? null;
     } catch (error) {
       problem = error instanceof Error ? error.message : "Hasil render belum bisa dibuka.";
       loadedFor = "";
@@ -88,7 +92,7 @@
       <Alert.Root variant="destructive"><Icon name="alert-triangle" /><Alert.Description>{problem}</Alert.Description></Alert.Root>
       <Button variant="outline" class="w-fit" onclick={() => void load(outputId)}><Icon name="refresh" />Coba lagi</Button>
     {:else if selected}
-      <PostComposer {accounts} files={selected.files} {media} payload={() => ({ outputId: selected?.outputId })}
+      <PostWizard {accounts} files={selected.files} {media} payload={() => ({ outputId: selected?.outputId })} start={1} contentLocked {storyDefaults}
         caption={caption.trim() || selected.caption} captionKey={selected.outputId} notify={false} onCreated={created}
         onShare={onShare ? () => { open = false; onShare?.(); } : undefined} />
     {/if}

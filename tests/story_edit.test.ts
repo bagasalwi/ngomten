@@ -94,6 +94,8 @@ describe("Story defaults in workspace preferences", () => {
 });
 
 describe("PATCH …/targets/[targetId]/story", () => {
+  // The route reads the real clock: its post is scheduled two hours from the real now.
+  beforeEach(() => { postRows = [post(new Date(Date.now() + 2 * 3_600_000))]; });
   const request = (body: unknown, origin = "http://localhost") => new Request("http://localhost/api/social/posts/sp_1/targets/pub_ig_1/story", {
     method: "PATCH", headers: { "content-type": "application/json", origin }, body: JSON.stringify(body),
   });
