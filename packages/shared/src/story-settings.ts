@@ -98,6 +98,20 @@ export function readStorySettings(raw: unknown, ctx: { connection: StoryConnecti
   };
 }
 
+/**
+ * The Story part of a new Instagram feed post's options (createPost): nothing when Story is off or
+ * the post is a Story itself; the switch alone when a client sends no settings (the worker then
+ * makes the Story as before settings existed); else the switch and the checked settings.
+ */
+export function storyTargetOptions(
+  input: { shareToStory?: unknown; story?: unknown },
+  ctx: { kind: string; connection: StoryConnection; file: StoryFile | undefined },
+): { shareToStory?: true; story?: StorySettings } {
+  if (input.shareToStory !== true || ctx.kind === "story") return {};
+  if (!input.story || typeof input.story !== "object") return { shareToStory: true };
+  return { shareToStory: true, story: readStorySettings(input.story, { connection: ctx.connection, videoFits: storyVideoFits(ctx.kind, ctx.file) }) };
+}
+
 /** One line for Cek & kirim and Publikasi, e.g. `Kartu "POST BARU", latar buram`. */
 export function storySummary(settings: StorySettings): string {
   if (settings.content === "video") return "Video yang sama";

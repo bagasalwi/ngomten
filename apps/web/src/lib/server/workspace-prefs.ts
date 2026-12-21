@@ -1,4 +1,5 @@
 import { readWorkspacePrefs, writeWorkspacePrefs } from "@ngomten/database";
+import { readStoryDefaults, type StoryDefaults } from "@ngomten/shared/src/story-settings";
 
 /**
  * Small per-workspace switches kept in app_settings (`workspace_prefs:<id>`, no migration):
@@ -7,20 +8,24 @@ import { readWorkspacePrefs, writeWorkspacePrefs } from "@ngomten/database";
  * - firstCaption: a new content's first caption, "auto" (default: the AI's best of three is used,
  *   the other two wait folded in the Caption panel) or "choose" (the three open at the top of the
  *   panel to pick from; the AI's pick is in use meanwhile, so the design has its headline).
+ * - storyDefaults: Buat post's Story step as an admin saved it with "Jadikan bawaan" (whether
+ *   Story starts switched on, label, line, background, logo); null until saved.
  */
 export type PrimaryActionAfterRender = "download" | "publish";
 export type FirstCaption = "auto" | "choose";
 export interface WorkspacePrefs {
   primaryActionAfterRender: PrimaryActionAfterRender;
   firstCaption: FirstCaption;
+  storyDefaults: StoryDefaults | null;
 }
-export const DEFAULT_WORKSPACE_PREFS: WorkspacePrefs = { primaryActionAfterRender: "download", firstCaption: "auto" };
+export const DEFAULT_WORKSPACE_PREFS: WorkspacePrefs = { primaryActionAfterRender: "download", firstCaption: "auto", storyDefaults: null };
 
 export function normalizeWorkspacePrefs(raw: unknown): WorkspacePrefs {
   const value = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   return {
     primaryActionAfterRender: value.primaryActionAfterRender === "publish" ? "publish" : "download",
     firstCaption: value.firstCaption === "choose" ? "choose" : "auto",
+    storyDefaults: value.storyDefaults && typeof value.storyDefaults === "object" ? readStoryDefaults(value.storyDefaults) : null,
   };
 }
 
@@ -36,6 +41,9 @@ export async function saveWorkspacePrefs(workspaceId: string, change: Record<str
   }
   if (change.firstCaption !== undefined && change.firstCaption !== "auto" && change.firstCaption !== "choose") {
     return { error: "firstCaption harus 'auto' atau 'choose'." };
+  }
+  if (change.storyDefaults !== undefined && (!change.storyDefaults || typeof change.storyDefaults !== "object" || Array.isArray(change.storyDefaults))) {
+    return { error: "storyDefaults harus berupa objek." };
   }
   const prefs = normalizeWorkspacePrefs({ ...current, ...change });
   await writeWorkspacePrefs(workspaceId, { ...prefs });

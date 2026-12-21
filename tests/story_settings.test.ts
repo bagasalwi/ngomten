@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  BUILTIN_STORY_DEFAULTS, defaultStoryContent, readStoryDefaults, readStorySettings, storySummary, storyVideoFits,
+  BUILTIN_STORY_DEFAULTS, defaultStoryContent, readStoryDefaults, readStorySettings, storySummary, storyTargetOptions, storyVideoFits,
 } from "../packages/shared/src/story-settings";
 
 const clip = (duration: number, extra: Record<string, unknown> = {}) => ({ storageKey: "content/c/r.mp4", mimeType: "video/mp4", duration, ...extra });
@@ -93,5 +93,21 @@ describe("storySummary", () => {
     expect(storySummary({ ...base, background: { kind: "color", color: "#FF00AA" } })).toBe('Kartu "POST BARU", warna #FF00AA');
     expect(storySummary({ ...base, content: "video" })).toBe("Video yang sama");
     expect(storySummary({ ...base, content: "sticker" })).toBe("Post asli (bisa diketuk)");
+  });
+});
+
+describe("storyTargetOptions (createPost)", () => {
+  const photo = { storageKey: "renders/a.png", mimeType: "image/png" };
+  test("Story on: the switch and the checked settings", () => {
+    expect(storyTargetOptions({ shareToStory: true, story: { content: "sticker", label: "Baru" } }, { kind: "photo", connection: "meta_token", file: photo })).toEqual({
+      shareToStory: true, story: { content: "card", label: "Baru", hint: null, background: { kind: "blur" }, showLogo: true },
+    });
+  });
+  test("Story on without settings (older clients): only the switch, the worker keeps the old Story", () => {
+    expect(storyTargetOptions({ shareToStory: true }, { kind: "photo", connection: "session", file: photo })).toEqual({ shareToStory: true });
+  });
+  test("Story off, or the post is a Story itself: nothing", () => {
+    expect(storyTargetOptions({ shareToStory: false, story: { content: "card" } }, { kind: "photo", connection: "session", file: photo })).toEqual({});
+    expect(storyTargetOptions({ shareToStory: true, story: {} }, { kind: "story", connection: "session", file: photo })).toEqual({});
   });
 });

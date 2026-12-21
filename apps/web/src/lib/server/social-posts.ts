@@ -9,6 +9,7 @@ import type { SocialPlatform, TargetStatus } from "@ngomten/publishing/src/rules
 import { outputDownload } from "./render-downloads";
 import { encryptSecret, jsonObject, META_COPY, socialService } from "@ngomten/publishing";
 import { SOCIAL_LIMITS } from "@ngomten/shared/src/social-limits";
+import { storyTargetOptions } from "@ngomten/shared/src/story-settings";
 import { connectionOf, readSecret, saveFacebookPages, type InstagramSecret } from "./social-accounts";
 import { outputInWorkspace } from "./workspace";
 
@@ -169,8 +170,9 @@ export async function createPost(workspaceId: string, userId: string, input: Pos
       igOptions.collaborators = collaborators;
       igOptions.coauthorUserIds = collaborators.map((name: string) => resolved.ids[name]);
     }
-    // "Bagikan juga ke Story": the worker makes the story once the feed post is out.
-    if (igInput.shareToStory === true && kind !== "story") igOptions.shareToStory = true;
+    // "Bagikan juga ke Story": the worker makes the story once the feed post is out, as its Story
+    // settings say (Buat post's Story step; checked against the account and the media here).
+    Object.assign(igOptions, storyTargetOptions(igInput, { kind, connection: viaMeta ? "meta_token" : "session", file: media.files[0] }));
     if (igInput.shareToFacebook === true) {
       if (kind === "story") throw new PostInputError("Story tidak bisa dibagikan ke Facebook dari sini.");
       igOptions.shareToFacebook = true;
@@ -231,11 +233,21 @@ export async function listPosts(workspaceId: string, limit = 30, postId?: string
   }).from(schema.publications).where(inArray(schema.publications.postId, posts.map((post) => post.id)));
   return posts.map((post) => ({
     id: post.id, caption: post.caption, scheduledAt: post.scheduledAt, createdAt: post.createdAt, sourceOutputId: post.sourceOutputId,
-    kind: jsonObject(post.media).kind, files: (jsonObject(post.media).files || []).map((file: StoredMedia) => ({ storageKey: file.storageKey, mimeType: file.mimeType })),
+    kind: jsonObject(post.media).kind,
+    // Size and length too: Ubah Story's preview and "Video yang sama" need them.
+    files: (jsonObject(post.media).files || []).map((file: StoredMedia) => ({ storageKey: file.storageKey, mimeType: file.mimeType, width: file.width, height: file.height, duration: file.duration, bytes: file.bytes })),
     // "Tandai sudah diposting": posted by hand, recorded here (no account; Hapus tanda instead of Coba lagi).
     manual: jsonObject(post.media).manual === true,
     targets: targets.filter((target) => target.postId === post.id).map(({ settings, ...target }) => ({ ...target, options: jsonObject(target.options), manual: jsonObject(settings).manual === true })),
   }));
+}
+
+/** Outputs (of these) that already have a published post: Buat post lists them after the others. */
+export async function publishedOutputIds(workspaceId: string, outputIds: string[]): Promise<Set<string>> {
+  if (!outputIds.length) return new Set();
+  const rows = await db.select({ outputId: schema.publications.outputId }).from(schema.publications)
+    .where(and(eq(schema.publications.workspaceId, workspaceId), eq(schema.publications.status, "published"), inArray(schema.publications.outputId, outputIds)));
+  return new Set(rows.map((row) => row.outputId).filter((id): id is string => Boolean(id) && outputIds.includes(id!)));
 }
 
 /** A target of a post in this workspace, or null. */
