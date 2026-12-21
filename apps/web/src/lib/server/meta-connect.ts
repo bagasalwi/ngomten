@@ -27,6 +27,9 @@ export async function lookupMetaToken(raw: string, deps: MetaDeps = {}) {
     /** Under a day left (Graph API Explorer gives 1-hour tokens): the Page token would end with it. */
     shortLived: isShortLived(report.expiresAt, (deps.now ?? (() => new Date()))()),
     problem: report.accounts.length ? null : META_NO_ACCOUNT,
+    // Siapkan publikasi names the Page to fix, and says when the permissions could not be read.
+    pagesWithoutInstagram: report.pagesWithoutInstagram,
+    scopesKnown: report.scopesKnown,
   };
 }
 

@@ -86,7 +86,13 @@ export function metaGraph(token: string, deps: MetaDeps = {}) {
 }
 
 export interface MetaInstagramChoice { igUserId: string; username: string; pageId: string; pageName: string; pageAccessToken: string }
-export interface MetaTokenReport { expiresAt: Date | null; scopes: string[]; missingScopes: string[]; accounts: MetaInstagramChoice[] }
+export interface MetaTokenReport {
+  expiresAt: Date | null; scopes: string[]; missingScopes: string[]; accounts: MetaInstagramChoice[];
+  /** Pages the token reaches that have no linked Instagram account (names), for "Halaman X belum terhubung". */
+  pagesWithoutInstagram: string[];
+  /** Meta answered which permissions the token has (debug_token can fail; then nothing is "missing"). */
+  scopesKnown: boolean;
+}
 
 const expiryFrom = (value: unknown): Date | null => {
   const seconds = Number(value);
@@ -116,7 +122,8 @@ export async function inspectMetaToken(token: string, deps: MetaDeps = {}): Prom
       pageAccessToken: String(page.access_token),
     }));
   const missingScopes = scopes.length ? META_REQUIRED_SCOPES.filter((scope) => !scopes.includes(scope)) : [];
-  return { expiresAt, scopes, missingScopes, accounts };
+  const pagesWithoutInstagram = (pages.data || []).filter((page) => page && !page.instagram_business_account?.id).map((page) => String(page.name || page.id || "")).filter(Boolean);
+  return { expiresAt, scopes, missingScopes, accounts, pagesWithoutInstagram, scopesKnown: scopes.length > 0 };
 }
 
 /** When one token stops working; null when it does not expire or Meta would not say. */

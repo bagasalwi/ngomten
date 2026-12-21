@@ -15,10 +15,18 @@ const pages = (withIg = true) => ({
 const debug = (expires = 1_798_761_600) => () => ({ json: { data: { is_valid: true, expires_at: expires, scopes: ["instagram_basic", "instagram_content_publish", "pages_show_list", "pages_read_engagement"] } } });
 
 describe("connecting with a Meta token", () => {
+  test("lookup says which Pages have no Instagram account, and when the permissions could not be read", async () => {
+    const g = fakeGraph({ "GET /debug_token": () => ({ status: 400, json: { error: { message: "no", code: 100 } } }), "GET /me/accounts": () => pages(false) });
+    const result = await lookupMetaToken("USERTOKEN", { fetch: g.fetch, env: {} });
+    expect(result.pagesWithoutInstagram).toEqual(["Ngobrolin Kultur", "Halaman Lain"]);
+    expect(result.scopesKnown).toBe(false);
+    expect(result.missingScopes).toEqual([]);
+  });
+
   test("lookup returns accounts without page tokens", async () => {
     const g = fakeGraph({ "GET /debug_token": debug(), "GET /me/accounts": () => pages() });
     const result = await lookupMetaToken("  Bearer USERTOKEN\n", { fetch: g.fetch, env: {}, now: () => new Date("2026-12-21T10:00:00Z") });
-    expect(result).toEqual({ accounts: [{ igUserId: "178", username: "ngobrolinkultur", pageName: "Ngobrolin Kultur" }], missingScopes: [], expiresAt: "2027-01-01T00:00:00.000Z", shortLived: false, problem: null });
+    expect(result).toEqual({ accounts: [{ igUserId: "178", username: "ngobrolinkultur", pageName: "Ngobrolin Kultur" }], missingScopes: [], expiresAt: "2027-01-01T00:00:00.000Z", shortLived: false, problem: null, pagesWithoutInstagram: ["Halaman Lain"], scopesKnown: true });
     expect(JSON.stringify(result)).not.toContain("PAGETOKEN");
     expect(g.calls[0].url).toContain("access_token=USERTOKEN");
   });
