@@ -1,12 +1,13 @@
 import { db, schema } from "@ngomten/database";
 import { and, asc, eq } from "drizzle-orm";
-import { decryptSecret, encryptSecret, proxyHint } from "@ngomten/publishing";
+import { decryptSecret, encryptSecret, proxyHint, type MetaSecret } from "@ngomten/publishing";
 import type { AccountStatus, SocialPlatform } from "@ngomten/publishing/src/rules";
 
 /**
  * Social accounts (one Instagram and one TikTok per workspace). The secret column holds the
- * encrypted session (and, for Instagram, the password and proxy); only the columns below ever
- * reach a browser.
+ * encrypted session (and, for Instagram, the password and proxy), or for an Instagram account
+ * connected with a Meta token (metadata.connection "meta_token") the Page token; only the columns
+ * below ever reach a browser.
  */
 export const SOCIAL_ACCOUNT_PUBLIC_FIELDS = {
   id: schema.socialAccounts.id,
@@ -20,7 +21,9 @@ export const SOCIAL_ACCOUNT_PUBLIC_FIELDS = {
   isActive: schema.socialAccounts.isActive,
   lastUsedAt: schema.socialAccounts.lastUsedAt,
   lastPublishedAt: schema.socialAccounts.lastPublishedAt,
-  /** Saved Facebook Pages (Instagram); never secrets. */
+  /** When a Meta token stops working (null: it does not expire, or not a token account). */
+  credentialExpiresAt: schema.socialAccounts.credentialExpiresAt,
+  /** Saved Facebook Pages, connection ("session" | "meta_token"), pageName, storyUnsupported; never secrets. */
   metadata: schema.socialAccounts.metadata,
   createdAt: schema.socialAccounts.createdAt,
   updatedAt: schema.socialAccounts.updatedAt,
@@ -29,7 +32,12 @@ export const SOCIAL_ACCOUNT_PUBLIC_FIELDS = {
 /** Decrypted secret of an account. */
 export interface InstagramSecret { platform: "instagram"; settings: Record<string, unknown>; password?: string; proxy?: string | null }
 export interface TikTokSecret { platform: "tiktok"; account: Record<string, unknown>; proxy?: string | null }
-export type AccountSecret = InstagramSecret | TikTokSecret;
+export type AccountSecret = InstagramSecret | TikTokSecret | MetaSecret;
+
+/** How an Instagram account is connected: "meta_token" (Meta's API) or "session" (everything else). */
+export function connectionOf(metadata: unknown): "meta_token" | "session" {
+  return metadata && typeof metadata === "object" && (metadata as Record<string, unknown>).connection === "meta_token" ? "meta_token" : "session";
+}
 
 /**
  * "Bagikan juga ke Facebook" destinations saved on an Instagram account (metadata.facebookPages),
@@ -89,17 +97,28 @@ export function readSecret<T extends AccountSecret>(row: { secretData: string | 
   return row.secretData ? decryptSecret<T>(row.secretData) : null;
 }
 
-/** Saves a connected account (one per platform per workspace): new row, or the existing one updated. */
-export async function saveConnectedAccount(workspaceId: string, platform: SocialPlatform, profile: { username: string; fullName?: string; userId?: string }, secret: AccountSecret) {
+/**
+ * Saves a connected account (one per platform per workspace): new row, or the existing one updated.
+ * Metadata is merged over what the account had; connecting again always sets `connection` and
+ * clears `storyUnsupported` (a reconnect may follow a switch to a Business account).
+ */
+export async function saveConnectedAccount(
+  workspaceId: string, platform: SocialPlatform, profile: { username: string; fullName?: string; userId?: string }, secret: AccountSecret,
+  extra: { metadata?: Record<string, unknown>; credentialExpiresAt?: Date | null } = {},
+) {
   const now = new Date();
   const existing = await accountRow(workspaceId, platform);
+  const metadata: Record<string, unknown> = { ...((existing?.metadata && typeof existing.metadata === "object" ? existing.metadata : {}) as Record<string, unknown>), connection: "session", ...(extra.metadata || {}) };
+  delete metadata.storyUnsupported;
   const values = {
     displayName: (profile.fullName || profile.username || platform).slice(0, 255),
     username: profile.username.slice(0, 255),
     externalAccountId: (profile.userId || profile.username).slice(0, 255),
     secretData: encryptSecret(secret),
-    proxyHint: proxyHint(secret.proxy),
+    proxyHint: proxyHint("proxy" in secret ? secret.proxy : null),
     credentialData: null,
+    credentialExpiresAt: extra.credentialExpiresAt ?? null,
+    metadata,
     status: "active" as AccountStatus,
     statusMessage: null,
     isActive: true,

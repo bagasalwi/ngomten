@@ -1,14 +1,29 @@
 import type { PageServerLoad } from "./$types";
-import { secretsConfigured } from "@ngomten/publishing";
+import { decryptSecret, isMetaSecret, metaQuota, secretsConfigured } from "@ngomten/publishing";
 import { requireWorkspaceAdminPage } from "$lib/server/workspace";
-import { listSocialAccounts } from "$lib/server/social-accounts";
+import { accountRow, connectionOf, listSocialAccounts } from "$lib/server/social-accounts";
 import { heldCounts } from "$lib/server/social-posts";
 import { instagramWindowEnabled, tiktokEnabled, tiktokWindowEnabled } from "$lib/server/social-logins";
 import { workspacePrefs } from "$lib/server/workspace-prefs";
 
+/** Meta's 24-hour API post count for a token account; null when it can't be read within 3 s. */
+async function tokenQuota(workspaceId: string): Promise<{ used: number; limit: number } | null> {
+  try {
+    const row = await accountRow(workspaceId, "instagram");
+    if (!row?.secretData || connectionOf(row.metadata) !== "meta_token" || row.status === "needs_login") return null;
+    const secret = decryptSecret<unknown>(row.secretData);
+    if (!isMetaSecret(secret)) return null;
+    const signal = AbortSignal.timeout(3_000);
+    return await metaQuota(secret, { fetch: (input, init) => fetch(input, { ...init, signal }) });
+  } catch {
+    return null;
+  }
+}
+
 /** Akun publikasi: the workspace's Instagram and TikTok accounts (workspace admins). */
 export const load: PageServerLoad = async ({ locals }) => {
   const { workspace } = requireWorkspaceAdminPage(locals);
+  const metaToken = process.env.SOCIAL_META_TOKEN === "1";
   return {
     accounts: await listSocialAccounts(workspace.id),
     // Posts held while an account's session had ended, per account (retried together).
@@ -18,5 +33,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     tiktokWindow: tiktokWindowEnabled(),
     instagramWindow: instagramWindowEnabled(),
     primaryActionAfterRender: (await workspacePrefs(workspace.id)).primaryActionAfterRender,
+    metaToken,
+    metaQuota: metaToken && secretsConfigured() ? await tokenQuota(workspace.id) : null,
   };
 };

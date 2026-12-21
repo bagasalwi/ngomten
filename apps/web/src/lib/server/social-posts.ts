@@ -7,9 +7,9 @@ import { JobType } from "@ngomten/shared";
 import { validateSocialMedia, type MediaFacts, type SocialKind } from "@ngomten/shared/src/social-limits";
 import type { SocialPlatform, TargetStatus } from "@ngomten/publishing/src/rules";
 import { outputDownload } from "./render-downloads";
-import { encryptSecret, jsonObject, socialService } from "@ngomten/publishing";
+import { encryptSecret, jsonObject, META_COPY, socialService } from "@ngomten/publishing";
 import { SOCIAL_LIMITS } from "@ngomten/shared/src/social-limits";
-import { readSecret, saveFacebookPages, type InstagramSecret } from "./social-accounts";
+import { connectionOf, readSecret, saveFacebookPages, type InstagramSecret } from "./social-accounts";
 import { outputInWorkspace } from "./workspace";
 
 /**
@@ -129,7 +129,9 @@ export async function createPost(workspaceId: string, userId: string, input: Pos
   // TikTok may have its own caption (it drops line breaks, so people often shorten it); else the main one.
   const ttRaw = input.targets.find((target) => target.platform === "tiktok")?.options?.caption;
   const ttCaption = typeof ttRaw === "string" && ttRaw.trim() ? ttRaw.trim().slice(0, 2200) : caption;
-  const problems = platforms.flatMap((platform) => validateSocialMedia(platform, platform === "tiktok" ? "video" : kind, media.files, platform === "tiktok" ? ttCaption : caption));
+  const igAccount = accounts.find((row) => row.platform === "instagram");
+  const viaMeta = igAccount ? connectionOf(igAccount.metadata) === "meta_token" : false;
+  const problems = platforms.flatMap((platform) => validateSocialMedia(platform, platform === "tiktok" ? "video" : kind, media.files, platform === "tiktok" ? ttCaption : caption, { connection: platform === "instagram" && viaMeta ? "meta_token" : null }));
   if (problems.length) throw new PostInputError("Media belum sesuai syarat platform.", problems);
 
   // Instagram options: collaborators (resolved to ids now, so a wrong username is caught here) and
@@ -140,11 +142,23 @@ export async function createPost(workspaceId: string, userId: string, input: Pos
   if (platforms.includes("instagram")) {
     const collaborators = (Array.isArray(igInput.collaborators) ? igInput.collaborators : [])
       .map((name: unknown) => String(name).trim().replace(/^@/, "")).filter(Boolean);
+    // Token accounts: Meta's API has no Story for non-Business accounts (learned from a refusal),
+    // and neither Instagram music nor "also share to Facebook".
+    if (viaMeta) {
+      const storyRefused = (igAccount?.metadata as Record<string, unknown> | null)?.storyUnsupported === true;
+      if (storyRefused && (kind === "story" || igInput.shareToStory === true)) throw new PostInputError(META_COPY.storyBusiness);
+      if (readMusic(igInput.music) || igInput.shareToFacebook === true) throw new PostInputError("Musik dan Bagikan ke Facebook tidak tersedia lewat token Meta.");
+    }
     if (collaborators.length) {
       if (kind === "story") throw new PostInputError("Story tidak mendukung kolaborator.");
       if (collaborators.length > SOCIAL_LIMITS.instagram.maxCollaborators) throw new PostInputError(`Maksimal ${SOCIAL_LIMITS.instagram.maxCollaborators} kolaborator.`);
       if (collaborators.some((name: string) => !/^[A-Za-z0-9._]{1,30}$/.test(name))) throw new PostInputError("Username kolaborator tidak valid.");
-      const account = accounts.find((row) => row.platform === "instagram")!;
+    }
+    if (collaborators.length && viaMeta) {
+      // Meta checks the usernames itself when the post is created; no lookup through a session.
+      igOptions.collaborators = [...new Set(collaborators.map((name: string) => name.toLowerCase()))];
+    } else if (collaborators.length) {
+      const account = igAccount!;
       const secret = readSecret<InstagramSecret>(account)!;
       const resolved = await socialService().post<{ ids: Record<string, string>; missing: string[]; settings?: Record<string, unknown> | null }>(
         "/ig/resolve-users", { settings: secret.settings, proxy: secret.proxy || null, usernames: collaborators }, 60_000,

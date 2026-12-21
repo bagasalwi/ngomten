@@ -204,7 +204,7 @@ export async function publishWithMeta(secret: MetaSecret, input: MetaPublishInpu
       await sleep(intervalMs);
     }
   };
-  const mediaParam = (item: MetaMedia) => (item.type === "image" ? { image_url: item.url } : { video_url: item.url });
+  const mediaParam = (item: MetaMedia): Record<string, string> => (item.type === "image" ? { image_url: item.url } : { video_url: item.url });
 
   let publishSent = false;
   try {

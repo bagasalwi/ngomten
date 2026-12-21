@@ -131,6 +131,41 @@ Password login:
   its own `scheduled_at`; a job queued for the old time sees the new time and skips, so nothing is
   posted twice.
 
+## Token Meta (API resmi)
+
+An Instagram account can also be connected with a Meta token instead of a session (Akun publikasi
+→ Instagram → **Token Meta**, shown when `SOCIAL_META_TOKEN=1`). Posts then go through Meta's
+Content Publishing API (Facebook Login variant, `graph.facebook.com`, version from
+`META_GRAPH_API_VERSION`, default `v25.0`) instead of the social service.
+
+- **Token:** a Facebook Login *user* token (Graph API Explorer or your app) that reaches a Facebook
+  Page linked to the Instagram professional account. Scopes: `instagram_basic`,
+  `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`. The server lists the
+  Pages it reaches, the admin picks the Instagram account, and only that Page's own token is stored
+  (encrypted, like every secret). A long-lived user token gives a Page token that does not expire;
+  a short one ends within hours. The card shows the expiry and warns 7 days before.
+- **Never shown again:** neither token is logged, returned by an API or shown; Graph errors are
+  stored with the token masked (`response_metadata.graph`).
+- **What works:** photos, Reels/videos, carousels (2–20, not paused for token accounts),
+  collaborators (up to 3, usernames checked by Meta when the post is created) and Story. "Bagikan
+  juga ke Story" sends the same video when the Reels is 60 s or shorter, else a "Post baru" card
+  without a sticker (the API has none).
+- **What does not:** Instagram music and "Bagikan juga ke Facebook" (the form hides them; posts
+  queued before a switch go out without them, with a note).
+- **Business accounts:** Meta refuses Stories from Creator accounts. The first refusal marks the
+  account (`metadata.storyUnsupported`) and the form stops offering Story; reconnecting clears it.
+- **Media links:** Meta downloads every file from `/api/social/media/<token>/<name>`, a link signed
+  with the secrets key that works for 2 hours. Pictures are converted to JPEG and 3:4 ones widened
+  to 4:5 with each side's edge colour (the API refuses taller); the copies are removed afterwards.
+  `PUBLIC_APP_URL` (or `ORIGIN`) must be the app's `https://` address.
+- **Limits:** Meta allows a number of API posts per rolling 24 hours (usually 100, shown on the
+  card). When it is used up, targets wait until the oldest post leaves the window.
+- **Errors:** an expired or revoked token (190) holds the posts and marks the account "perlu
+  login"; rate limits retry; anything after the publish call was sent waits for a person
+  ("mungkin sudah tayang"). Held posts are not retried on connect: use "Coba lagi semua".
+- **Switching:** connecting with a token or a session replaces the other on the same account row
+  (`metadata.connection` is `meta_token` or `session`).
+
 ## TikTok login
 
 TikTok's login needs a real browser window, and the server has no screen.

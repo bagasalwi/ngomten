@@ -140,7 +140,8 @@ export function flattenForTiktok(caption: string): string {
 export const INSTAGRAM_CAROUSELS_PAUSED: boolean = true;
 export const INSTAGRAM_CAROUSEL_PAUSED = "Carousel Instagram sementara dimatikan: setiap carousel yang dikirim dari Ngomten membuat Instagram mengeluarkan sesi akun. Unggah carousel langsung dari aplikasi Instagram; foto, Reels, video dan Story tetap bisa.";
 
-export function validateSocialMedia(platform: "instagram" | "tiktok", kind: SocialKind, files: MediaFacts[], caption: string): string[] {
+/** `connection` "meta_token": the account posts through Meta's API, where carousels work. */
+export function validateSocialMedia(platform: "instagram" | "tiktok", kind: SocialKind, files: MediaFacts[], caption: string, opts: { connection?: string | null } = {}): string[] {
   const problems: string[] = [];
   if (!files.length) return ["Pilih media untuk diunggah."];
   if (platform === "tiktok") {
@@ -151,7 +152,7 @@ export function validateSocialMedia(platform: "instagram" | "tiktok", kind: Soci
     if (caption.length > limits.caption.maxLength) problems.push(`TikTok: caption maksimal ${limits.caption.maxLength} karakter.`);
     return problems;
   }
-  if (kind === "carousel" && INSTAGRAM_CAROUSELS_PAUSED) return [INSTAGRAM_CAROUSEL_PAUSED];
+  if (kind === "carousel" && INSTAGRAM_CAROUSELS_PAUSED && opts.connection !== "meta_token") return [INSTAGRAM_CAROUSEL_PAUSED];
   const limits = SOCIAL_LIMITS.instagram;
   const rules = limits.kinds[kind];
   if (!rules) return [`Instagram: jenis post ${kind} tidak dikenal.`];

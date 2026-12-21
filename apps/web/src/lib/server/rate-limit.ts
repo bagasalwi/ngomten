@@ -61,6 +61,8 @@ export const LIMITS = {
   accountPassword: { windowMs: 15 * 60_000, max: 10 },
   /** Social account logins: 5 per 10 minutes per person and address. */
   socialLogin: { windowMs: 10 * 60_000, max: 5 },
+  /** Meta token checks and connects (Akun publikasi → Token Meta): 10 per 10 minutes per person and address (one try is a check plus a connect). */
+  metaToken: { windowMs: 10 * 60_000, max: 10 },
   /** Login codes: 10 per 10 minutes. */
   socialCode: { windowMs: 10 * 60_000, max: 10 },
   /** New posts: 20 per hour per person. */

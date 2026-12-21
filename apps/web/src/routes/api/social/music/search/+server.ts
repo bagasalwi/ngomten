@@ -6,7 +6,7 @@ import { encryptSecret, socialService } from "@ngomten/publishing";
 import { isSameOrigin } from "$lib/server/users";
 import { requireWorkspace } from "$lib/server/workspace";
 import { LIMITS, rateLimited } from "$lib/server/rate-limit";
-import { accountRow, readSecret, type InstagramSecret } from "$lib/server/social-accounts";
+import { accountRow, connectionOf, readSecret, type InstagramSecret } from "$lib/server/social-accounts";
 import { accountNeedsLoginEvent, notifyPush } from "@ngomten/content-engine/src/push";
 
 /**
@@ -24,6 +24,8 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
   const account = await accountRow(workspace.id, "instagram");
   const secret = account ? readSecret<InstagramSecret>(account) : null;
   if (!account || !secret || account.status === "needs_login") return json({ tracks: [], error: "Akun Instagram perlu dihubungkan dulu." }, { status: 409 });
+  // A token account has no session to search with (and Meta's API has no music).
+  if (connectionOf(account.metadata) === "meta_token") return json({ tracks: [], error: "Musik Instagram tidak tersedia lewat token Meta." }, { status: 409 });
 
   const result = await socialService().post<{ ok: boolean; tracks: unknown[]; message?: string; needsLogin?: boolean; settings?: Record<string, unknown> | null }>(
     "/ig/music/search", { settings: secret.settings, proxy: secret.proxy || null, query }, 45_000,
