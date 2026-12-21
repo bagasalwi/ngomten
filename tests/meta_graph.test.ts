@@ -74,14 +74,14 @@ describe("token inspection", () => {
     expect(report.expiresAt).toBeNull();
   });
 
-  test("expiry: a date, or null for never and for errors", async () => {
+  test("expiry: a date, null for never, undefined when Meta would not say", async () => {
     const at = 1_800_000_000;
     const g = fakeGraph({ "GET /debug_token": () => ({ json: { data: { expires_at: at } } }) });
     expect((await metaTokenExpiry("T", { fetch: g.fetch, env: {} }))?.getTime()).toBe(at * 1000);
     const never = fakeGraph({ "GET /debug_token": () => ({ json: { data: { expires_at: 0 } } }) });
     expect(await metaTokenExpiry("T", { fetch: never.fetch, env: {} })).toBeNull();
     const broken = fakeGraph({ "GET /debug_token": () => ({ status: 500, json: { error: { message: "x", code: 1 } } }) });
-    expect(await metaTokenExpiry("T", { fetch: broken.fetch, env: {} })).toBeNull();
+    expect(await metaTokenExpiry("T", { fetch: broken.fetch, env: {} })).toBeUndefined();
   });
 
   test("meta secrets are recognised", () => {

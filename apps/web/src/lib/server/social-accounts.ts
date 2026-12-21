@@ -1,6 +1,6 @@
 import { db, schema } from "@ngomten/database";
 import { and, asc, eq } from "drizzle-orm";
-import { decryptSecret, encryptSecret, proxyHint, type MetaSecret } from "@ngomten/publishing";
+import { decryptSecret, encryptSecret, jsonObject, proxyHint, type MetaSecret } from "@ngomten/publishing";
 import type { AccountStatus, SocialPlatform } from "@ngomten/publishing/src/rules";
 
 /**
@@ -36,7 +36,19 @@ export type AccountSecret = InstagramSecret | TikTokSecret | MetaSecret;
 
 /** How an Instagram account is connected: "meta_token" (Meta's API) or "session" (everything else). */
 export function connectionOf(metadata: unknown): "meta_token" | "session" {
-  return metadata && typeof metadata === "object" && (metadata as Record<string, unknown>).connection === "meta_token" ? "meta_token" : "session";
+  return jsonObject(metadata).connection === "meta_token" ? "meta_token" : "session";
+}
+
+/**
+ * An account's metadata after a (re)connect: what the person set (Facebook Pages) stays, the
+ * connection is recorded (a session unless `extra` says otherwise), and marks that belonged to the
+ * old connection (Story refused, the token's Page name) go.
+ */
+export function connectedMetadata(existing: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  const metadata: Record<string, unknown> = { ...jsonObject(existing), connection: "session" };
+  delete metadata.storyUnsupported;
+  delete metadata.pageName;
+  return { ...metadata, ...extra };
 }
 
 /**
@@ -108,8 +120,7 @@ export async function saveConnectedAccount(
 ) {
   const now = new Date();
   const existing = await accountRow(workspaceId, platform);
-  const metadata: Record<string, unknown> = { ...((existing?.metadata && typeof existing.metadata === "object" ? existing.metadata : {}) as Record<string, unknown>), connection: "session", ...(extra.metadata || {}) };
-  delete metadata.storyUnsupported;
+  const metadata = connectedMetadata(existing?.metadata, extra.metadata);
   const values = {
     displayName: (profile.fullName || profile.username || platform).slice(0, 255),
     username: profile.username.slice(0, 255),

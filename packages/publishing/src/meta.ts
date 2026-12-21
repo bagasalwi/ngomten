@@ -120,12 +120,13 @@ export async function inspectMetaToken(token: string, deps: MetaDeps = {}): Prom
 }
 
 /** When one token stops working; null when it does not expire or Meta would not say. */
-export async function metaTokenExpiry(token: string, deps: MetaDeps = {}): Promise<Date | null> {
+/** When a token ends: a date, null when it does not expire, undefined when Meta would not say. */
+export async function metaTokenExpiry(token: string, deps: MetaDeps = {}): Promise<Date | null | undefined> {
   try {
     const debug = await metaGraph(token, deps).get<{ data?: { expires_at?: number } }>("/debug_token", { input_token: token });
     return expiryFrom(debug.data?.expires_at);
   } catch {
-    return null;
+    return undefined;
   }
 }
 

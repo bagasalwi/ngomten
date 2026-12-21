@@ -7,6 +7,21 @@ import type { SocialDeps, TargetBundle } from "./social";
  * The publish itself and its error classes live in @ngomten/publishing (meta.ts).
  */
 const DAY_MS = 86_400_000;
+const STORY_VIDEO_MAX_BYTES = 100 * 1024 * 1024;
+
+/**
+ * What a token account's Story after the post shows: the same video for a Reels or feed video of
+ * 3–60 s and at most 100 MB (Meta's Story video limits), else the "Post baru" card (photos,
+ * carousels, longer or bigger videos). Session accounts always get the card with its sticker.
+ */
+export function storyShareSource(
+  kind: string | undefined, file: { storageKey: string; mimeType?: string; duration?: number | null; bytes?: number | null }, mode: "sticker" | "same",
+): "same-video" | "card" {
+  if (mode !== "same" || (kind !== "reels" && kind !== "video")) return "card";
+  const duration = Number(file.duration);
+  const sizeOk = file.bytes == null || Number(file.bytes) <= STORY_VIDEO_MAX_BYTES;
+  return isVideo(file) && duration >= 3 && duration <= 60 && sizeOk ? "same-video" : "card";
+}
 const isVideo = (file: { storageKey: string; mimeType?: string }) => String(file.mimeType || "").startsWith("video/") || /\.(mp4|mov|webm)$/i.test(file.storageKey);
 
 /** When Meta's 24-hour API quota is used up: the moment to try again (the oldest post leaving the window). */

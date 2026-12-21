@@ -13,7 +13,7 @@ import {
 } from "@ngomten/publishing";
 import { notifySocialEvent, type SocialPushEvent } from "./push-events";
 import { prepareMetaJpeg } from "./meta-media";
-import { metaQuotaDefer, publishViaMeta } from "./social-meta";
+import { metaQuotaDefer, publishViaMeta, storyShareSource } from "./social-meta";
 
 /**
  * Publishing one target (a publication) of a social post, in the worker's social lane.
@@ -287,12 +287,12 @@ export const databaseSocialRepo: SocialRepo = {
     return { paths: copies.map((copy) => copy.path), cleanup: async () => { await Promise.all(copies.map((copy) => copy.cleanup())); } };
   },
   async queueStoryShare({ target, post }, mediaId, mode) {
-    const file = ((post.media?.files || []) as Array<{ storageKey: string; mimeType?: string; width?: number; height?: number; duration?: number | null }>)[0];
+    const file = ((post.media?.files || []) as Array<{ storageKey: string; mimeType?: string; width?: number; height?: number; duration?: number | null; bytes?: number | null }>)[0];
     if (!file?.storageKey || !target.workspaceId) return;
     const isVideo = String(file.mimeType || "").startsWith("video/");
     let options: Record<string, unknown>;
-    if (mode === "same" && isVideo && Number(file.duration) > 0 && Number(file.duration) <= 60) {
-      // Token accounts: a Reels/video of 60 s or less goes to Story as it is.
+    if (storyShareSource(target.options?.kind, file, mode) === "same-video") {
+      // Token accounts: a Reels/video of 3–60 s goes to Story as it is.
       options = { kind: "story", storyOf: target.id, storyFile: file.storageKey, storyMediaType: "video" };
     } else {
       const storage = getStorageProvider();

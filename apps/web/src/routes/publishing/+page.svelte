@@ -167,7 +167,7 @@
   }
 
   // --- Token Meta: paste a token, pick the Instagram account it reaches, connect ---
-  type TokenLookup = { accounts: Array<{ igUserId: string; username: string; pageName: string }>; missingScopes: string[]; expiresAt: string | null; problem: string | null };
+  type TokenLookup = { accounts: Array<{ igUserId: string; username: string; pageName: string }>; missingScopes: string[]; expiresAt: string | null; shortLived: boolean; problem: string | null };
   let igToken = $state("");
   let tokenLookup = $state<TokenLookup | null>(null);
   let tokenChoice = $state("");
@@ -461,14 +461,18 @@
             <Alert.Root class="border-amber-500/50"><Icon name="alert-triangle" /><Alert.Description>{tokenLookup.problem}</Alert.Description></Alert.Root>
           {/if}
           {#if tokenLookup.missingScopes.length}
-            <p class="text-amber-700 dark:text-amber-400 text-xs">Izin yang belum ada: {tokenLookup.missingScopes.join(", ")}.</p>
+            <p class="text-amber-700 dark:text-amber-400 text-xs">Izin yang belum ada: {tokenLookup.missingScopes.join(", ")}.{tokenLookup.missingScopes.includes("instagram_content_publish") ? " Tanpa instagram_content_publish akun tidak bisa dihubungkan." : ""}</p>
           {/if}
-          <p class="text-muted-foreground text-xs">{tokenLookup.expiresAt ? `Token ini berlaku sampai ${dateOnly(tokenLookup.expiresAt)}.` : "Token ini tidak kedaluwarsa."}</p>
+          {#if tokenLookup.shortLived}
+            <p class="text-amber-700 dark:text-amber-400 text-xs">Token ini berakhir kurang dari sehari lagi, dan token Halaman dari token ini ikut berakhir. Tukar dulu ke token jangka panjang (langkah 4 di atas).</p>
+          {:else}
+            <p class="text-muted-foreground text-xs">{tokenLookup.expiresAt ? `Token ini berlaku sampai ${dateOnly(tokenLookup.expiresAt)}.` : "Token ini tidak kedaluwarsa."}</p>
+          {/if}
         {/if}
         <Dialog.Footer>
           <Button type="button" variant="ghost" disabled={busy} onclick={() => (igOpen = false)}>Batal</Button>
           {#if tokenLookup?.accounts.length}
-            <Button type="button" disabled={busy || !tokenChoice} onclick={() => void connectToken()}>{busy ? "Menghubungkan…" : "Hubungkan"}</Button>
+            <Button type="button" disabled={busy || !tokenChoice || tokenLookup.missingScopes.includes("instagram_content_publish")} onclick={() => void connectToken()}>{busy ? "Menghubungkan…" : "Hubungkan"}</Button>
           {:else}
             <Button type="submit" disabled={busy || igToken.trim().length < 20}>{busy ? "Memeriksa…" : "Periksa token"}</Button>
           {/if}

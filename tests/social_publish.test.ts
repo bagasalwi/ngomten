@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { publishTarget, type SocialRepo, type TargetBundle } from "../apps/worker/src/social";
 import { decide, decryptSecret, encryptSecret, jsonObject, proxyHint, SocialServiceError, throttleWait, type ServicePublishResult } from "../packages/publishing/src";
 import { META_COPY, MediaLinkConfigError, type MetaPublishResult } from "../packages/publishing/src";
+import { storyShareSource } from "../apps/worker/src/social-meta";
 import { flattenForTiktok, validateSocialMedia, socialMediaWarnings } from "../packages/shared/src/social-limits";
 
 const env = { SOCIAL_SECRETS_KEY: Buffer.alloc(32, 7).toString("base64"), SOCIAL_MIN_GAP_SECONDS: "120", SOCIAL_MAX_PER_HOUR: "6" };
@@ -374,5 +375,21 @@ describe("Meta token accounts", () => {
     const { log, deps } = metaHarness(tokenBundle(), new Error("boom"));
     expect(await publishTarget({ publicationId: "pub_1" }, deps)).toBe("needs_action");
     expect(log.cleaned).toBe(1);
+  });
+});
+
+describe("Story after the post: same video or the card", () => {
+  const clip = (duration: number, bytes = 20_000_000) => ({ storageKey: "content/c/r.mp4", mimeType: "video/mp4", duration, bytes });
+  test("a Reels or feed video of 3–60 s and at most 100 MB goes to Story as it is", () => {
+    expect(storyShareSource("reels", clip(30), "same")).toBe("same-video");
+    expect(storyShareSource("video", clip(60), "same")).toBe("same-video");
+  });
+  test("everything else gets the card", () => {
+    expect(storyShareSource("carousel", clip(30), "same")).toBe("card");
+    expect(storyShareSource("reels", clip(61), "same")).toBe("card");
+    expect(storyShareSource("reels", clip(2), "same")).toBe("card");
+    expect(storyShareSource("reels", clip(30, 150_000_000), "same")).toBe("card");
+    expect(storyShareSource("photo", { storageKey: "renders/a.png", mimeType: "image/png" }, "same")).toBe("card");
+    expect(storyShareSource("reels", clip(30), "sticker")).toBe("card");
   });
 });
