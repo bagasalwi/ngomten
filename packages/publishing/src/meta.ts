@@ -4,6 +4,8 @@
  * social service. Every call carries a Page access token; it is never logged, returned or stored in
  * plain view (errors are masked before they leave this module).
  */
+import type { ServicePublishResult } from "./service";
+
 type Env = Record<string, string | undefined>;
 
 export const META_GRAPH_DEFAULT_VERSION = "v25.0";
@@ -125,4 +127,121 @@ export async function metaTokenExpiry(token: string, deps: MetaDeps = {}): Promi
   } catch {
     return null;
   }
+}
+
+// --- publishing -------------------------------------------------------------------------------
+export type MetaKind = "photo" | "carousel" | "video" | "reels" | "story";
+export interface MetaMedia { url: string; type: "image" | "video" }
+export interface MetaPublishInput { kind: MetaKind; media: MetaMedia[]; caption: string; collaborators: string[] }
+export type MetaPublishResult = ServicePublishResult & { storyUnsupported?: boolean; graphError?: unknown };
+
+export const META_COPY = {
+  tokenEnded: "Token Meta kedaluwarsa atau dicabut. Hubungkan ulang dengan token baru.",
+  quota: "Kuota API Instagram 24 jam habis; dicoba lagi otomatis.",
+  storyBusiness: "Story lewat API hanya untuk akun Instagram Business. Ubah jenis akun di aplikasi Instagram (Pengaturan → Jenis akun).",
+  skipped: "Musik/Facebook dilewati: tidak tersedia lewat token Meta.",
+  unreachable: "Instagram (API Meta) tidak bisa dihubungi; dicoba lagi otomatis.",
+  unclear: "Instagram tidak menjawab jelas setelah perintah tayang. Cek profil sebelum mencoba lagi.",
+  stuck: "Instagram belum selesai memproses media; belum ada yang tayang. Coba lagi.",
+};
+
+/** A container Meta could not process (ERROR/EXPIRED) or did not finish in time: nothing was posted. */
+class ContainerProblem extends Error {}
+
+const RATE_LIMIT_CODES = new Set([4, 17, 32, 613]);
+const PUBLISHING_LIMIT_SUBCODE = 2207042;
+
+export function classifyMetaError(error: unknown, kind: MetaKind, publishSent: boolean): MetaPublishResult {
+  const graphError = error instanceof MetaGraphError ? error.body : undefined;
+  const withGraph = (result: MetaPublishResult): MetaPublishResult => (graphError === undefined ? result : { ...result, graphError });
+  if (publishSent) return withGraph({ outcome: "uncertain", message: META_COPY.unclear });
+  if (error instanceof ContainerProblem) return { outcome: "failed", message: error.message };
+  if (error instanceof MetaNetworkError) return { outcome: "retry", message: META_COPY.unreachable };
+  if (error instanceof MetaGraphError) {
+    if (error.code === 190 || (error.type === "OAuthException" && error.code === 102)) {
+      return withGraph({ outcome: "account", accountStatus: "needs_login", message: META_COPY.tokenEnded });
+    }
+    if (RATE_LIMIT_CODES.has(error.code) || error.subcode === PUBLISHING_LIMIT_SUBCODE) return withGraph({ outcome: "retry", message: META_COPY.quota });
+    if (kind === "story" && /business/i.test(`${error.message} ${error.userMessage || ""}`)) {
+      return withGraph({ outcome: "failed", storyUnsupported: true, message: META_COPY.storyBusiness });
+    }
+    return withGraph({ outcome: "failed", message: `Instagram menolak post ini: ${error.userMessage || error.message}` });
+  }
+  return { outcome: "failed", message: `Post belum bisa disiapkan untuk Instagram: ${error instanceof Error ? error.message : String(error)}` };
+}
+
+const normaliseUsername = (name: string) => String(name || "").trim().replace(/^@/, "").toLowerCase();
+
+/**
+ * One post through Meta's container flow: create the container(s), wait until Meta has fetched and
+ * processed the media (FINISHED), publish, then read the permalink. Never throws: every outcome is a
+ * MetaPublishResult. Anything that goes wrong after media_publish was sent is "uncertain".
+ */
+export async function publishWithMeta(secret: MetaSecret, input: MetaPublishInput, deps: MetaDeps & { pollTimeoutMs?: number } = {}): Promise<MetaPublishResult> {
+  const env = deps.env ?? process.env;
+  const graph = metaGraph(secret.pageAccessToken, { ...deps, env: { ...env, META_GRAPH_API_VERSION: env.META_GRAPH_API_VERSION || secret.graphVersion } });
+  const now = deps.now ?? (() => new Date());
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const timeoutMs = deps.pollTimeoutMs ?? 900_000;
+  const intervalMs = input.media.every((item) => item.type === "image") ? 5_000 : 10_000;
+  const ig = `/${secret.igUserId}`;
+  const collaborators = [...new Set(input.collaborators.map(normaliseUsername).filter(Boolean))];
+  const feed = (params: Record<string, string>) => ({
+    ...params,
+    caption: input.caption,
+    ...(collaborators.length ? { collaborators: JSON.stringify(collaborators) } : {}),
+  });
+  const create = async (params: Record<string, string>) => (await graph.post<{ id: string }>(`${ig}/media`, params)).id;
+  const ready = async (id: string) => {
+    const deadline = now().getTime() + timeoutMs;
+    for (;;) {
+      const state = await graph.get<{ status_code?: string; status?: string }>(`/${id}`, { fields: "status_code,status" });
+      if (state.status_code === "FINISHED") return;
+      if (state.status_code === "ERROR" || state.status_code === "EXPIRED") {
+        throw new ContainerProblem(`Instagram gagal memproses media: ${state.status || state.status_code}`);
+      }
+      if (now().getTime() + intervalMs > deadline) throw new ContainerProblem(META_COPY.stuck);
+      await sleep(intervalMs);
+    }
+  };
+  const mediaParam = (item: MetaMedia) => (item.type === "image" ? { image_url: item.url } : { video_url: item.url });
+
+  let publishSent = false;
+  try {
+    if (!input.media.length) throw new ContainerProblem("Tidak ada media untuk dikirim.");
+    let containerId: string;
+    if (input.kind === "carousel") {
+      const children: string[] = [];
+      for (const item of input.media) {
+        children.push(await create(item.type === "image" ? { is_carousel_item: "true", image_url: item.url } : { is_carousel_item: "true", media_type: "VIDEO", video_url: item.url }));
+      }
+      for (const child of children) await ready(child);
+      containerId = await create(feed({ media_type: "CAROUSEL", children: children.join(",") }));
+    } else if (input.kind === "story") {
+      containerId = await create({ media_type: "STORIES", ...mediaParam(input.media[0]) });
+    } else if (input.kind === "reels" || input.kind === "video" || input.media[0].type === "video") {
+      containerId = await create(feed({ media_type: "REELS", video_url: input.media[0].url, share_to_feed: "true" }));
+    } else {
+      containerId = await create(feed({ image_url: input.media[0].url }));
+    }
+    await ready(containerId);
+    publishSent = true;
+    const published = await graph.post<{ id: string }>(`${ig}/media_publish`, { creation_id: containerId });
+    let link: { permalink?: string; shortcode?: string } = {};
+    try {
+      link = await graph.get(`/${published.id}`, { fields: "permalink,shortcode" });
+    } catch { /* published either way: the link is only for display */ }
+    return { outcome: "published", result: { id: String(published.id), code: link.shortcode, url: link.permalink || "" } };
+  } catch (error) {
+    return classifyMetaError(error, input.kind, publishSent);
+  }
+}
+
+/** API posts used in Meta's rolling 24 hours, and the limit (usually 100). */
+export async function metaQuota(secret: MetaSecret, deps: MetaDeps = {}): Promise<{ used: number; limit: number }> {
+  const env = deps.env ?? process.env;
+  const graph = metaGraph(secret.pageAccessToken, { ...deps, env: { ...env, META_GRAPH_API_VERSION: env.META_GRAPH_API_VERSION || secret.graphVersion } });
+  const answer = await graph.get<{ data?: Array<{ quota_usage?: number; config?: { quota_total?: number } }> }>(`/${secret.igUserId}/content_publishing_limit`, { fields: "config,quota_usage" });
+  const row = answer.data?.[0] || {};
+  return { used: Number(row.quota_usage ?? 0), limit: Number(row.config?.quota_total ?? 100) };
 }
