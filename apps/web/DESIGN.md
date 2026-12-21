@@ -1719,7 +1719,8 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
     kind ("Carousel · 5 halaman"), **Siap** in emerald or **Render lama** in amber, a "Sudah
     diposting" pill on the thumbnail for outputs with a published post (listed after the others),
     and a check on the chosen one. Lanjut waits for a file. A picked output that can't be used
-    (its render files are gone) says why under the cards in red, never a click that does nothing.
+    (its render files are gone) says why in red above the media, under either source (a workspace
+    with no usable render opens on Unggah file), never a click that does nothing.
   - **Tujuan**: the account cards to tick (a card that needs a login links to Siapkan publikasi),
     then one bordered section per ticked platform: Instagram's Jenis post and Kolaborator, then
     music and Facebook folded under **Pilihan lain** (`<details>`); TikTok's privacy, comments,
