@@ -29,8 +29,10 @@ export async function updateTargetStory(
   }
   const [post] = await db.select().from(schema.socialPosts)
     .where(and(eq(schema.socialPosts.id, input.postId), eq(schema.socialPosts.workspaceId, input.workspaceId))).limit(1);
-  const scheduledAt = post?.scheduledAt ? new Date(post.scheduledAt) : null;
-  if (!scheduledAt || scheduledAt.getTime() - now.getTime() <= LOCK_MS) throw new StoryLockedError();
+  // A post sent now has no schedule; a target requeued by Coba lagi runs at its own (earlier) time.
+  if (!post?.scheduledAt) throw new StoryLockedError();
+  const due = Math.min(new Date(post.scheduledAt).getTime(), target.scheduledAt ? new Date(target.scheduledAt).getTime() : Infinity);
+  if (due - now.getTime() <= LOCK_MS) throw new StoryLockedError();
 
   const [account] = target.socialAccountId
     ? await db.select().from(schema.socialAccounts).where(and(eq(schema.socialAccounts.id, target.socialAccountId), eq(schema.socialAccounts.workspaceId, input.workspaceId))).limit(1)
@@ -46,7 +48,9 @@ export async function updateTargetStory(
     next.story = readStorySettings(input.story, { connection: viaMeta ? "meta_token" : "session", videoFits: storyVideoFits(String(options.kind || ""), file) });
   }
   if (input.shareToStory) next.shareToStory = true;
-  await db.update(schema.publications).set({ options: next, updatedAt: new Date() })
+  const result: any = await db.update(schema.publications).set({ options: next, updatedAt: new Date() })
     .where(and(eq(schema.publications.id, target.id), eq(schema.publications.status, "queued")));
+  // Nothing changed: the worker took the target between the check above and this save.
+  if (!Number(result?.[0]?.affectedRows ?? result?.affectedRows ?? 0)) throw new StoryLockedError();
   return { options: next };
 }

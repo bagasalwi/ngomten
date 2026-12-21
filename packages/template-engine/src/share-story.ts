@@ -46,7 +46,9 @@ export interface StoryLook { backgroundColor: string | null; textColor: string; 
  */
 export function resolveStoryLook(background: StoryBackground, brand: StoryLookBrand): StoryLook {
   const labelBase = [brand.highlight, brand.accent].find((value) => value && HEX.test(value))?.toUpperCase() || "#F1FF32";
-  const labelText = brand.ink && HEX.test(brand.ink) ? brand.ink.toUpperCase() : "#000000";
+  const inkText = brand.ink && HEX.test(brand.ink) ? brand.ink.toUpperCase() : "#000000";
+  // The brand's ink on the pill when it reads (4.5:1), else white or near-black, whichever reads better.
+  const labelText = contrastRatio(labelBase, inkText) >= 4.5 ? inkText : readableOn(labelBase);
   if (background.kind === "blur") return { backgroundColor: null, textColor: WHITE, logo: "normal", labelColor: labelBase, labelTextColor: labelText };
   let color = NEAR_BLACK;
   if (background.kind === "color" && HEX.test(background.color)) color = background.color.toUpperCase();
@@ -58,13 +60,19 @@ export function resolveStoryLook(background: StoryBackground, brand: StoryLookBr
       .sort((a, b) => luminance(a) - luminance(b));
     color = dark[0] || NEAR_BLACK;
   }
-  const textColor = contrastRatio(color, WHITE) >= contrastRatio(color, NEAR_BLACK) ? WHITE : NEAR_BLACK;
+  const textColor = readableOn(color);
   const isDark = textColor === WHITE;
-  const sameAsBackground = labelBase === color;
+  // A pill that hardly stands out from the background (under 2:1) takes the line's colour instead.
+  const pillLost = contrastRatio(labelBase, color) < 2;
   return {
     backgroundColor: color, textColor, logo: isDark && brand.hasDarkLogo ? "dark" : "normal",
-    labelColor: sameAsBackground ? textColor : labelBase, labelTextColor: sameAsBackground ? color : labelText,
+    labelColor: pillLost ? textColor : labelBase, labelTextColor: pillLost ? color : labelText,
   };
+}
+
+/** White or near-black, whichever reads better on this colour. */
+function readableOn(color: string): string {
+  return contrastRatio(color, WHITE) >= contrastRatio(color, NEAR_BLACK) ? WHITE : NEAR_BLACK;
 }
 
 export interface StorySticker { x: number; y: number; width: number; height: number }

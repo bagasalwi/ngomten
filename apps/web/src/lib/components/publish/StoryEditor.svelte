@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import type { StoryConnection, StoryContent, StorySettings } from "@ngomten/shared/src/story-settings";
   import { STORY_HINT_MAX, STORY_LABEL_MAX } from "@ngomten/shared/src/story-settings";
   import { resolveStoryLook, shareStoryHint } from "@ngomten/template-engine";
@@ -52,6 +53,11 @@
   /** The colour "Warna brand" gives (the brand's darkest dark colour, else near-black). */
   const brandColor = $derived(resolveStoryLook({ kind: "brand" }, { ink: $brand.ink, accent: $brand.accent, highlight: $brand.highlight, hasDarkLogo: false }).backgroundColor);
   let ownColor = $state(settings.background.kind === "color" ? settings.background.color : "#1A1A1A");
+  // Settings replaced from outside (Ubah Story loads a post's own): the colour field follows them.
+  $effect.pre(() => {
+    const background = settings.background;
+    if (background.kind === "color") untrack(() => { if (ownColor.toUpperCase() !== background.color.toUpperCase()) ownColor = background.color; });
+  });
   function pickBackground(kind: "blur" | "brand" | "color") {
     settings.background = kind === "color" ? { kind, color: ownColor.toUpperCase() } : { kind };
   }

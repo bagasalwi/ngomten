@@ -102,6 +102,9 @@
       {:else}
         <p class="text-muted-foreground text-sm">Tidak ada konten dengan judul itu.</p>
       {/if}
+      {#if data.selectedError}
+        <p class="text-destructive flex items-start gap-2 text-sm" role="alert" data-testid="output-error"><Icon name="alert-triangle" size={16} class="mt-0.5 shrink-0" />{data.selectedError}</p>
+      {/if}
       {#if data.selected && files[0]}
         <p class="text-muted-foreground text-xs" role="status">Dipilih: {data.selected.name} · {data.selected.files.length === 1 ? factText(files[0]) : `${data.selected.files.length} file`}</p>
         {#if data.selected.stale}<p class="text-xs text-amber-700 dark:text-amber-400">Render ini dibuat sebelum perubahan terakhir. Render ulang dulu bila perubahan itu perlu ikut.</p>{/if}

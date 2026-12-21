@@ -17,8 +17,8 @@ export interface TokenCheck {
   id: TokenCheckId;
   state: "ok" | "fail" | "warn" | "waiting";
   text: string;
-  /** Where to go to fix it: the Token step or Persiapan. */
-  fix?: "token" | "persiapan";
+  /** Where to go to fix it: the Token step or Persiapan; "perpanjang" = extend before connecting. */
+  fix?: "token" | "persiapan" | "perpanjang";
 }
 
 const WAITING = "Diperiksa setelah langkah di atas beres.";
@@ -65,15 +65,16 @@ export function tokenChecklist(answer: { lookup: TokenLookup } | { error: string
   else if (lookup.missingScopes.length) checks.push({ id: "scopes", state: "fail", text: `Izin yang belum dicentang: ${lookup.missingScopes.join(", ")}`, fix: "token" });
   else checks.push({ id: "scopes", state: "ok", text: "Izin publikasi lengkap" });
 
-  checks.push(lookup.shortLived
-    ? { id: "expiry", state: "warn", text: `Token ini berakhir dalam ${timeLeft(lookup.expiresAt, now)}. Di langkah berikutnya kita buat jadi jangka panjang.` }
-    : { id: "expiry", state: "ok", text: "Token Halaman tidak kedaluwarsa" });
+  // No expiry and no scopes: Meta's token debugger could not be read, so the expiry is unknown.
+  if (lookup.shortLived) checks.push({ id: "expiry", state: "warn", text: `Token ini berakhir dalam ${timeLeft(lookup.expiresAt, now)}. Di langkah berikutnya kita buat jadi jangka panjang.`, fix: "perpanjang" });
+  else if (!lookup.expiresAt && !lookup.scopesKnown) checks.push({ id: "expiry", state: "warn", text: "Masa berlaku belum bisa dibaca. Token dari Graph API Explorer berlaku satu jam; perpanjang lewat langkah Perpanjang kalau belum." });
+  else checks.push({ id: "expiry", state: "ok", text: "Token Halaman tidak kedaluwarsa" });
   return checks;
 }
 
 /** What the Cek step offers next: fix a failed check, extend a short-lived token, or connect. */
 export function tokenNext(checks: TokenCheck[]): "connect" | "extend" | "fix" {
   if (checks.some((check) => check.state === "fail" || check.state === "waiting")) return "fix";
-  if (checks.some((check) => check.id === "expiry" && check.state === "warn")) return "extend";
+  if (checks.some((check) => check.fix === "perpanjang")) return "extend";
   return "connect";
 }

@@ -15,6 +15,7 @@
   import { confirmAction } from "$lib/confirm.svelte";
   import { copyText } from "$lib/copy-text";
   import { tokenChecklist, tokenNext, type TokenCheck, type TokenLookup } from "$lib/meta-checklist";
+  import { initialPlatforms } from "$lib/connect-wizard";
   import { cn } from "$lib/utils.js";
   import { DEFAULT_TIME_ZONE } from "@ngomten/shared/src/timezone";
 
@@ -53,10 +54,9 @@
   const timeZone = $derived(String($page.data?.timeZone || DEFAULT_TIME_ZONE));
 
   // --- Akun ---
-  let wantInstagram = $state(untrack(() => !byPlatform("instagram") || !byPlatform("tiktok")));
-  let wantTiktok = $state(untrack(() => data.tiktokEnabled && !byPlatform("tiktok")));
-  // Both already connected: the wizard still lets either be redone.
-  if (untrack(() => !wantInstagram && !wantTiktok)) wantInstagram = true;
+  const initial = untrack(() => initialPlatforms(byPlatform("instagram"), byPlatform("tiktok"), data.tiktokEnabled));
+  let wantInstagram = $state(initial.instagram);
+  let wantTiktok = $state(initial.tiktok);
 
   // --- Persiapan ---
   let prep = $state({ professional: false, page: false, app: false });

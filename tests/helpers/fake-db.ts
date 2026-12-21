@@ -6,8 +6,9 @@ import { db, schema } from "../../packages/database/src";
  * be called without a database. The methods are patched on the object itself, so every module
  * that already imported `db` sees the fake no matter which test file loaded it first; they are
  * restored after the file. Raw SQL throws so nothing can slip through to a real server.
+ * Writes report `affectedRows` 0 unless `options.affectedRows` says otherwise.
  */
-export function useFakeDb(rowsFor: (table: unknown) => any[]) {
+export function useFakeDb(rowsFor: (table: unknown) => any[], options: { affectedRows?: (kind: string, table: unknown) => number } = {}) {
   const writes: Array<{ kind: string; table: unknown; data?: unknown }> = [];
   const chain = () => {
     const query: any = {};
@@ -25,7 +26,7 @@ export function useFakeDb(rowsFor: (table: unknown) => any[]) {
     const query: any = {};
     for (const method of ["where", "onDuplicateKeyUpdate"]) query[method] = () => query;
     for (const method of ["values", "set"]) query[method] = (data: unknown) => { entry.data = data; return query; };
-    const run = () => Promise.resolve([{ affectedRows: 0 }]);
+    const run = () => Promise.resolve([{ affectedRows: options.affectedRows?.(kind, table) ?? 0 }]);
     query.then = (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) => run().then(resolve, reject);
     query.catch = (reject: (error: unknown) => unknown) => run().catch(reject);
     return query;

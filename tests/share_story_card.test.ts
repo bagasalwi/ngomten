@@ -62,3 +62,25 @@ describe("the Story card's background and contrast", () => {
     expect(html).not.toContain("<img src=x");
   });
 });
+
+// Final review: the label pill was taken from the brand as is, so the real Malam palette (ink
+// #F8FAFC on highlight #FACC15) gave a label at 1.46:1, and a white "Warna sendiri" hid the pill.
+describe("the Story label stays readable", () => {
+  const malam = { ink: "#F8FAFC", accent: "#38BDF8", highlight: "#FACC15", hasDarkLogo: true };
+  const { contrastRatio } = require("../packages/template-engine/src/brand-setup") as typeof import("../packages/template-engine/src/brand-setup");
+  test("the label text reads on its pill for Malam, whatever the background", () => {
+    for (const background of [{ kind: "blur" }, { kind: "brand" }, { kind: "color", color: "#FFFFFF" }, { kind: "color", color: "#0F172A" }] as const) {
+      const look = resolveStoryLook(background, malam);
+      expect(contrastRatio(look.labelColor, look.labelTextColor)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  test("a pill close to the background turns into the line's colour", () => {
+    const look = resolveStoryLook({ kind: "color", color: "#FFFFFF" }, malam);
+    expect(contrastRatio(look.labelColor, look.backgroundColor!)).toBeGreaterThanOrEqual(1.5);
+    expect(look.labelColor).toBe(look.textColor);
+  });
+  test("a brand whose label already reads keeps its colours (old posts look the same)", () => {
+    const look = resolveStoryLook({ kind: "blur" }, { ink: "#000000", accent: "#F1FF32", hasDarkLogo: false });
+    expect([look.labelColor, look.labelTextColor]).toEqual(["#F1FF32", "#000000"]);
+  });
+});

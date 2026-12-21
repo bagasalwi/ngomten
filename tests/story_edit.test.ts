@@ -8,12 +8,14 @@ const inTwoHours = new Date(NOW.getTime() + 2 * 3_600_000);
 let targetRows: any[] = [];
 let postRows: any[] = [];
 let accountRows: any[] = [];
+/** Rows the guarded update changed (0 = the worker took the target first). */
+let changedRows = 1;
 const fake = useFakeDb((table) => {
   if (table === fake.schema.publications) return targetRows;
   if (table === fake.schema.socialPosts) return postRows;
   if (table === fake.schema.socialAccounts) return accountRows;
   return [];
-});
+}, { affectedRows: () => changedRows });
 
 const { updateTargetStory, StoryLockedError } = await import("../apps/web/src/lib/server/social-story");
 const { PostInputError, publishedOutputIds } = await import("../apps/web/src/lib/server/social-posts");
@@ -32,6 +34,7 @@ const input = (extra: Record<string, unknown> = {}) => ({ postId: "sp_1", target
 
 beforeEach(() => {
   fake.writes.length = 0;
+  changedRows = 1;
   targetRows = [target()];
   postRows = [post()];
   accountRows = [account()];
@@ -58,6 +61,19 @@ describe("updateTargetStory", () => {
     targetRows = [target()];
     await expect(updateTargetStory(input(), NOW)).rejects.toBeInstanceOf(StoryLockedError);
     expect(updates()).toHaveLength(0);
+  });
+
+  // Final review: the lock read only the post's time, and a guarded update that changed nothing
+  // still answered as saved.
+  test("a target requeued to run now is locked even when its post is hours away", async () => {
+    targetRows = [target({ scheduledAt: new Date(NOW.getTime() + 20_000) })];
+    await expect(updateTargetStory(input(), NOW)).rejects.toBeInstanceOf(StoryLockedError);
+    expect(updates()).toHaveLength(0);
+  });
+
+  test("the worker taking the target between the check and the save is too late, not saved", async () => {
+    changedRows = 0;
+    await expect(updateTargetStory(input(), NOW)).rejects.toBeInstanceOf(StoryLockedError);
   });
 
   test("a token account that Instagram refused Stories for cannot turn Story on, only off", async () => {

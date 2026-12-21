@@ -63,3 +63,15 @@ describe("tokenChecklist", () => {
     expect(minutes[4].text).toBe("Token ini berakhir dalam 25 menit. Di langkah berikutnya kita buat jadi jangka panjang.");
   });
 });
+
+// Final review: when Meta's token debugger could not be read, the expiry is unknown, yet the
+// checklist said the token never expires.
+describe("an unreadable expiry", () => {
+  test("says it could not be read, without claiming the token never expires", () => {
+    const checks = tokenChecklist({ lookup: lookup({ scopesKnown: false, missingScopes: [], expiresAt: null, shortLived: false }) }, NOW);
+    const expiry = checks.find((check) => check.id === "expiry")!;
+    expect(expiry.state).toBe("warn");
+    expect(expiry.text).toBe("Masa berlaku belum bisa dibaca. Token dari Graph API Explorer berlaku satu jam; perpanjang lewat langkah Perpanjang kalau belum.");
+    expect(tokenNext(checks)).toBe("connect");
+  });
+});

@@ -47,15 +47,18 @@
   })) : "");
   // The attribute keeps the first document; liveDocument brings later ones into the frame.
   let first = $state("");
+  // The frame is laid out at the worker's 1080 × 1920 and scaled to the column: text shaped at
+  // ~10 px (the column's own size) spreads its letters and loses its spaces in some browsers.
+  let boxWidth = $state(300);
   $effect(() => { if (html && !first) first = html; });
 </script>
 
 <figure class="grid w-full max-w-[300px] gap-2 justify-self-center" data-testid="story-preview">
-  <div class="bg-muted relative aspect-[9/16] w-full overflow-hidden rounded-xl border shadow-sm">
+  <div class="bg-muted relative aspect-[9/16] w-full overflow-hidden rounded-xl border shadow-sm" bind:clientWidth={boxWidth}>
     {#if settings.content === "video" && picture}
       <img src={picture} alt="" class="absolute inset-0 h-full w-full object-contain bg-black" />
     {:else if first}
-      <iframe title="Contoh Story" class="absolute inset-0 h-full w-full" sandbox="allow-scripts" srcdoc={first} use:liveDocument={{ html, delay: 120 }} tabindex="-1"></iframe>
+      <iframe title="Contoh Story" class="absolute start-0 top-0 h-[1920px] w-[1080px] origin-top-left border-0" style:transform={`scale(${boxWidth / 1080})`} sandbox="allow-scripts" srcdoc={first} use:liveDocument={{ html, delay: 120 }} tabindex="-1"></iframe>
     {:else}
       <span class="text-muted-foreground absolute inset-0 grid place-items-center text-xs">
         {#if loading}<Icon name="loader" size={16} class="animate-spin" />{:else}Gambar post belum bisa dibuka.{/if}

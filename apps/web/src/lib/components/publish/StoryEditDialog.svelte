@@ -31,14 +31,17 @@
   let settings = $state<StorySettings>(readStorySettings({}, { connection: "session", videoFits: false }));
   let saving = $state(false);
   let openedFor = "";
+  /** The target whose settings are loaded: the editor mounts only then, so it starts from them. */
+  let loadedKey = $state("");
   // A new target (or a new open) starts from what the post holds now.
   $effect(() => {
-    if (!open || !edit) { openedFor = ""; return; }
+    if (!open || !edit) { openedFor = ""; loadedKey = ""; return; }
     const key = `${edit.postId}:${edit.targetId}`;
     if (key === openedFor) return;
     openedFor = key;
     enabled = edit.options?.shareToStory === true && !refused;
     settings = readStorySettings(edit.options?.story ?? {}, { connection, videoFits });
+    loadedKey = key;
   });
   const aspect = $derived(edit?.file?.width && edit.file.height ? edit.file.width / edit.file.height : 0.8);
 
@@ -68,7 +71,8 @@
       <Dialog.Title>Story setelah post tayang</Dialog.Title>
       <Dialog.Description>Bisa diubah selama post masih dijadwalkan.</Dialog.Description>
     </Dialog.Header>
-    {#if edit}
+    {#if edit && loadedKey}
+      {#key loadedKey}
       <div class="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_15rem]">
         <StoryEditor bind:enabled bind:settings {connection} {videoFits} videoReason={storyVideoReason(edit.kind, edit.file || undefined)} {refused} username={instagram?.username || null} idPrefix="edit-story" />
         <div class="max-md:order-first">
@@ -79,6 +83,7 @@
           {/if}
         </div>
       </div>
+      {/key}
     {/if}
     <Dialog.Footer>
       <Button variant="ghost" onclick={() => (open = false)}>Batal</Button>

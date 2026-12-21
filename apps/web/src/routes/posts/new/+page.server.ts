@@ -2,7 +2,8 @@ import type { PageServerLoad } from "./$types";
 import { requireWorkspace } from "$lib/server/workspace";
 import { listSocialAccounts } from "$lib/server/social-accounts";
 import { listContents } from "$lib/server/content-list";
-import { publishedOutputIds, publishSelection } from "$lib/server/social-posts";
+import { publishedOutputIds } from "$lib/server/social-posts";
+import { pickedOutput } from "$lib/server/post-selection";
 import { workspacePrefs } from "$lib/server/workspace-prefs";
 
 /**
@@ -22,8 +23,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   })));
   const posted = await publishedOutputIds(workspace.id, rows.map((row) => row.outputId));
   const outputs = rows.map((row) => ({ ...row, posted: posted.has(row.outputId) }));
-  const outputId = url.searchParams.get("output");
-  // An output whose render files are gone opens the wizard without it (pick or upload instead).
-  const selected = outputId ? await publishSelection(outputId, workspace.id).catch(() => null) : null;
-  return { accounts, outputs, selected, storyDefaults: prefs.storyDefaults };
+  // An output whose render files are gone opens the wizard without it, saying why (pick or upload instead).
+  const { selected, selectedError } = await pickedOutput(url.searchParams.get("output"), workspace.id);
+  return { accounts, outputs, selected, selectedError, storyDefaults: prefs.storyDefaults };
 };
