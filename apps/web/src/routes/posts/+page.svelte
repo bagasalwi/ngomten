@@ -10,11 +10,13 @@
   import * as Empty from "$lib/components/ui/empty/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { confirmAction } from "$lib/confirm.svelte";
+  import StoryEditDialog, { type StoryEditTarget } from "$lib/components/publish/StoryEditDialog.svelte";
+  import { readStorySettings, storySummary, storyVideoFits } from "@ngomten/shared/src/story-settings";
   import { cn } from "$lib/utils.js";
 
   let { data } = $props();
   type Target = { id: string; platform: string; status: string; attempts: number; postUrl: string | null; error: string | null; publishedAt: string | Date | null; scheduledAt: string | Date | null; options: Record<string, any> | null; outputId: string | null; manual: boolean };
-  type Post = { id: string; caption: string; kind: string; manual: boolean; scheduledAt: string | Date | null; createdAt: string | Date; files: Array<{ storageKey: string; mimeType: string }>; targets: Target[] };
+  type Post = { id: string; caption: string; kind: string; manual: boolean; scheduledAt: string | Date | null; createdAt: string | Date; files: Array<{ storageKey: string; mimeType: string; width?: number | null; height?: number | null; duration?: number | null; bytes?: number | null }>; targets: Target[] };
   const posts = $derived(data.posts as Post[]);
   const createdId = $derived($page.url.searchParams.get("created"));
 
@@ -34,8 +36,10 @@
 
   // Live status while anything is still on its way.
   const active = $derived(posts.some((post) => post.targets.some((target) => target.status === "queued" || target.status === "processing")));
+  // The clock for "more than a minute ahead" (Ubah Story), moved on with the refresh.
+  let now = $state(Date.now());
   onMount(() => {
-    const timer = setInterval(() => { if (active && document.visibilityState === "visible") void invalidateAll(); }, 5000);
+    const timer = setInterval(() => { now = Date.now(); if (active && document.visibilityState === "visible") void invalidateAll(); }, 5000);
     return () => clearInterval(timer);
   });
 
@@ -70,6 +74,22 @@
     if (!response.ok) { toast.error(result.error || "Gagal."); return; }
     toast.success(action === "retry" ? "Dicoba lagi." : "Dibatalkan.");
     await invalidateAll();
+  }
+
+  // --- Ubah Story: the Story after a scheduled Instagram feed post, while it still waits ---
+  let storyOpen = $state(false);
+  let storyEdit = $state<StoryEditTarget | null>(null);
+  /** Instagram feed targets of a post still more than a minute away can change their Story. */
+  const storyEditable = (post: Post, target: Target) => target.platform === "instagram" && target.status === "queued" && !target.options?.storyOf
+    && (target.options?.kind || post.kind) !== "story" && Boolean(post.scheduledAt) && new Date(post.scheduledAt!).getTime() > now + 60_000;
+  function storyLine(post: Post, target: Target): string {
+    const kind = String(target.options?.kind || post.kind);
+    const settings = readStorySettings(target.options?.story ?? {}, { connection: data.instagram?.connection || "session", videoFits: storyVideoFits(kind, post.files[0]) });
+    return storySummary(settings);
+  }
+  function openStory(post: Post, target: Target) {
+    storyEdit = { postId: post.id, targetId: target.id, kind: String(target.options?.kind || post.kind), options: target.options, file: post.files[0] || null };
+    storyOpen = true;
   }
 
   /** A mark made with "Tandai sudah diposting" (posted by hand): remove it, with Urungkan. */
@@ -145,7 +165,12 @@
                 </div>
                 {#if target.error && target.status !== "published"}<p class={cn("text-xs", target.status === "queued" ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400")}>{target.error}</p>{/if}
                 {#if target.options?.collaborators?.length}<p class="text-muted-foreground text-xs">Kolaborator: @{target.options.collaborators.join(", @")}{target.options.shareToFacebook ? " · juga ke Facebook" : ""}</p>{:else if target.options?.shareToFacebook}<p class="text-muted-foreground text-xs">Juga ke Facebook</p>{/if}
-                {#if target.options?.shareToStory}<p class="text-muted-foreground text-xs">Dibagikan juga ke Story setelah tayang</p>{/if}
+                {#if storyEditable(post, target)}
+                  <p class="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs" data-testid="story-line">
+                    <span>{target.options?.shareToStory ? `Story setelah tayang · ${storyLine(post, target)}` : "Tanpa Story"}</span>
+                    <button type="button" class="text-foreground font-medium underline underline-offset-4" onclick={() => openStory(post, target)}>{target.options?.shareToStory ? "Ubah Story" : "Atur Story"}</button>
+                  </p>
+                {:else if target.options?.shareToStory}<p class="text-muted-foreground text-xs">Dibagikan juga ke Story setelah tayang</p>{/if}
                 {#if target.publishedAt}<p class="text-muted-foreground text-xs">Tayang {time(target.publishedAt)}{target.manual ? " · ditandai manual (diunggah sendiri)" : target.attempts > 1 ? ` · ${target.attempts} percobaan` : ""}</p>{/if}
               </li>
             {/each}
@@ -155,3 +180,5 @@
     </ul>
   {/if}
 </div>
+
+<StoryEditDialog bind:open={storyOpen} edit={storyEdit} instagram={data.instagram} onsaved={() => invalidateAll()} />
