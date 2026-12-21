@@ -112,7 +112,9 @@ Mockup: `.superpowers/mockups/connect-wizard.html` (approved 21 Dec).
    - Akun Instagram: **@username** (radio cards when there are several) / "Halaman <name> belum
      terhubung ke akun Instagram." with the how-to and **Ulangi langkah Token**.
    - Izin publikasi lengkap / "Izin yang belum dicentang: …" with **Ulangi langkah Token**.
-   - Masa berlaku: long-lived → "Tidak kedaluwarsa" (or the date); short-lived (under a day) →
+   - Masa berlaku: long-lived → "Token Halaman tidak kedaluwarsa" (what is stored is the Page
+     token, which does not expire when made from a long-lived token; the user token's 60-day date
+     is not shown); short-lived (under a day) →
      amber "Token ini berakhir dalam 1 jam. Di langkah berikutnya kita buat jadi jangka panjang."
    A check that cannot run yet because an earlier one failed shows greyed ("diperiksa setelah …").
    - Long-lived and complete → **Hubungkan** connects (same server call as today) and moves on.
@@ -154,7 +156,8 @@ Mockup: `.superpowers/mockups/post-wizard.html` (approved 21 Dec).
 ### Where
 - Replaces the body of `/posts/new` and the `PostComposer` inside the editor's Publikasikan
   dialog. One `PostWizard` component serves both; in the dialog the Konten step is already done
-  with that output and the wizard opens at Tujuan.
+  with that output and the wizard opens at Tujuan. In the dialog the content cannot be changed
+  (Konten shows it, without "Ganti"); posting something else is done from Buat post.
 - Title "Buat post", step bar with six steps: **Konten · Tujuan · Caption · Story · Waktu ·
   Cek & kirim**. Phones name only the current step. Leaving with choices warns first.
 
@@ -165,7 +168,9 @@ Mockup: `.superpowers/mockups/post-wizard.html` (approved 21 Dec).
      "Sudah diposting" badge; a search box filters by title. Same source as today's picker
      (`listContents`), extended to know which contents have a published publication.
    - Unggah file: today's upload (chunked for big files), the list of files with remove buttons.
-   - Problems with the media itself (too long, wrong ratio for the chosen kind) are said here.
+   - Problems that don't depend on the post kind (missing render files, a file type that can't be
+     posted) are said here; problems that do (too long for Reels, a ratio the kind refuses) are said
+     at Tujuan, once the kind is known.
 2. **Tujuan** — the connected accounts as cards to tick (Instagram, TikTok), each with its own
    options:
    - Instagram: **Jenis post** (Foto / Carousel / Reels / Video feed / Story; chosen from the media,
@@ -214,9 +219,13 @@ interface StorySettings {
   - Default: token → `video` when eligible, else `card`; session → `sticker`.
 - **hint** `null` means automatic: "Ketuk untuk lihat post" for `sticker`, "Lihat post lengkapnya di
   profil @username" otherwise (`shareStoryHint`, live since b706318).
-- **background**: `blur` (today's blurred post picture), `brand` (the brand's ink colour, else
-  near-black; the logo uses its dark-background version when there is one), `color` (a colour
-  picker).
+- **background**: `blur` (today's blurred, darkened post picture; logo as today), `brand` (the
+  darkest of the brand's ink, accent and highlight colours, else near-black `#0B0B0F` when none of
+  them is dark: dark palettes such as "Malam" have a light ink), `color` (a colour picker).
+- **Contrast** (`brand` and `color`): the line under the card is white on a dark background and
+  near-black on a light one (relative luminance above 0.5 = light), and the logo is the
+  dark-background version on a dark background when there is one, the normal logo on a light one.
+  Same rule in the preview and the worker.
 - Label, hint, background and logo do not apply to `video`; the editor hides them and the preview
   shows the video's first frame with "Video ini tayang di Story apa adanya."
 
@@ -231,6 +240,10 @@ interface StorySettings {
   (a `<video>` seeked to 1 s and drawn to a canvas; when that fails, the content's thumbnail).
 - Defaults come from the workspace (`workspaces.publishing.storyDefaults`), else the built-in ones.
   **Jadikan bawaan** saves label, hint, background and logo (not content) when the post is sent.
+  It is for workspace admins only (like every workspace-wide setting); creators don't see it. It
+  is its own admin-checked call (`PUT /api/workspace/publishing`), made after the post is created.
+- The preview's iframe is sandboxed and has no session cookie, so the page fetches the post's
+  picture (and the brand logo) itself and passes them in as data URLs.
 
 ### Template and worker
 - `ShareStoryInput` gains `background` and `showLogo` (label and hint exist). `renderShareStory`
@@ -245,10 +258,16 @@ interface StorySettings {
 - Publikasi (`/posts`): under an Instagram target with `shareToStory`, a line
   "Story setelah tayang · <summary>" and **Ubah Story**, shown while the target is `queued` and the
   post's `scheduledAt` is more than a minute away.
+- The line shows under **every** queued Instagram feed target of a scheduled post (not for an
+  Instagram post whose kind is Story): "Story setelah tayang · <summary>" with **Ubah Story**, or
+  "Tanpa Story" with **Atur Story** when it is off. It is a line under the Instagram row, not a row
+  of its own: the Story target only exists once the post goes live.
 - **Ubah Story** opens a dialog with `StoryEditor` + `StoryPreview` (no "Jadikan bawaan");
   **Simpan** sends `PATCH /api/social/posts/[id]/targets/[targetId]/story` with
   `{ shareToStory, story }`. The server checks workspace, platform, status and time again and
-  answers 409 "Post ini sudah diproses; Story tidak bisa diubah lagi." when too late.
+  answers 409 "Post ini sudah diproses; Story tidak bisa diubah lagi." when too late. Turning Story
+  on is refused with the same rules and copy as `createPost` (an Instagram kind of Story; a token
+  account marked `storyUnsupported`).
 - A post sent now: its Story follows right away and cannot be changed (the line shows without the
   button).
 
@@ -288,3 +307,8 @@ own; Part 2 and Part 3 ship together.
 6. The token check limit goes from 10 to 20 per 10 minutes.
 7. Default Story content stays as you chose on 21 Dec: same video when it fits, else the card
    (token); the reshare sticker for session accounts.
+8. "Warna brand" is the darkest of the brand's colours (near-black when none is dark), and the line
+   under the card and the logo switch by contrast, so a light background stays readable.
+9. In Publikasi, Story can be switched off, back on, or added to a scheduled post made without one;
+   the Ubah Story line sits under the Instagram row.
+10. "Jadikan bawaan" is for workspace admins only; creators don't see it.
