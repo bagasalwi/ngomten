@@ -1,6 +1,6 @@
 # Publishing wizards for lay users — design
 
-Date: 21 Dec 2026 · Status: draft for Bagas's approval · Builds on
+Date: 21 Dec 2026 · Status: draft for Bagas's approval (builder check done) · Builds on
 [Meta token publishing](2026-12-21-meta-token-publishing-design.md) (live since 21 Dec, main b706318).
 
 ## 1. Intent and why
@@ -69,6 +69,7 @@ Story they edited, without asking anyone and without reading anything outside Ng
 | When the Story can be edited | A in the wizard and while the post is scheduled · B the Story waits after the post for a manual send | **A** (Bagas) | Stays hands-off for lay users; B can come later per post. |
 | Post wizard vs today's composer | Beside it ("Mode sederhana") · replace it | **Replace** (my call, shown in the approved mockup) | One way to post; power options move into "Pilihan lain" inside the steps. |
 | Story preview | Server renders a PNG per change · the browser renders the same template HTML | **Browser, same template** (my call) | Instant while typing, and what you see is what the worker renders. |
+| Does "Bagikan ke Story" start on? | always off (today) · always on · the workspace default | **Workspace default** (Bagas) | An admin sets it once ("langsung story" for Mokultur) without surprising other workspaces; off until saved. |
 | Where Story defaults live | Inside `workspaces.brand` · a new `workspaces.publishing` JSON column | **New column** (my call) | `brand` is normalised field by field for templates; publishing settings don't belong there. |
 
 ## 5. Part 1 — Connect wizard (Siapkan publikasi)
@@ -239,8 +240,9 @@ interface StorySettings {
   the person types. The picture is the post's image, or for a video a frame taken in the browser
   (a `<video>` seeked to 1 s and drawn to a canvas; when that fails, the content's thumbnail).
 - Defaults come from the workspace (`workspaces.publishing.storyDefaults`), else the built-in ones.
-  **Jadikan bawaan** saves label, hint, background and logo (not content) when the post is sent.
-  It is for workspace admins only (like every workspace-wide setting); creators don't see it. It
+  **Jadikan bawaan** saves whether Story is on, the label, hint, background and logo (not content)
+  when the post is sent. The switch "Bagikan juga ke Story" starts as the workspace default says,
+  and off when no default was saved. It is for workspace admins only (like every workspace-wide setting); creators don't see it. It
   is its own admin-checked call (`PUT /api/workspace/publishing`), made after the post is created.
 - The preview's iframe is sandboxed and has no session cookie, so the page fetches the post's
   picture (and the brand logo) itself and passes them in as data URLs.
@@ -273,7 +275,7 @@ interface StorySettings {
 
 ### Data
 - Migration **0052**: `workspaces.publishing` JSON, nullable: `{ storyDefaults?: Omit<StorySettings,
-  "content"> }`. Read with `jsonObject` like every JSON column.
+  "content"> & { enabled: boolean } }`. Read with `jsonObject` like every JSON column.
 - `publications.options.story` needs no migration (options is JSON).
 
 ## 8. Testing
@@ -282,7 +284,8 @@ interface StorySettings {
   each background and without logo; the worker's choice from `options.story` (pure function beside
   `storyShareSource`); `lookupMetaToken` with pages without Instagram and unknown scopes; the
   PATCH rules (wrong workspace, published target, post due within a minute, session/token content);
-  defaults saved only with "Jadikan bawaan".
+  defaults saved only with "Jadikan bawaan", by admins only; the Story switch starting from the
+  workspace default (off without one).
 - Browser (manual, production data, read-only): both wizards at 375 / 768 / 1440, light and dark,
   no overflow or console errors; the preview matches a worker-rendered card for the same settings.
 - Real check with Bagas after deploy: one scheduled post whose Story is changed from Publikasi
