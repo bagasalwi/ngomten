@@ -4,7 +4,7 @@ import { getStorageProvider, localCopy } from "@ngomten/storage";
 import { contentEngine } from "@ngomten/content-engine";
 import { JobType } from "@ngomten/shared";
 import { INSTAGRAM_CAROUSEL_PAUSED, INSTAGRAM_CAROUSELS_PAUSED } from "@ngomten/shared/src/social-limits";
-import { renderShareStory, shareStoryHint } from "@ngomten/image-renderer";
+import { renderShareStory } from "@ngomten/image-renderer";
 import { runRenderProcess } from "../../video-renderer/src/process";
 import { rm } from "node:fs/promises";
 import {
@@ -13,7 +13,7 @@ import {
 } from "@ngomten/publishing";
 import { notifySocialEvent, type SocialPushEvent } from "./push-events";
 import { prepareMetaJpeg } from "./meta-media";
-import { metaQuotaDefer, publishViaMeta, storyShareSource } from "./social-meta";
+import { metaQuotaDefer, publishViaMeta, storyPlan } from "./social-meta";
 
 /**
  * Publishing one target (a publication) of a social post, in the worker's social lane.
@@ -290,8 +290,10 @@ export const databaseSocialRepo: SocialRepo = {
     const file = ((post.media?.files || []) as Array<{ storageKey: string; mimeType?: string; width?: number; height?: number; duration?: number | null; bytes?: number | null }>)[0];
     if (!file?.storageKey || !target.workspaceId) return;
     const isVideo = String(file.mimeType || "").startsWith("video/");
+    // The post's Story settings (Buat post's Story step, or Ubah Story); older posts get the old Story.
+    const plan = storyPlan(target.options, file, mode, account.username);
     let options: Record<string, unknown>;
-    if (storyShareSource(target.options?.kind, file, mode) === "same-video") {
+    if (plan.source === "same-video") {
       // Token accounts: a Reels/video of 3–60 s goes to Story as it is.
       options = { kind: "story", storyOf: target.id, storyFile: file.storageKey, storyMediaType: "video" };
     } else {
@@ -311,12 +313,14 @@ export const databaseSocialRepo: SocialRepo = {
         }
       }
       const aspect = file.width && file.height ? file.width / file.height : 0.8;
-      const hint = shareStoryHint({ tappable: mode === "sticker", username: account.username });
-      const { storageKey, sticker } = await renderShareStory({ workspaceId: target.workspaceId, imageKey, aspect, outKey: `social/${target.workspaceId}/story_${target.id}.png`, hint });
-      // The API has no post sticker: token accounts get the card alone.
-      options = mode === "same"
-        ? { kind: "story", storyOf: target.id, storyFile: storageKey, storyMediaType: "image" }
-        : { kind: "story", storyOf: target.id, shareMediaPk: mediaId, sticker, storyFile: storageKey };
+      const { storageKey, sticker } = await renderShareStory({
+        workspaceId: target.workspaceId, imageKey, aspect, outKey: `social/${target.workspaceId}/story_${target.id}.png`,
+        hint: plan.hint, label: plan.label, background: plan.background, showLogo: plan.showLogo,
+      });
+      // The API has no post sticker: token accounts (and a plain card) get the card alone.
+      options = plan.sticker
+        ? { kind: "story", storyOf: target.id, shareMediaPk: mediaId, sticker, storyFile: storageKey }
+        : { kind: "story", storyOf: target.id, storyFile: storageKey, storyMediaType: "image" };
     }
     const [row] = await db.select().from(schema.publications).where(eq(schema.publications.id, target.id)).limit(1);
     const id = `pub_in_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;

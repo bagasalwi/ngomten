@@ -1,5 +1,6 @@
 import { MediaLinkConfigError, META_COPY, type MetaKind, type MetaPublishResult, type MetaSecret } from "@ngomten/publishing";
-import { storyVideoFits } from "@ngomten/shared/src/story-settings";
+import { shareStoryHint } from "@ngomten/image-renderer";
+import { readStorySettings, storyVideoFits, type StoryBackground } from "@ngomten/shared/src/story-settings";
 import type { SocialDeps, TargetBundle } from "./social";
 
 /**
@@ -18,6 +19,30 @@ export function storyShareSource(
   kind: string | undefined, file: { storageKey: string; mimeType?: string; duration?: number | null; bytes?: number | null }, mode: "sticker" | "same",
 ): "same-video" | "card" {
   return mode === "same" && storyVideoFits(kind, file) ? "same-video" : "card";
+}
+/** What the Story after a feed post is: the same video or a card, with or without the post sticker, and the card's look. */
+export interface StoryPlan { source: "same-video" | "card"; sticker: boolean; label: string; hint: string; background: StoryBackground; showLogo: boolean }
+
+/**
+ * The Story for a published feed post, from its target's options. A post made before Story
+ * settings existed (no `options.story`) keeps the old Story: the same video when a token account's
+ * video fits, else the card, with the post sticker on session accounts. `mode` is the connection:
+ * "same" for token accounts (no sticker in Meta's API), "sticker" for session accounts.
+ */
+export function storyPlan(
+  options: Record<string, unknown> | null | undefined, file: { storageKey: string; mimeType?: string; duration?: number | null; bytes?: number | null },
+  mode: "sticker" | "same", username: string | null,
+): StoryPlan {
+  const kind = typeof options?.kind === "string" ? options.kind : undefined;
+  if (!options?.story || typeof options.story !== "object") {
+    const sticker = mode === "sticker";
+    return { source: storyShareSource(kind, file, mode), sticker, label: "POST BARU", hint: shareStoryHint({ tappable: sticker, username }), background: { kind: "blur" }, showLogo: true };
+  }
+  const videoFits = storyVideoFits(kind, file);
+  const settings = readStorySettings(options.story, { connection: mode === "same" ? "meta_token" : "session", videoFits });
+  const source = settings.content === "video" && mode === "same" && videoFits ? "same-video" : "card";
+  const sticker = settings.content === "sticker" && mode === "sticker";
+  return { source, sticker, label: settings.label, hint: settings.hint ?? shareStoryHint({ tappable: sticker, username }), background: settings.background, showLogo: settings.showLogo };
 }
 const isVideo = (file: { storageKey: string; mimeType?: string }) => String(file.mimeType || "").startsWith("video/") || /\.(mp4|mov|webm)$/i.test(file.storageKey);
 

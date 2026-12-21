@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { publishTarget, type SocialRepo, type TargetBundle } from "../apps/worker/src/social";
 import { decide, decryptSecret, encryptSecret, jsonObject, proxyHint, SocialServiceError, throttleWait, type ServicePublishResult } from "../packages/publishing/src";
 import { META_COPY, MediaLinkConfigError, type MetaPublishResult } from "../packages/publishing/src";
-import { storyShareSource } from "../apps/worker/src/social-meta";
+import { storyPlan, storyShareSource } from "../apps/worker/src/social-meta";
 import { flattenForTiktok, validateSocialMedia, socialMediaWarnings } from "../packages/shared/src/social-limits";
 
 const env = { SOCIAL_SECRETS_KEY: Buffer.alloc(32, 7).toString("base64"), SOCIAL_MIN_GAP_SECONDS: "120", SOCIAL_MAX_PER_HOUR: "6" };
@@ -391,5 +391,34 @@ describe("Story after the post: same video or the card", () => {
     expect(storyShareSource("reels", clip(30, 150_000_000), "same")).toBe("card");
     expect(storyShareSource("photo", { storageKey: "renders/a.png", mimeType: "image/png" }, "same")).toBe("card");
     expect(storyShareSource("reels", clip(30), "sticker")).toBe("card");
+  });
+});
+
+describe("storyPlan: the Story follows the post's Story settings", () => {
+  const reel = (duration: number) => ({ storageKey: "content/c/r.mp4", mimeType: "video/mp4", duration, bytes: 20_000_000 });
+  const photo = { storageKey: "renders/a.png", mimeType: "image/png" };
+  test("posts made before Story settings keep today's Story", () => {
+    expect(storyPlan({ kind: "reels", shareToStory: true }, reel(30), "same", "mokultur")).toMatchObject({ source: "same-video", sticker: false });
+    expect(storyPlan({ kind: "photo", shareToStory: true }, photo, "sticker", "mokultur")).toEqual({
+      source: "card", sticker: true, label: "POST BARU", hint: "Ketuk untuk lihat post", background: { kind: "blur" }, showLogo: true,
+    });
+  });
+  test("a token account's card with its own look", () => {
+    const story = { content: "card", label: "Rilis", hint: null, background: { kind: "brand" }, showLogo: false };
+    expect(storyPlan({ kind: "reels", shareToStory: true, story }, reel(30), "same", "mokultur")).toEqual({
+      source: "card", sticker: false, label: "Rilis", hint: "Lihat post lengkapnya di profil @mokultur", background: { kind: "brand" }, showLogo: false,
+    });
+  });
+  test("same video asked, but the video is too long: the card", () => {
+    expect(storyPlan({ kind: "reels", story: { content: "video" } }, reel(108), "same", "mokultur")).toMatchObject({ source: "card", sticker: false });
+  });
+  test("a session account's plain card has no sticker and points to the profile", () => {
+    expect(storyPlan({ kind: "photo", story: { content: "card", hint: "" } }, photo, "sticker", "ngobrolinkultur")).toMatchObject({ source: "card", sticker: false, hint: "Lihat post lengkapnya di profil @ngobrolinkultur" });
+  });
+  test("a token account never gets the sticker", () => {
+    expect(storyPlan({ kind: "photo", story: { content: "sticker" } }, photo, "same", "mokultur")).toMatchObject({ source: "card", sticker: false });
+  });
+  test("an own line is kept", () => {
+    expect(storyPlan({ kind: "photo", story: { content: "sticker", hint: "Cek sekarang" } }, photo, "sticker", "x")).toMatchObject({ sticker: true, hint: "Cek sekarang" });
   });
 });
