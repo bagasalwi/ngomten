@@ -12,11 +12,14 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
+  import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { confirmAction } from "$lib/confirm.svelte";
+  import { cn } from "$lib/utils.js";
+  import { META_COPY } from "@ngomten/publishing/src/meta";
   import LoginWindow from "$lib/components/LoginWindow.svelte";
 
-  type Account = { id: string; platform: "instagram" | "tiktok"; displayName: string; username: string | null; proxyHint: string | null; status: string; statusMessage: string | null; lastPublishedAt: string | null; lastUsedAt: string | null };
-  let { data }: { data: { accounts: Account[]; enabled: boolean; tiktokEnabled: boolean; tiktokWindow: boolean; instagramWindow: boolean; held: Record<string, number>; primaryActionAfterRender: "download" | "publish" } } = $props();
+  type Account = { id: string; platform: "instagram" | "tiktok"; displayName: string; username: string | null; proxyHint: string | null; status: string; statusMessage: string | null; lastPublishedAt: string | null; lastUsedAt: string | null; credentialExpiresAt?: string | Date | null; metadata?: Record<string, any> | null };
+  let { data }: { data: { accounts: Account[]; enabled: boolean; tiktokEnabled: boolean; tiktokWindow: boolean; instagramWindow: boolean; held: Record<string, number>; primaryActionAfterRender: "download" | "publish"; metaToken: boolean; metaQuota: { used: number; limit: number } | null } } = $props();
 
   // Setelah render: the editor's main button once a render is ready (Download by default).
   let primaryAction = $state<"download" | "publish">(untrack(() => data.primaryActionAfterRender));
@@ -53,10 +56,18 @@
   ] as const;
   const timeZone = $derived(String($page.data?.timeZone || DEFAULT_TIME_ZONE));
   const when = (value: string | null) => (value ? new Date(value).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone }) : "Belum pernah");
+  const viaToken = (account: Account | null) => account?.metadata?.connection === "meta_token";
+  const dateOnly = (value: string | Date) => new Date(value).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone });
+  /** Whole days until a token stops working (0 or less: already ended). */
+  const daysLeft = (value: string | Date) => Math.ceil((new Date(value).getTime() - Date.now()) / 86_400_000);
+  // The unofficial-path warning matters while any connected account (or the next one) uses a session.
+  const connected = $derived(accounts.filter((account) => account.status !== "disconnected"));
+  const showUnofficial = $derived(!connected.length || connected.some((account) => !viaToken(account)));
 
   // --- Instagram connect: a login window on the server (Steel), a pasted session, or the password ---
   let igOpen = $state(false);
-  let igMode = $state<"window" | "session" | "password">("window");
+  let igMode = $state<"token" | "window" | "session" | "password">("window");
+  const IG_MODES = $derived(([["token", "Token Meta"], ["window", "Login di jendela"], ["session", "Tempel session"], ["password", "Password"]] as const).filter(([id]) => id !== "token" || data.metaToken));
   let igWindow = $state<"idle" | "starting" | "window" | "checking">("idle");
   let igViewUrl = $state("");
   let igSession = $state("");
@@ -75,7 +86,8 @@
   function openInstagram() {
     const current = byPlatform("instagram");
     username = current?.username || ""; password = ""; proxy = ""; code = ""; loginId = ""; igSession = "";
-    igViewUrl = ""; igWindow = "idle"; igMode = data.instagramWindow ? "window" : "session";
+    igViewUrl = ""; igWindow = "idle"; igMode = data.metaToken ? "token" : data.instagramWindow ? "window" : "session";
+    resetToken();
     showProxy = Boolean(current?.proxyHint); step = "credentials"; formError = ""; igOpen = true;
   }
 
@@ -154,7 +166,48 @@
     } finally { busy = false; }
   }
 
+  // --- Token Meta: paste a token, pick the Instagram account it reaches, connect ---
+  type TokenLookup = { accounts: Array<{ igUserId: string; username: string; pageName: string }>; missingScopes: string[]; expiresAt: string | null; problem: string | null };
+  let igToken = $state("");
+  let tokenLookup = $state<TokenLookup | null>(null);
+  let tokenChoice = $state("");
+  function resetToken() { igToken = ""; tokenLookup = null; tokenChoice = ""; }
+  async function checkToken(event: SubmitEvent) {
+    event.preventDefault();
+    busy = true; formError = ""; tokenLookup = null; tokenChoice = "";
+    try {
+      const { ok, body } = await call("/api/social/instagram/token", { method: "POST", body: JSON.stringify({ token: igToken }) });
+      if (!ok) { formError = body.message || "Token belum bisa diperiksa."; return; }
+      tokenLookup = body;
+      if (body.accounts?.length === 1) tokenChoice = body.accounts[0].igUserId;
+    } finally { busy = false; }
+  }
+  async function connectToken() {
+    const choice = tokenLookup?.accounts.find((account) => account.igUserId === tokenChoice);
+    if (!choice) return;
+    const current = byPlatform("instagram");
+    if (current?.username && current.username.toLowerCase() !== choice.username.toLowerCase()) {
+      const ok = await confirmAction({
+        title: `Ganti @${current.username} dengan @${choice.username} di ${workspaceName}?`,
+        description: "Post yang menunggu ke akun ini akan dikirim ke akun baru. Post yang sudah tayang tidak terpengaruh.",
+        confirmLabel: "Ganti akun",
+      });
+      if (!ok) return;
+    }
+    busy = true; formError = "";
+    try {
+      const { ok, body } = await call("/api/social/instagram/token", { method: "POST", body: JSON.stringify({ token: igToken, igUserId: choice.igUserId }) });
+      if (!ok || body.state !== "connected") { formError = body.message || "Akun belum terhubung. Coba lagi."; return; }
+      accounts = [...accounts.filter((a) => a.platform !== "instagram"), body.account];
+      resetToken();
+      igOpen = false;
+      toast.success(`Instagram @${body.account.username} terhubung ke ${workspaceName} lewat token Meta.`);
+      offerHeld(body.account);
+    } finally { busy = false; }
+  }
+
   function closeInstagram(open: boolean) {
+    if (!open) resetToken();
     if (open || !loginId || igWindow === "idle") return;
     fetch(`/api/social/instagram/login/${loginId}`, { method: "DELETE" }).catch(() => {});
   }
@@ -246,7 +299,9 @@
     } finally { ttBusy = false; }
   }
 
-  const igDescription = $derived(igMode === "window"
+  const igDescription = $derived(igMode === "token"
+    ? "Lewat API resmi Meta: tempel token Facebook yang punya akses ke Halaman yang terhubung dengan akun Instagram profesional."
+    : igMode === "window"
     ? "Instagram dibuka di browser server; Anda login di jendela itu seperti biasa. Session disimpan terenkripsi."
     : igMode === "session" ? "Tempel session dari browser yang sudah login Instagram."
     : "Login dengan username dan password lewat jalur aplikasi ponsel.");
@@ -271,11 +326,13 @@
     <Alert.Root variant="destructive"><Icon name="x-circle" /><Alert.Title>Publikasi belum diaktifkan</Alert.Title><Alert.Description>Server belum punya kunci enkripsi (SOCIAL_SECRETS_KEY). Hubungi App Admin.</Alert.Description></Alert.Root>
   {/if}
 
-  <Alert.Root class="border-amber-500/50">
-    <Icon name="alert-triangle" />
-    <Alert.Title>Memakai jalur tidak resmi</Alert.Title>
-    <Alert.Description>Ngomten masuk ke Instagram dan TikTok seperti aplikasi ponsel atau browser, bukan lewat API resmi. Platform bisa meminta verifikasi, membatasi, atau memblokir akun. Mulailah dengan akun uji dan jangan mempublikasikan terlalu sering.</Alert.Description>
-  </Alert.Root>
+  {#if showUnofficial}
+    <Alert.Root class="border-amber-500/50">
+      <Icon name="alert-triangle" />
+      <Alert.Title>Memakai jalur tidak resmi</Alert.Title>
+      <Alert.Description>Ngomten masuk ke Instagram dan TikTok seperti aplikasi ponsel atau browser, bukan lewat API resmi. Platform bisa meminta verifikasi, membatasi, atau memblokir akun. Mulailah dengan akun uji dan jangan mempublikasikan terlalu sering.{#if data.metaToken}{" "}Instagram juga bisa dihubungkan lewat token Meta (API resmi).{/if}</Alert.Description>
+    </Alert.Root>
+  {/if}
 
   <section class="grid gap-4 md:grid-cols-2" aria-label="Akun">
     {#each PLATFORMS as platform (platform.id)}
@@ -293,10 +350,22 @@
         <Card.Content class="grid gap-2 text-sm">
           {#if account}
             {#if account.statusMessage && account.status !== "active"}<p class="text-amber-700 dark:text-amber-400">{account.statusMessage}</p>{/if}
+            {@const token = viaToken(account)}
+            {@const left = token && account.credentialExpiresAt ? daysLeft(account.credentialExpiresAt) : null}
             <dl class="text-muted-foreground grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+              {#if token}
+                <dt>Cara terhubung</dt><dd class="text-foreground">Terhubung lewat token Meta</dd>
+                <dt>Token berlaku</dt><dd class="text-foreground">{account.credentialExpiresAt ? `Sampai ${dateOnly(account.credentialExpiresAt)}` : "Tidak kedaluwarsa"}</dd>
+              {/if}
               <dt>Terakhir tayang</dt><dd class="text-foreground">{when(account.lastPublishedAt)}</dd>
-              <dt>Proxy</dt><dd class="text-foreground font-mono text-xs">{account.proxyHint || "Tidak dipakai"}</dd>
+              {#if token}
+                {#if data.metaQuota}<dt>Kuota API 24 jam</dt><dd class="text-foreground tabular-nums">{data.metaQuota.used}/{data.metaQuota.limit} post</dd>{/if}
+              {:else}
+                <dt>Proxy</dt><dd class="text-foreground font-mono text-xs">{account.proxyHint || "Tidak dipakai"}</dd>
+              {/if}
             </dl>
+            {#if left !== null && left <= 7}<p class="text-amber-700 dark:text-amber-400">{left > 0 ? `Token berakhir dalam ${left} hari. Siapkan token baru.` : "Token sudah berakhir. Hubungkan ulang dengan token baru."}</p>{/if}
+            {#if token && account.metadata?.storyUnsupported}<p class="text-amber-700 dark:text-amber-400">{META_COPY.storyBusiness}</p>{/if}
             {#if held[account.id]}
               <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/50 px-3 py-2">
                 <span>{held[account.id]} post tertahan saat sesi akun berakhir{account.status === "active" ? "" : ". Hubungkan ulang dulu"}.</span>
@@ -349,9 +418,10 @@
       <Dialog.Description>{step === "code" ? viaText : igDescription}</Dialog.Description>
     </Dialog.Header>
     {#if step !== "code"}
-      <div class="bg-muted grid h-9 grid-cols-3 rounded-lg p-[3px]" role="radiogroup" aria-label="Cara menghubungkan">
-        {#each [["window", "Login di jendela"], ["session", "Tempel session"], ["password", "Password"]] as const as [id, label] (id)}
-          <button type="button" role="radio" aria-checked={igMode === id} disabled={busy || (id === "window" && !data.instagramWindow)} title={id === "window" && !data.instagramWindow ? "Belum tersedia di server ini" : undefined} onclick={() => { igMode = id; formError = ""; }} class="text-muted-foreground aria-checked:bg-background aria-checked:text-foreground rounded-md text-sm font-medium aria-checked:shadow-sm">{label}</button>
+      <!-- Four ways: two rows of two (the labels don't fit four across in the dialog). -->
+      <div class={cn("bg-muted grid rounded-lg p-[3px]", IG_MODES.length === 4 ? "grid-cols-2 gap-[3px]" : "h-9 grid-cols-3")} role="radiogroup" aria-label="Cara menghubungkan">
+        {#each IG_MODES as [id, label] (id)}
+          <button type="button" role="radio" aria-checked={igMode === id} disabled={busy || (id === "window" && !data.instagramWindow)} title={id === "window" && !data.instagramWindow ? "Belum tersedia di server ini" : undefined} onclick={() => { igMode = id; formError = ""; }} class={cn("text-muted-foreground aria-checked:bg-background aria-checked:text-foreground rounded-md text-sm font-medium aria-checked:shadow-sm", IG_MODES.length === 4 && "h-[38px] sm:h-[30px]")}>{label}</button>
         {/each}
       </div>
     {/if}
@@ -366,6 +436,42 @@
         <Dialog.Footer>
           <Button type="button" variant="ghost" disabled={busy} onclick={() => (igOpen = false)}>Batal</Button>
           <Button type="submit" disabled={busy || code.trim().length < 4}>{busy ? "Memeriksa…" : "Kirim kode"}</Button>
+        </Dialog.Footer>
+      </form>
+    {:else if igMode === "token"}
+      <form class="grid gap-4" onsubmit={checkToken} autocomplete="off">
+        <div class="grid gap-2">
+          <Label for="ig-token">Token Meta</Label>
+          <Textarea id="ig-token" bind:value={igToken} autocomplete="off" spellcheck={false} rows={3} maxlength={4000} placeholder="EAA…" class="font-mono text-xs break-all" oninput={() => { tokenLookup = null; tokenChoice = ""; }} />
+          <p class="text-muted-foreground text-xs">Token hanya dipakai di server untuk mencari Halaman dan akun Instagram-nya; yang disimpan (terenkripsi) adalah token Halaman yang Anda pilih. Token tidak pernah ditampilkan lagi.</p>
+        </div>
+        <details class="text-muted-foreground text-xs"><summary class="cursor-pointer">Cara membuat token</summary><ol class="mt-2 list-decimal ps-5"><li>Akun Instagram harus profesional (Business atau Creator) dan terhubung ke sebuah Halaman Facebook.</li><li>Buka Graph API Explorer di developers.facebook.com, pilih aplikasi Anda, lalu "Get User Access Token".</li><li>Centang izin <code>instagram_basic</code>, <code>instagram_content_publish</code>, <code>pages_show_list</code>, <code>pages_read_engagement</code>.</li><li>Tukar menjadi token jangka panjang (Access Token Debugger → Extend) supaya token Halaman tidak kedaluwarsa.</li><li>Story lewat API hanya untuk akun Business.</li></ol></details>
+        {#if tokenLookup}
+          {#if tokenLookup.accounts.length}
+            <fieldset class="grid gap-2">
+              <legend class="mb-1 text-sm font-medium">Akun Instagram</legend>
+              {#each tokenLookup.accounts as choice (choice.igUserId)}
+                <label class="has-[:checked]:border-foreground/80 flex cursor-pointer items-center gap-3 rounded-lg border p-3">
+                  <input type="radio" name="ig-token-account" class="accent-primary size-4" value={choice.igUserId} bind:group={tokenChoice} />
+                  <span class="grid min-w-0"><span class="truncate text-sm font-medium">@{choice.username}</span><span class="text-muted-foreground truncate text-xs">{choice.pageName}</span></span>
+                </label>
+              {/each}
+            </fieldset>
+          {:else}
+            <Alert.Root class="border-amber-500/50"><Icon name="alert-triangle" /><Alert.Description>{tokenLookup.problem}</Alert.Description></Alert.Root>
+          {/if}
+          {#if tokenLookup.missingScopes.length}
+            <p class="text-amber-700 dark:text-amber-400 text-xs">Izin yang belum ada: {tokenLookup.missingScopes.join(", ")}.</p>
+          {/if}
+          <p class="text-muted-foreground text-xs">{tokenLookup.expiresAt ? `Token ini berlaku sampai ${dateOnly(tokenLookup.expiresAt)}.` : "Token ini tidak kedaluwarsa."}</p>
+        {/if}
+        <Dialog.Footer>
+          <Button type="button" variant="ghost" disabled={busy} onclick={() => (igOpen = false)}>Batal</Button>
+          {#if tokenLookup?.accounts.length}
+            <Button type="button" disabled={busy || !tokenChoice} onclick={() => void connectToken()}>{busy ? "Menghubungkan…" : "Hubungkan"}</Button>
+          {:else}
+            <Button type="submit" disabled={busy || igToken.trim().length < 20}>{busy ? "Memeriksa…" : "Periksa token"}</Button>
+          {/if}
         </Dialog.Footer>
       </form>
     {:else if igMode === "window" && igWindow !== "idle"}

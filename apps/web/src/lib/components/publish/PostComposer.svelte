@@ -14,6 +14,7 @@
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { cn } from "$lib/utils.js";
   import { flattenForTiktok, INSTAGRAM_CAROUSEL_PAUSED, SOCIAL_LIMITS, socialMediaWarnings, validateSocialMedia, type MediaFacts, type SocialKind } from "@ngomten/shared/src/social-limits";
+  import { META_COPY } from "@ngomten/publishing/src/meta";
 
   type Account = { id: string; platform: "instagram" | "tiktok"; username: string | null; status: string; metadata?: Record<string, any> | null };
   type FacebookPage = { id: string; name: string; type: "PAGE" | "USER" };
@@ -58,6 +59,9 @@
   const igAccount = $derived(accounts.find((a) => a.platform === "instagram" && a.status !== "disconnected") || null);
   const ttAccount = $derived(accounts.find((a) => a.platform === "tiktok" && a.status !== "disconnected") || null);
   const isAdmin = $derived($page.data?.workspaceRole === "admin");
+  // Connected with a Meta token: Meta's API (no music, no Facebook share; carousels work; Story only for Business).
+  const viaMeta = $derived(igAccount?.metadata?.connection === "meta_token");
+  const storyRefused = $derived(viaMeta && igAccount?.metadata?.storyUnsupported === true);
 
   // --- targets and options ---
   let toInstagram = $state(true);
@@ -72,7 +76,8 @@
   ];
   let kindChoice = $state<SocialKind | "">("");
   const autoKind = $derived<SocialKind>(files.length > 1 ? "carousel" : files[0]?.mimeType.startsWith("video/") ? "reels" : "photo");
-  const igKind = $derived<SocialKind>(kindChoice || autoKind);
+  const igKind = $derived<SocialKind>(kindChoice && !(storyRefused && kindChoice === "story") ? kindChoice : autoKind);
+  const kinds = $derived(storyRefused ? KINDS.filter((kind) => kind.id !== "story") : KINDS);
 
   let collaboratorsText = $state("");
   let shareToFacebook = $state(false);
@@ -177,7 +182,7 @@
   let scheduleLocal = $state("");
 
   // --- checks (the server checks again) ---
-  const igProblems = $derived(toInstagram ? validateSocialMedia("instagram", igKind, files, caption) : []);
+  const igProblems = $derived(toInstagram ? validateSocialMedia("instagram", igKind, files, caption, { connection: viaMeta ? "meta_token" : null }) : []);
   const ttProblems = $derived(toTiktok ? validateSocialMedia("tiktok", "video", files, ttCaption) : []);
   const warnings = $derived(toTiktok ? socialMediaWarnings("tiktok", files) : []);
   // The input shows the app's time zone (APP_TIMEZONE, WIB by default), whatever the browser's is.
@@ -194,9 +199,9 @@
     try {
       const targets = [
         ...(toInstagram ? [{ platform: "instagram", options: igKind === "story" ? {} : {
-          collaborators, shareToFacebook, shareToStory,
-          ...(shareToFacebook && fbPage ? { fbDestinationId: fbPage.id, fbDestinationType: fbPage.type } : {}),
-          ...(music && musicAllowed ? { music: { audioAssetId: music.audioAssetId, audioClusterId: music.audioClusterId, title: music.title, artist: music.artist, musicCanonicalId: music.musicCanonicalId || undefined, durationMs: music.durationMs, startMs: music.startMs } } : {}),
+          collaborators, shareToFacebook: shareToFacebook && !viaMeta, shareToStory: shareToStory && !storyRefused,
+          ...(shareToFacebook && fbPage && !viaMeta ? { fbDestinationId: fbPage.id, fbDestinationType: fbPage.type } : {}),
+          ...(music && musicAllowed && !viaMeta ? { music: { audioAssetId: music.audioAssetId, audioClusterId: music.audioClusterId, title: music.title, artist: music.artist, musicCanonicalId: music.musicCanonicalId || undefined, durationMs: music.durationMs, startMs: music.startMs } } : {}),
         } }] : []),
         ...(toTiktok ? [{ platform: "tiktok", options: { visibility: ttPrivate ? "private" : "public", allowComment: ttComment, allowDuet: ttDuet, allowStitch: ttStitch, aiLabel: ttAiLabel, caption: ttCaption } }] : []),
       ];
@@ -272,7 +277,7 @@
             <div class="grid gap-2">
               <Label>Jenis post</Label>
               <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Jenis post Instagram">
-                {#each KINDS as kind (kind.id)}
+                {#each kinds as kind (kind.id)}
                   <button type="button" role="radio" aria-checked={igKind === kind.id} onclick={() => (kindChoice = kind.id)}
                     class="aria-checked:bg-primary aria-checked:text-primary-foreground hover:bg-muted rounded-md border px-2.5 py-1 text-sm aria-checked:border-transparent">{kind.label}</button>
                 {/each}
@@ -281,12 +286,19 @@
             </div>
             {#if igKind !== "story"}
               <div class="grid gap-2">
-                <Label for="ig-collab" class="flex items-center gap-2">Kolaborator <span class="text-muted-foreground font-normal">(opsional, maks. {SOCIAL_LIMITS.instagram.maxCollaborators})</span>{#if igKind === "reels" && collaborators.length}<span class="rounded-full border border-amber-500/60 px-2 text-[11px] font-medium text-amber-700 dark:text-amber-400">Eksperimental</span>{/if}</Label>
+                <Label for="ig-collab" class="flex items-center gap-2">Kolaborator <span class="text-muted-foreground font-normal">(opsional, maks. {SOCIAL_LIMITS.instagram.maxCollaborators})</span>{#if igKind === "reels" && collaborators.length && !viaMeta}<span class="rounded-full border border-amber-500/60 px-2 text-[11px] font-medium text-amber-700 dark:text-amber-400">Eksperimental</span>{/if}</Label>
                 <Input id="ig-collab" bind:value={collaboratorsText} placeholder="@akun1 @akun2" autocomplete="off" />
-                <p class="text-muted-foreground text-xs">Post tampil di profil mereka setelah undangan diterima.{igKind === "reels" ? " Reels: lewat jalur tidak resmi." : ""}</p>
+                <p class="text-muted-foreground text-xs">Post tampil di profil mereka setelah undangan diterima.{igKind === "reels" && !viaMeta ? " Reels: lewat jalur tidak resmi." : ""}</p>
               </div>
-              <label class="flex w-fit cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" class="accent-primary size-4" bind:checked={shareToStory} />Bagikan juga ke Story setelah tayang</label>
-              {#if shareToStory}<p class="text-muted-foreground -mt-1 text-xs">Story "Post baru" dibuat otomatis dari gambar post ini, dengan stiker yang bisa diketuk ke post-nya.</p>{/if}
+              {#if storyRefused}
+                <p class="text-xs text-amber-700 dark:text-amber-400">{META_COPY.storyBusiness}</p>
+              {:else}
+                <label class="flex w-fit cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" class="accent-primary size-4" bind:checked={shareToStory} />Bagikan juga ke Story setelah tayang</label>
+                {#if shareToStory}<p class="text-muted-foreground -mt-1 text-xs">{viaMeta ? "Story berisi video/gambar yang sama dibuat otomatis setelah post tayang." : "Story \"Post baru\" dibuat otomatis dari gambar post ini, dengan stiker yang bisa diketuk ke post-nya."}</p>{/if}
+              {/if}
+              {#if viaMeta}
+                <p class="text-muted-foreground text-xs">Lewat token Meta: musik Instagram dan bagikan ke Facebook tidak tersedia.</p>
+              {:else}
               <label class="flex w-fit cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" class="accent-primary size-4" bind:checked={shareToFacebook} />Bagikan juga ke Facebook</label>
               {#if shareToFacebook}
                 <div class="grid gap-2 ps-6">
@@ -356,6 +368,7 @@
                   {/if}
                   <audio bind:this={player} onended={() => (playing = "")} preload="none" class="hidden"></audio>
                 </div>
+              {/if}
               {/if}
             {/if}
           </Card.Content>
