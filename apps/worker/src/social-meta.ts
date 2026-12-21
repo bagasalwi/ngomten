@@ -1,0 +1,59 @@
+import { MediaLinkConfigError, META_COPY, type MetaKind, type MetaPublishResult, type MetaSecret } from "@ngomten/publishing";
+import type { SocialDeps, TargetBundle } from "./social";
+
+/**
+ * The worker's side of an Instagram account connected with a Meta token: the daily API quota, the
+ * files Meta downloads (JPEG copies, 3:4 padded to 4:5, behind 2-hour signed links), and the call.
+ * The publish itself and its error classes live in @ngomten/publishing (meta.ts).
+ */
+const DAY_MS = 86_400_000;
+const isVideo = (file: { storageKey: string; mimeType?: string }) => String(file.mimeType || "").startsWith("video/") || /\.(mp4|mov|webm)$/i.test(file.storageKey);
+
+/** When Meta's 24-hour API quota is used up: the moment to try again (the oldest post leaving the window). */
+export async function metaQuotaDefer(bundle: TargetBundle, secret: MetaSecret, deps: SocialDeps): Promise<{ deferUntil: Date; message: string } | null> {
+  if (!deps.meta) return null;
+  let quota: { used: number; limit: number };
+  try {
+    quota = await deps.meta.quota(secret);
+  } catch {
+    return null; // The publish itself reports a token or network problem.
+  }
+  if (quota.used < quota.limit) return null;
+  const now = deps.now();
+  const recent = await deps.repo.recentPublishes(bundle.account.id, new Date(now.getTime() - DAY_MS));
+  const at = recent.oldest ? new Date(recent.oldest.getTime() + DAY_MS) : new Date(now.getTime() + 3_600_000);
+  return { deferUntil: at.getTime() > now.getTime() ? at : new Date(now.getTime() + 3_600_000), message: META_COPY.quota };
+}
+
+export async function publishViaMeta(bundle: TargetBundle, secret: MetaSecret, deps: SocialDeps): Promise<{ result: MetaPublishResult; note?: string }> {
+  const { target, post } = bundle;
+  const options = target.options || {};
+  const kind = (options.kind || "photo") as MetaKind;
+  if (!deps.meta || !deps.repo.prepareMetaImages) return { result: { outcome: "failed", message: "Publikasi lewat token Meta belum disiapkan di worker." } };
+  const files: Array<{ storageKey: string; mimeType?: string }> = kind === "story" && typeof options.storyFile === "string"
+    ? [{ storageKey: options.storyFile, mimeType: options.storyMediaType === "video" || isVideo({ storageKey: options.storyFile }) ? "video/mp4" : "image/png" }]
+    : ((post.media?.files || []) as Array<{ storageKey: string; mimeType?: string }>).map((file) => ({ storageKey: file.storageKey, mimeType: file.mimeType || (isVideo(file) ? "video/mp4" : "image/png") }));
+  // Session-era options the token cannot do: left out, and said so on the published target.
+  const note = options.music || options.shareToFacebook ? META_COPY.skipped : undefined;
+
+  let prepared: Awaited<ReturnType<NonNullable<typeof deps.repo.prepareMetaImages>>>;
+  try {
+    prepared = await deps.repo.prepareMetaImages(target, files, { padTo45: kind !== "story" });
+  } catch (error) {
+    return { result: { outcome: "failed", message: `Media belum bisa disiapkan untuk Instagram: ${error instanceof Error ? error.message : String(error)}` } };
+  }
+  try {
+    let media: Array<{ url: string; type: "image" | "video" }>;
+    try {
+      media = prepared.files.map((file) => ({ url: deps.meta!.link(file.storageKey), type: file.type }));
+    } catch (error) {
+      if (error instanceof MediaLinkConfigError) return { result: { outcome: "failed", message: error.message } };
+      throw error;
+    }
+    const collaborators = kind === "story" ? [] : (Array.isArray(options.collaborators) ? options.collaborators.map(String) : []);
+    const result = await deps.meta.publish(secret, { kind, media, caption: kind === "story" ? "" : post.caption, collaborators });
+    return { result, note: result.outcome === "published" ? note : undefined };
+  } finally {
+    await prepared.cleanup();
+  }
+}

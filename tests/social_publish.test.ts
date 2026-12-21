@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { publishTarget, type SocialRepo, type TargetBundle } from "../apps/worker/src/social";
 import { decide, decryptSecret, encryptSecret, jsonObject, proxyHint, SocialServiceError, throttleWait, type ServicePublishResult } from "../packages/publishing/src";
+import { META_COPY, MediaLinkConfigError, type MetaPublishResult } from "../packages/publishing/src";
 import { flattenForTiktok, validateSocialMedia, socialMediaWarnings } from "../packages/shared/src/social-limits";
 
 const env = { SOCIAL_SECRETS_KEY: Buffer.alloc(32, 7).toString("base64"), SOCIAL_MIN_GAP_SECONDS: "120", SOCIAL_MAX_PER_HOUR: "6" };
@@ -85,7 +86,7 @@ describe("publishing one target", () => {
     return {
       target: { id: "pub_1", workspaceId: "ws_a", postId: "sp_1", platform: "instagram", status: "queued", attempts: 0, options: { kind: "photo" }, socialAccountId: "sa_1", ...over.target },
       post: { id: "sp_1", workspaceId: "ws_a", caption: "Halo", media: { files: [{ storageKey: "content/x/slide-01.png" }] } },
-      account: { id: "sa_1", workspaceId: "ws_a", platform: "instagram", username: "mokultur", status: "active", updatedAt: NOW,
+      account: { id: "sa_1", workspaceId: "ws_a", platform: "instagram", username: "mokultur", status: "active", updatedAt: NOW, connection: null,
         secretData: encryptSecret({ platform: "instagram", settings: { s: 1 }, password: "pw", proxy: null }, env), ...over.account },
     };
   }
@@ -241,5 +242,137 @@ describe("publishing one target", () => {
     expect(jsonObject(null)).toEqual({});
     expect(jsonObject("not json")).toEqual({});
     expect(jsonObject("[1]")).toEqual({});
+  });
+});
+
+describe("Meta token accounts", () => {
+  const metaSecret = { method: "meta_token", pageAccessToken: "EAAsecret", pageId: "P", igUserId: "178", graphVersion: "v25.0" };
+  const files = [{ storageKey: "renders/x/slide-01.png", mimeType: "image/png" }];
+  function tokenBundle(options: Record<string, any> = { kind: "photo" }, connection: string | null = "meta_token", media = files): TargetBundle {
+    return {
+      target: { id: "pub_1", workspaceId: "ws_a", postId: "sp_1", platform: "instagram", status: "queued", attempts: 0, options, socialAccountId: "sa_1" },
+      post: { id: "sp_1", workspaceId: "ws_a", caption: "Halo", media: { files: media } },
+      account: { id: "sa_1", workspaceId: "ws_a", platform: "instagram", username: "mokultur", status: "active", updatedAt: NOW, connection, secretData: encryptSecret(metaSecret, env) },
+    };
+  }
+  type Opts = { quota?: { used: number; limit: number }; oldest24h?: Date | null; link?: (key: string) => string };
+  function metaHarness(b: TargetBundle, reply: MetaPublishResult | Error, opts: Opts = {}) {
+    const log: any = { targets: [], accounts: [], enqueued: [], service: [], meta: [], stories: [], storyUnsupported: [], prepared: [], cleaned: 0, settled: 0 };
+    const repo: SocialRepo = {
+      load: async () => b,
+      updateTarget: async (_id, values) => { log.targets.push(values); },
+      updateAccount: async (_id, values) => { log.accounts.push(values); },
+      recentPublishes: async (_id, since) => (NOW.getTime() - since.getTime() > 2 * 3_600_000
+        ? { count: 3, oldest: opts.oldest24h ?? null, last: null }
+        : { count: 0, oldest: null, last: null }),
+      enqueue: async (platform, id, ws, at) => { log.enqueued.push({ platform, id, ws, at }); },
+      settlePost: async () => { log.settled++; },
+      localFiles: async (keys) => ({ paths: keys.map((key) => `/data/${key}`), cleanup: async () => {} }),
+      prepareMetaImages: async (_target, list, o) => {
+        log.prepared.push({ list, o });
+        return {
+          files: list.map((file, i) => (String(file.mimeType).startsWith("video/") ? { storageKey: file.storageKey, type: "video" as const } : { storageKey: `social/ws_a/meta_pub_1_${i}.jpg`, type: "image" as const })),
+          cleanup: async () => { log.cleaned++; },
+        };
+      },
+      markStoryUnsupported: async (id) => { log.storyUnsupported.push(id); },
+      queueStoryShare: async (_bundle, id, mode) => { log.stories.push({ id, mode }); },
+    };
+    const service = { post: async (path: string, body: any) => { log.service.push({ path, body }); return { outcome: "published" } as any; }, get: async () => ({}) as any, delete: async () => ({}) as any };
+    const meta = {
+      publish: async (secret: any, input: any) => { log.meta.push({ secret, input }); if (reply instanceof Error) throw reply; return reply; },
+      quota: async () => opts.quota ?? { used: 0, limit: 100 },
+      link: opts.link ?? ((key: string) => `https://x.example/api/social/media/T/${key.split("/").pop()}`),
+    };
+    return { log, deps: { repo, service: service as any, now: () => NOW, env, meta: meta as any } };
+  }
+  const published: MetaPublishResult = { outcome: "published", result: { id: "M1", code: "ABC", url: "https://www.instagram.com/p/ABC/" } };
+
+  test("token account goes to Meta, not the social service", async () => {
+    const { log, deps } = metaHarness(tokenBundle(), published);
+    expect(await publishTarget({ publicationId: "pub_1", workspaceId: "ws_a" }, deps)).toBe("published");
+    expect(log.service).toHaveLength(0);
+    expect(log.meta[0].secret).toMatchObject({ method: "meta_token", igUserId: "178" });
+    expect(log.meta[0].input).toMatchObject({ kind: "photo", caption: "Halo", media: [{ url: "https://x.example/api/social/media/T/meta_pub_1_0.jpg", type: "image" }] });
+    expect(log.prepared[0].o).toEqual({ padTo45: true });
+    expect(log.targets.at(-1)).toMatchObject({ status: "published", postUrl: "https://www.instagram.com/p/ABC/" });
+    expect(log.cleaned).toBe(1);
+  });
+
+  test("carousel is not paused for token accounts", async () => {
+    const two = [...files, { storageKey: "renders/x/slide-02.png", mimeType: "image/png" }];
+    const { deps } = metaHarness(tokenBundle({ kind: "carousel" }, "meta_token", two), published);
+    expect(await publishTarget({ publicationId: "pub_1" }, deps)).toBe("published");
+    const session = metaHarness(tokenBundle({ kind: "carousel" }, null, two), published);
+    expect(await publishTarget({ publicationId: "pub_1" }, session.deps)).toBe("fail:carousel-paused");
+  });
+
+  test("quota used up defers", async () => {
+    const { log, deps } = metaHarness(tokenBundle(), published, { quota: { used: 100, limit: 100 }, oldest24h: new Date(NOW.getTime() - 23 * 3_600_000) });
+    expect(await publishTarget({ publicationId: "pub_1" }, deps)).toBe("defer:quota");
+    expect(log.meta).toHaveLength(0);
+    expect(log.enqueued[0].at.getTime()).toBe(NOW.getTime() + 3_600_000);
+    expect(log.targets.at(-1)).toMatchObject({ error: META_COPY.quota });
+    expect(log.targets.some((t: any) => t.status === "processing")).toBe(false);
+  });
+
+  test("music and Facebook share are skipped with a note", async () => {
+    const { log, deps } = metaHarness(tokenBundle({ kind: "photo", music: { audioAssetId: "1" }, shareToFacebook: true, collaborators: ["a"], coauthorUserIds: ["99"] }), published);
+    expect(await publishTarget({ publicationId: "pub_1" }, deps)).toBe("published");
+    expect(log.meta[0].input.collaborators).toEqual(["a"]);
+    expect(log.targets.at(-1).responseMetadata.note).toBe(META_COPY.skipped);
+  });
+
+  test("Story after the post uses \"same\" mode", async () => {
+    const reel = [{ storageKey: "content/c/r.mp4", mimeType: "video/mp4", duration: 30 }];
+    const { log, deps } = metaHarness(tokenBundle({ kind: "reels", shareToStory: true }, "meta_token", reel), published);
+    expect(await publishTarget({ publicationId: "pub_1" }, deps)).toBe("published");
+    expect(log.stories).toEqual([{ id: "M1", mode: "same" }]);
+    expect(log.meta[0].input.media).toEqual([{ url: "https://x.example/api/social/media/T/r.mp4", type: "video" }]);
+  });
+
+  test("a story target sends its own file, unpadded, without caption or collaborators", async () => {
+    const { log, deps } = metaHarness(tokenBundle({ kind: "story", storyOf: "pub_0", storyFile: "content/c/r.mp4", storyMediaType: "video" }), published);
+    expect(await publishTarget({ publicationId: "pub_1" }, deps)).toBe("published");
+    expect(log.prepared[0]).toEqual({ list: [{ storageKey: "content/c/r.mp4", mimeType: "video/mp4" }], o: { padTo45: false } });
+    expect(log.meta[0].input).toMatchObject({ kind: "story", caption: "", collaborators: [] });
+    expect(log.stories).toHaveLength(0);
+  });
+
+  test("story refused as non-Business marks the account", async () => {
+    const { log, deps } = metaHarness(tokenBundle({ kind: "story", storyFile: "social/ws_a/story_pub_0.png", storyMediaType: "image" }), { outcome: "failed", storyUnsupported: true, message: META_COPY.storyBusiness });
+    expect(await publishTarget({ publicationId: "pub_1" }, deps)).toBe("failed");
+    expect(log.storyUnsupported).toEqual(["sa_1"]);
+    expect(log.targets.at(-1)).toMatchObject({ status: "failed", error: META_COPY.storyBusiness });
+  });
+
+  test("no public https base fails before Meta", async () => {
+    const { log, deps } = metaHarness(tokenBundle(), published, { link: () => { throw new MediaLinkConfigError("PUBLIC_APP_URL harus diisi alamat https:// aplikasi ini."); } });
+    expect(await publishTarget({ publicationId: "pub_1" }, deps)).toBe("failed");
+    expect(log.meta).toHaveLength(0);
+    expect(log.targets.at(-1)).toMatchObject({ status: "failed", error: "PUBLIC_APP_URL harus diisi alamat https:// aplikasi ini." });
+    expect(log.cleaned).toBe(1);
+  });
+
+  test("expired token holds the post", async () => {
+    const { log, deps } = metaHarness(tokenBundle(), { outcome: "account", accountStatus: "needs_login", message: META_COPY.tokenEnded, graphError: { error: { code: 190, access_token: "***" } } });
+    expect(await publishTarget({ publicationId: "pub_1" }, deps)).toBe("needs_action");
+    expect(log.accounts.find((a: any) => a.status)).toMatchObject({ status: "needs_login", statusMessage: META_COPY.tokenEnded });
+    expect(log.targets.at(-1).responseMetadata).toMatchObject({ held: "account", graph: { error: { code: 190 } } });
+  });
+
+  test("secret never reaches stored metadata", async () => {
+    for (const reply of [published, { outcome: "failed", message: "x", graphError: { error: { message: "***" } } } as MetaPublishResult, new Error("boom")]) {
+      const { log, deps } = metaHarness(tokenBundle(), reply);
+      await publishTarget({ publicationId: "pub_1" }, deps);
+      expect(JSON.stringify(log.targets)).not.toContain("EAAsecret");
+      expect(JSON.stringify(log.accounts.filter((a: any) => !a.secretData))).not.toContain("EAAsecret");
+    }
+  });
+
+  test("prepared copies are cleaned up even when Meta throws", async () => {
+    const { log, deps } = metaHarness(tokenBundle(), new Error("boom"));
+    expect(await publishTarget({ publicationId: "pub_1" }, deps)).toBe("needs_action");
+    expect(log.cleaned).toBe(1);
   });
 });

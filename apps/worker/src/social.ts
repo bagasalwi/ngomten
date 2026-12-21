@@ -6,11 +6,14 @@ import { JobType } from "@ngomten/shared";
 import { INSTAGRAM_CAROUSEL_PAUSED, INSTAGRAM_CAROUSELS_PAUSED } from "@ngomten/shared/src/social-limits";
 import { renderShareStory } from "@ngomten/image-renderer";
 import { runRenderProcess } from "../../video-renderer/src/process";
+import { rm } from "node:fs/promises";
 import {
-  decide, decryptSecret, encryptSecret, jsonObject, socialService, SocialServiceError, throttleConfig, throttleWait,
-  type ServicePublishResult, type SocialPlatform, type TargetStatus,
+  decide, decryptSecret, encryptSecret, isMetaSecret, jsonObject, mediaLinkUrl, META_COPY, metaQuota, publishWithMeta, socialService, SocialServiceError, throttleConfig, throttleWait,
+  type MetaPublishResult, type MetaSecret, type ServicePublishResult, type SocialPlatform, type TargetStatus,
 } from "@ngomten/publishing";
 import { notifySocialEvent, type SocialPushEvent } from "./push-events";
+import { prepareMetaJpeg } from "./meta-media";
+import { metaQuotaDefer, publishViaMeta } from "./social-meta";
 
 /**
  * Publishing one target (a publication) of a social post, in the worker's social lane.
@@ -18,11 +21,13 @@ import { notifySocialEvent, type SocialPushEvent } from "./push-events";
  * Never throws for an expected outcome: the generic job retry would publish twice. Retries are
  * decided here (decide() in @ngomten/publishing): TikTok only when autotok says retryable,
  * Instagram never once an upload started. Each target is independent of the post's other targets.
+ * An Instagram account connected with a Meta token (metadata.connection "meta_token") publishes
+ * through Meta's official API instead of the social service (social-meta.ts).
  */
 export interface TargetBundle {
   target: { id: string; workspaceId: string | null; postId: string | null; platform: string; status: string; attempts: number; options: Record<string, any> | null; socialAccountId: string; scheduledAt?: Date | null };
   post: { id: string; workspaceId: string; caption: string; media: Record<string, any> };
-  account: { id: string; workspaceId: string; platform: string; username: string | null; status: string; secretData: string | null; updatedAt: Date };
+  account: { id: string; workspaceId: string; platform: string; username: string | null; status: string; secretData: string | null; updatedAt: Date; connection: string | null };
 }
 
 export interface SocialRepo {
@@ -36,14 +41,24 @@ export interface SocialRepo {
   settlePost(postId: string): Promise<void>;
   /** The stored files as paths on this server for the publishing service (downloaded from a bucket), and their cleanup. */
   localFiles(storageKeys: string[]): Promise<{ paths: string[]; cleanup: () => Promise<void> }>;
-  /** After an Instagram feed post is out: a "Post baru" story with its tappable post sticker, queued. */
-  queueStoryShare?(bundle: TargetBundle, mediaPk: string): Promise<void>;
+  /**
+   * After an Instagram feed post is out, its Story, queued. "sticker" (session accounts): a "Post baru"
+   * card with the tappable post sticker. "same" (token accounts): the same video when it is 60 s or
+   * shorter, else the card without a sticker (the API has none).
+   */
+  queueStoryShare?(bundle: TargetBundle, mediaId: string, mode: "sticker" | "same"): Promise<void>;
+  /** JPEG copies Meta can download (3:4 widened to 4:5 when padTo45); videos pass through. cleanup removes the copies. */
+  prepareMetaImages?(target: TargetBundle["target"], files: Array<{ storageKey: string; mimeType?: string }>, opts: { padTo45: boolean }): Promise<{ files: Array<{ storageKey: string; type: "image" | "video" }>; cleanup: () => Promise<void> }>;
+  /** Meta refused a Story because the account is not a Business account: the form stops offering Story. */
+  markStoryUnsupported?(accountId: string): Promise<void>;
 }
 
 export interface SocialDeps {
   repo: SocialRepo; service: ReturnType<typeof socialService>; now: () => Date; env: Record<string, string | undefined>;
   /** Outcomes for push notifications (push-events.ts); it can never hold up or break a publish. */
   events?: (event: SocialPushEvent) => void;
+  /** Meta's API for token accounts; links are signed /api/social/media URLs. */
+  meta?: { publish: typeof publishWithMeta; quota: typeof metaQuota; link: (storageKey: string) => string };
 }
 
 const RESTRICTED_PAUSE_MS = 60 * 60_000;
@@ -69,8 +84,10 @@ export async function publishTarget(payload: { publicationId?: string; workspace
     return "fail:workspace";
   }
   const platform = target.platform as SocialPlatform;
-  // Instagram carousels are paused (INSTAGRAM_CAROUSEL_PAUSED): sending one ends the account's session.
-  if (INSTAGRAM_CAROUSELS_PAUSED && platform === "instagram" && target.options?.kind === "carousel") {
+  const viaMeta = platform === "instagram" && account.connection === "meta_token";
+  // Instagram carousels are paused (INSTAGRAM_CAROUSEL_PAUSED) for session accounts: sending one ends
+  // the session. Meta's API has no such problem.
+  if (INSTAGRAM_CAROUSELS_PAUSED && platform === "instagram" && !viaMeta && target.options?.kind === "carousel") {
     await repo.updateTarget(target.id, { status: "failed", error: INSTAGRAM_CAROUSEL_PAUSED });
     await repo.settlePost(post.id);
     outcome("failed", INSTAGRAM_CAROUSEL_PAUSED);
@@ -99,37 +116,62 @@ export async function publishTarget(payload: { publicationId?: string; workspace
     await repo.enqueue(platform, target.id, target.workspaceId, new Date(now.getTime() + wait + 1000));
     return "defer:throttle";
   }
+  let metaSecret: MetaSecret | null = null;
+  if (viaMeta) {
+    try {
+      const secret = decryptSecret<unknown>(account.secretData, deps.env);
+      if (isMetaSecret(secret)) metaSecret = secret;
+    } catch { /* unreadable: held below */ }
+    if (!metaSecret) {
+      await repo.updateTarget(target.id, { status: "needs_action", error: "Token Meta akun ini tidak terbaca. Hubungkan ulang di halaman Akun publikasi, lalu coba lagi.", responseMetadata: { held: "account" } });
+      await repo.updateAccount(account.id, { status: "needs_login", statusMessage: META_COPY.tokenEnded });
+      await repo.settlePost(post.id);
+      return "wait:account";
+    }
+    // Meta's 24-hour API limit: wait until the oldest post leaves the window.
+    const deferred = await metaQuotaDefer(bundle, metaSecret, deps);
+    if (deferred) {
+      await repo.updateTarget(target.id, { error: deferred.message });
+      await repo.enqueue(platform, target.id, target.workspaceId, deferred.deferUntil);
+      return "defer:quota";
+    }
+  }
 
   const attempt = target.attempts + 1;
   await repo.updateTarget(target.id, { status: "processing", attempts: attempt, error: null });
-  let result: ServicePublishResult;
+  let result: MetaPublishResult;
+  let note: string | undefined;
   try {
-    const secret = decryptSecret<any>(account.secretData, deps.env);
-    const options = target.options || {};
-    // A shared-post story carries its own picture (rendered when the feed post went out).
-    const keys: string[] = options.kind === "story" && typeof options.storyFile === "string"
-      ? [options.storyFile]
-      : (post.media?.files || []).map((file: { storageKey: string }) => file.storageKey);
-    const local = await repo.localFiles(keys);
-    const files = local.paths;
-    try {
-    result = platform === "instagram"
-      ? await deps.service.post<ServicePublishResult>("/ig/publish", {
-        settings: secret.settings, username: account.username || "", password: secret.password || null, proxy: secret.proxy || null,
-        kind: options.kind || "photo", files, caption: options.kind === "story" ? "" : post.caption, options,
-      }, PUBLISH_TIMEOUT_MS)
-      : await deps.service.post<ServicePublishResult>("/tt/publish", {
-        account: secret.account, username: account.username || "", proxy: secret.proxy || null,
-        file: files[0], caption: typeof options.caption === "string" && options.caption.trim() ? options.caption : post.caption, options,
-      }, PUBLISH_TIMEOUT_MS);
-    } finally {
-      await local.cleanup();
-    }
-    if (result.settings && platform === "instagram") {
-      await repo.updateAccount(account.id, { secretData: encryptSecret({ ...secret, settings: result.settings }, deps.env) });
-    }
-    if ((result as any).account && platform === "tiktok") {
-      await repo.updateAccount(account.id, { secretData: encryptSecret({ ...secret, account: (result as any).account }, deps.env) });
+    if (metaSecret) {
+      ({ result, note } = await publishViaMeta(bundle, metaSecret, deps));
+    } else {
+      const secret = decryptSecret<any>(account.secretData, deps.env);
+      const options = target.options || {};
+      // A shared-post story carries its own picture (rendered when the feed post went out).
+      const keys: string[] = options.kind === "story" && typeof options.storyFile === "string"
+        ? [options.storyFile]
+        : (post.media?.files || []).map((file: { storageKey: string }) => file.storageKey);
+      const local = await repo.localFiles(keys);
+      const files = local.paths;
+      try {
+      result = platform === "instagram"
+        ? await deps.service.post<ServicePublishResult>("/ig/publish", {
+          settings: secret.settings, username: account.username || "", password: secret.password || null, proxy: secret.proxy || null,
+          kind: options.kind || "photo", files, caption: options.kind === "story" ? "" : post.caption, options,
+        }, PUBLISH_TIMEOUT_MS)
+        : await deps.service.post<ServicePublishResult>("/tt/publish", {
+          account: secret.account, username: account.username || "", proxy: secret.proxy || null,
+          file: files[0], caption: typeof options.caption === "string" && options.caption.trim() ? options.caption : post.caption, options,
+        }, PUBLISH_TIMEOUT_MS);
+      } finally {
+        await local.cleanup();
+      }
+      if (result.settings && platform === "instagram") {
+        await repo.updateAccount(account.id, { secretData: encryptSecret({ ...secret, settings: result.settings }, deps.env) });
+      }
+      if ((result as any).account && platform === "tiktok") {
+        await repo.updateAccount(account.id, { secretData: encryptSecret({ ...secret, account: (result as any).account }, deps.env) });
+      }
     }
   } catch (error) {
     // The service could not be reached: nothing was sent, try again. A timeout while it worked
@@ -137,7 +179,9 @@ export async function publishTarget(payload: { publicationId?: string; workspace
     const unreachable = error instanceof SocialServiceError && /tidak bisa dihubungi|belum dikonfigurasi/.test(error.message);
     // The service refused the request (4xx): nothing was uploaded, so this is a plain failure.
     const refused = error instanceof SocialServiceError && error.status >= 400 && error.status < 500;
-    result = unreachable
+    result = metaSecret
+      ? { outcome: "uncertain", message: META_COPY.unclear }
+      : unreachable
       ? { outcome: "retry", message: "Layanan publikasi sedang tidak tersedia; dicoba lagi otomatis." }
       : refused
         ? { outcome: "failed", message: "Layanan publikasi menolak data post ini; belum ada yang diunggah. Coba lagi, atau hubungi App Admin bila terulang." }
@@ -147,6 +191,10 @@ export async function publishTarget(payload: { publicationId?: string; workspace
   const decision = decide(platform, result, attempt, deps.now());
   await repo.updateAccount(account.id, { lastUsedAt: deps.now() });
   if (decision.account) await repo.updateAccount(account.id, { status: decision.account, statusMessage: decision.message || null });
+  if (result.storyUnsupported && repo.markStoryUnsupported) await repo.markStoryUnsupported(account.id).catch(() => {});
+  // Meta's own error (token already masked), kept on targets that did not go out.
+  const graph = result.graphError !== undefined ? { graph: result.graphError } : {};
+  note ??= (result.result as any)?.note;
   // "Akun perlu login ulang": once, when a working account's session ends (held targets stop earlier).
   if (decision.account === "needs_login" && account.status !== "needs_login") {
     emit({ kind: "account_needs_login", account: { id: account.id, workspaceId: account.workspaceId, platform: account.platform, username: account.username } });
@@ -154,19 +202,20 @@ export async function publishTarget(payload: { publicationId?: string; workspace
   if (decision.target === "published") {
     await repo.updateTarget(target.id, {
       status: "published", error: null, publishedAt: deps.now(), postUrl: result.result?.url || null, externalPostId: result.result?.id || null,
-      responseMetadata: { code: result.result?.code || null, ...((result.result as any)?.note ? { note: (result.result as any).note } : {}) },
+      responseMetadata: { code: result.result?.code || null, ...(note ? { note } : {}) },
     });
     await repo.updateAccount(account.id, { lastPublishedAt: deps.now(), ...(account.status !== "active" ? { status: "active", statusMessage: null } : {}) });
     // "Bagikan juga ke Story": never holds up the feed post's own result.
     if (platform === "instagram" && target.options?.shareToStory === true && target.options?.kind !== "story" && result.result?.id && repo.queueStoryShare) {
-      await repo.queueStoryShare(bundle, String(result.result.id)).catch((error) => console.warn(`[Social] Story for ${target.id} not queued:`, error instanceof Error ? error.message : error));
+      await repo.queueStoryShare(bundle, String(result.result.id), viaMeta ? "same" : "sticker").catch((error) => console.warn(`[Social] Story for ${target.id} not queued:`, error instanceof Error ? error.message : error));
     }
   } else if (decision.retryAt) {
-    await repo.updateTarget(target.id, { status: "queued", error: decision.message || null });
+    await repo.updateTarget(target.id, { status: "queued", error: decision.message || null, ...(result.graphError !== undefined ? { responseMetadata: graph } : {}) });
     await repo.enqueue(platform, target.id, target.workspaceId, decision.retryAt);
   } else {
     // An account problem (session ended, restricted) is raised before anything is posted.
-    await repo.updateTarget(target.id, { status: decision.target, error: decision.message || "Gagal dipublikasikan.", ...(decision.account ? { responseMetadata: { held: "account" } } : {}) });
+    const metadata = { ...(decision.account ? { held: "account" } : {}), ...graph };
+    await repo.updateTarget(target.id, { status: decision.target, error: decision.message || "Gagal dipublikasikan.", ...(Object.keys(metadata).length ? { responseMetadata: metadata } : {}) });
   }
   await repo.settlePost(post.id);
   if (decision.target === "published") outcome("published");
@@ -189,7 +238,7 @@ export const databaseSocialRepo: SocialRepo = {
     return {
       target: { id: target.id, workspaceId: target.workspaceId, postId: target.postId, platform: target.platform, status: target.status, attempts: target.attempts, options: jsonObject(target.options), socialAccountId: target.socialAccountId, scheduledAt: target.scheduledAt },
       post: { id: post.id, workspaceId: post.workspaceId, caption: post.caption, media: jsonObject(post.media) },
-      account: { id: account.id, workspaceId: account.workspaceId, platform: account.platform, username: account.username, status: account.status, secretData: account.secretData, updatedAt: account.updatedAt },
+      account: { id: account.id, workspaceId: account.workspaceId, platform: account.platform, username: account.username, status: account.status, secretData: account.secretData, updatedAt: account.updatedAt, connection: (jsonObject(account.metadata).connection as string | undefined) ?? null },
     };
   },
   async updateTarget(id, values) {
@@ -237,41 +286,88 @@ export const databaseSocialRepo: SocialRepo = {
     }
     return { paths: copies.map((copy) => copy.path), cleanup: async () => { await Promise.all(copies.map((copy) => copy.cleanup())); } };
   },
-  async queueStoryShare({ target, post }, mediaPk) {
-    const file = ((post.media?.files || []) as Array<{ storageKey: string; mimeType?: string; width?: number; height?: number }>)[0];
+  async queueStoryShare({ target, post }, mediaId, mode) {
+    const file = ((post.media?.files || []) as Array<{ storageKey: string; mimeType?: string; width?: number; height?: number; duration?: number | null }>)[0];
     if (!file?.storageKey || !target.workspaceId) return;
-    const storage = getStorageProvider();
-    let imageKey = file.storageKey;
-    // Reels and videos: a frame at one second stands for the post (made beside a local copy, then stored).
-    if (String(file.mimeType || "").startsWith("video/")) {
-      imageKey = `social/${target.workspaceId}/story_src_${target.id}.jpg`;
-      const video = await localCopy(storage, file.storageKey);
-      const out = `${video.path}.story.jpg`;
-      try {
-        await runRenderProcess("ffmpeg", ["-y", "-ss", "1", "-i", video.path, "-frames:v", "1", "-q:v", "2", out], { timeoutMs: 60_000 });
-        await storage.putFile(imageKey, out, "image/jpeg");
-      } finally {
-        await video.cleanup();
-        await (await import("node:fs/promises")).rm(out, { force: true });
+    const isVideo = String(file.mimeType || "").startsWith("video/");
+    let options: Record<string, unknown>;
+    if (mode === "same" && isVideo && Number(file.duration) > 0 && Number(file.duration) <= 60) {
+      // Token accounts: a Reels/video of 60 s or less goes to Story as it is.
+      options = { kind: "story", storyOf: target.id, storyFile: file.storageKey, storyMediaType: "video" };
+    } else {
+      const storage = getStorageProvider();
+      let imageKey = file.storageKey;
+      // Reels and videos: a frame at one second stands for the post (made beside a local copy, then stored).
+      if (isVideo) {
+        imageKey = `social/${target.workspaceId}/story_src_${target.id}.jpg`;
+        const video = await localCopy(storage, file.storageKey);
+        const out = `${video.path}.story.jpg`;
+        try {
+          await runRenderProcess("ffmpeg", ["-y", "-ss", "1", "-i", video.path, "-frames:v", "1", "-q:v", "2", out], { timeoutMs: 60_000 });
+          await storage.putFile(imageKey, out, "image/jpeg");
+        } finally {
+          await video.cleanup();
+          await rm(out, { force: true });
+        }
       }
+      const aspect = file.width && file.height ? file.width / file.height : 0.8;
+      const { storageKey, sticker } = await renderShareStory({ workspaceId: target.workspaceId, imageKey, aspect, outKey: `social/${target.workspaceId}/story_${target.id}.png` });
+      // The API has no post sticker: token accounts get the card alone.
+      options = mode === "same"
+        ? { kind: "story", storyOf: target.id, storyFile: storageKey, storyMediaType: "image" }
+        : { kind: "story", storyOf: target.id, shareMediaPk: mediaId, sticker, storyFile: storageKey };
     }
-    const aspect = file.width && file.height ? file.width / file.height : 0.8;
-    const { storageKey, sticker } = await renderShareStory({ workspaceId: target.workspaceId, imageKey, aspect, outKey: `social/${target.workspaceId}/story_${target.id}.png` });
     const [row] = await db.select().from(schema.publications).where(eq(schema.publications.id, target.id)).limit(1);
     const id = `pub_in_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const now = new Date();
     await db.insert(schema.publications).values({
       id, workspaceId: target.workspaceId, postId: post.id, contentId: row?.contentId ?? null, outputId: row?.outputId ?? null,
       socialAccountId: target.socialAccountId, platform: "instagram", status: "queued", attempts: 0,
-      options: { kind: "story", storyOf: target.id, shareMediaPk: mediaPk, sticker, storyFile: storageKey },
-      createdAt: now, updatedAt: now,
+      options, createdAt: now, updatedAt: now,
     } as any);
     await contentEngine.enqueueJob(JOB_FOR.instagram, { publicationId: id, workspaceId: target.workspaceId }, now);
+  },
+  async prepareMetaImages(target, files, opts) {
+    const storage = getStorageProvider();
+    const made: string[] = [];
+    const cleanup = async () => { await Promise.all(made.map((key) => storage.delete(key).catch(() => {}))); };
+    const out: Array<{ storageKey: string; type: "image" | "video" }> = [];
+    try {
+      for (const [index, file] of files.entries()) {
+        if (String(file.mimeType || "").startsWith("video/")) {
+          out.push({ storageKey: file.storageKey, type: "video" });
+          continue;
+        }
+        const key = `social/${target.workspaceId}/meta_${target.id}_${index}.jpg`;
+        const local = await localCopy(storage, file.storageKey);
+        const jpeg = `${local.path}.meta.jpg`;
+        try {
+          await prepareMetaJpeg(local.path, jpeg, opts);
+          await storage.putFile(key, jpeg, "image/jpeg");
+          made.push(key);
+        } finally {
+          await local.cleanup();
+          await rm(jpeg, { force: true });
+        }
+        out.push({ storageKey: key, type: "image" });
+      }
+    } catch (error) {
+      await cleanup();
+      throw error;
+    }
+    return { files: out, cleanup };
+  },
+  async markStoryUnsupported(accountId) {
+    const [row] = await db.select({ metadata: schema.socialAccounts.metadata }).from(schema.socialAccounts).where(eq(schema.socialAccounts.id, accountId)).limit(1);
+    await db.update(schema.socialAccounts).set({ metadata: { ...jsonObject(row?.metadata), storyUnsupported: true } }).where(eq(schema.socialAccounts.id, accountId));
   },
 };
 
 export function createSocialDeps(): SocialDeps {
-  return { repo: databaseSocialRepo, service: socialService(), now: () => new Date(), env: process.env, events: notifySocialEvent };
+  return {
+    repo: databaseSocialRepo, service: socialService(), now: () => new Date(), env: process.env, events: notifySocialEvent,
+    meta: { publish: publishWithMeta, quota: metaQuota, link: (key) => mediaLinkUrl(key, new Date()) },
+  };
 }
 
 /**
