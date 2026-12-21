@@ -105,6 +105,8 @@ export const handle: Handle = async ({ event, resolve }) => {
     pathname === "/healthz" ||
     pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/api/storage/") ||
+    // Post files for Meta's servers (official Instagram API), behind 2-hour signed links.
+    pathname.startsWith("/api/social/media/") ||
     // Render nodes (the Ngomten render app) sign in with their own token, not a session.
     pathname.startsWith("/api/render-nodes/node/") ||
     // Public link-in-bio pages of workspaces that switched theirs on.

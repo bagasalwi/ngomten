@@ -6,3 +6,4 @@
 export * from "./secrets";
 export * from "./service";
 export * from "./rules";
+export * from "./media-link";
