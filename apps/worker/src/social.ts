@@ -4,7 +4,7 @@ import { getStorageProvider, localCopy } from "@ngomten/storage";
 import { contentEngine } from "@ngomten/content-engine";
 import { JobType } from "@ngomten/shared";
 import { INSTAGRAM_CAROUSEL_PAUSED, INSTAGRAM_CAROUSELS_PAUSED } from "@ngomten/shared/src/social-limits";
-import { renderShareStory } from "@ngomten/image-renderer";
+import { renderShareStory, shareStoryHint } from "@ngomten/image-renderer";
 import { runRenderProcess } from "../../video-renderer/src/process";
 import { rm } from "node:fs/promises";
 import {
@@ -286,7 +286,7 @@ export const databaseSocialRepo: SocialRepo = {
     }
     return { paths: copies.map((copy) => copy.path), cleanup: async () => { await Promise.all(copies.map((copy) => copy.cleanup())); } };
   },
-  async queueStoryShare({ target, post }, mediaId, mode) {
+  async queueStoryShare({ target, post, account }, mediaId, mode) {
     const file = ((post.media?.files || []) as Array<{ storageKey: string; mimeType?: string; width?: number; height?: number; duration?: number | null; bytes?: number | null }>)[0];
     if (!file?.storageKey || !target.workspaceId) return;
     const isVideo = String(file.mimeType || "").startsWith("video/");
@@ -311,7 +311,8 @@ export const databaseSocialRepo: SocialRepo = {
         }
       }
       const aspect = file.width && file.height ? file.width / file.height : 0.8;
-      const { storageKey, sticker } = await renderShareStory({ workspaceId: target.workspaceId, imageKey, aspect, outKey: `social/${target.workspaceId}/story_${target.id}.png` });
+      const hint = shareStoryHint({ tappable: mode === "sticker", username: account.username });
+      const { storageKey, sticker } = await renderShareStory({ workspaceId: target.workspaceId, imageKey, aspect, outKey: `social/${target.workspaceId}/story_${target.id}.png`, hint });
       // The API has no post sticker: token accounts get the card alone.
       options = mode === "same"
         ? { kind: "story", storyOf: target.id, storyFile: storageKey, storyMediaType: "image" }

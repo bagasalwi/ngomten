@@ -20,6 +20,17 @@ export interface ShareStoryInput {
 
 export interface StorySticker { x: number; y: number; width: number; height: number }
 
+/**
+ * The line under the card. "Ketuk untuk lihat post" only when Instagram's post sticker covers the
+ * card (session accounts); a Story posted with a Meta token has no sticker, so it points to the
+ * profile instead.
+ */
+export function shareStoryHint(opts: { tappable: boolean; username?: string | null }): string {
+  if (opts.tappable) return "Ketuk untuk lihat post";
+  const username = String(opts.username || "").replace(/^@+/, "").trim();
+  return username ? `Lihat post lengkapnya di profil @${username}` : "Lihat post lengkapnya di profil";
+}
+
 export function shareStoryLayout(aspect: number): { card: { left: number; top: number; width: number; height: number }; sticker: StorySticker } {
   const ratio = Number.isFinite(aspect) && aspect > 0 ? Math.min(1.91, Math.max(0.5625, aspect)) : 0.8;
   const width = Math.round(Math.min(860, 1160 * ratio));
@@ -45,11 +56,11 @@ export function renderShareStoryHtml(input: ShareStoryInput): string {
   .label{padding:${px(14)} ${px(34)};border-radius:999px;background:${accent};color:${accentText};font-weight:800;font-size:${px(40)};letter-spacing:.06em;text-transform:uppercase}
   .card{position:absolute;left:${px(card.left)};top:${px(card.top)};width:${px(card.width)};height:${px(card.height)};border-radius:${px(28)};overflow:hidden;box-shadow:0 ${px(30)} ${px(90)} rgba(0,0,0,.55)}
   .card img{width:100%;height:100%;object-fit:cover;display:block}
-  .hint{position:absolute;left:0;right:0;top:${px(card.top + card.height + 56)};text-align:center;color:#fff;font-weight:600;font-size:${px(36)};opacity:.9}
+  .hint{position:absolute;left:0;right:0;top:${px(card.top + card.height + 56)};padding:0 ${px(80)};text-align:center;color:#fff;font-weight:600;font-size:${px(36)};line-height:1.3;opacity:.9}
   </style></head><body><main>
   <div class="bg"></div><div class="shade"></div>
   <div class="top">${input.logoUrl ? `<img class="logo" src="${esc(input.logoUrl)}" alt="">` : ""}<span class="label">${esc(input.label || "Post baru")}</span></div>
   <div class="card"><img src="${esc(input.imageUrl)}" alt=""></div>
-  <div class="hint">${esc(input.hint || "Ketuk untuk lihat post")}</div>
+  <div class="hint">${esc(input.hint || shareStoryHint({ tappable: true }))}</div>
   </main><script>(async()=>{try{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})));}finally{document.body.dataset.layoutReady='true';}})();</script></body></html>`;
 }
