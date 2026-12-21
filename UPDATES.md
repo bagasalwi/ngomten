@@ -604,6 +604,8 @@ Sesuai permintaan:
 
 ## 18. Auto Publish Instagram, Facebook & TikTok dengan Dukungan Kolaborasi (@ngobrolinkultur) & graph.instagram.com
 
+> **Diganti** (21 Des 2026): publisher Graph di bagian ini sudah dihapus sejak migrasi 0024. Jalur resmi yang baru: token Meta untuk akun Instagram, lihat `docs/superpowers/specs/2026-12-21-meta-token-publishing-design.md`.
+
 Sesuai permintaan implementasi auto publish ke Instagram, Facebook, dan TikTok, serta integrasi endpoint `graph.instagram.com` dan fitur kolaborasi (*collab post*):
 
 ### A. Fitur & Kemampuan Baru

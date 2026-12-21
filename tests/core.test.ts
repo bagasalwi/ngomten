@@ -6,7 +6,6 @@ import {
   normalizeCaptionText,
   captionEngine,
 } from "../packages/caption-engine/src";
-import { supportsOutput, publishingCoordinator, InstagramPublisher, FacebookPublisher, TikTokPublisher, resolvePublicMediaUrl } from "../packages/publishing/src";
 import { Platform, ContentType } from "../packages/shared/src";
 import { LocalStorageProvider, StoragePath } from "../packages/storage/src";
 import { XSourceAdapter, UploadSourceAdapter } from "../packages/source-adapters/src";
@@ -91,76 +90,6 @@ describe("Caption Engine & MOKULTUR CAPTION Specification", () => {
 
     const val = validateStructuredCaption(res, { disclaimer: MOKULTUR_DISCLAIMER });
     expect(val.isValid).toBe(true);
-  });
-});
-
-describe("Publishing & Safety Enforcement (Section 53 & 58)", () => {
-  it("enforces platform compatibility rules", () => {
-    // Carousel: Instagram (yes), Facebook (yes), TikTok (no)
-    expect(supportsOutput(Platform.INSTAGRAM, ContentType.CAROUSEL)).toBe(true);
-    expect(supportsOutput(Platform.FACEBOOK, ContentType.CAROUSEL)).toBe(true);
-    expect(supportsOutput(Platform.TIKTOK, ContentType.CAROUSEL)).toBe(false);
-
-    // Video: Instagram (yes), Facebook (yes), TikTok (yes)
-    expect(supportsOutput(Platform.INSTAGRAM, ContentType.VIDEO)).toBe(true);
-    expect(supportsOutput(Platform.FACEBOOK, ContentType.VIDEO)).toBe(true);
-    expect(supportsOutput(Platform.TIKTOK, ContentType.VIDEO)).toBe(true);
-  });
-
-  it("blocks publishing when content is not approved (Section 58)", async () => {
-    // Attempting to publish an unapproved publication must throw safety error
-    await expect(publishingCoordinator.executePublish("non_existent_or_unapproved")).rejects.toThrow();
-  });
-
-  it("handles Instagram Reels auto publish with graph.instagram.com and collab accounts", async () => {
-    const igPub = new InstagramPublisher();
-
-    // 1. Verify URL resolution
-    const resolvedUrl = resolvePublicMediaUrl("/api/storage/uploads/video.mp4", "https://app.mokultur.com");
-    expect(resolvedUrl).toBe("https://app.mokultur.com/api/storage/uploads/video.mp4");
-
-    // 2. Verify publish simulation with graph.instagram.com & collaborators
-    const mockPub: any = {
-      id: "pub_test_ig_collab",
-      platform: "instagram",
-      settings: {
-        apiBaseUrl: "https://graph.instagram.com/v20.0",
-        collaborators: ["@ngobrolinkultur"],
-      },
-    };
-
-    const res = await igPub.publish(
-      mockPub,
-      ["/api/storage/content/1/outputs/1/video/render.mp4"],
-      "Momen seru anime #mokultur",
-      {
-        socialAccount: {
-          id: "soc_ig",
-          externalAccountId: "1784140001",
-          credentialData: JSON.stringify({ token: "mock_test_token" }),
-          metadata: { apiBaseUrl: "https://graph.instagram.com/v20.0" },
-        },
-        publicBaseUrl: "https://app.mokultur.com",
-      }
-    );
-
-    expect(res.success).toBe(true);
-    expect(res.metadata?.apiBaseUrl).toBe("https://graph.instagram.com/v20.0");
-    expect(res.metadata?.collaborators).toEqual(["ngobrolinkultur"]);
-    expect(res.publishedUrl).toContain("instagram.com/p/");
-  });
-
-  it("simulated Facebook/TikTok posts link to the publishing account, not to a fixed media", async () => {
-    const publication: any = { id: "pub_test", platform: "tiktok" };
-    const tiktok = await new TikTokPublisher().publish(publication, ["https://example.invalid/v.mp4"], "caption", {
-      socialAccount: { platform: "tiktok", displayName: "Seputar Otaku", externalAccountId: "tt_1", credentialData: "mock_tt", metadata: { username: "@seputarotaku" } },
-    });
-    expect(tiktok.publishedUrl).toStartWith("https://www.tiktok.com/@seputarotaku/video/");
-    const facebook = await new FacebookPublisher().publish({ ...publication, platform: "facebook" }, ["https://example.invalid/i.png"], "caption", {
-      socialAccount: { platform: "facebook", displayName: "Seputar Otaku", externalAccountId: "fb_page_42", credentialData: "mock_fb", metadata: {} },
-    });
-    expect(facebook.publishedUrl).toStartWith("https://facebook.com/fb_page_42/posts/");
-    expect(`${tiktok.publishedUrl} ${facebook.publishedUrl}`).not.toMatch(/mokultur/i);
   });
 });
 

@@ -1,9 +1,11 @@
 /**
- * Social publishing (Instagram via instagrapi, TikTok via autotok) runs in apps/social-service.
- * This package holds what the web app and the worker share: secrets at rest, the service client,
- * and the account/target state rules. The Graph API publishers it held before 0024 are retired.
+ * Social publishing. Instagram and TikTok accounts connected with a session (instagrapi, autotok)
+ * publish through apps/social-service; an Instagram account connected with a Meta token publishes
+ * through Meta's official API (meta.ts). This package holds what the web app and the worker share:
+ * secrets at rest, the service client, the Meta client, signed media links and the target rules.
  */
 export * from "./secrets";
 export * from "./service";
 export * from "./rules";
 export * from "./media-link";
+export * from "./meta";
