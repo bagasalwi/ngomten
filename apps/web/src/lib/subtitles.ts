@@ -56,6 +56,21 @@ export function insertSubtitleLine(lines: TimedLine[], time: number | null, offs
   return { lines: [...lines.slice(0, index), { start, end, text }, ...lines.slice(index)], index };
 }
 
+/** The shortest row (seconds). */
+const LINE_MIN = 0.1;
+/**
+ * A row's Mulai or Selesai changed, as for lyric rows: a start past the end takes the end along, and
+ * an end stops just after the start. A row that ends before it starts would be left out of the video.
+ */
+export function setLineTime(lines: TimedLine[], index: number, key: "start" | "end", seconds: number): TimedLine[] {
+  if (!Number.isFinite(seconds)) return lines;
+  return lines.map((line, i) => {
+    if (i !== index) return line;
+    const start = key === "start" ? roundTime(seconds) : line.start;
+    return { ...line, start, end: Math.max(key === "end" ? roundTime(seconds) : line.end, roundTime(start + LINE_MIN)) };
+  });
+}
+
 export function roundTime(seconds: number): number {
   return Math.max(0, Math.round(seconds * 100) / 100);
 }

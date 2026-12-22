@@ -282,6 +282,7 @@ export function stikerPageTextDefaults(style: Record<string, any> | undefined, l
   const font = "archivo" as const;
   const rubrik = STIKER_RUBRIKS[s.rubrik];
   return {
+    logoPosition: "left" as const,
     headline: {
       fontFamily: font, fontSize: px, fontWeight: weight, color: onPhoto ? "#FFFFFA" : theme.ink,
       lineHeight: weight === 900 ? 1 : weight === 800 ? 1.1 : 1.2, letterSpacing: +(px * (weight === 900 ? -0.03 : -0.01)).toFixed(1),

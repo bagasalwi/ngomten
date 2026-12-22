@@ -105,7 +105,7 @@ export function renderNewsNewHtml(input: NewsNewInput): string {
   const slots: SlideSlots = { on: input.imageSlots === true, slideId: input.slideId };
   const images = input.images.filter((image) => image?.url).slice(0, 3);
   const count = Math.max(1, images.length);
-  const styles = resolveEditorialStyles({ logoPosition: "center", ...input.style }, "news-new");
+  const styles = resolveEditorialStyles(input.style, "news-new");
   const fontFamily = (id: string) => fontStackOf(id);
   const brand = input.brand || EMPTY_BRAND;
   const headline = input.headline?.trim() || "Judul berita";

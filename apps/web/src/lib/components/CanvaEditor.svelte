@@ -24,7 +24,7 @@
   import TweetCardFields from "./TweetCardFields.svelte";
   import ReelsCardPreview from "./ReelsCardPreview.svelte";
   import ReelsTimeline from "./ReelsTimeline.svelte";
-  import { keptRange as keptRangeOf, mediaPieces, NO_MEDIA_CUT, pickMediaCut, piecesPatch, reelKeptRange } from "@ngomten/template-engine";
+  import { keptRange as keptRangeOf, mediaPieces, NO_MEDIA_CUT, pickMediaCut, piecesPatch, REEL_MAX_SECONDS, reelKeptRange } from "@ngomten/template-engine";
   import { videoPeaks } from "$lib/video-peaks";
   import JoinVideosDialog from "./JoinVideosDialog.svelte";
   import ReelAudioControls from "./ReelAudioControls.svelte";
@@ -1426,7 +1426,7 @@
             <ReelsTrimControls value={config} duration={Number(currentAsset?.duration) || 0} on:change={e => { config = e.detail; triggerAutoSave(); }} />
           {/if}
           <!-- Sisipan gambar: photos over the video at chosen seconds (their images are the content's assets). -->
-          <ReelsInsertsPanel value={config} contentId={content?.id || ""} assets={allAssets.filter((a) => a.type === "image" && !isRenderedRole(a.role))} duration={Number(currentAsset?.duration) || 0}
+          <ReelsInsertsPanel value={config} contentId={content?.id || ""} assets={allAssets.filter((a) => a.type === "image" && !isRenderedRole(a.role))} duration={Math.min(Number(currentAsset?.duration) || 0, REEL_MAX_SECONDS)}
             on:change={e => { config = e.detail; triggerAutoSave(); }} on:asset={e => { addedAssets = [...addedAssets.filter((a) => a.id !== e.detail.id), e.detail]; }} />
           <ReelsCardControls value={config} section="media" on:change={e => { config = e.detail; triggerAutoSave(); }} />
           <ReelsCardControls value={config} section="style" on:change={e => { config = e.detail; triggerAutoSave(); }} />

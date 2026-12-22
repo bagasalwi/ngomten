@@ -318,7 +318,7 @@ export function resolveEditorialStyles(input: Record<string, any> | undefined, d
     mediaRadius: root.mediaRadius === undefined ? (design === "classic" ? 24 : design === "fact-card" ? 24 : design === "cinema" ? 20 : 0) : clamp(root.mediaRadius, 0, 100, 24),
     logoScale: clamp(root.logoScale, 0.4, 1.8, 1),
     logoVisible: root.logoVisible !== false,
-    logoPosition: align(root.logoPosition, quote || tweet ? "center" : "left"),
+    logoPosition: align(root.logoPosition, quote || tweet || design === "news-new" ? "center" : "left"),
     photoHeight: clamp(root.photoHeight, 35, 75, quote ? 62 : 58),
     gradientStrength: clamp(root.gradientStrength, 0, 100, 60),
     sourceGap: clamp(root.sourceGap, 0, 120, 16),

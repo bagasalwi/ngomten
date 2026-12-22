@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createRequire } from "node:module";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { makeLayer } from "../packages/template-engine/src";
+import { makeLayer, validateReelsCard } from "../packages/template-engine/src";
 import { MOKULTUR } from "./helpers/mokultur-brand";
 import { openTask, openTaskAdvanced } from "./helpers/studio-tasks";
 import { viteAliases } from "./helpers/vite-aliases";
@@ -67,7 +67,7 @@ test("sizes, logo, footer, moments and saved styles work the same in the editors
       const config = JSON.parse(localStorage.getItem('reel-' + name) || 'null') || { headline: 'Judul uji', category: 'UJI', source: 'Uji', mediaAssetId: 'image', ...design.config };
       mount(CanvaEditor, { target, context, props: {
         content: { id: 'fixture', title: 'Uji kontrol' }, output: { id: 'out', type: 'video', templateId: design.templateId, config },
-        assets: [{ id: 'image', contentId: 'fixture', storageKey: 'fixture.mp4', type: 'video', width: 640, height: 360, duration: 8, originalFilename: 'uji.mp4' }],
+        assets: [{ id: 'image', contentId: 'fixture', storageKey: 'fixture.mp4', type: 'video', width: 640, height: 360, duration: Number(params.get('seconds')) || 8, originalFilename: 'uji.mp4' }],
         templates: Object.values(reels).map((d: any) => ({ id: d.templateId, name: d.templateId, defaultConfig: {} })), captions: [],
         onSave: async (config: any) => { (window as any).saves++; localStorage.setItem('reel-' + name, JSON.stringify(config)); }, onRender: async () => {},
       } });
@@ -144,6 +144,12 @@ test("sizes, logo, footer, moments and saved styles work the same in the editors
     await start.fill("0:02,5");
     await start.press("Enter");
     await until("subtitle start", async () => (await reel("classic-white"))?.subtitles?.lines?.[0]?.start, 2.5);
+    // The end never lands before the start.
+    const lineEnd = page.getByLabel("Selesai baris 1", { exact: true });
+    await lineEnd.fill("0:01");
+    await lineEnd.press("Enter");
+    await until("subtitle end", async () => { const line = (await reel("classic-white"))?.subtitles?.lines?.[0]; return [line?.start, line?.end]; }, [2.5, 2.6]);
+    expect(await lineEnd.inputValue()).toBe("0:02,6");
     await shot("subtitle");
 
     // Logo: the choice, percent, the side; "Tanpa logo" hides what belongs to it.
@@ -189,6 +195,32 @@ test("sizes, logo, footer, moments and saved styles work the same in the editors
     await cardStart.fill("1:05");
     await cardStart.press("Enter");
     await until("card start", async () => (await reel("reels-card"))?.cardStartSeconds, 65);
+
+    // --- Potong video: the end can be typed once "Sampai akhir video" is off ---
+    const trimEnd = page.getByTestId("trim-end"), toEnd = page.getByRole("checkbox", { name: /^Sampai / }).filter({ visible: true });
+    const cut = async () => { const c = await reel("reels-card"); return [c?.mediaTrimStart ?? 0, c?.mediaTrimEnd ?? null]; };
+    await openTask(page, "Gambar / Video");
+    await toEnd.uncheck();
+    expect(await trimEnd.isEnabled()).toBe(true);
+    await trimEnd.fill("0:05");
+    await trimEnd.press("Enter");
+    await until("trim end", cut, [0, 5]);
+    await toEnd.check();
+    await until("whole video again", cut, [0, null]);
+    // A video over three minutes: Reels Card uses its first 180 seconds, so nothing later can be picked.
+    await open("reel=reels-card&seconds=245");
+    await openTask(page, "Gambar / Video");
+    await page.getByText("Video ini 4:05", { exact: false }).waitFor();
+    expect(await page.getByTestId("trim-result").innerText()).toBe("Hasil 180,0 dtk");
+    await toEnd.uncheck();
+    await trimEnd.fill("3:20");
+    await trimEnd.press("Enter");
+    const trimFrom = page.getByTestId("trim-start");
+    await trimFrom.fill("3:10");
+    await trimFrom.press("Enter");
+    await until("cut inside the first three minutes", cut, [179.5, 180]);
+    expect(validateReelsCard(await reel("reels-card"), 180)).toBeNull();
+    await shot("card-long-video");
 
     // --- Every other reel design has the same two blocks ---
     for (const name of ["highlight-reels", "reels-quote", "song-lyrics", "kutipan-reels", "music-now-playing"]) {

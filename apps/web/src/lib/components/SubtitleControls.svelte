@@ -11,7 +11,7 @@
   import { needsTidy, tidyTimedLines } from "@ngomten/shared/src/timed-tidy";
   import Icon from "$lib/components/Icon.svelte";
   import HexColorControl from "./HexColorControl.svelte";
-  import { editLineText, roundTime, subtitleBlock, subtitleStyle, type SubtitleBlock , insertSubtitleLine , activeSubtitleLine } from "$lib/subtitles";
+  import { activeSubtitleLine, editLineText, insertSubtitleLine, setLineTime, subtitleBlock, subtitleStyle, type SubtitleBlock } from "$lib/subtitles";
 
   /** Raw `config.subtitles` of the output (may be undefined). */
   export let value: any;
@@ -156,16 +156,11 @@
     }
   }
 
-  function updateLine(index: number, patch: Partial<TimedLine>) {
-    const next = lines.map((line, i) => (i === index ? { ...line, ...patch } : line));
-    emit({ lines: next });
-  }
   function setText(index: number, text: string) {
     emit({ lines: lines.map((line, i) => (i === index ? editLineText(line, text) : line)) });
   }
   function setTime(index: number, key: "start" | "end", raw: number) {
-    if (!Number.isFinite(raw)) return;
-    updateLine(index, { [key]: roundTime(raw) });
+    emit({ lines: setLineTime(lines, index, key, raw) });
   }
   function removeLine(index: number) {
     emit({ lines: lines.filter((_, i) => i !== index) });
@@ -255,7 +250,7 @@
             <div class="subtitle-line__times">
               <TimeField name="Mulai baris {index + 1}" value={line.start} onchange={(seconds) => setTime(index, "start", seconds)} />
               <span aria-hidden="true">–</span>
-              <TimeField name="Selesai baris {index + 1}" value={line.end} onchange={(seconds) => setTime(index, "end", seconds)} />
+              <TimeField name="Selesai baris {index + 1}" value={line.end} min={line.start + 0.1} onchange={(seconds) => setTime(index, "end", seconds)} />
               {#if onSeek}<button type="button" class={buttonVariants({ variant: "ghost", size: "icon" })} aria-label="Putar dari baris {index + 1}" title="Putar dari sini" on:click={() => onSeek?.(Math.max(0, line.start + block.offsetSeconds))}><Icon name="play" size={14} /></button>{/if}
               <button type="button" class={buttonVariants({ variant: "ghost", size: "icon", class: "subtitle-line__remove" })} aria-label="Hapus baris {index + 1}" title="Hapus baris" on:click={() => removeLine(index)}><Icon name="trash" size={14} /></button>
             </div>

@@ -205,7 +205,8 @@ function documentHtml(s: StikerStyle, theme: (typeof THEMES)[keyof typeof THEMES
   const overrides = designOverrideCss(style, SELECTORS, { emphasisBlock: s.emphasis === "sorot" });
   const background = typeof style.backgroundColor === "string" && /^#[0-9a-f]{6}$/i.test(style.backgroundColor) ? style.backgroundColor : "";
   const logoScale = Number.isFinite(Number(style.logoScale)) ? Math.max(0.4, Math.min(1.8, Number(style.logoScale))) : 1;
-  const logoPosition = ["center", "right"].includes(style.logoPosition) ? style.logoPosition : "left";
+  // The Reels cover's logo stands in the middle until a side is picked, the other pages' on the left.
+  const logoPosition = ["left", "center", "right"].includes(style.logoPosition) ? style.logoPosition : reels ? "center" : "left";
   const mediaScale = mediaSizeOf(style) / 100;
   // The page's own choices, only where they differ from the kit (so an untouched page is unchanged).
   const custom = [
@@ -213,6 +214,8 @@ function documentHtml(s: StikerStyle, theme: (typeof THEMES)[keyof typeof THEMES
     logoScale !== 1 ? (reels ? `.logo{width:${u(170 * logoScale)}!important}` : `.logo{height:${u(96 * logoScale)}!important}`) : "",
     !reels && logoPosition === "center" ? `.logo{left:50%!important;transform:translateX(-50%)}` : "",
     !reels && logoPosition === "right" ? `.logo{left:auto!important;right:${u(80)}}` : "",
+    reels && logoPosition === "left" ? `.logo{left:${u(80)};transform:none}` : "",
+    reels && logoPosition === "right" ? `.logo{left:auto;right:${u(80)};transform:none}` : "",
     mediaScale !== 1 ? `.kartu,main>.photo{scale:${mediaScale}}` : "",
     // Rounded photos: the kit's cards are 20 px round, full-bleed photos square, until a page picks a radius.
     Number.isFinite(Number(style.mediaRadius)) && style.mediaRadius !== null && style.mediaRadius !== "" ? `.kartu,main>.photo{border-radius:${u(Math.max(0, Math.min(100, Number(style.mediaRadius))))}}` : "",
@@ -292,6 +295,7 @@ export function stikerTextDefaults(style: Record<string, any> | undefined, layou
   const font = "archivo" as const;
   const rubrik = STIKER_RUBRIKS[s.rubrik];
   return {
+    logoPosition: sticker ? "center" as const : "left" as const,
     headline: {
       fontFamily: font, fontSize: size, fontWeight: item ? 800 : 900, color: onPhoto ? "#FFFFFA" : claim || sticker ? "#141414" : theme.ink,
       lineHeight: item ? 1.1 : sticker ? 1.05 : 1, letterSpacing: +(size * (item ? -0.01 : sticker ? -0.02 : -0.03)).toFixed(1),

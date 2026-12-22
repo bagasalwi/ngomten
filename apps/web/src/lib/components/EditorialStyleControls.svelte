@@ -42,7 +42,7 @@
   /** The second text's font and weight too (designs that draw them from the style: clean, Stiker kit). */
   export let summaryFont = false;
   /** A design's own starting values per text (clean, Stiker kit), shown until a person changes one. */
-  export let baseStyles: Partial<Record<"headline" | "category" | "source" | "summary" | "byline", Record<string, any>>> = {};
+  export let baseStyles: Partial<Record<"headline" | "category" | "source" | "summary" | "byline", Record<string, any>>> & { logoPosition?: string } = {};
 
   const dispatch = createEventDispatcher<{ change: EditorialStyleOverrides; sourceChange: string; applySource: string }>();
   const defaults = {
@@ -307,7 +307,7 @@
     <div class="grid gap-3 esc-group" data-task="logo">
       <LogoField choices={logo.choices} choice={photoLogoChoice(logo, value)} onchoice={(choice) => patchTop(photoLogoPatch(logo, choice))}
         size={{ value: Number(value.logoScale ?? 1), min: 0.4, max: 1.8, step: 0.05, factor: 100 }} onsize={(next) => setTop("logoScale", next)}
-        position={value.logoPosition || (logoDesign === "quote-card" || logoDesign === "tweet-card" ? "center" : "left")} onposition={(next) => setTop("logoPosition", next)}>
+        position={value.logoPosition || baseStyles.logoPosition || (logoDesign === "quote-card" || logoDesign === "tweet-card" ? "center" : "left")} onposition={(next) => setTop("logoPosition", next)}>
         {#if logoDesign === "single-image" && value.logoVisible !== false}
           <div class="ins-label">
             <span id="logo-placement">Letak logo</span>
