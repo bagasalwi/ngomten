@@ -94,6 +94,21 @@ function pagePhotos(c: Record<string, any>, images: ImageSlideInput["images"]) {
   };
 }
 
+const COVER_TITLE_SIZE: Record<string, number> = { classic: 68, spotlight: 59, cinema: 64, notes: 72, "news-poster": 72, "single-image": 64, "quote-card": 56, "tweet-card": 46, "fact-card": 58, "news-new": 60 };
+const PAGE_TITLE_SIZE: Record<string, number> = { twoImage: 48, grid4: 44, imageCaption: 40, quote: 60, textOnly: 60, closing: 64 };
+/**
+ * The title size (px of a 1080 wide page) a design draws while the page and the template store none:
+ * where the editor's size slider starts. The renderers keep their own numbers;
+ * tests/title_size_default.test.ts compares the documents. Undefined for designs with their own title rules.
+ */
+export function defaultTitleSize(design: string | undefined, slideType: string, pageLayout = false): number | undefined {
+  const cover = COVER_TITLE_SIZE[design || ""];
+  if (!cover || slideType === "fullImage") return undefined;
+  const classicPage = isClassicPageType(slideType) && (PAGE_LAYOUT_DESIGNS as readonly string[]).includes(design!)
+    && (design === "classic" || pageLayout || !["quote", "closing"].includes(slideType));
+  return classicPage ? PAGE_TITLE_SIZE[slideType] : cover;
+}
+
 /** One image slide as a document (a design that picks Space Grotesk, Plus Jakarta Sans or Archivo gets that face embedded). */
 export function renderImageSlideHtml(input: ImageSlideInput): string {
   return withOptionalFonts(renderSlideDocument(input), (input as { fontOrigin?: string }).fontOrigin);

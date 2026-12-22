@@ -1090,7 +1090,10 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   a slider): the label, the number in a small bordered box with its unit, and the slider under them.
   The number is typed (comma or point); Enter or leaving applies it, ↑ ↓ move it one step, Esc puts
   it back, and a number past the end becomes the end. A value between two steps or outside the
-  slider stays as stored until someone changes it. `factor` shows a stored scale as percent. Its
+  slider stays as stored until someone changes it. A page that stores no title size starts at the
+  one its design draws (`defaultTitleSize` in the template engine): the size, colours and saved
+  styles are in the title card from the first open, and nothing is written until something changes.
+  `factor` shows a stored scale as percent. Its
   inputs carry `data-setting`, so a click on a text in the preview never focuses them. The track is
   a tint of the text colour, visible on white and on the beige of a folded group. Never a label with
   a badge and a bare `<input type="range">`.

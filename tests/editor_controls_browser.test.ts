@@ -31,6 +31,7 @@ const REELS: Record<string, { templateId: string; config: Record<string, unknown
 /** Photo designs, with the logo hidden the old way (`logoVisible: false`) and a template title style. */
 const PHOTOS: Record<string, { templateId: string; style: Record<string, unknown>; editorialStyle?: Record<string, unknown> }> = {
   classic: { templateId: "tmpl_classic_white_images", style: { logoVisible: false, logoVariant: "ngobrolin" }, editorialStyle: { headline: { fontFamily: "barlow-condensed", fontSize: 70, color: "#112233" } } },
+  plain: { templateId: "tmpl_classic_white_images", style: {} },
   single: { templateId: "tmpl_single_image", style: {} },
   quote: { templateId: "tmpl_quote_card", style: {} },
   tweet: { templateId: "tmpl_tweet_card", style: {}, editorialStyle: { headline: { fontSize: 44, color: "#000000" } } },
@@ -236,6 +237,15 @@ test("sizes, logo, footer, moments and saved styles work the same in the editors
     await page.keyboard.press("Enter");
     await until("a typed size", async () => page_style?.headline?.fontSize, 52);
     await shot("photo-title");
+    // Most pages store no title size: the slider starts at the size the design draws, and nothing is written for it.
+    page_style = null;
+    await open("photo=plain");
+    await openTask(page, "Judul");
+    expect(await page.getByLabel(/^Ukuran (judul|maksimum), angka$/).filter({ visible: true }).inputValue()).toBe("68");
+    expect(await page.getByText("Gaya tersimpan", { exact: true }).filter({ visible: true }).count()).toBe(1);
+    expect(page_style).toBeNull();
+    await page.getByRole("group", { name: "Warna judul" }).getByRole("button", { name: "Hitam" }).click();
+    await until("a colour alone", async () => [page_style?.headline?.color, page_style?.headline?.fontSize], ["#000000", undefined]);
     // The Tweet card's text colour is its theme's: no colour chips and no saved styles that would do nothing.
     await open("photo=tweet");
     await openTask(page, "Judul");

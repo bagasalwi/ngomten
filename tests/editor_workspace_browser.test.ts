@@ -80,9 +80,11 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     expect(fixture.slides[1].content.heading).toBe('Judul yang diperbarui terbaru');
     const art = page.frameLocator('.carousel-preview iframe');
     await art.locator('h1').filter({hasText:'Judul yang diperbarui terbaru'}).waitFor();
-    // The title's typography lives in the title card's "Opsi lanjutan".
+    // The size is in the title card itself, from the size the design draws; an exact size turns the automatic fit off.
+    await page.getByLabel('Ukuran pas otomatis',{exact:true}).filter({visible:true}).uncheck();
+    await page.getByRole('slider',{name:'Ukuran judul',exact:true}).fill('84');
+    // The rest of the title's typography lives in its "Opsi lanjutan".
     await openTitleOptions(page);
-    await page.getByLabel('Ukuran judul',{exact:true}).fill('84');
     await page.getByLabel('Perataan judul',{exact:true}).selectOption('right');
     await page.getByLabel('Warna judul lain',{exact:true}).fill('#a32332');
     await page.getByLabel('Ketebalan judul',{exact:true}).selectOption('400');
@@ -97,7 +99,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await page.getByRole('button',{name:'Pilih halaman 2',exact:true}).click();
     expect(await page.locator('#slide-field-4').inputValue()).toBe('Judul yang diperbarui terbaru');
     await openTitleOptions(page);
-    // Once a page has its own size, the title card shows it as the one size control (a slider).
+    // The title card's slider is the one size control.
     expect(await page.getByRole('slider',{name:/^Ukuran judul/}).inputValue()).toBe('84');
     await openTask(page, 'Gambar');
     // The page's photos: the focus pad moves the crop (Shift+arrow = 10%).

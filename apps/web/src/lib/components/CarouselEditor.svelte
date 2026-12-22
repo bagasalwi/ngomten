@@ -13,7 +13,7 @@
   import { previewDocumentHtml } from "$lib/preview-document";
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
-  import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, layerDocPage, layerDocPages, layerDocSize, layerDocExtraFields, layersOfTask, normalizeLayerDoc, type LayerDoc, templateRegistry, imageDesignForTemplate, mergeSlideStyle, RANKING_FORMATS, rankingContentIssue, resolveEditorialStyles, resolveRankingStyle, slideEditorialCopy } from "@ngomten/template-engine";
+  import { getBuiltInTemplateDefaults, IMAGE_DESIGNS, LAYERS_TEMPLATE_ID, layerDocPage, layerDocPages, layerDocSize, layerDocExtraFields, layersOfTask, normalizeLayerDoc, type LayerDoc, templateRegistry, imageDesignForTemplate, mergeSlideStyle, RANKING_FORMATS, rankingContentIssue, defaultTitleSize, resolveEditorialStyles, resolveRankingStyle, slideEditorialCopy } from "@ngomten/template-engine";
   import RankingListEditor from "./RankingListEditor.svelte";
   import RankingStyleControls from "./RankingStyleControls.svelte";
   import type { OutputRenderState } from "$lib/workflow";
@@ -334,8 +334,10 @@
   // Every other design: the title's size is up front too (it was a px field under Opsi lanjutan,
   // where it stays for exact values). The page's headline style over the design's own defaults.
   $: plainTitle = design && !isBincang && !isLayers && currentSlide ? { ...((ownLookDefaults as any)?.headline || {}), ...((pageControls as any)?.headline || {}) } : null;
-  $: titleSize = nkTitleSize ?? (plainTitle && Number(plainTitle.fontSize) > 0
-    ? { value: Math.round(Number(plainTitle.fontSize)), min: 24, max: 140, step: 2, auto: plainTitle.autoFit !== false }
+  // Most pages and templates store no size: the slider starts at the one the design draws.
+  $: plainSize = plainTitle ? Number(plainTitle.fontSize) || defaultTitleSize(design, currentSlide?.templateSlideType || "cover", currentSlide?.content?.pageLayout === true) || 0 : 0;
+  $: titleSize = nkTitleSize ?? (plainTitle && plainSize > 0
+    ? { value: Math.round(plainSize), min: 24, max: 140, step: 2, auto: plainTitle.autoFit !== false }
     : undefined);
   // The cover's and the text pages' title fields: where typography is offered (the same rule as their
   // Opsi lanjutan). Every title field that carries Opsi lanjutan carries the size too: the px field
@@ -356,7 +358,7 @@
     onAuto: (autoFit: boolean) => setNkTitle({ autoFit }),
     ...(plainTitle && !isTweetCard ? { colors: TITLE_COLORS, color: String(plainTitle.color || ""), onColor: (color: string) => setNkTitle({ color }) } : {}),
   } : {};
-  $: titleStyleLook = { headlineSize: Number(plainTitle?.fontSize), headlineColor: String(plainTitle?.color || ""), headlineLineHeight: Number(plainTitle?.lineHeight), headlineLetterSpacing: Number(plainTitle?.letterSpacing) };
+  $: titleStyleLook = { headlineSize: plainSize, headlineColor: String(plainTitle?.color || ""), headlineLineHeight: Number(plainTitle?.lineHeight), headlineLetterSpacing: Number(plainTitle?.letterSpacing) };
   const useTitleStyle = (look: TextLook) => setNkTitle({ fontSize: look.headlineSize, lineHeight: look.headlineLineHeight, letterSpacing: look.headlineLetterSpacing, ...(look.headlineColor ? { color: look.headlineColor } : {}) });
 
   function selectAdjacentSlide(offset: number) {
