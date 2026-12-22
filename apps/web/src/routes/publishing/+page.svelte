@@ -129,9 +129,11 @@
   /** Follows a login answer: connected, a code to ask for, still working (poll), or failed. */
   async function follow(body: any) {
     if (body.state === "connected") {
-      accounts = [...accounts.filter((a) => a.platform !== "instagram"), body.account];
+      const page = byPlatform("facebook");
+      accounts = [...accounts.filter((a) => a.platform !== "instagram" && !(body.facebookDropped && a.platform === "facebook")), body.account];
       igOpen = false;
       password = "";
+      if (body.facebookDropped && page) toast.info(`Halaman Facebook ${page.displayName} diputus karena akun Instagram-nya diganti.`, { duration: 15000 });
       toast.success(`Instagram @${body.account.username} terhubung ke ${workspaceName}.`);
       offerHeld(body.account);
       return;
@@ -201,7 +203,7 @@
     if (current?.username && current.username.toLowerCase() !== choice.username.toLowerCase()) {
       const ok = await confirmAction({
         title: `Ganti @${current.username} dengan @${choice.username} di ${workspaceName}?`,
-        description: "Post yang menunggu ke akun ini akan dikirim ke akun baru. Post yang sudah tayang tidak terpengaruh.",
+        description: "Post yang menunggu ke akun ini, juga ke Halaman Facebook-nya, akan dikirim ke akun baru. Post yang sudah tayang tidak terpengaruh.",
         confirmLabel: "Ganti akun",
       });
       if (!ok) return;

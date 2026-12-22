@@ -111,7 +111,7 @@
     if (current?.username && current.username.toLowerCase() !== choice.username.toLowerCase()) {
       const ok = await confirmAction({
         title: `Ganti @${current.username}?`,
-        description: `Akun Instagram workspace ini akan diganti menjadi @${choice.username}. Post yang menunggu di akun lama tidak ikut pindah.`,
+        description: `Akun Instagram workspace ini akan diganti menjadi @${choice.username}. Post yang menunggu ke akun lama, juga ke Halaman Facebook-nya, akan dikirim ke akun baru.`,
         confirmLabel: "Ganti akun",
       });
       if (!ok) return;

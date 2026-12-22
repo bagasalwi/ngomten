@@ -33,9 +33,12 @@ const realEnqueue = contentEngine.enqueueJob;
 (contentEngine as any).enqueueJob = async (type: string, payload: any, at: Date) => { queued.push({ type, payload, at }); };
 afterAll(() => { (contentEngine as any).enqueueJob = realEnqueue; });
 
-const { createPost, targetOptions, PostInputError } = await import("../apps/web/src/lib/server/social-posts");
-const { addFacebookTarget } = await import("../apps/web/src/lib/server/facebook-target");
-const { POST: sendRoute } = await import("../apps/web/src/routes/api/social/posts/[id]/facebook/+server");
+const { META_COPY } = await import("../packages/publishing/src/meta");
+const { dropPageOfOtherAccount } = await import("../apps/web/src/lib/server/facebook-page");
+const { createPost, listPosts, targetOptions, PostInputError } = await import("../apps/web/src/lib/server/social-posts");
+const { addTarget } = await import("../apps/web/src/lib/server/resend-target");
+const addFacebookTarget = (workspaceId: string, postId: string) => addTarget(workspaceId, postId, "facebook");
+const { POST: sendRoute } = await import("../apps/web/src/routes/api/social/posts/[id]/send/+server");
 const { POST: retryRoute } = await import("../apps/web/src/routes/api/social/posts/[id]/targets/[targetId]/retry/+server");
 
 const facebook = (extra: Record<string, unknown> = {}) => ({ id: "sa_fb", workspaceId: "ws_mokultur", platform: "facebook", username: "Ngobrolin Kultur", status: "active", secretData: "x", metadata: { connection: "meta_token" }, ...extra });
@@ -128,6 +131,34 @@ describe("Kirim ke Facebook", () => {
     await refused("sudah dibagikan ke Facebook lewat Instagram");
   });
 
+  test("Instagram's own share that may still go out, or already did, blocks it; a failed one never shares later", async () => {
+    const tiktok = igTarget({ id: "pub_ti_1", platform: "tiktok", options: { visibility: "public" } });
+    for (const status of ["queued", "processing", "needs_action"]) {
+      targetRows = [tiktok, igTarget({ status, options: { kind: "reels", shareToFacebook: true } })];
+      await refused("mungkin masih membagikan");
+    }
+    targetRows = [tiktok, igTarget({ status: "failed", options: { kind: "reels", shareToFacebook: true, music: { title: "x" } } })];
+    await addFacebookTarget("ws_mokultur", "sp_1");
+    expect(fake.writes.find((write) => write.kind === "update" && write.table === fake.schema.publications)!.data).toMatchObject({ options: { kind: "reels", shareToFacebook: false, music: { title: "x" } } });
+    expect(inserted()).toHaveLength(1);
+  });
+
+  test("a share the token left out (posts queued before the switch) can still be sent", async () => {
+    targetRows = [igTarget({ options: { kind: "reels", shareToFacebook: true }, responseMetadata: { note: META_COPY.skipped } })];
+    expect((await addFacebookTarget("ws_mokultur", "sp_1")).id).toBeTruthy();
+  });
+
+  test("uploads are gone once a post is out: Buat post instead, and no button", async () => {
+    postRows = [post({ media: { kind: "reels", uploaded: true, files: [reel] } })];
+    await refused("File unggahan");
+    expect((await listPosts("ws_mokultur"))[0].sendTo).toEqual([]);
+    postRows = [post()];
+    const [listed] = await listPosts("ws_mokultur");
+    expect(listed.sendTo).toEqual(["facebook"]);
+    // Notes of the platform's answer stay on the server.
+    expect(listed.targets[0]).not.toHaveProperty("responseMetadata");
+  });
+
   test("not for a post that is not out yet, a Story, or one posted by hand", async () => {
     targetRows = [igTarget({ status: "queued" })];
     await refused("belum tayang");
@@ -162,10 +193,13 @@ describe("Kirim ke Facebook", () => {
   }) as any;
 
   test("the route answers with the target, or the reason in plain words", async () => {
-    const ok = await sendRoute(event("/api/social/posts/sp_1/facebook", { id: "sp_1" }));
-    expect(ok.status).toBe(201);
+    const send = (body: unknown) => sendRoute(event("/api/social/posts/sp_1/send", { id: "sp_1" }, body));
+    expect((await send({ platform: "facebook" })).status).toBe(201);
+    // TikTok needs its own choices, and nothing is guessed.
+    for (const body of [{}, { platform: "tiktok" }, null]) expect((await send(body)).status).toBe(400);
+    expect(inserted()).toHaveLength(1);
     targetRows = [igTarget({ status: "queued" })];
-    const no = await sendRoute(event("/api/social/posts/sp_1/facebook", { id: "sp_1" }));
+    const no = await send({ platform: "facebook" });
     expect(no.status).toBe(400);
     expect((await no.json()).error).toContain("belum tayang");
   });
@@ -178,5 +212,86 @@ describe("Kirim ke Facebook", () => {
     expect((await first.json()).error).toContain("Facebook");
     expect((await retryRoute(event("/api/social/posts/sp_1/targets/pub_fa_1/retry", params, { confirmNotPosted: true }))).status).toBe(200);
     expect(queued[0].type).toBe("publication.facebook");
+  });
+
+  test("Coba lagi forgets that the target was held, so an unclear attempt is checked before the next one", async () => {
+    targetRows = [igTarget({ id: "pub_fa_1", platform: "facebook", status: "needs_action", responseMetadata: { held: "account" } })];
+    const params = { id: "sp_1", targetId: "pub_fa_1" };
+    expect((await retryRoute(event("/api/social/posts/sp_1/targets/pub_fa_1/retry", params))).status).toBe(200);
+    expect(fake.writes.find((write) => write.kind === "update")!.data).toMatchObject({ status: "queued", responseMetadata: null });
+  });
+});
+
+describe("Kirim ke Instagram", () => {
+  const instagram = (extra: Record<string, unknown> = {}) => ({ id: "sa_ig", workspaceId: "ws_mokultur", platform: "instagram", username: "ngobrolinkultur", status: "active", secretData: "x", metadata: { connection: "meta_token" }, ...extra });
+  const fbTarget = (extra: Record<string, unknown> = {}) => igTarget({ id: "pub_fa_1", platform: "facebook", socialAccountId: "sa_fb", ...extra });
+  beforeEach(() => { accountRows = [instagram()]; targetRows = [fbTarget()]; });
+  const refused = async (message: string) => {
+    const error = await addTarget("ws_mokultur", "sp_1", "instagram").then(() => null, (cause) => cause);
+    expect(error).toBeInstanceOf(PostInputError);
+    expect([error.message, ...error.problems].join(" ")).toContain(message);
+    expect([inserted(), queued]).toEqual([[], []]);
+  };
+
+  test("a post that is only on the Page goes to Instagram alone, without the Page's Story", async () => {
+    targetRows = [fbTarget({ options: { kind: "reels", shareToStory: true } }), fbTarget({ id: "pub_fa_s", options: { kind: "story", storyOf: "pub_fa_1" } })];
+    expect((await listPosts("ws_mokultur"))[0].sendTo).toEqual(["instagram"]);
+    const { id } = await addTarget("ws_mokultur", "sp_1", "instagram");
+    expect(id).toStartWith("pub_in_");
+    expect(inserted()).toMatchObject([{ id, platform: "instagram", status: "queued", socialAccountId: "sa_ig", contentId: "c1", outputId: "o1", scheduledAt: null }]);
+    // The kind only: nothing that would share it to Facebook again.
+    expect(inserted()[0].options).toEqual({ kind: "reels" });
+    expect(queued).toMatchObject([{ type: "publication.instagram", payload: { publicationId: id } }]);
+  });
+
+  test("once per post; a cancelled one makes room again", async () => {
+    for (const status of ["queued", "processing", "published", "failed", "needs_action"]) {
+      targetRows = [fbTarget(), igTarget({ status })];
+      await refused("sudah punya tujuan Instagram");
+    }
+    targetRows = [fbTarget(), igTarget({ status: "cancelled" })];
+    expect((await addTarget("ws_mokultur", "sp_1", "instagram")).id).toBeTruthy();
+  });
+
+  test("Instagram's own rules hold: its account, caption limits, and carousels only through a token", async () => {
+    accountRows = [];
+    await refused("Akun Instagram belum dihubungkan");
+    accountRows = [instagram({ status: "needs_login" })];
+    await refused("perlu dihubungkan ulang");
+    accountRows = [instagram()];
+    postRows = [post({ caption: "x".repeat(2201) })];
+    await refused("maksimal 2200 karakter");
+    const picture = { storageKey: "renders/p.png", mimeType: "image/png", bytes: 10_000, width: 1080, height: 1350 };
+    sizes[picture.storageKey] = picture.bytes;
+    postRows = [post({ media: { kind: "carousel", files: [picture, picture] } })];
+    accountRows = [instagram({ metadata: { connection: "session" } })];
+    await refused("Carousel Instagram sementara dimatikan");
+    accountRows = [instagram()];
+    expect((await addTarget("ws_mokultur", "sp_1", "instagram")).id).toBeTruthy();
+  });
+
+  test("a post out on TikTok only can go to both", async () => {
+    targetRows = [igTarget({ id: "pub_ti_1", platform: "tiktok", options: { visibility: "public" } })];
+    expect((await listPosts("ws_mokultur"))[0].sendTo).toEqual(["instagram", "facebook"]);
+  });
+});
+
+describe("the Page of an account that was replaced", () => {
+  const accountUpdates = () => fake.writes.filter((write) => write.kind === "update" && write.table === fake.schema.socialAccounts).map((write) => write.data);
+  const targetUpdates = () => fake.writes.filter((write) => write.kind === "update" && write.table === fake.schema.publications).map((write) => write.data);
+
+  test("another Instagram account by session lets the old Page go and cancels what waited for it", async () => {
+    targetRows = [igTarget({ id: "pub_fa_1", platform: "facebook", status: "needs_action", responseMetadata: { held: "account" } })];
+    expect(await dropPageOfOtherAccount("ws_mokultur", "ngobrolinkultur", "akunlain")).toBe(true);
+    expect(accountUpdates()).toMatchObject([{ status: "disconnected", secretData: null }]);
+    expect(targetUpdates()).toMatchObject([{ status: "cancelled" }, { status: "cancelled" }]);
+  });
+
+  test("the same account signed in another way, a first login, or no Page: nothing changes", async () => {
+    expect(await dropPageOfOtherAccount("ws_mokultur", "NgobrolinKultur", "ngobrolinkultur")).toBe(false);
+    expect(await dropPageOfOtherAccount("ws_mokultur", null, "ngobrolinkultur")).toBe(false);
+    accountRows = [facebook({ status: "disconnected" })];
+    expect(await dropPageOfOtherAccount("ws_mokultur", "a", "b")).toBe(false);
+    expect(fake.writes).toEqual([]);
   });
 });

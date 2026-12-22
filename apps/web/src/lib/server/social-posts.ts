@@ -11,6 +11,7 @@ import { encryptSecret, jsonObject, META_COPY, socialService } from "@ngomten/pu
 import { SOCIAL_LIMITS } from "@ngomten/shared/src/social-limits";
 import { storyTargetOptions } from "@ngomten/shared/src/story-settings";
 import { connectionOf, readSecret, saveFacebookPages, type InstagramSecret } from "./social-accounts";
+import { RESEND_PLATFORMS, resendRefusal } from "./resend-rules";
 import { outputInWorkspace } from "./workspace";
 
 /**
@@ -238,7 +239,7 @@ export async function listPosts(workspaceId: string, limit = 30, postId?: string
     id: schema.publications.id, postId: schema.publications.postId, platform: schema.publications.platform, status: schema.publications.status,
     attempts: schema.publications.attempts, postUrl: schema.publications.postUrl, error: schema.publications.error, options: schema.publications.options,
     publishedAt: schema.publications.publishedAt, scheduledAt: schema.publications.scheduledAt, updatedAt: schema.publications.updatedAt,
-    outputId: schema.publications.outputId, settings: schema.publications.settings,
+    outputId: schema.publications.outputId, settings: schema.publications.settings, responseMetadata: schema.publications.responseMetadata,
   }).from(schema.publications).where(inArray(schema.publications.postId, posts.map((post) => post.id)));
   return posts.map((post) => ({
     id: post.id, caption: post.caption, scheduledAt: post.scheduledAt, createdAt: post.createdAt, sourceOutputId: post.sourceOutputId,
@@ -247,7 +248,9 @@ export async function listPosts(workspaceId: string, limit = 30, postId?: string
     files: (jsonObject(post.media).files || []).map((file: StoredMedia) => ({ storageKey: file.storageKey, mimeType: file.mimeType, width: file.width, height: file.height, duration: file.duration, bytes: file.bytes })),
     // "Tandai sudah diposting": posted by hand, recorded here (no account; Hapus tanda instead of Coba lagi).
     manual: jsonObject(post.media).manual === true,
-    targets: targets.filter((target) => target.postId === post.id).map(({ settings, ...target }) => ({ ...target, options: jsonObject(target.options), manual: jsonObject(settings).manual === true })),
+    // Where this post can still be sent (whether an account is connected there is the page's to know).
+    sendTo: RESEND_PLATFORMS.filter((platform) => resendRefusal(platform, post.media, targets.filter((target) => target.postId === post.id)) === null),
+    targets: targets.filter((target) => target.postId === post.id).map(({ settings, responseMetadata: _notes, ...target }) => ({ ...target, options: jsonObject(target.options), manual: jsonObject(settings).manual === true })),
   }));
 }
 
@@ -267,7 +270,8 @@ export async function targetInWorkspace(targetId: string, postId: string, worksp
 }
 
 export async function requeueTarget(target: { id: string; platform: string; workspaceId: string | null }) {
-  await db.update(schema.publications).set({ status: "queued", error: null, updatedAt: new Date() }).where(eq(schema.publications.id, target.id));
+  // The last attempt's notes go too: "held for its account" must not outlive the hold (it skips the profile check).
+  await db.update(schema.publications).set({ status: "queued", error: null, responseMetadata: null, updatedAt: new Date() }).where(eq(schema.publications.id, target.id));
   await contentEngine.enqueueJob(JOB_FOR[target.platform as SocialPlatform] as any, { publicationId: target.id, workspaceId: target.workspaceId }, new Date());
 }
 
@@ -297,10 +301,7 @@ export async function heldCounts(workspaceId: string) {
 /** Queue every held target of an account again (it is active again; nothing of them was posted). */
 export async function retryHeldTargets(accountId: string, workspaceId: string) {
   const targets = await heldTargets(accountId, workspaceId);
-  for (const target of targets) {
-    await db.update(schema.publications).set({ responseMetadata: null }).where(eq(schema.publications.id, target.id));
-    await requeueTarget(target);
-  }
+  for (const target of targets) await requeueTarget(target);
   return targets.length;
 }
 

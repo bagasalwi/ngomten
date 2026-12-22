@@ -215,7 +215,15 @@
   // Whose Story the editor and the preview draw: Instagram's, or the Page's when it is the only one.
   const storyUsername = $derived(toInstagram && !storyRefused ? igAccount?.username || null : null);
   const storyPage = $derived(toFacebook && !storyUsername ? pageName : null);
-  const storyPlaces = $derived([storyOnInstagram ? "Instagram" : "", storyOn && toFacebook ? "Facebook" : ""].filter(Boolean).join(" dan "));
+  // A Page's Story has no post sticker: with an Instagram session it shows something else there.
+  const fbStorySummary = $derived(storySummary(readStorySettings(storySettings, { connection: "meta_token", videoFits })));
+  const storyWhere = $derived.by(() => {
+    const own = storySummary(storySettings);
+    if (!toFacebook) return `${own}, setelah post tayang`;
+    if (!storyOnInstagram) return `${fbStorySummary}, setelah post tayang di Facebook`;
+    if (own === fbStorySummary) return `${own}, setelah post tayang di Instagram dan Facebook`;
+    return `Instagram: ${own} · Facebook: ${fbStorySummary}, setelah post tayang`;
+  });
 
   let ttPrivate = $state(false);
   let ttComment = $state(true);
@@ -574,7 +582,7 @@
             <StoryEditor bind:enabled={storyEnabled} bind:settings={storySettings} {connection} {videoFits} videoReason={storyVideoReason(igKind, files[0])}
               refused={storyBlocked ? META_COPY.storyBusiness : ""} username={storyUsername} page={storyPage} bind:makeDefault idPrefix="post-story" />
             {#if storyOn && toInstagram && toFacebook}
-              <p class="text-muted-foreground text-xs" data-testid="story-places">{storyRefused ? `Hanya di Story Facebook ${pageName}. ${META_COPY.storyBusiness}` : `Tayang di Story Instagram dan Facebook.${storySettings.content !== "video" && !storySettings.hint ? ` Di Facebook kalimat otomatisnya menyebut Halaman ${pageName}.` : ""}`}</p>
+              <p class="text-muted-foreground text-xs" data-testid="story-places">{storyRefused ? `Hanya di Story Facebook ${pageName}. ${META_COPY.storyBusiness}` : storySettings.content === "sticker" ? `Di Story Instagram kartunya bisa diketuk; di Facebook: ${fbStorySummary}.` : `Tayang di Story Instagram dan Facebook.${storySettings.content !== "video" && !storySettings.hint ? ` Di Facebook kalimat otomatisnya menyebut Halaman ${pageName}.` : ""}`}</p>
             {/if}
           {/if}
 
@@ -614,7 +622,7 @@
           {/snippet}
           {#snippet tujuanValue()}{[toInstagram && igAccount ? `Instagram @${igAccount.username}` : "", toFacebook && fbAccount ? `Facebook ${pageName}` : "", toTiktok && ttAccount ? `TikTok @${ttAccount.username}` : ""].filter(Boolean).join(" · ") || "Belum dipilih"}{#if toInstagram && collaborators.length}<span class="text-muted-foreground block text-xs">Kolaborasi dengan {collaborators.map((name) => `@${name}`).join(", ")}</span>{/if}{/snippet}
           {#snippet captionValue()}<span class="line-clamp-2 break-words">{firstLine || "Tanpa caption"}</span><span class="text-muted-foreground block text-xs">{caption.length} karakter · {hashtagCount} hashtag</span>{/snippet}
-          {#snippet storyValue()}{storySkipped ? "Tidak berlaku" : storyOn ? `${storySummary(storySettings)}, setelah post tayang${toFacebook ? ` di ${storyPlaces}` : ""}` : "Tanpa Story"}{/snippet}
+          {#snippet storyValue()}{storySkipped ? "Tidak berlaku" : storyOn ? storyWhere : "Tanpa Story"}{/snippet}
           {#snippet waktuValue()}{whenText}{/snippet}
           <dl class="divide-y rounded-lg border" data-testid="post-summary">
             {@render row("Konten", "konten", kontenValue)}

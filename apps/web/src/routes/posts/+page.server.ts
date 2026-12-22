@@ -5,7 +5,7 @@ import { jsonObject } from "@ngomten/publishing";
 import { listPosts } from "$lib/server/social-posts";
 import { listSocialAccounts } from "$lib/server/social-accounts";
 
-/** Publikasi: the workspace's posts and each target's status, the accounts' Story side (Ubah Story) and the Facebook Page. */
+/** Publikasi: the workspace's posts and each target's status, the accounts' Story side (Ubah Story) and where a post that is out can still be sent. */
 export const load: PageServerLoad = async ({ locals }) => {
   const { workspace } = requireWorkspace(locals);
   const [posts, accounts] = await Promise.all([listPosts(workspace.id, 50), listSocialAccounts(workspace.id)]);
@@ -21,11 +21,12 @@ export const load: PageServerLoad = async ({ locals }) => {
       storyUnsupported: platform === "instagram" && connection === "meta_token" && metadata.storyUnsupported === true,
     };
   };
-  const page = accounts.find((account) => account.platform === "facebook");
+  const usable = (platform: "instagram" | "facebook") => accounts.find((account) => account.platform === platform && account.status !== "disconnected" && account.status !== "needs_login");
+  const instagram = usable("instagram"), page = usable("facebook");
   return {
     posts, accounts,
     storyAccounts: { instagram: storyAccount("instagram"), facebook: storyAccount("facebook") },
-    /** The Page "Kirim ke Facebook" sends to; null while none can be posted to. */
-    facebookPage: page && page.status !== "disconnected" && page.status !== "needs_login" ? page.displayName : null,
+    /** Who "Kirim ke Instagram" and "Kirim ke Facebook" send to; null while none can be posted to. */
+    sendAccounts: { instagram: instagram ? `@${instagram.username}` : null, facebook: page ? page.displayName : null },
   };
 };

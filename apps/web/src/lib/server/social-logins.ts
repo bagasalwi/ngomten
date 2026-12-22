@@ -1,7 +1,8 @@
 import { error, json } from "@sveltejs/kit";
 import { secretsConfigured, socialService, SocialServiceError, type ServiceLogin } from "@ngomten/publishing";
 import type { SocialPlatform } from "@ngomten/publishing/src/rules";
-import { saveConnectedAccount, SOCIAL_ACCOUNT_PUBLIC_FIELDS } from "./social-accounts";
+import { accountRow, saveConnectedAccount, SOCIAL_ACCOUNT_PUBLIC_FIELDS } from "./social-accounts";
+import { dropPageOfOtherAccount } from "./facebook-page";
 import { db, schema } from "@ngomten/database";
 import { eq } from "drizzle-orm";
 
@@ -36,12 +37,15 @@ export function requireSecrets() {
 export async function loginResponse(login: ServiceLogin, item: Pending) {
   if (login.state === "connected" && login.result) {
     const profile = { username: String(login.result.username || ""), fullName: String(login.result.fullName || ""), userId: String(login.result.userId || "") };
+    const before = item.platform === "instagram" ? await accountRow(item.workspaceId, "instagram") : null;
     const id = item.platform === "instagram"
       ? await saveConnectedAccount(item.workspaceId, "instagram", profile, { platform: "instagram", settings: login.result.settings || {}, password: item.password, proxy: item.proxy })
       : await saveConnectedAccount(item.workspaceId, "tiktok", profile, { platform: "tiktok", account: login.result.account || {}, proxy: item.proxy });
     pending.delete(login.loginId);
+    // Another Instagram account: posts must not keep going to the old one's Facebook Page.
+    const facebookDropped = item.platform === "instagram" && await dropPageOfOtherAccount(item.workspaceId, before?.username, profile.username);
     const [account] = await db.select(SOCIAL_ACCOUNT_PUBLIC_FIELDS).from(schema.socialAccounts).where(eq(schema.socialAccounts.id, id)).limit(1);
-    return json({ state: "connected", account });
+    return json({ state: "connected", account, ...(facebookDropped ? { facebookDropped } : {}) });
   }
   if (login.state === "failed" || login.state === "timeout") pending.delete(login.loginId);
   const { result: _result, ...visible } = login;

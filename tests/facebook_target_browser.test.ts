@@ -35,16 +35,18 @@ beforeAll(async () => {
     mount(ConfirmHost, { target: document.body });
     if (view === 'posts') {
       const row = (extra: any) => ({ id: 'pub_1', platform: 'instagram', status: 'published', attempts: 1, postUrl: 'https://www.instagram.com/p/A/', error: null, publishedAt: '2026-12-21T10:14:00Z', scheduledAt: null, options: { kind: 'reels' }, outputId: 'o', manual: false, ...extra });
-      const post = (id: string, targets: any[], extra: any = {}) => ({ id, caption: 'Post ' + id, kind: 'reels', manual: false, scheduledAt: null, createdAt: '2026-12-21T10:00:00Z', files: [video], targets, ...extra });
+      const post = (id: string, targets: any[], extra: any = {}) => ({ id, caption: 'Post ' + id, kind: 'reels', manual: false, sendTo: id === 'live' ? ['facebook'] : id === 'fbonly' ? ['instagram'] : id === 'tiktok' ? ['instagram', 'facebook'] : [], scheduledAt: null, createdAt: '2026-12-21T10:00:00Z', files: [video], targets, ...extra });
       const meta = { connection: 'meta_token', storyUnsupported: false };
       mount(Posts, { target, props: { data: {
-        facebookPage: 'Ngobrolin Kultur', accounts, storyAccounts: { instagram: { ...meta, username: 'ngobrolinkultur', page: null }, facebook: { ...meta, username: null, page: 'Ngobrolin Kultur' } },
+        sendAccounts: { instagram: query.has('noig') ? null : '@ngobrolinkultur', facebook: 'Ngobrolin Kultur' }, accounts, storyAccounts: { instagram: { ...meta, username: 'ngobrolinkultur', page: null }, facebook: { ...meta, username: null, page: 'Ngobrolin Kultur' } },
         posts: [
           post('live', [row({}), row({ id: 'pub_s', options: { kind: 'story', storyOf: 'pub_1' } })]),
           post('both', [row({}), row({ id: 'pub_2', platform: 'facebook', postUrl: 'https://www.facebook.com/reel/1/' })]),
           post('unclear', [row({}), row({ id: 'pub_3', platform: 'facebook', status: 'needs_action', postUrl: null, publishedAt: null, error: 'Facebook tidak menjawab jelas setelah perintah tayang. Cek Halaman sebelum mencoba lagi.' })]),
           post('later', [row({ id: 'pub_4', platform: 'facebook', status: 'queued', postUrl: null, publishedAt: null, options: { kind: 'reels', shareToStory: true, story: { content: 'card', label: 'RILIS' } } })], { scheduledAt: new Date(Date.now() + 7_200_000).toISOString() }),
           post('manual', [row({ manual: true })], { manual: true }),
+          post('fbonly', [row({ id: 'pub_5', platform: 'facebook', postUrl: 'https://www.facebook.com/reel/2/' })]),
+          post('tiktok', [row({ id: 'pub_6', platform: 'tiktok', postUrl: 'https://www.tiktok.com/@a/video/1', options: {} })]),
         ],
       } } as any });
     } else if (view === 'accounts') {
@@ -133,6 +135,16 @@ test("Buat post: Facebook alone, an Instagram session without its own share, and
   const session = await open("session");
   expect(await session.page.getByText("Bagikan juga ke Facebook").count()).toBe(0);
   await session.close();
+  // The post sticker is Instagram's: the summary says what Facebook gets instead.
+  const both = await open("session&photos");
+  await both.page.getByText("Carousel Instagram sementara dimatikan").waitFor();
+  await both.page.getByRole("radio", { name: "Foto" }).click();
+  await next(both.page); await next(both.page);
+  await both.page.getByRole("switch").click();
+  await both.page.getByText('di Facebook: Kartu "POST BARU", latar buram').waitFor();
+  await next(both.page); await next(both.page);
+  expect(await both.page.getByTestId("post-summary").innerText()).toContain('Instagram: Post asli (bisa diketuk) · Facebook: Kartu "POST BARU", latar buram');
+  await both.close();
   const without = await open("session&nofb");
   expect(await without.page.getByRole("checkbox", { name: "Kirim ke Facebook" }).count()).toBe(0);
   await without.page.getByText("Pilihan lain").click();
@@ -143,30 +155,42 @@ test("Buat post: Facebook alone, an Instagram session without its own share, and
   await mixed.page.getByText("Facebook: carousel berisi video belum bisa dikirim.").waitFor();
   await mixed.page.getByRole("checkbox", { name: "Kirim ke Facebook" }).click();
   expect(await mixed.page.getByText("carousel berisi video").count()).toBe(0);
-  expect([...alone.errors, ...session.errors, ...without.errors, ...mixed.errors]).toEqual([]);
+  expect([...alone.errors, ...session.errors, ...both.errors, ...without.errors, ...mixed.errors]).toEqual([]);
   await mixed.close();
 }, 90_000);
 
-test("Publikasi: Kirim ke Facebook only where it applies, and a look at the Page before Coba lagi", async () => {
-  const { page, sent, errors, close } = await open("view=posts", { "/api/social/posts/live/facebook": { target: { id: "x" } } });
-  // Only "live" is out on Instagram alone.
-  expect(await page.getByTestId("send-facebook").count()).toBe(1);
-  expect(await page.locator("li", { hasText: "Post live" }).first().getByTestId("send-facebook").count()).toBe(1);
+test("Publikasi: Kirim ke Facebook or Instagram only where it applies, and a look at the Page before Coba lagi", async () => {
+  const { page, sent, errors, close } = await open("view=posts", { "/api/social/posts/live/send": { target: { id: "x" } } });
+  // The server says where each post fits (resendRefusal): the other platform, or both from TikTok.
+  const buttons = async (name: string) => (await page.locator("li", { hasText: `Post ${name}` }).first().getByRole("button", { name: /^Kirim ke/ }).allInnerTexts()).map((text: string) => text.trim());
+  expect([await buttons("live"), await buttons("fbonly"), await buttons("tiktok"), await buttons("both"), await buttons("manual")])
+    .toEqual([["Kirim ke Facebook"], ["Kirim ke Instagram"], ["Kirim ke Instagram", "Kirim ke Facebook"], [], []]);
   await page.getByText('Story setelah tayang · Kartu "RILIS", latar buram').waitFor();
   await fits(page, "publikasi");
-  await page.getByTestId("send-facebook").click();
+  await page.locator("li", { hasText: "Post live" }).first().getByTestId("send-facebook").click();
   await page.getByText("Kirim ke Facebook Ngobrolin Kultur?").waitFor();
   expect(sent).toEqual([]);
   await page.getByTestId("confirm-action").click();
   for (let i = 0; i < 40 && !sent.length; i++) await Bun.sleep(50);
-  expect(sent.map((call) => [call.method, call.path])).toEqual([["POST", "/api/social/posts/live/facebook"]]);
+  expect(sent).toEqual([{ method: "POST", path: "/api/social/posts/live/send", body: { platform: "facebook" } }]);
+  await page.locator("li", { hasText: "Post fbonly" }).first().getByTestId("send-instagram").click();
+  await page.getByText("Kirim ke Instagram @ngobrolinkultur?").waitFor();
+  await page.getByText("tanpa kolaborator, musik, dan Story").waitFor();
+  await page.getByTestId("confirm-action").click();
+  for (let i = 0; i < 40 && sent.length < 2; i++) await Bun.sleep(50);
+  expect(sent[1]).toEqual({ method: "POST", path: "/api/social/posts/fbonly/send", body: { platform: "instagram" } });
   await page.locator("li", { hasText: "Post unclear" }).first().getByRole("button", { name: "Coba lagi" }).click();
   await page.getByText("Sudah dicek di Facebook?").waitFor();
   await page.getByTestId("confirm-action").click();
-  for (let i = 0; i < 40 && sent.length < 2; i++) await Bun.sleep(50);
-  expect(sent[1]).toMatchObject({ path: "/api/social/posts/unclear/targets/pub_3/retry", body: { confirmNotPosted: true } });
+  for (let i = 0; i < 40 && sent.length < 3; i++) await Bun.sleep(50);
+  expect(sent[2]).toMatchObject({ path: "/api/social/posts/unclear/targets/pub_3/retry", body: { confirmNotPosted: true } });
   expect(errors).toEqual([]);
   await close();
+  // Without a usable Instagram account only Facebook is offered.
+  const noig = await open("view=posts&noig");
+  expect(await noig.page.getByTestId("send-instagram").count()).toBe(0);
+  expect(await noig.page.getByTestId("send-facebook").count()).toBe(2);
+  await noig.close();
 }, 90_000);
 
 test("Akun publikasi: the Page beside Instagram, and Aktifkan from the stored token", async () => {

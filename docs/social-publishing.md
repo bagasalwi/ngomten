@@ -179,8 +179,10 @@ caption and time as Instagram, its own status, Coba lagi, throttle and Story
   Instagram's. It is saved together with Instagram when the token also has `pages_manage_posts` for
   that Page; without it only Instagram connects. For an account connected earlier, **Aktifkan** on the
   Facebook card (`POST /api/social/facebook/connect`) uses the stored token. A Page that was
-  disconnected stays off until Aktifkan. Connecting another Instagram account whose token can't post
-  to its Page disconnects the old Page.
+  disconnected stays off until Aktifkan. Connecting another Instagram account lets
+  the old Page go: a token that can post to its own Page replaces it (waiting posts go to the new
+  Page, as the confirm says), while a token without that permission, or a login by session,
+  disconnects it and cancels what still waited for it (`facebook-page.ts`).
 - **What goes where:**
 
   | Post | Calls |
@@ -195,9 +197,12 @@ caption and time as Instagram, its own status, Coba lagi, throttle and Story
 - **Never twice:** no answer, or Meta's "unknown error", after the publishing call makes the target
   "Perlu dicek", as does a video still processing after 15 minutes; Coba lagi then asks to look at the
   Page first. Anything before that call is tried again (up to 3 times) or fails with Meta's reason.
-- **Kirim ke Facebook** (Publikasi, `POST /api/social/posts/[id]/facebook`) adds the target to a post
-  that is already out: once per post, only while its files are still the ones that went out, without a
-  Story. Nothing is ever sent there by itself.
+- **Kirim ke Facebook / Kirim ke Instagram** (Publikasi, `POST /api/social/posts/[id]/send` with
+  `{ platform }`) adds the missing target to a post that is already out elsewhere, so it goes to that
+  platform alone: once per platform and post, only while its files are still the ones that went out,
+  without a Story (and on Instagram without collaborators or music). Not for uploads (removed once a
+  post is out), and not to Facebook while Instagram's own Facebook share may still happen or already
+  did (`resend-rules.ts` decides, for the buttons and the route). Nothing is ever sent there by itself.
 - **Not covered:** Instagram collaborators and music, personal profiles, groups.
 
 ## TikTok login

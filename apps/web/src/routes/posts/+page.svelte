@@ -18,7 +18,7 @@
 
   let { data } = $props();
   type Target = { id: string; platform: string; status: string; attempts: number; postUrl: string | null; error: string | null; publishedAt: string | Date | null; scheduledAt: string | Date | null; options: Record<string, any> | null; outputId: string | null; manual: boolean };
-  type Post = { id: string; caption: string; kind: string; manual: boolean; scheduledAt: string | Date | null; createdAt: string | Date; files: Array<{ storageKey: string; mimeType: string; width?: number | null; height?: number | null; duration?: number | null; bytes?: number | null }>; targets: Target[] };
+  type Post = { id: string; caption: string; kind: string; manual: boolean; sendTo: Array<"instagram" | "facebook">; scheduledAt: string | Date | null; createdAt: string | Date; files: Array<{ storageKey: string; mimeType: string; width?: number | null; height?: number | null; duration?: number | null; bytes?: number | null }>; targets: Target[] };
   const posts = $derived(data.posts as Post[]);
   const createdId = $derived($page.url.searchParams.get("created"));
 
@@ -77,28 +77,29 @@
     await invalidateAll();
   }
 
-  // --- Kirim ke Facebook: a post that is out elsewhere, sent to the Page too ---
+  // --- Kirim ke Instagram / Kirim ke Facebook: a post that is out elsewhere, sent there too ---
   let sending = $state("");
-  const mainTargets = (post: Post) => post.targets.filter((target) => !target.options?.storyOf);
-  const canSendToFacebook = (post: Post) => Boolean(data.facebookPage) && !post.manual && post.kind !== "story" && post.files.length > 0
-    && mainTargets(post).some((target) => target.status === "published" && !target.manual)
-    && !mainTargets(post).some((target) => (target.platform === "facebook" && target.status !== "cancelled") || (target.status === "published" && target.options?.shareToFacebook));
-  async function sendToFacebook(post: Post) {
+  /** The server knows where a post still fits (out elsewhere, not there yet, files kept): resendRefusal. */
+  const sendable = (post: Post) => post.sendTo.filter((platform) => data.sendAccounts[platform]);
+  async function sendTo(post: Post, platform: "instagram" | "facebook") {
+    const name = NAME[platform];
     const ok = await confirmAction({
-      title: `Kirim ke Facebook ${data.facebookPage}?`,
-      description: "Post ini langsung tayang di Halaman dengan media dan caption yang sama, tanpa Story.",
-      confirmLabel: "Kirim ke Facebook",
+      title: `Kirim ke ${name} ${data.sendAccounts[platform]}?`,
+      description: platform === "facebook"
+        ? "Post ini langsung tayang di Halaman dengan media dan caption yang sama, tanpa Story."
+        : "Post ini langsung tayang di profil dengan media dan caption yang sama, tanpa kolaborator, musik, dan Story.",
+      confirmLabel: `Kirim ke ${name}`,
     });
     if (!ok || sending) return;
-    sending = post.id;
+    sending = `${post.id}:${platform}`;
     try {
-      const response = await fetch(`/api/social/posts/${post.id}/facebook`, { method: "POST" });
+      const response = await fetch(`/api/social/posts/${post.id}/send`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ platform }) });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) { toast.error(result.error || result.message || "Belum bisa dikirim ke Facebook.", { duration: 10_000 }); return; }
-      toast.success("Masuk antrean ke Facebook.");
+      if (!response.ok) { toast.error(result.error || result.message || `Belum bisa dikirim ke ${name}.`, { duration: 10_000 }); return; }
+      toast.success(`Masuk antrean ke ${name}.`);
       await invalidateAll();
     } catch {
-      toast.error("Belum bisa dikirim ke Facebook. Coba lagi.");
+      toast.error(`Belum bisa dikirim ke ${name}. Coba lagi.`);
     } finally { sending = ""; }
   }
 
@@ -204,8 +205,12 @@
                 {#if target.publishedAt}<p class="text-muted-foreground text-xs">Tayang {time(target.publishedAt)}{target.manual ? " · ditandai manual (diunggah sendiri)" : target.attempts > 1 ? ` · ${target.attempts} percobaan` : ""}</p>{/if}
               </li>
             {/each}
-            {#if canSendToFacebook(post)}
-              <li><Button variant="outline" size="sm" disabled={Boolean(sending)} onclick={() => sendToFacebook(post)} data-testid="send-facebook"><Icon name="facebook" size={14} />{sending === post.id ? "Mengirim…" : "Kirim ke Facebook"}</Button></li>
+            {#if sendable(post).length}
+              <li class="flex flex-wrap gap-2">
+                {#each sendable(post) as platform (platform)}
+                  <Button variant="outline" size="sm" disabled={Boolean(sending)} onclick={() => sendTo(post, platform)} data-testid="send-{platform}"><Icon name={platform} size={14} />{sending === `${post.id}:${platform}` ? "Mengirim…" : `Kirim ke ${NAME[platform]}`}</Button>
+                {/each}
+              </li>
             {/if}
           </ul>
         </li>

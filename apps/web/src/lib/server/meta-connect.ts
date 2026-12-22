@@ -1,5 +1,6 @@
 import { cleanMetaToken, decryptSecret, FACEBOOK_SCOPE, inspectMetaToken, inspectPageToken, isMetaSecret, jsonObject, metaGraphVersion, type MetaDeps, type MetaSecret } from "@ngomten/publishing";
-import { accountRow, connectionOf, disconnectAccount, saveConnectedAccount } from "./social-accounts";
+import { dropFacebookPage } from "./facebook-page";
+import { accountRow, connectionOf, saveConnectedAccount } from "./social-accounts";
 
 /**
  * Connecting the workspace's Instagram account with a Meta token (Akun publikasi → Token Meta).
@@ -19,7 +20,8 @@ type AccountRef = { id: string; status: string; externalAccountId: string };
 type ConnectDeps = MetaDeps & {
   save?: typeof saveConnectedAccount;
   accountRow?: (workspaceId: string, platform: "instagram" | "facebook") => Promise<any>;
-  disconnect?: (id: string) => Promise<unknown>;
+  /** Lets the old Page go (dropFacebookPage). */
+  disconnect?: (id: string, workspaceId: string) => Promise<unknown>;
 };
 type PageAccess = Awaited<ReturnType<typeof inspectPageToken>>;
 
@@ -39,7 +41,7 @@ async function linkPage(workspaceId: string, pageName: string, secret: MetaSecre
     if (existing?.status === "disconnected" && samePage) return "off";
     if (!page?.allows(FACEBOOK_SCOPE, secret.pageId)) {
       // The workspace moved to another Instagram account: posts must not keep going to its old Page.
-      if (existing && existing.status !== "disconnected" && !samePage) await (deps.disconnect ?? disconnectAccount)(existing.id);
+      if (existing && existing.status !== "disconnected" && !samePage) await (deps.disconnect ?? dropFacebookPage)(existing.id, workspaceId);
       return "missing";
     }
     await savePage(workspaceId, pageName, secret, expiresAt, deps);
