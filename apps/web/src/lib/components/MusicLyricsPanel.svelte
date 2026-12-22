@@ -1,4 +1,7 @@
 <script lang="ts">
+  import TimeField from "./editor/TimeField.svelte";
+  import { numberText } from "$lib/number-text";
+  import { secondsLabel } from "$lib/playback-time";
   import { confirmAction } from "$lib/confirm.svelte";
   import StatusBadge from "$lib/components/StatusBadge.svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
@@ -131,7 +134,6 @@
   }
   const round1 = (v: number) => Math.round(v * 10) / 10;
   function nudge(delta: number) { set("lyricsOffsetSeconds", Math.max(-60, Math.min(60, round1((c.lyricsOffsetSeconds || 0) + delta)))); }
-  const fmt = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}`;
 
   /** The Generate lirik button: lines already here (typed or corrected by hand) are replaced, so it asks first. */
   async function generate() {
@@ -270,7 +272,7 @@
     {:else if confidencePct !== null && lyrics.alignment !== "manual"}<span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })} title="Keyakinan penyelarasan klip dengan lagu">Yakin {confidencePct}%</span>{/if}
   </div>
   <div class="ins-label">
-    <span class="ins-label-row"><span id="music-offset-label">Geser waktu lirik</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{fmt(c.lyricsOffsetSeconds || 0)} dtk</span></span>
+    <span class="ins-label-row"><span id="music-offset-label">Geser waktu lirik</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{secondsLabel(c.lyricsOffsetSeconds || 0, true)}</span></span>
     <div class="seg music-nudge" role="group" aria-labelledby="music-offset-label">
       <button type="button" aria-label="Lirik 0,5 detik lebih awal" on:click={() => nudge(-0.5)}>−0,5</button>
       <button type="button" aria-label="Lirik 0,1 detik lebih awal" on:click={() => nudge(-0.1)}>−0,1</button>
@@ -287,7 +289,7 @@
         <input id="music-song-offset" type="number" class="{ui.input} tabular-nums" min="-60" max="3600" step="0.1" value={manualOffset ?? ""} on:input={e => manualOffset = Number.isFinite(e.currentTarget.valueAsNumber) ? e.currentTarget.valueAsNumber : null} />
         <button type="button" class="{buttonVariants({ variant: "outline" })}" disabled={busy || pending || manualOffset === null || manualOffset === songOffset} on:click={() => manualOffset !== null && request({ clipOffsetSeconds: manualOffset })}>Terapkan</button>
       </div>
-      <span class="text-muted-foreground text-xs">Detik lagu saat klip dimulai{typeof songOffset === "number" ? ` (sekarang ${songOffset.toFixed(1)})` : ""}. Lirik diambil ulang untuk durasi klip saja.</span>
+      <span class="text-muted-foreground text-xs">Detik lagu saat klip dimulai{typeof songOffset === "number" ? ` (sekarang ${numberText(songOffset, 1)})` : ""}. Lirik diambil ulang untuk durasi klip saja.</span>
     </div>
   {/if}
 </section>
@@ -326,11 +328,9 @@
       {#each lines as line, index (index)}
         <li class="music-line" aria-current={activeLine === line ? "true" : undefined}>
           <div class="music-line__times">
-            <label class="sr-only" for="music-line-start-{index}">Mulai baris {index + 1}</label>
-            <input id="music-line-start-{index}" type="number" class="{ui.inputSm} tabular-nums" min="0" max="3600" step="0.1" value={line.start} on:change={e => Number.isFinite(e.currentTarget.valueAsNumber) && updateLine(index, { start: Math.max(0, e.currentTarget.valueAsNumber), end: Math.max(line.end, e.currentTarget.valueAsNumber + 0.1) })} />
+            <TimeField small name="Mulai baris {index + 1}" value={line.start} max={3600} onchange={(start) => updateLine(index, { start, end: Math.max(line.end, start + 0.1) })} />
             <span aria-hidden="true">–</span>
-            <label class="sr-only" for="music-line-end-{index}">Selesai baris {index + 1}</label>
-            <input id="music-line-end-{index}" type="number" class="{ui.inputSm} tabular-nums" min="0" max="3600" step="0.1" value={line.end} on:change={e => Number.isFinite(e.currentTarget.valueAsNumber) && updateLine(index, { end: Math.max(line.start + 0.1, e.currentTarget.valueAsNumber) })} />
+            <TimeField small name="Selesai baris {index + 1}" value={line.end} min={line.start + 0.1} max={3600} onchange={(end) => updateLine(index, { end })} />
             <button type="button" class="{buttonVariants({ variant: "ghost", size: "icon-sm" })}" aria-label="Putar dari baris {index + 1}" title="Putar dari sini" on:click={() => musicSeek.set(Math.max(0, line.start + (c.lyricsOffsetSeconds || 0)))}><Icon name="play" size={14} /></button>
             <button type="button" class={buttonVariants({ variant: "ghost", size: "icon-sm", class: "music-line__delete" })} aria-label="Hapus baris {index + 1}" title="Hapus baris" on:click={() => setLines(lines.filter((_, i) => i !== index))}><Icon name="trash" size={14} /></button>
           </div>
@@ -357,11 +357,11 @@
   .music-line { display: grid; gap: .4rem; padding: .5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
   .music-line[aria-current="true"] { border-color: var(--foreground); box-shadow: inset 3px 0 0 var(--foreground); }
   .music-line__times { display: flex; align-items: center; gap: .35rem; }
-  .music-line__times input { width: 5.5rem; }
+  .music-line__times :global(input) { width: 5.5rem; }
   .music-line__times button:first-of-type { margin-left: auto; }
   .music-line__delete:hover, .music-line__delete:focus-visible { color: var(--destructive); }
   @media (max-width: 767.98px) {
-    .music-line__times input { width: 5rem; }
+    .music-line__times :global(input) { width: 5rem; }
     .music-line__times button { min-width: 2.75rem; min-height: 2.75rem; }
   }
 </style>

@@ -356,7 +356,7 @@
     // cover the sheet before the person has seen it). Only for a text: a card, a logo or the video
     // keeps the focus on the preview, where the arrow keys move it and + / − change its size.
     if (!isPhone() && isInlineTextTask(id)) requestAnimationFrame(() => requestAnimationFrame(() => {
-      const field = inspectorBody?.querySelector<HTMLElement>("[data-task-match] textarea, [data-task-match] input[type=text], [data-task-match] input:not([type])");
+      const field = inspectorBody?.querySelector<HTMLElement>("[data-task-match] textarea, [data-task-match] input[type=text]:not([data-setting]), [data-task-match] input:not([type])");
       if (field && field.getClientRects().length) field.focus({ preventScroll: true });
     }));
   }
@@ -372,7 +372,7 @@
     if (present.includes(target.task) && (inTemplateView || taskView !== target.task)) { taskView = target.task; if (inTemplateView) leaveTemplateView(); }
     await tick();
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-    const all = [...inspectorBody.querySelectorAll<TextField>("textarea, input[type=text], input:not([type])")].filter((item) => !item.disabled && !item.readOnly);
+    const all = [...inspectorBody.querySelectorAll<TextField>("textarea, input[type=text]:not([data-setting]), input:not([type])")].filter((item) => !item.disabled && !item.readOnly);
     const inTask = all.filter((item) => item.closest("[data-task-match]") && item.getClientRects().length > 0);
     const choice = pickField(target, inTask.map((item) => item.value), all.map((item) => item.value));
     const field = choice ? (choice.scope === "task" ? inTask : all)[choice.index] : null;

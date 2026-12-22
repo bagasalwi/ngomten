@@ -1,12 +1,14 @@
 <script lang="ts">
+  import SizeField from "./editor/SizeField.svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
-  import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { ui } from "$lib/ui-classes";
   import { createEventDispatcher } from "svelte";
   import { MUSIC_LYRICS_FIELDS, resolveMusicLyrics } from "@ngomten/template-engine";
   import { cardReelsPartForGroup, musicSelection } from "$lib/card-reels-edit";
   import { taskForGroup } from "$lib/editor-tasks";
   import DesignField from "./DesignField.svelte";
+  import DesignBrandFields from "./editor/DesignBrandFields.svelte";
+  import { isBrandField } from "$lib/brand-parts";
   import LyricsFontPicker from "./LyricsFontPicker.svelte";
   import Icon from "./Icon.svelte";
   export let value: Record<string, any>;
@@ -14,7 +16,7 @@
   export let section: "media" | "style" = "style";
   const dispatch = createEventDispatcher();
   $: config = resolveMusicLyrics(value);
-  $: fields = MUSIC_LYRICS_FIELDS.filter(f => (section === "media" ? f.group === "Media" : f.group !== "Media"));
+  $: fields = MUSIC_LYRICS_FIELDS.filter(f => !isBrandField(f) && (section === "media" ? f.group === "Media" : f.group !== "Media"));
   // Lyrics first: it is what editors tune most.
   $: groups = [...new Set(fields.map(f => f.group))].sort((a, b) => (a === "Lirik" ? -1 : b === "Lirik" ? 1 : 0));
   const mediaFitOptions = [
@@ -43,29 +45,20 @@
       </div>
     </div>
     {#if config.mediaFit === "blur-backdrop"}
-      <label class="ins-label">
-        <span class="ins-label-row"><span>Kekuatan blur latar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{config.blurIntensity}px</span></span>
-        <input type="range" min="0" max="40" step="1" value={config.blurIntensity} on:input={e => update('blurIntensity', e.currentTarget.valueAsNumber)} class="{ui.range}" />
-      </label>
+      <SizeField label="Kekuatan blur latar" value={config.blurIntensity} min={0} max={40} onchange={(next) => update('blurIntensity', next)} />
     {/if}
-    <label class="ins-label">
-      <span class="ins-label-row"><span>Ukuran video</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(config.mediaScale * 100)}%</span></span>
-      <input type="range" min="0.35" max="2" step="0.05" value={config.mediaScale} on:input={e => update('mediaScale', e.currentTarget.valueAsNumber)} class="{ui.range}" />
-    </label>
-    <label class="ins-label">
-      <span class="ins-label-row"><span>Posisi horizontal</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{config.mediaOffsetX > 0 ? `+${config.mediaOffsetX}` : config.mediaOffsetX}px</span></span>
-      <input type="range" min="-540" max="540" step="5" value={config.mediaOffsetX} on:input={e => update('mediaOffsetX', e.currentTarget.valueAsNumber)} class="{ui.range}" />
-    </label>
-    <label class="ins-label">
-      <span class="ins-label-row"><span>Posisi vertikal</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{config.mediaOffsetY > 0 ? `+${config.mediaOffsetY}` : config.mediaOffsetY}px</span></span>
-      <input type="range" min="-960" max="960" step="5" value={config.mediaOffsetY} on:input={e => update('mediaOffsetY', e.currentTarget.valueAsNumber)} class="{ui.range}" />
-    </label>
+    <SizeField label="Ukuran video" value={config.mediaScale} min={0.35} max={2} step={0.05} unit="%" factor={100} onchange={(next) => update('mediaScale', next)} />
+    <SizeField label="Posisi horizontal" value={config.mediaOffsetX} min={-540} max={540} step={5} signed onchange={(next) => update('mediaOffsetX', next)} />
+    <SizeField label="Posisi vertikal" value={config.mediaOffsetY} min={-960} max={960} step={5} signed onchange={(next) => update('mediaOffsetY', next)} />
     <p class="text-muted-foreground text-xs">Atau geser video, lirik, kartu, dan logo langsung di preview.</p>
   </section>
 {/if}
 
 <div class="ins-section">
-  {#if section === "style"}<div class="ins-heading"><h3>Gaya lirik &amp; kartu lagu</h3></div>{/if}
+  {#if section === "style"}
+    <div class="ins-heading"><h3>Gaya lirik &amp; kartu lagu</h3></div>
+    <DesignBrandFields fields={MUSIC_LYRICS_FIELDS} {config} side onpatch={patch} onpart={(group) => musicSelection.set(cardReelsPartForGroup(group))} />
+  {/if}
   {#each groups as group}
     <!-- Focusing a field selects the element it sizes in the preview. -->
     <details class="ins-details" open={group === 'Lirik' || group === 'Media'} data-task={taskForGroup(group)} data-task-adv on:focusin={() => musicSelection.set(cardReelsPartForGroup(group))}>

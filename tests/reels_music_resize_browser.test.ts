@@ -150,9 +150,9 @@ test("Reels Card: select and resize the card, logo and video in the preview", as
     await page.locator("summary", { hasText: /^Logo$/ }).click();
     await page.getByRole("slider", { name: /^Ukuran logo/ }).focus();
     await toolbar(page, "logo").waitFor();
-    await page.getByLabel("Ukuran video").focus();
+    await page.getByRole("slider", { name: "Ukuran video" }).focus();
     await toolbar(page, "video").waitFor();
-    await page.getByLabel("Mulai (detik)").focus();
+    await page.getByLabel("Mulai", { exact: true }).focus();
     await toolbar(page, "kartu").waitFor();
     await page.keyboard.press("Escape");
     await page.getByRole("toolbar").waitFor({ state: "detached" });

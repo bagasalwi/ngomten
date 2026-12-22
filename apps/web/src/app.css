@@ -153,8 +153,8 @@
 
   /* Native range drawn as shadcn's Slider: thin muted track, white thumb ringed in primary. */
   .ui-range { appearance: none; background: transparent; }
-  .ui-range::-webkit-slider-runnable-track { height: .375rem; border-radius: 999px; background: var(--muted); }
-  .ui-range::-moz-range-track { height: .375rem; border-radius: 999px; background: var(--muted); }
+  .ui-range::-webkit-slider-runnable-track { height: .375rem; border-radius: 999px; background: color-mix(in oklab, var(--foreground) 16%, transparent); }
+  .ui-range::-moz-range-track { height: .375rem; border-radius: 999px; background: color-mix(in oklab, var(--foreground) 16%, transparent); }
   .ui-range::-moz-range-progress { height: .375rem; border-radius: 999px; background: var(--primary); }
   .ui-range::-webkit-slider-thumb { appearance: none; width: 1rem; height: 1rem; margin-top: -.3125rem; border: 1px solid var(--primary); border-radius: 999px; background: var(--background); box-shadow: 0 1px 2px rgb(0 0 0 / .1); transition: box-shadow .15s; }
   .ui-range::-moz-range-thumb { width: 1rem; height: 1rem; border: 1px solid var(--primary); border-radius: 999px; background: var(--background); }

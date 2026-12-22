@@ -56,7 +56,8 @@ test("what is stored is cleaned: bad entries go, numbers stay in the editor's ra
   ] };
   const list = normalizeTextStyles(raw);
   expect(list.map((style) => style.name)).toEqual(["Baik", "Terlalu besar"]);
-  expect(list[1]).toMatchObject({ headlineSize: 90, headlineColor: "", headlineLineHeight: 1.6, headlineLetterSpacing: -3 });
+  // The widest editor's ends: each editor brings a style into its own range when it is used.
+  expect(list[1]).toMatchObject({ headlineSize: 220, headlineColor: "", headlineLineHeight: 2, headlineLetterSpacing: -6 });
   expect(normalizeTextStyles(null)).toEqual([]);
   expect(normalizeTextStyles({ styles: "x" })).toEqual([]);
 });

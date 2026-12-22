@@ -12,18 +12,18 @@
     /** Valid values the list does not offer (set by a brand kit): the one in use is shown and kept. */
     otherLabels?: Record<string, string>;
   }
-  /** Text sizes, scales and the logo's size get a slider with the value beside the label; other numbers a number field. */
+  /** Text sizes, scales and the logo's size get the shared size field (editor/SizeField); other numbers a number field. */
   export const isSliderField = (field: { type: string; key: string }) => field.type === "number" && /(Size|Scale)$|^logo(Width|Height)$/.test(field.key);
 </script>
 
 <script lang="ts">
-  import { badgeVariants } from "$lib/components/ui/badge/index.js";
+  import SizeField from "./editor/SizeField.svelte";
   import { ui } from "$lib/ui-classes";
   import HexColorControl from "./HexColorControl.svelte";
 
   /**
    * One control of a reel template's design, the same in every template: a checkbox, a select, a
-   * colour (HexColorControl), a slider for sizes, a number field for the rest. Rendered inside a
+   * colour (HexColorControl), SizeField for sizes, a number field for the rest. Rendered inside a
    * 12-column grid; it brings its own column span.
    */
   let { field, value, onchange }: { field: DesignFieldSpec; value: any; onchange: (next: unknown) => void } = $props();
@@ -31,7 +31,7 @@
   // The stored values stay left/center/right (the renderer reads them); people read Indonesian.
   const OPTION_LABELS: Record<string, string> = { left: "Kiri", center: "Tengah", right: "Kanan" };
   const slider = $derived(isSliderField(field));
-  const shown = $derived(/Scale$/.test(field.key) ? `${Number(value).toFixed(2)}×` : `${value}px`);
+  const scale = $derived(/Scale$/.test(field.key));
   const inRange = (n: number) => Number.isFinite(n) && (field.min === undefined || n >= field.min) && (field.max === undefined || n <= field.max);
   /** While typing, only a value the design accepts is taken: an emptied or out-of-range field would stop the autosave. */
   function typed(event: Event) {
@@ -57,10 +57,7 @@
   {:else if field.type === "color"}
     <HexColorControl label={field.label} {value} on:change={(e) => onchange(e.detail)} />
   {:else if slider}
-    <label class="ins-label">
-      <span class="ins-label-row"><span>{field.label.replace(/ \(px\)$/, "")}</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{shown}</span></span>
-      <input type="range" class={ui.range} min={field.min} max={field.max} step={field.step} {value} aria-valuetext={shown} oninput={typed} />
-    </label>
+    <SizeField label={field.label.replace(/ \(px\)$/, "")} {value} min={field.min ?? 0} max={field.max ?? 100} step={field.step ?? 1} unit={scale ? "%" : "px"} factor={scale ? 100 : 1} {onchange} />
   {:else}
     <label class="ins-label">{field.label}<input type="number" class={ui.input} min={field.min} max={field.max} step={field.step} {value} oninput={typed} onchange={settled} /></label>
   {/if}

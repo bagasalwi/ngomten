@@ -1,6 +1,7 @@
 <script lang="ts">
+  import SizeField from "./editor/SizeField.svelte";
+  import TimeField from "./editor/TimeField.svelte";
   import { resolveReelAudio, REEL_AUDIO_DEFAULTS, REEL_FADE_MAX, REEL_MUSIC_DEFAULTS, REEL_VOLUME_MAX, reelAudioUntouched, type ReelAudio, type ReelMusic } from "@ngomten/template-engine/src/reel-audio";
-  import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { clockLabel } from "$lib/playback-time";
   import { ui } from "$lib/ui-classes";
@@ -64,10 +65,7 @@
 </script>
 
 {#snippet slider(label: string, amount: number, max: number, testid: string, write: (next: number) => void, disabled = false)}
-  <label class="ins-label">
-    <span class="ins-label-row"><span>{label}</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{amount}%</span></span>
-    <input type="range" class={ui.range} min="0" {max} step="5" value={amount} {disabled} data-testid={testid} oninput={(event) => write(num(event))} />
-  </label>
+  <SizeField {label} value={amount} min={0} {max} step={5} unit="%" {disabled} {testid} onchange={write} />
 {/snippet}
 {#snippet fades(source: { fadeIn: number; fadeOut: number }, name: string, write: (patch: { fadeIn?: number; fadeOut?: number }) => void, disabled = false)}
   <div class="grid grid-cols-2 gap-2">
@@ -105,7 +103,7 @@
     {#if hasVideo && !audio.muted}
       <label class="ins-check"><input type="checkbox" checked={music.duck} data-testid="music-duck" onchange={(event) => setMusic({ duck: event.currentTarget.checked })} />Kecilkan musik saat video bersuara</label>
     {/if}
-    <label class="ins-label">Mulai dari detik lagu ke-<input type="number" class={ui.input} min="0" max={songSeconds ? Math.max(0, Math.floor(songSeconds - 1)) : undefined} step="0.5" value={music.start} data-testid="music-start" onchange={(event) => setMusic({ start: bounded(num(event), songSeconds ? Math.max(0, songSeconds - 1) : 3600) })} /></label>
+    <TimeField label="Lagu mulai dari" value={music.start} max={songSeconds ? Math.max(0, songSeconds - 1) : 3600} testid="music-start" onchange={(start) => setMusic({ start: bounded(start, songSeconds ? Math.max(0, songSeconds - 1) : 3600) })} />
     <label class="ins-check"><input type="checkbox" checked={music.loop} onchange={(event) => setMusic({ loop: event.currentTarget.checked })} />Ulangi lagu kalau lebih pendek dari video</label>
     {@render fades(music, "musik", (patch) => setMusic(patch))}
   {/if}

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { clockLabel } from "$lib/playback-time";
+  import SizeField from "./editor/SizeField.svelte";
   import TimeWindowFields from "./TimeWindowFields.svelte";
   import { INSERT_PRESETS, insertPresetPatch, type InsertPresetId } from "$lib/insert-presets";
   import ImageSearch from "./editor/ImageSearch.svelte";
@@ -76,8 +78,6 @@
 
   const assetOf = (id: string) => images.find((asset) => asset.id === id);
   const thumb = (asset: any) => (asset?.storageKey ? `/api/storage/${asset.storageKey}` : "");
-  const seconds = (v: number) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0);
-  const num = (event: Event) => (event.currentTarget as HTMLInputElement).valueAsNumber;
 
   function commit(next: ReelsInsert[]) { dispatch("change", { ...value, inserts: next }); }
   function update(id: string, patch: Partial<ReelsInsert>) { commit(inserts.map((insert) => (insert.id === id ? { ...insert, ...patch } : insert))); }
@@ -159,7 +159,7 @@
       choose(body.asset);
       // A paste from another task: show this one, so the new insert's row is in view.
       if (source === "clipboard") requestPartTask(section, "insert");
-      const where = replacing ? "dipakai sebagai gambar pengganti" : `jadi sisipan di detik ${seconds($reelsPreviewTime)}`;
+      const where = replacing ? "dipakai sebagai gambar pengganti" : `jadi sisipan di ${clockLabel($reelsPreviewTime)}`;
       message = source === "clipboard" ? `Gambar dari clipboard ${where}.` : body.reused ? "Gambar ini sudah ada di konten, dipakai sebagai sisipan." : "Gambar terunggah.";
       if (source === "clipboard") toast.success(message);
     } catch (error) {
@@ -200,14 +200,14 @@
         {#if asset}<img src={thumb(asset)} alt="" class="insert-row__thumb" loading="lazy" />{:else}<span class="insert-row__thumb insert-row__thumb--missing"><Icon name="image" size={16} /></span>{/if}
         <div class="min-w-0 flex-1">
           <strong class="block truncate text-sm">{asset?.originalFilename || (asset ? "Gambar" : "Gambar tidak ada di konten ini")}</strong>
-          <span class="text-muted-foreground text-xs tabular-nums">Detik {seconds(insert.start)}{insert.duration === null ? " sampai akhir" : ` – ${seconds(insert.start + insert.duration)}`} · {insert.width} px</span>
+          <span class="text-muted-foreground text-xs tabular-nums">{clockLabel(insert.start)}{insert.duration === null ? " sampai akhir" : ` – ${clockLabel(insert.start + insert.duration)}`} · {insert.width} px</span>
         </div>
         <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} title="Lihat di preview" on:click={() => see(insert)}><Icon name="eye" size={13} />Lihat</button>
       </div>
       <div class="grid grid-cols-12 gap-x-2 gap-y-2">
         <div class="col-span-12"><TimeWindowFields start={insert.start} duration={insert.duration} fallback={3} onchange={(next) => update(insert.id, { start: next.start, duration: next.duration })} /></div>
-        <div class="col-span-6"><label class="ins-label">Lebar (px)<input type="number" class={ui.input} min="80" max="1080" step="10" value={insert.width} on:input={(e) => update(insert.id, { width: Math.round(num(e)) })} /></label></div>
-        <div class="col-span-6"><label class="ins-label">Tinggi (px)<input type="number" class={ui.input} min="80" max="1920" step="10" disabled={insert.height === null} value={insert.height ?? Math.round(insert.width * 0.75)} on:input={(e) => update(insert.id, { height: Math.round(num(e)) })} /></label></div>
+        <div class="col-span-12"><SizeField label="Lebar" value={insert.width} min={80} max={1080} step={10} onchange={(next) => update(insert.id, { width: Math.round(next) })} /></div>
+        {#if insert.height !== null}<div class="col-span-12"><SizeField label="Tinggi" value={insert.height} min={80} max={1920} step={10} onchange={(next) => update(insert.id, { height: Math.round(next) })} /></div>{/if}
         <label class="ins-check col-span-12"><input type="checkbox" checked={insert.height === null} on:change={(e) => update(insert.id, { height: e.currentTarget.checked ? null : Math.round(insert.width * 0.75) })} />Tinggi mengikuti gambar</label>
         <div class="col-span-12 ins-label">
           <span id="insert-preset-{insert.id}">Preset</span>
@@ -235,9 +235,9 @@
         <details class="ins-details col-span-12" data-task-adv>
           <summary>Posisi &amp; gaya</summary>
           <div class="grid grid-cols-12 gap-x-2 gap-y-2">
-            <div class="col-span-6"><label class="ins-label">Geser horizontal (px)<input type="number" class={ui.input} min="-1080" max="1080" step="10" value={insert.x} on:input={(e) => update(insert.id, { x: Math.round(num(e)) })} /></label></div>
-            <div class="col-span-6"><label class="ins-label">Jarak atas (px)<input type="number" class={ui.input} min="-1920" max="1920" step="10" value={insert.y} on:input={(e) => update(insert.id, { y: Math.round(num(e)) })} /></label></div>
-            <div class="col-span-6"><label class="ins-label">Radius (px)<input type="number" class={ui.input} min="0" max="200" step="2" value={insert.radius} on:input={(e) => update(insert.id, { radius: Math.round(num(e)) })} /></label></div>
+            <div class="col-span-12"><SizeField label="Geser horizontal" value={insert.x} min={-1080} max={1080} step={10} signed onchange={(next) => update(insert.id, { x: Math.round(next) })} /></div>
+            <div class="col-span-12"><SizeField label="Jarak atas" value={insert.y} min={-1920} max={1920} step={10} onchange={(next) => update(insert.id, { y: Math.round(next) })} /></div>
+            <div class="col-span-12"><SizeField label="Radius" value={insert.radius} min={0} max={200} step={2} onchange={(next) => update(insert.id, { radius: Math.round(next) })} /></div>
             <label class="ins-check col-span-6"><input type="checkbox" checked={insert.shadow} on:change={(e) => update(insert.id, { shadow: e.currentTarget.checked })} />Bayangan</label>
             <label class="ins-check col-span-6"><input type="checkbox" checked={insert.fade} on:change={(e) => update(insert.id, { fade: e.currentTarget.checked })} />Memudar</label>
             <label class="ins-check col-span-6"><input type="checkbox" checked={insert.slide ?? false} data-testid="insert-slide" on:change={(e) => update(insert.id, { slide: e.currentTarget.checked })} />Masuk dari bawah</label>

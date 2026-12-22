@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SizeField from "./editor/SizeField.svelte";
   import { pageLookForNewPage } from "$lib/page-look";
   import ZoomControl from "./ZoomControl.svelte";
   import { previewZoom } from "$lib/preview-zoom";
@@ -34,6 +35,8 @@
   import { importLibraryImage, type LibraryImage } from "$lib/asset-library";
   import type { FoundImage } from "@ngomten/shared";
   import TitleField from "./editor/TitleField.svelte";
+  import TextStylesField from "./editor/TextStylesField.svelte";
+  import { PHOTO_TITLE_RANGE, TITLE_COLORS, type TextLook } from "$lib/text-styles";
   import { titleIdeasFor } from "$lib/title-ideas";
   import AddSlideGallery from "./editor/AddSlideGallery.svelte";
   import { inView } from "$lib/in-view";
@@ -341,8 +344,20 @@
   function setNkTitle(patch: Record<string, unknown>) {
     if (!currentSlide) return;
     const styleOverrides = currentSlide.styleOverrides || {};
-    void handleUpdateSlideStyle({ ...styleOverrides, headline: { ...(styleOverrides.headline || {}), ...patch } });
+    // Over the template's own title style: a page's headline replaces it as a whole when it is drawn.
+    void handleUpdateSlideStyle({ ...styleOverrides, headline: { ...nkTitleStyle, ...patch } });
   }
+
+  // The size, colour chips and saved styles every title field of a page shows. Bincang draws its own
+  // colours and spacing, so it has the size alone.
+  $: titleLook = titleSize ? {
+    size: titleSize,
+    onSize: (fontSize: number) => setNkTitle({ fontSize }),
+    onAuto: (autoFit: boolean) => setNkTitle({ autoFit }),
+    ...(plainTitle ? { colors: TITLE_COLORS, color: String(plainTitle.color || ""), onColor: (color: string) => setNkTitle({ color }) } : {}),
+  } : {};
+  $: titleStyleLook = { headlineSize: Number(plainTitle?.fontSize), headlineColor: String(plainTitle?.color || ""), headlineLineHeight: Number(plainTitle?.lineHeight), headlineLetterSpacing: Number(plainTitle?.letterSpacing) };
+  const useTitleStyle = (look: TextLook) => setNkTitle({ fontSize: look.headlineSize, lineHeight: look.headlineLineHeight, letterSpacing: look.headlineLetterSpacing, ...(look.headlineColor ? { color: look.headlineColor } : {}) });
 
   function selectAdjacentSlide(offset: number) {
     const next = currentSlides[slideIndex + offset];
@@ -1804,6 +1819,9 @@
           <section class="ins-section">
             <div class="ins-heading"><h3>Teks halaman {slideIndex + 1}</h3><span class="text-muted-foreground text-xs">{slideLabel(currentSlide)}</span></div>
             <!-- The title card's "Opsi lanjutan": the headline typography of this page. -->
+            {#snippet titleStyles()}
+              <TextStylesField look={titleStyleLook} range={PHOTO_TITLE_RANGE} ownColor onuse={useTitleStyle} />
+            {/snippet}
             {#snippet titleAdvanced()}
               <EditorialStyleControls headlineOnly showDecorations={true} adaptiveHeadline={false} showHeadlineSize={!titleSize}
                 showEmphasis={ownLookCustom || output?.templateId === "tmpl_news_poster_images" || isSingleImage || (currentEditorialControls as any)?.headline?.emphasisBackgroundEnabled}
@@ -1815,7 +1833,7 @@
                 onField={(key, value) => updateSlideField(key, value)} onApply={applyTweet} />
               <TitleField id="slide-field-2" label="Teks tweet" value={currentSlide.content.title || ""} onChange={(next) => updateSlideField("title", next)}
                 maxLength={1000} rows={5} emphasis="huruf tebal" hint="Enter untuk baris baru. @akun, #tagar, dan link otomatis biru seperti di X."
-                advanced={titleAdvanced} size={titleSize} onSize={titleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={titleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+                advanced={titleAdvanced} {...titleLook} styles={plainTitle && titleSize ? titleStyles : undefined} />
             {:else if currentSlide.templateSlideType === "cover"}
               {#if !cleanFields || cleanFields.badge}
               <label for="slide-field-1" class="ins-label" data-task="kategori">{coverFields?.badge || (isComposition ? "Kategori berita" : "Kategori")}
@@ -1834,7 +1852,7 @@
                 suggestion={slideIndex === 0 && captions?.[0]?.generationMetadata?.usedAI !== false ? String(captions?.[0]?.structuredContent?.headline || "") : ""}
                 ideas={slideIndex === 0 ? titleIdeasFor(output?.id, { maxLength: 120 }) : undefined}
                 advanced={design && !isLayers && (!ownTitleType || ownLookCustom) ? titleAdvanced : undefined}
-                size={coverTitleSize} onSize={coverTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={coverTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined}
+                {...(coverTitleSize ? titleLook : {})} styles={coverTitleSize && plainTitle ? titleStyles : undefined}
               />
               <!-- Kutipan + Gambar: curly marks around the text, or the text as typed. -->
               {#if cleanQuotePage}<label class="ins-check" data-task="judul"><input type="checkbox" checked={quoteMarksOn} on:change={(event) => setQuoteMarks(event.currentTarget.checked)} />Pakai tanda kutip (“ ”)</label>{/if}
@@ -1865,7 +1883,7 @@
                 ideas={nkSinglePage ? titleIdeasFor(output?.id, { maxLength: 120 }) : undefined}
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                 emphasis="huruf tebal" advanced={design && (!ownTitleType || ownLookCustom) ? titleAdvanced : undefined}
-                size={coverTitleSize} onSize={coverTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={coverTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+                {...(coverTitleSize ? titleLook : {})} styles={coverTitleSize && plainTitle ? titleStyles : undefined} />
               <!-- Kutipan + Gambar: curly marks around the text, or the text as typed. -->
               {#if cleanQuotePage}<label class="ins-check" data-task="judul"><input type="checkbox" checked={quoteMarksOn} on:change={(event) => setQuoteMarks(event.currentTarget.checked)} />Pakai tanda kutip (“ ”)</label>{/if}
               <label for="slide-field-5" class="ins-label" data-task="teks">{nkSinglePage ? nkFields?.subtitle || "Teks kedua" : isStiker ? "Isi (maks. 3 baris)" : "Isi"}
@@ -1892,7 +1910,7 @@
             {:else if currentSlide.templateSlideType === "quote"}
               <TitleField id="slide-field-7" label="Kutipan" rows={3} maxLength={220}
                 value={currentSlide.content.quote || ""} onChange={(next) => updateSlideField("quote", next)} advanced={design && (!ownTitleType || ownLookCustom) ? titleAdvanced : undefined}
-                size={coverTitleSize} onSize={coverTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={coverTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+                {...(coverTitleSize ? titleLook : {})} styles={coverTitleSize && plainTitle ? titleStyles : undefined} />
               <!-- The Stiker kit's claim card shows only the quote and one line under it. -->
               {#if nkFoto !== "carousel-foto" && !isStiker}
               <label for="slide-field-8" class="ins-label" data-task="teks">Pembicara
@@ -1905,7 +1923,7 @@
             {:else if currentSlide.templateSlideType === "closing"}
               <TitleField id="slide-field-10" label={isStiker ? "Judul penutup" : "Ajakan"} rows={2} maxLength={120}
                 value={currentSlide.content.cta || ""} onChange={(next) => updateSlideField("cta", next)} advanced={design && (!ownTitleType || ownLookCustom) ? titleAdvanced : undefined}
-                size={coverTitleSize} onSize={coverTitleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={coverTitleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+                {...(coverTitleSize ? titleLook : {})} styles={coverTitleSize && plainTitle ? titleStyles : undefined} />
               <label for="slide-field-11" class="ins-label" data-task="teks">{ownTitleType ? "Tombol" : "Akun media sosial"}
                 <input id="slide-field-11" type="text" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} placeholder={isStiker ? "Follow @akunanda" : isBincang ? "Simpan & bagikan" : "@akun"} class="{ui.input}" />
               </label>
@@ -1916,7 +1934,7 @@
               <TitleField id="slide-photos-text" label={currentSlide.templateSlideType === "eventRecap" ? "Judul (opsional)" : "Teks di atas gambar"} rows={currentSlide.templateSlideType === "eventRecap" ? 2 : 3} maxLength={currentSlide.templateSlideType === "eventRecap" ? 110 : 220}
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                 emphasis="huruf tebal" hint={currentSlide.templateSlideType === "eventRecap" ? "Contoh: Malam terakhir **Kultur Fest**. Kosongkan supaya fotonya lebih besar; kredit fotografer di Sumber." : "Enter untuk baris baru. Pilih kata lalu Tebalkan, atau tulis **kata**."}
-                advanced={design && !isBincang ? titleAdvanced : undefined} size={titleSize} onSize={titleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={titleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+                advanced={design && !isBincang ? titleAdvanced : undefined} {...titleLook} styles={plainTitle && titleSize ? titleStyles : undefined} />
             {:else if cleanEventPage}
               {#if cleanEventPage === "eventMoment"}
                 <label for="slide-event-label" class="ins-label" data-task="kategori">Label momen
@@ -1926,7 +1944,7 @@
                 <TitleField id="slide-event-text" label="Cerita momen" rows={3} maxLength={200}
                   value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                   emphasis="huruf tebal" hint="Satu atau dua kalimat. Tulis **kata** untuk menebalkan."
-                  advanced={design && !isBincang ? titleAdvanced : undefined} size={titleSize} onSize={titleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={titleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+                  advanced={design && !isBincang ? titleAdvanced : undefined} {...titleLook} styles={plainTitle && titleSize ? titleStyles : undefined} />
               {:else}
                 <label for="slide-event-badge" class="ins-label" data-task="kategori">{cleanEventPage === "eventCover" ? "Label di foto" : "Label (opsional)"}
                   <input id="slide-event-badge" type="text" maxlength="40" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={cleanEventPage === "eventCover" ? "Liputan" : cleanEventPage === "eventSpotlight" ? "Cosplayer" : "Hari 1"} class="{ui.input}" />
@@ -1935,7 +1953,7 @@
                 <TitleField id="slide-event-name" label={cleanEventPage === "eventCover" ? "Nama event" : cleanEventPage === "eventSpotlight" ? "Nama" : "Judul"} rows={2} maxLength={cleanEventPage === "eventSpotlight" ? 60 : 110}
                   value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                   emphasis="huruf tebal" hint={cleanEventPage === "eventCover" ? "Contoh: Kultur Fest 2026: **Tiga Hari** Penuh Cosplay." : cleanEventPage === "eventStats" ? "Contoh: Hari pertama dalam **angka**." : cleanEventPage === "eventRundown" ? "Contoh: Rundown **Minggu**." : "Nama panggung atau nama asli."}
-                  advanced={design && !isBincang ? titleAdvanced : undefined} size={titleSize} onSize={titleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={titleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+                  advanced={design && !isBincang ? titleAdvanced : undefined} {...titleLook} styles={plainTitle && titleSize ? titleStyles : undefined} />
                 {#if cleanEventPage === "eventCover"}
                   <label for="slide-event-date" class="ins-label" data-task="teks">Tanggal
                     <input id="slide-event-date" type="text" maxlength="60" value={currentSlide.content.eventDate || ""} on:input={(event) => updateSlideField("eventDate", event.currentTarget.value)} placeholder="1–3 November 2026" class="{ui.input}" />
@@ -1982,7 +2000,7 @@
               <TitleField id="slide-product-name" label="Nama produk" rows={2} maxLength={90}
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                 emphasis="huruf tebal" hint="Contoh: Figure Ichigo Kurosaki 1/7."
-                advanced={design && !isBincang ? titleAdvanced : undefined} size={titleSize} onSize={titleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={titleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+                advanced={design && !isBincang ? titleAdvanced : undefined} {...titleLook} styles={plainTitle && titleSize ? titleStyles : undefined} />
               <label for="slide-product-desc" class="ins-label" data-task="teks">Deskripsi singkat
                 <textarea id="slide-product-desc" rows="3" maxlength="240" value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} placeholder="Satu atau dua kalimat: ukuran, bahan, isi paket." class="{ui.textarea}"></textarea>
                 <span class="text-muted-foreground text-xs">Makin panjang deskripsinya, makin kecil fotonya.</span>
@@ -2000,7 +2018,7 @@
                 </label>
               {/if}
               <TitleField id="slide-page-heading" label={currentSlide.templateSlideType === "imageCaption" ? "Judul (opsional)" : "Judul halaman"} rows={2} maxLength={160}
-                value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)} advanced={design ? titleAdvanced : undefined} size={titleSize} onSize={titleSize ? (next) => setNkTitle({ fontSize: next }) : undefined} onAuto={titleSize ? (auto) => setNkTitle({ autoFit: auto }) : undefined} />
+                value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)} advanced={design ? titleAdvanced : undefined} {...titleLook} styles={plainTitle && titleSize ? titleStyles : undefined} />
               {#if currentSlide.templateSlideType === "imageCaption" || currentSlide.templateSlideType === "textOnly"}
                 <label for="slide-page-body" class="ins-label" data-task="teks">{currentSlide.templateSlideType === "imageCaption" ? "Caption" : "Isi"}
                   <textarea id="slide-page-body" rows={currentSlide.templateSlideType === "textOnly" ? 7 : 3} value={currentSlide.content.body || ""} on:input={(event) => updateSlideField("body", event.currentTarget.value)} class="{ui.textarea}"></textarea>
@@ -2113,10 +2131,7 @@
                   {#if currentSlide.content[slot.key]}
                     {#each ["X", "Y"] as axis}
                       {@const cropKey = `${slot.key === "image" ? "crop" : slot.key.replace("Image", "Crop")}${axis}`}
-                      <label class="ins-label">
-                        <span class="ins-label-row"><span>Posisi {axis === "X" ? "horizontal" : "vertikal"}</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{currentSlide.content[cropKey] ?? 50}%</span></span>
-                        <input type="range" min="0" max="100" value={currentSlide.content[cropKey] ?? 50} on:input={(event) => { currentSlide.content[cropKey] = Number(event.currentTarget.value); handleUpdateSlideContent(); }} class="{ui.range}" />
-                      </label>
+                      <SizeField label={`Posisi ${axis === "X" ? "horizontal" : "vertikal"}`} value={currentSlide.content[cropKey] ?? 50} min={0} max={100} unit="%" onchange={(next) => { currentSlide.content[cropKey] = next; handleUpdateSlideContent(); }} />
                     {/each}
                   {/if}
                 </div>
@@ -2134,12 +2149,7 @@
                 </div>
               {/if}
               {#if nkPhotoSized}
-                <label class="ins-label">
-                  <span class="ins-label-row"><span>Ukuran foto</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Number(currentSlide.styleOverrides?.nkPhotoSize ?? 100)}%</span></span>
-                  <input type="range" class={ui.range} aria-label="Ukuran foto" min={BINCANG_PHOTO_SIZE.min} max={BINCANG_PHOTO_SIZE.max} step="5" value={Number(currentSlide.styleOverrides?.nkPhotoSize ?? 100)}
-                    on:change={(event) => setPageStyle({ nkPhotoSize: Number(event.currentTarget.value) === 100 ? undefined : Number(event.currentTarget.value) })} />
-                  <span class="text-muted-foreground text-xs">Foto lebih tinggi atau lebih pendek; teks di bawahnya ikut bergeser.</span>
-                </label>
+                <SizeField label="Ukuran foto" value={Number(currentSlide.styleOverrides?.nkPhotoSize ?? 100)} min={BINCANG_PHOTO_SIZE.min} max={BINCANG_PHOTO_SIZE.max} step={5} unit="%" release hint="Foto lebih tinggi atau lebih pendek; teks di bawahnya ikut bergeser." onchange={(next) => setPageStyle({ nkPhotoSize: next === 100 ? undefined : next })} />
               {/if}
               {#if cleanPhotoPage && cleanPhotoFilled.length >= 2}
                 <!-- Clean picture pages: how the pictures share the page; the line in the preview drags too. -->
@@ -2151,12 +2161,7 @@
                     {/each}
                   </div>
                 </div>
-                <label class="ins-label">
-                  <span class="ins-label-row"><span>{cleanPhotoArrange === "mosaic" ? (cleanPhotoGrid(cleanPhotoCount, "mosaic", cleanPhotoSplit).axis === "x" ? "Lebar foto utama" : "Tinggi foto utama") : cleanPhotoGrid(cleanPhotoCount, cleanPhotoArrange, cleanPhotoSplit).axis === "x" ? "Lebar gambar kiri" : cleanPhotoArrange === "rows" ? "Tinggi gambar atas" : "Tinggi baris atas"}</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{cleanPhotoSplit}%</span></span>
-                  <input type="range" class={ui.range} aria-label="Pembagian gambar" min={PHOTO_SPLIT.min} max={PHOTO_SPLIT.max} step="1" value={cleanPhotoSplit}
-                    on:change={(event) => setPhotoSplit(Number(event.currentTarget.value))} />
-                  <span class="text-muted-foreground text-xs">Atau seret garis di antara gambar pada preview.</span>
-                </label>
+                <SizeField label={cleanPhotoArrange === "mosaic" ? (cleanPhotoGrid(cleanPhotoCount, "mosaic", cleanPhotoSplit).axis === "x" ? "Lebar foto utama" : "Tinggi foto utama") : cleanPhotoGrid(cleanPhotoCount, cleanPhotoArrange, cleanPhotoSplit).axis === "x" ? "Lebar gambar kiri" : cleanPhotoArrange === "rows" ? "Tinggi gambar atas" : "Tinggi baris atas"} name="Pembagian gambar" value={cleanPhotoSplit} min={PHOTO_SPLIT.min} max={PHOTO_SPLIT.max} unit="%" release hint="Atau seret garis di antara gambar pada preview." onchange={(next) => setPhotoSplit(next)} />
               {/if}
               <MediaPanel title={isLayers ? "Foto" : `Gambar halaman ${slideIndex + 1}`} slots={mediaSlots} layout={isLayers ? undefined : mediaLayoutValue}
                 layouts={design === "spotlight" ? ["single", "split-x", "split-y"] : undefined}
@@ -2225,7 +2230,7 @@
             showSummary={true}
             summaryFont={true}
             showLogo={currentSlide.templateSlideType !== "fullImage"}
-            showLogoToggle={!isClean}
+            logoDesign={design || ""}
             showFooter={false}
             adaptiveHeadline={false}
             on:change={(event) => handleUpdateSlideStyle(event.detail)}
@@ -2249,8 +2254,7 @@
             showCategory={currentSlide.templateSlideType !== "fullImage" && !isQuoteCard && !isTweetCard}
             showSummary={currentSlide.templateSlideType !== "fullImage" && output?.templateId !== "tmpl_fact_card_images" && !isQuoteCard && !isTweetCard}
             showLogo={currentSlide.templateSlideType !== "fullImage"}
-            classicHeader={design === "classic" && currentSlide.templateSlideType !== "fullImage"}
-            showLogoPosition={!isQuoteCard && !isTweetCard}
+            logoDesign={design || ""}
             showByline={isSingleImage}
             showFooter={currentSlide.templateSlideType !== "fullImage"}
             adaptiveHeadline={false}

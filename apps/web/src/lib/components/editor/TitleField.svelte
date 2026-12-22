@@ -1,14 +1,14 @@
 <script lang="ts" module>
   export interface TitleColor { name: string; hex: string }
-  export interface TitleSize { value: number; min: number; max: number; step?: number; unit?: string; auto?: boolean }
+  export interface TitleSize { value: number; min: number; max: number; step?: number; auto?: boolean }
 </script>
 
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
+  import SizeField from "./SizeField.svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { ui } from "$lib/ui-classes";
-  import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { capitalizeWords } from "$lib/text";
   import { cn } from "$lib/utils.js";
 
@@ -36,6 +36,7 @@
     colors = undefined,
     color = "",
     onColor = undefined,
+    styles = undefined,
     disabled = false,
     boldButton = true,
     advanced = undefined,
@@ -58,6 +59,8 @@
     colors?: TitleColor[];
     color?: string;
     onColor?: (hex: string) => void;
+    /** Gaya tersimpan (editor/TextStylesField), under the size and colour it saves. */
+    styles?: Snippet;
     disabled?: boolean;
     boldButton?: boolean;
     /** More title settings (font, weight, alignment…), folded under "Opsi lanjutan". */
@@ -171,13 +174,7 @@
       {#if size.auto !== undefined && onAuto}
         <label class="ins-check"><input type="checkbox" {disabled} checked={size.auto} onchange={(event) => onAuto(event.currentTarget.checked)} />Ukuran pas otomatis</label>
       {/if}
-      <label class="ins-label">
-        <span class="ins-label-row">
-          <span>{size.auto ? "Ukuran maksimum" : "Ukuran judul"}</span>
-          <span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{size.value}{size.unit ?? "px"}</span>
-        </span>
-        <input type="range" class={ui.range} min={size.min} max={size.max} step={size.step ?? 1} {disabled} value={size.value} oninput={(event) => onSize(Number(event.currentTarget.value))} />
-      </label>
+      <SizeField label={size.auto ? "Ukuran maksimum" : "Ukuran judul"} value={size.value} min={size.min} max={size.max} step={size.step ?? 1} {disabled} onchange={onSize} />
     </div>
   {/if}
 
@@ -199,7 +196,7 @@
       </div>
     </div>
   {/if}
-
+  {@render styles?.()}
 </div>
 {#if advanced}
   <!-- Beside the card, marked as the task's advanced block: the rail's one "Opsi lanjutan" opens it. -->

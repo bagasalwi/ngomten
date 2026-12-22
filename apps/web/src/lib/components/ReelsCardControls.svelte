@@ -1,6 +1,10 @@
 <script lang="ts">
   import TimeWindowFields from "./TimeWindowFields.svelte";
   import DesignField from "./DesignField.svelte";
+  import FooterField from "./editor/FooterField.svelte";
+  import LogoField from "./editor/LogoField.svelte";
+  import { FOOTER_CHOICES_ALL, LOGO_CHOICES_ALL, designPart, isBrandField } from "$lib/brand-parts";
+  import { useWorkspaceBrand } from "$lib/workspace-brand";
   import CategoryThemePicker from "./CategoryThemePicker.svelte";
   import { CATEGORY_THEMES, type CategoryTheme } from "$lib/category-themes";
   import { createEventDispatcher } from "svelte";
@@ -12,11 +16,16 @@
   const dispatch = createEventDispatcher();
   $: config = resolveReelsCard(value);
   // Horizontal media offset lives with size and position in the editor's "Bingkai video" section.
-  // The logo choice (with "Tanpa logo") is the first thing in the Logo task, above its timing.
-  $: fields = REELS_CARD_FIELDS.filter(f => f.key !== "mediaOffsetX" && f.key !== "logoType" && (section === "media" ? f.group === "Media" : f.group !== "Media"));
-  const logoChoice = REELS_CARD_FIELDS.filter(f => f.key === "logoType");
+  // The logo and the footer have the shared blocks; their finer settings stay in the groups below.
+  $: fields = REELS_CARD_FIELDS.filter(f => f.key !== "mediaOffsetX" && !isBrandField(f) && (section === "media" ? f.group === "Media" : f.group !== "Media"));
+  $: logo = designPart("logo", REELS_CARD_FIELDS, config)!;
+  $: footer = designPart("footer", REELS_CARD_FIELDS, config)!;
+  // A text footer without a text draws nothing on the card: it starts as the brand's own handle.
+  const workspaceBrand = useWorkspaceBrand();
+  const footerPatch = (footerType: string) => ({ footerType, ...(footerType === "text" && !String(config.watermark || "").trim() ? { watermark: $workspaceBrand.instagram } : {}) });
   $: groups = [...new Set(fields.map(f => f.group))];
   function update(key: string, next: unknown) { dispatch("change", { ...value, [key]: next }); }
+  function patch(next: Record<string, unknown>) { dispatch("change", { ...value, ...next }); }
   // Tema kategori: the card's badge always has a background and its corner stops at 50 px.
   const badgeThemes = CATEGORY_THEMES.filter((theme) => theme.backgroundEnabled);
   const badgeRadius = (theme: CategoryTheme) => Math.min(theme.backgroundRadius, 50);
@@ -31,9 +40,8 @@
 <div class="ins-section" data-task={section === "timing" ? "kartu" : section === "logo-timing" ? "logo" : undefined} on:focusin={() => { if (section === "timing") reelsCardSelection.set("card"); if (section === "logo-timing") reelsCardSelection.set("logo"); }}>
   {#if section === "logo-timing"}
     {@const whole = config.logoStartSeconds === 0 && config.logoDurationSeconds === null}
-    <div class="grid grid-cols-12 gap-x-2 gap-y-2">
-      {#each logoChoice as field (field.key)}<DesignField {field} value={config[field.key]} onchange={(next) => update(field.key, next)} />{/each}
-    </div>
+    <LogoField choices={LOGO_CHOICES_ALL} choice={config.logoType} onchoice={(logoType) => patch({ logoType })} url={config.customLogoUrl || ""} onurl={(customLogoUrl) => patch({ customLogoUrl })}
+      size={logo.size} onsize={(logoWidth) => patch({ logoWidth })} position={config.logoX ? "" : config.logoPosition} onposition={(logoPosition) => patch({ logoPosition, logoX: 0 })} />
     <div class="ins-heading"><h3>Waktu logo</h3></div>
     <label class="ins-check"><input type="checkbox" checked={whole} data-testid="logo-whole" disabled={config.logoType === "none"} on:change={e => dispatch("change", { ...value, logoStartSeconds: 0, logoDurationSeconds: e.currentTarget.checked ? null : 3 })} />Logo tampil sepanjang video</label>
     {#if !whole}
@@ -56,6 +64,13 @@
       </div>
     {/if}
   {:else}
+    {#if section === "style"}
+      <div data-task="footer" on:focusin={() => reelsCardSelection.set("card")}>
+        <FooterField choices={FOOTER_CHOICES_ALL} choice={config.footerType} onchoice={(footerType) => patch(footerPatch(footerType))} text={config.watermark || ""} placeholder={$workspaceBrand.instagram} ontext={(watermark) => patch({ watermark })}
+          url={config.customFooterUrl || ""} onurl={(customFooterUrl) => patch({ customFooterUrl })} size={footer.size} onsize={(footerWidth) => patch({ footerWidth })}
+          position={config.footerAlign} onposition={(footerAlign) => patch({ footerAlign })} />
+      </div>
+    {/if}
     {#each groups as group}
       <details class="ins-details" open={group === 'Kartu' || group === 'Media'} data-task={taskForGroup(group)} data-task-adv on:focusin={() => reelsCardSelection.set(reelsCardPartForGroup(group))}>
         <summary>{group}</summary>

@@ -135,8 +135,7 @@ test("every design cuts its video in the editor and keeps the cut", async () => 
       await open();
       expect({ ...where("after reload"), text: await page.getByTestId("timeline-video").innerText() }).toEqual({ ...where("after reload"), text: "Video · 0:02,0" });
       expect({ ...where("panel"), text: await page.getByTestId("trim-result").textContent() }).toEqual({ ...where("panel"), text: "Hasil 2,0 dtk" });
-      await page.evaluate(() => (document.querySelector('[data-testid="trim-start"]') as HTMLInputElement).dispatchEvent(new Event("focus")));
-      await page.locator('[data-testid="trim-start"]').evaluate((el: HTMLInputElement) => { el.value = "2.5"; el.dispatchEvent(new Event("change", { bubbles: true })); });
+      await page.getByTestId("trim-start").evaluate((el: HTMLInputElement) => { el.value = "2,5"; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("blur")); });
       await page.waitForFunction((name: string) => { const c = JSON.parse(localStorage.getItem(`cut-${name}`) || "null"); return c?.mediaTrimStart === 2.5 && c?.mediaTrimEnd === 4; }, design.name, { timeout: 8_000 });
       // Belah klip: back to the whole video, split at 3 and 5, drop the middle; it plays 0–3 then 5–8.
       await page.evaluate(() => (document.querySelector('[data-testid="trim-reset"]') as HTMLButtonElement).click());
@@ -210,7 +209,7 @@ test("every design cuts its video in the editor and keeps the cut", async () => 
     await page.locator(".studio-rail").getByRole("button", { name: "Audio" }).first().click();
     await page.getByTestId("audio-volume").evaluate((el: HTMLInputElement) => { el.value = "50"; el.dispatchEvent(new Event("input", { bubbles: true })); });
     await page.getByRole("button", { name: /Lagu tema/ }).first().click();
-    await page.getByTestId("music-start").evaluate((el: HTMLInputElement) => { el.value = "1"; el.dispatchEvent(new Event("change", { bubbles: true })); });
+    await page.getByTestId("music-start").evaluate((el: HTMLInputElement) => { el.value = "0:01"; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("blur")); });
     await page.waitForFunction(() => { const a = JSON.parse(localStorage.getItem("cut-reels-card") || "null")?.audio; return a?.volume === 50 && a?.music?.start === 1; }, undefined, { timeout: 8_000 });
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem("cut-reels-card")!).audio)).toEqual({ volume: 50, muted: false, fadeIn: 0, fadeOut: 0, music: { assetId: "song", volume: 30, start: 1, loop: true, duck: true, fadeIn: 0.5, fadeOut: 1.5 } });
     expect(await page.getByTestId("timeline-music").innerText()).toBe("Lagu tema.mp3");

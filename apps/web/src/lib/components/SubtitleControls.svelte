@@ -1,4 +1,7 @@
 <script lang="ts">
+  import SizeField from "./editor/SizeField.svelte";
+  import TimeField from "./editor/TimeField.svelte";
+  import { secondsLabel } from "$lib/playback-time";
   import StatusBadge from "$lib/components/StatusBadge.svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
@@ -238,7 +241,7 @@
 
     {#if lines.length}
       <div class="ins-label">
-        <span class="ins-label-row"><span>Geser semua waktu</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{block.offsetSeconds > 0 ? "+" : ""}{block.offsetSeconds.toFixed(1)} dtk</span></span>
+        <span class="ins-label-row"><span>Geser semua waktu</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{secondsLabel(block.offsetSeconds, true)}</span></span>
         <div class="seg" role="group" aria-label="Geser waktu subtitle">
           <button type="button" on:click={() => nudge(-0.5)}>−0,5 dtk</button>
           <button type="button" aria-pressed={block.offsetSeconds === 0} on:click={() => emit({ offsetSeconds: 0 })}>Reset</button>
@@ -250,9 +253,9 @@
         {#each lines as line, index (index)}
           <li class="subtitle-line" aria-current={index === activeIndex ? "true" : undefined} on:focusin={() => dispatch("focusline", line)}>
             <div class="subtitle-line__times">
-              <label><span class="sr-only">Mulai baris {index + 1} (detik)</span><input type="number" class="{ui.input} tabular-nums" min="0" step="0.1" value={line.start} on:change={e => setTime(index, "start", e.currentTarget.valueAsNumber)} /></label>
+              <TimeField name="Mulai baris {index + 1}" value={line.start} onchange={(seconds) => setTime(index, "start", seconds)} />
               <span aria-hidden="true">–</span>
-              <label><span class="sr-only">Selesai baris {index + 1} (detik)</span><input type="number" class="{ui.input} tabular-nums" min="0" step="0.1" value={line.end} on:change={e => setTime(index, "end", e.currentTarget.valueAsNumber)} /></label>
+              <TimeField name="Selesai baris {index + 1}" value={line.end} onchange={(seconds) => setTime(index, "end", seconds)} />
               {#if onSeek}<button type="button" class={buttonVariants({ variant: "ghost", size: "icon" })} aria-label="Putar dari baris {index + 1}" title="Putar dari sini" on:click={() => onSeek?.(Math.max(0, line.start + block.offsetSeconds))}><Icon name="play" size={14} /></button>{/if}
               <button type="button" class={buttonVariants({ variant: "ghost", size: "icon", class: "subtitle-line__remove" })} aria-label="Hapus baris {index + 1}" title="Hapus baris" on:click={() => removeLine(index)}><Icon name="trash" size={14} /></button>
             </div>
@@ -265,10 +268,7 @@
       <details class="ins-details" open>
         <summary>Gaya subtitle</summary>
         <div class="flex flex-col gap-4">
-          <label class="ins-label">
-            <span class="ins-label-row"><span>Ukuran</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{style.fontSize}px</span></span>
-            <input type="range" class="{ui.range}" min="32" max="96" step="2" value={style.fontSize} on:input={e => setStyle("fontSize", e.currentTarget.valueAsNumber)} />
-          </label>
+          <SizeField label="Ukuran" value={style.fontSize} min={32} max={96} step={2} onchange={(next) => setStyle("fontSize", next)} />
           <div class="ins-label">
             <span id="subtitle-position">Posisi</span>
             <div class="seg" role="group" aria-labelledby="subtitle-position">
@@ -276,10 +276,7 @@
             </div>
           </div>
           {#if style.position !== "middle"}
-            <label class="ins-label">
-              <span class="ins-label-row"><span>Jarak dari tepi</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{style.marginV}px</span></span>
-              <input type="range" class="{ui.range}" min="40" max="800" step="10" value={style.marginV} on:input={e => setStyle("marginV", e.currentTarget.valueAsNumber)} />
-            </label>
+            <SizeField label="Jarak dari tepi" value={style.marginV} min={40} max={800} step={10} onchange={(next) => setStyle("marginV", next)} />
           {/if}
           <HexColorControl label="Warna teks" value={style.textColor} on:change={e => setStyle("textColor", e.detail)} />
           <div class="ins-label">
@@ -291,16 +288,10 @@
           </div>
           {#if style.box}
             <HexColorControl label="Warna kotak" value={style.boxColor} on:change={e => setStyle("boxColor", e.detail)} />
-            <label class="ins-label">
-              <span class="ins-label-row"><span>Kepekatan kotak</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(style.boxOpacity * 100)}%</span></span>
-              <input type="range" class="{ui.range}" min="0.2" max="1" step="0.05" value={style.boxOpacity} on:input={e => setStyle("boxOpacity", e.currentTarget.valueAsNumber)} />
-            </label>
+            <SizeField label="Kepekatan kotak" value={style.boxOpacity} min={0.2} max={1} step={0.05} unit="%" factor={100} onchange={(next) => setStyle("boxOpacity", next)} />
           {:else}
             <HexColorControl label="Warna garis tepi" value={style.outlineColor} on:change={e => setStyle("outlineColor", e.detail)} />
-            <label class="ins-label">
-              <span class="ins-label-row"><span>Tebal garis tepi</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{style.outlineWidth}px</span></span>
-              <input type="range" class="{ui.range}" min="0" max="10" step="1" value={style.outlineWidth} on:input={e => setStyle("outlineWidth", e.currentTarget.valueAsNumber)} />
-            </label>
+            <SizeField label="Tebal garis tepi" value={style.outlineWidth} min={0} max={10} onchange={(next) => setStyle("outlineWidth", next)} />
           {/if}
           <label class="ins-check">
             <input type="checkbox" checked={block.karaoke} disabled={!hasWords} on:change={e => emit({ karaoke: e.currentTarget.checked })} />
@@ -325,8 +316,8 @@
   .subtitle-lines { display: flex; flex-direction: column; gap: .5rem; max-height: 24rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
   .subtitle-line { display: flex; flex-direction: column; gap: .35rem; padding: .5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
   .subtitle-line:focus-within { border-color: var(--foreground); }
-  .subtitle-line__times { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items: center; gap: .35rem; color: var(--muted-foreground); }
-  .subtitle-line__times input { font-variant-numeric: tabular-nums; }
+  .subtitle-line__times { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto auto; align-items: center; gap: .35rem; color: var(--muted-foreground); }
+  .subtitle-line__times :global(input) { color: var(--foreground); }
   .subtitle-line textarea { resize: vertical; }
   .subtitle-line__remove:hover, .subtitle-line__remove:focus-visible { color: var(--destructive); }
   @media (max-width: 575px) { .subtitle-generate { grid-template-columns: minmax(0, 1fr); } }

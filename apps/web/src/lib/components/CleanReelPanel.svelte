@@ -1,10 +1,12 @@
 <script lang="ts">
+  import SizeField from "./editor/SizeField.svelte";
+  import LogoField from "./editor/LogoField.svelte";
+  import { logoChoices } from "$lib/brand-parts";
   import TitleField from "./editor/TitleField.svelte";
   import HexColorControl from "./HexColorControl.svelte";
   import { ui } from "$lib/ui-classes";
-  import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { createEventDispatcher } from "svelte";
-  import { CLEAN_REEL_LIMITS, CLEAN_REEL_SHAPES, LOGO_CHOICE_LABELS, cleanReelFrame, resolveCleanReel, type CleanReelShape } from "@ngomten/template-engine";
+  import { CLEAN_REEL_LIMITS, CLEAN_REEL_SHAPES, cleanReelFrame, resolveCleanReel, type CleanReelShape } from "@ngomten/template-engine";
 
   /**
    * Kutipan + Gambar as a reel (clean-reels.ts): its texts (category, quote with or without curly
@@ -12,6 +14,7 @@
    * block carries its rail task (data-task). The video position is per frame: 9:16 edits mediaTop,
    * 4:5 mediaTop45 (cleanReelFrame), so switching the frame keeps both layouts.
    */
+  const LOGO_CHOICES = logoChoices("dual", "mokultur", "ngobrolin", "none");
   export let value: Record<string, any>;
   /** The caption's headline, offered with "Pakai" like on the other reels. */
   export let aiHeadline = "";
@@ -28,7 +31,6 @@
   function setShape(shape: CleanReelShape) {
     set({ mediaShape: shape, ...(shape === "original" && portrait && top > frame.portraitTop ? { [frame.topKey]: frame.portraitTop } : {}) });
   }
-  const LOGO_POSITIONS = [{ id: "left", label: "Kiri" }, { id: "center", label: "Tengah" }, { id: "right", label: "Kanan" }];
 </script>
 
 <section class="ins-section" data-task="kategori">
@@ -42,11 +44,7 @@
   <TitleField id="clean-reel-quote" label="Kutipan" rows={3} maxLength={220} value={value.headline || ""} onChange={(next) => set({ headline: next })}
     emphasis="huruf tebal" hint="Enter untuk baris baru. Pilih kata lalu Tebalkan, atau tulis **kata**." suggestion={aiHeadline} />
   <label class="ins-check" data-task="judul"><input type="checkbox" checked={c.quoteMarks} on:change={(event) => set({ quoteMarks: event.currentTarget.checked })} />Pakai tanda kutip (“ ”)</label>
-  <label class="ins-label" data-task="judul" data-task-adv>
-    <span class="ins-label-row"><span>Ukuran kutipan</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{c.headlineSize}px</span></span>
-    <input type="range" class={ui.range} aria-label="Ukuran kutipan" min={CLEAN_REEL_LIMITS.headlineSize.min} max={CLEAN_REEL_LIMITS.headlineSize.max} step="2" value={c.headlineSize} on:input={(event) => set({ headlineSize: event.currentTarget.valueAsNumber })} />
-    <span class="text-muted-foreground text-xs">Kutipan panjang mengecil sendiri supaya muat di atas video.</span>
-  </label>
+  <SizeField label="Ukuran kutipan" value={c.headlineSize} min={CLEAN_REEL_LIMITS.headlineSize.min} max={CLEAN_REEL_LIMITS.headlineSize.max} step={2} hint="Kutipan panjang mengecil sendiri supaya muat di atas video." data-task="judul" data-task-adv onchange={(next) => set({ headlineSize: next })} />
 </section>
 
 <section class="ins-section" data-task="teks">
@@ -62,28 +60,9 @@
 </section>
 
 <section class="ins-section" data-task="logo">
-  <label for="clean-reel-logo" class="ins-label">Logo
-    <select id="clean-reel-logo" class={ui.select} value={c.logoVariant} on:change={(event) => set({ logoVariant: event.currentTarget.value })}>
-      <option value="mokultur">{LOGO_CHOICE_LABELS.mokultur}</option>
-      <option value="ngobrolin">{LOGO_CHOICE_LABELS.ngobrolin}</option>
-      <option value="dual">{LOGO_CHOICE_LABELS.dual}</option>
-      <option value="none">Tanpa logo</option>
-    </select>
-  </label>
-  {#if c.logoVariant !== "none"}
-    <div class="ins-label">
-      <span id="clean-reel-logo-position">Posisi logo</span>
-      <div class="seg" role="group" aria-labelledby="clean-reel-logo-position">
-        {#each LOGO_POSITIONS as option (option.id)}
-          <button type="button" aria-pressed={c.logoPosition === option.id} on:click={() => set({ logoPosition: option.id })}>{option.label}</button>
-        {/each}
-      </div>
-    </div>
-    <label class="ins-label">
-      <span class="ins-label-row"><span>Ukuran logo</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(c.logoScale * 100)}%</span></span>
-      <input type="range" class={ui.range} aria-label="Ukuran logo" min={CLEAN_REEL_LIMITS.logoScale.min} max={CLEAN_REEL_LIMITS.logoScale.max} step="0.05" value={c.logoScale} on:input={(event) => set({ logoScale: event.currentTarget.valueAsNumber })} />
-    </label>
-  {/if}
+  <LogoField choices={LOGO_CHOICES} choice={c.logoVariant} onchoice={(logoVariant) => set({ logoVariant })}
+    size={{ value: c.logoScale, min: CLEAN_REEL_LIMITS.logoScale.min, max: CLEAN_REEL_LIMITS.logoScale.max, step: 0.05, factor: 100 }} onsize={(logoScale) => set({ logoScale })}
+    position={c.logoPosition} onposition={(logoPosition) => set({ logoPosition })} />
 </section>
 
 <section class="ins-section" data-task="warna">
@@ -105,17 +84,9 @@
       {:else}Atur tinggi kotak sendiri; video mengisi kotak sesuai fokus.{/if}
     </span>
   </div>
-  <label class="ins-label">
-    <span class="ins-label-row"><span>Posisi video (dari atas)</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(top)}px</span></span>
-    <input type="range" class={ui.range} aria-label="Posisi video" min={CLEAN_REEL_LIMITS[frame.topKey].min} max={CLEAN_REEL_LIMITS[frame.topKey].max} step="10" value={top} on:input={(event) => set({ [frame.topKey]: event.currentTarget.valueAsNumber })} />
-    <span class="text-muted-foreground text-xs">Kutipan selalu berada tepat di atas video, keterangan di bawahnya.{#if frame.height !== 1920} Posisi ini khusus 4:5; 9:16 menyimpan posisinya sendiri.{/if}</span>
-  </label>
+  <SizeField label="Posisi video (dari atas)" name="Posisi video" value={top} min={CLEAN_REEL_LIMITS[frame.topKey].min} max={CLEAN_REEL_LIMITS[frame.topKey].max} step={10} hint={`Kutipan selalu berada tepat di atas video, keterangan di bawahnya.${frame.height !== 1920 ? " Posisi ini khusus 4:5; 9:16 menyimpan posisinya sendiri." : ""}`} onchange={(next) => set({ [frame.topKey]: next })} />
   {#if c.mediaShape === "free"}
-  <label class="ins-label">
-    <span class="ins-label-row"><span>Tinggi video</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(c.mediaHeight)}px</span></span>
-    <input type="range" class={ui.range} aria-label="Tinggi video" min={CLEAN_REEL_LIMITS.mediaHeight.min} max={CLEAN_REEL_LIMITS.mediaHeight.max} step="8" value={c.mediaHeight} on:input={(event) => set({ mediaHeight: event.currentTarget.valueAsNumber })} />
-    <span class="text-muted-foreground text-xs">512 px = 16:9 selebar halaman.</span>
-  </label>
+  <SizeField label="Tinggi video" value={c.mediaHeight} min={CLEAN_REEL_LIMITS.mediaHeight.min} max={CLEAN_REEL_LIMITS.mediaHeight.max} step={8} hint="512 px = 16:9 selebar halaman." onchange={(next) => set({ mediaHeight: next })} />
   {/if}
   {#if c.mediaShape !== "original" || !knownSize}
   <div class="ins-label">
@@ -127,19 +98,10 @@
   </div>
   {#if c.mediaFit === "cover"}
     {#each [["mediaFocusX", "Fokus horizontal"], ["mediaFocusY", "Fokus vertikal"]] as [key, label] (key)}
-      <label class="ins-label">
-        <span class="ins-label-row"><span>{label}</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(Number(c[key]))}%</span></span>
-        <input type="range" class={ui.range} aria-label={label} min="0" max="100" value={Number(c[key])} on:input={(event) => set({ [key]: event.currentTarget.valueAsNumber })} />
-      </label>
+      <SizeField label={label} value={Number(c[key])} min={0} max={100} unit="%" onchange={(next) => set({ [key]: next })} />
     {/each}
   {/if}
   {/if}
-  <label class="ins-label" data-task-adv>
-    <span class="ins-label-row"><span>Sudut video</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(c.mediaRadius)}px</span></span>
-    <input type="range" class={ui.range} aria-label="Sudut video" min={CLEAN_REEL_LIMITS.mediaRadius.min} max={CLEAN_REEL_LIMITS.mediaRadius.max} step="2" value={c.mediaRadius} on:input={(event) => set({ mediaRadius: event.currentTarget.valueAsNumber })} />
-  </label>
-  <label class="ins-label" data-task-adv>
-    <span class="ins-label-row"><span>Garis bingkai</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(c.mediaBorder)}px</span></span>
-    <input type="range" class={ui.range} aria-label="Garis bingkai" min={CLEAN_REEL_LIMITS.mediaBorder.min} max={CLEAN_REEL_LIMITS.mediaBorder.max} step="1" value={c.mediaBorder} on:input={(event) => set({ mediaBorder: event.currentTarget.valueAsNumber })} />
-  </label>
+  <SizeField label="Sudut video" value={c.mediaRadius} min={CLEAN_REEL_LIMITS.mediaRadius.min} max={CLEAN_REEL_LIMITS.mediaRadius.max} step={2} data-task-adv onchange={(next) => set({ mediaRadius: next })} />
+  <SizeField label="Garis bingkai" value={c.mediaBorder} min={CLEAN_REEL_LIMITS.mediaBorder.min} max={CLEAN_REEL_LIMITS.mediaBorder.max} data-task-adv onchange={(next) => set({ mediaBorder: next })} />
 </section>

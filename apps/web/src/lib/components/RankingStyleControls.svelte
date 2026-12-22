@@ -1,6 +1,6 @@
 <script lang="ts">
+  import SizeField from "./editor/SizeField.svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
-  import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { ui } from "$lib/ui-classes";
   /**
    * Ranking List look (Media & Gaya): format, header logos and fonts, row spacing, the darkening
@@ -56,15 +56,9 @@
 
 <section class="ins-section rk-style" data-task="baris" data-task-adv aria-labelledby="rk-style-rows">
   <div class="ins-heading"><h3 id="rk-style-rows">Tampilan baris</h3></div>
-  <label class="ins-label"><span class="ins-label-row"><span>Jarak antarbaris</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{style.rowGap}px</span></span>
-    <input type="range" class="{ui.range}" min="0" max="48" step="2" value={style.rowGap} on:input={(e) => set(K.rowGap, Number(e.currentTarget.value))} />
-  </label>
-  <label class="ins-label"><span class="ins-label-row"><span>Gelap di kiri</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{style.darken}%</span></span>
-    <input type="range" class="{ui.range}" min="0" max="100" step="5" value={style.darken} on:input={(e) => set(K.darken, Number(e.currentTarget.value))} />
-  </label>
-  <label class="ins-label"><span class="ins-label-row"><span>Pudar warna di kiri</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{style.desaturate}%</span></span>
-    <input type="range" class="{ui.range}" min="0" max="100" step="5" value={style.desaturate} on:input={(e) => set(K.desaturate, Number(e.currentTarget.value))} />
-  </label>
+  <SizeField label="Jarak antarbaris" value={style.rowGap} min={0} max={48} step={2} onchange={(next) => set(K.rowGap, next)} />
+  <SizeField label="Gelap di kiri" value={style.darken} min={0} max={100} step={5} unit="%" onchange={(next) => set(K.darken, next)} />
+  <SizeField label="Pudar warna di kiri" value={style.desaturate} min={0} max={100} step={5} unit="%" onchange={(next) => set(K.desaturate, next)} />
   <label class="ins-check"><input type="checkbox" checked={style.rowBorder} on:change={(e) => set(K.rowBorder, e.currentTarget.checked)} />Garis tepi baris</label>
 </section>
 
@@ -80,9 +74,7 @@
     <button type="button" aria-pressed={style.valueFont === "sans"} on:click={() => set(K.valueFont, "sans")}>Sans</button>
   </div>
   {#if style.valueStyle === "outline"}
-    <label class="ins-label"><span class="ins-label-row"><span>Tebal garis angka</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{style.valueStroke}</span></span>
-      <input type="range" class="{ui.range}" min="1" max="12" step="0.5" value={style.valueStroke} aria-label="Tebal garis angka" on:input={(e) => set(K.valueStroke, Number(e.currentTarget.value))} />
-    </label>
+    <SizeField label="Tebal garis angka" value={style.valueStroke} min={1} max={12} step={0.5} unit="" onchange={(next) => set(K.valueStroke, next)} />
   {/if}
 </section>
 

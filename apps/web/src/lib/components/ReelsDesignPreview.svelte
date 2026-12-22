@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clockLabel } from "$lib/playback-time";
   import PlaybackBar from "./PlaybackBar.svelte";
   import { requestPartTask } from "$lib/editor-tasks";
   import { requestTaskAt } from "$lib/preview-tasks";
@@ -376,7 +377,7 @@
 {#if isVideoA && measuredA}
   <VideoTimeline {asset} cut={config} {sourceDuration} {range} time={sourceClock(time, range)} {playing} onseek={(at) => seek(reelClock(at, range))} ontrim={(cut) => dispatch("change", { ...config, ...cut })} />
 {/if}
-{#if playback?.sequence}<p class="text-muted-foreground text-xs mb-0">Bergantian: media A diputar dulu ({playback.switchAt.toFixed(1)} dtk), lalu media B.</p>{/if}
+{#if playback?.sequence}<p class="text-muted-foreground text-xs mb-0">Bergantian: media A diputar dulu (sampai {clockLabel(playback.switchAt)}), lalu media B.</p>{/if}
 {#if selected && selSpec}
   <SelectionBar label={selSpec.label} value={displaySize(selSpec, selValue)} atMin={selValue <= selSpec.min} atMax={selValue >= selSpec.max}
     hint={selected.edge ? "Tarik tepi bawah untuk tinggi" : ""} onStep={(d) => selected && stepSize(selected, d)} onDone={() => select(null)} />

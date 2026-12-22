@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { badgeVariants } from "$lib/components/ui/badge/index.js";
+  import SizeField from "./editor/SizeField.svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { ui } from "$lib/ui-classes";
   import Icon from "./Icon.svelte";
@@ -32,27 +32,14 @@
 
 {#each parts as { part, task, label } (part)}
   {@const at = elementOffset(value, part)}
-  <div class="ins-label pos" data-task={task} data-task-adv>
+  <div class="ins-label" data-task={task} data-task-adv>
     <span class="ins-label-row">
       <span>Geser {(label || ELEMENT_OFFSET_LABELS[part]).toLowerCase()}</span>
       {#if at.x || at.y}
         <button type="button" class={buttonVariants({ variant: "ghost", size: "sm", class: "h-7 px-2" })} on:click={() => place(part, { x: 0, y: 0 })} aria-label={`Kembalikan posisi ${label || ELEMENT_OFFSET_LABELS[part]}`}><Icon name="refresh" size={12} />Reset</button>
       {/if}
     </span>
-    <label class="pos-row"><span class="pos-axis">Kiri–kanan</span>
-      <input type="range" class={ui.range} min="-540" max="540" step="2" value={at.x} aria-label={`Geser ${label || ELEMENT_OFFSET_LABELS[part]} ke kiri atau kanan`} on:change={(e) => set(part, "x", Number(e.currentTarget.value))} />
-      <span class={badgeVariants({ variant: "secondary", class: "tabular-nums pos-value" })}>{at.x > 0 ? "+" : ""}{at.x}</span>
-    </label>
-    <label class="pos-row"><span class="pos-axis">Atas–bawah</span>
-      <input type="range" class={ui.range} min={-yLimit} max={yLimit} step="2" value={at.y} aria-label={`Geser ${label || ELEMENT_OFFSET_LABELS[part]} ke atas atau bawah`} on:change={(e) => set(part, "y", Number(e.currentTarget.value))} />
-      <span class={badgeVariants({ variant: "secondary", class: "tabular-nums pos-value" })}>{at.y > 0 ? "+" : ""}{at.y}</span>
-    </label>
+    <SizeField label="Kiri–kanan" name={`Geser ${label || ELEMENT_OFFSET_LABELS[part]} ke kiri atau kanan`} value={at.x} min={-540} max={540} step={2} signed release onchange={(next) => set(part, "x", next)} />
+    <SizeField label="Atas–bawah" name={`Geser ${label || ELEMENT_OFFSET_LABELS[part]} ke atas atau bawah`} value={at.y} min={-yLimit} max={yLimit} step={2} signed release onchange={(next) => set(part, "y", next)} />
   </div>
 {/each}
-
-<style>
-  .pos { gap: .35rem; }
-  .pos-row { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) 3.25rem; align-items: center; gap: .5rem; font-weight: 500; }
-  .pos-axis { font-size: .75rem; color: var(--muted-foreground); }
-  :global(.pos-value) { justify-content: center; }
-</style>

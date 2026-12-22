@@ -5,6 +5,8 @@
   import { reelsDesignPartForGroup, reelsDesignSelection } from "$lib/reels-design-edit";
   import { taskForGroup } from "$lib/editor-tasks";
   import DesignField from "./DesignField.svelte";
+  import DesignBrandFields from "./editor/DesignBrandFields.svelte";
+  import { isBrandField } from "$lib/brand-parts";
   import Icon from "./Icon.svelte";
   /** Design fields of a reels design. "media": the clip frames and background; "style": everything else. */
   export let value: Record<string, any>;
@@ -15,7 +17,7 @@
   $: config = resolveReelsDesign(value);
   $: kind = reelsDesignKind(config);
   // A field with `when` shows only while the other field has that value (e.g. the background colour).
-  $: fields = REELS_DESIGN_FIELDS[kind].filter((f) => (section === "media") === MEDIA_GROUPS.includes(f.group) && (!f.when || config[f.when.key] === f.when.equals));
+  $: fields = REELS_DESIGN_FIELDS[kind].filter((f) => !isBrandField(f) && (section === "media") === MEDIA_GROUPS.includes(f.group) && (!f.when || config[f.when.key] === f.when.equals));
   $: groups = [...new Set(fields.map((f) => f.group))];
   const FRAME_RESET: Record<string, Record<string, number>> = {
     quote: { boxX: 0, mediaFocusX: 50, mediaFocusY: 50, mediaZoom: 1 },
@@ -43,6 +45,7 @@
     {/if}
   </div>
   {#if section === "media"}<p class="text-muted-foreground text-xs" data-task="media" data-task-adv>Media dipotong mengisi bingkainya. Atur fokus dan zoom untuk memilih bagian yang tampil, atau geser dan tarik sudut bingkai langsung di preview.</p>{/if}
+  {#if section === "style"}<DesignBrandFields fields={REELS_DESIGN_FIELDS[kind]} {config} onpatch={(patch) => dispatch("change", { ...value, ...patch })} onpart={focusGroup} />{/if}
   {#each groups as group (group)}
     <!-- Focusing a field selects the element it edits in the preview. -->
     <details class="ins-details" open={isOpen(openGroups, group, groups[0])} data-task={taskForGroup(group) ?? (section === "media" ? "media" : undefined)} data-task-adv on:toggle={(e) => { openGroups[`${kind}:${group}`] = e.currentTarget.open; }} on:focusin={() => focusGroup(group)}>

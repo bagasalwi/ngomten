@@ -1,6 +1,6 @@
 <script lang="ts">
+  import SizeField from "./editor/SizeField.svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
-  import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { ui } from "$lib/ui-classes";
   /**
    * Ranking List content: the header texts, the value options and the rows (add, remove, move up
@@ -390,10 +390,7 @@
                 </div>
               </div>
               {#if row.image}
-                <label class="ins-label">
-                  <span class="ins-label-row"><span>Zoom</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(row.zoom * 100)}%</span></span>
-                  <input type="range" class="{ui.range}" min="100" max="250" step="5" {disabled} value={Math.round(row.zoom * 100)} on:input={(e) => patchRow(index, { zoom: Number(e.currentTarget.value) / 100 })} />
-                </label>
+                <SizeField label="Zoom" value={row.zoom} min={1} max={2.5} step={0.05} factor={100} unit="%" {disabled} onchange={(next) => patchRow(index, { zoom: next })} />
               {/if}
 
               <div class="ins-label" role="group" aria-labelledby={id(`title-mode-${row.id}`)}>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DEFAULT_TIME_ZONE, fromWallTime, toWallTime } from "@ngomten/shared/src/timezone";
+  import { DEFAULT_TIME_ZONE, fromWallTime } from "@ngomten/shared/src/timezone";
   import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
   import { onMount } from "svelte";
@@ -10,6 +10,8 @@
   import * as Empty from "$lib/components/ui/empty/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { confirmAction } from "$lib/confirm.svelte";
+  import ScheduleShortcuts from "$lib/components/publish/ScheduleShortcuts.svelte";
+  import { scheduleInput } from "$lib/schedule-time";
   import StoryEditDialog, { type StoryEditTarget } from "$lib/components/publish/StoryEditDialog.svelte";
   import { readStorySettings, storySummary, storyVideoFits } from "@ngomten/shared/src/story-settings";
   import { cn } from "$lib/utils.js";
@@ -45,8 +47,6 @@
 
   let editing = $state("");
   let newTime = $state("");
-  // The input shows and takes the time in the app's zone (as its label says), whatever the browser's zone.
-  const localInput = (value: string | Date | null) => value ? new Date(toWallTime(new Date(value), timeZone)).toISOString().slice(0, 16) : "";
   async function reschedule(post: Post) {
     const scheduledAt = fromWallTime(Date.parse(`${newTime.slice(0, 16)}:00Z`), timeZone).toISOString();
     const response = await fetch(`/api/social/posts/${post.id}/schedule`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scheduledAt }) });
@@ -140,11 +140,12 @@
               {#if editing === post.id}
                 <form class="mt-1 flex flex-wrap items-center gap-2" onsubmit={(event) => { event.preventDefault(); void reschedule(post); }}>
                   <input type="datetime-local" bind:value={newTime} class="border-input h-8 rounded-md border bg-transparent px-2 text-sm" aria-label="Jadwal baru ({zoneLabel})" required />
+                  <ScheduleShortcuts zone={timeZone} onpick={(value) => (newTime = value)} />
                   <Button size="sm" type="submit">Simpan</Button>
                   <Button size="sm" variant="ghost" type="button" onclick={() => (editing = "")}>Batal</Button>
                 </form>
               {:else}
-                <Button variant="ghost" size="sm" class="w-fit px-0" onclick={() => { editing = post.id; newTime = localInput(post.scheduledAt); }}><Icon name="clock" size={14} />Ubah jadwal</Button>
+                <Button variant="ghost" size="sm" class="w-fit px-0" onclick={() => { editing = post.id; newTime = scheduleInput(post.scheduledAt, timeZone); }}><Icon name="clock" size={14} />Ubah jadwal</Button>
               {/if}
             {/if}
           </div>

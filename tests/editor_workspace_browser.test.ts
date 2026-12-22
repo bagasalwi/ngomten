@@ -84,7 +84,7 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await openTitleOptions(page);
     await page.getByLabel('Ukuran judul',{exact:true}).fill('84');
     await page.getByLabel('Perataan judul',{exact:true}).selectOption('right');
-    await page.getByLabel('Warna judul',{exact:true}).fill('#a32332');
+    await page.getByLabel('Warna judul lain',{exact:true}).fill('#a32332');
     await page.getByLabel('Ketebalan judul',{exact:true}).selectOption('400');
     await page.getByText('Tersimpan otomatis',{exact:true}).waitFor();
     await page.waitForTimeout(100);

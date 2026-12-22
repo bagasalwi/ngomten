@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DEFAULT_TIME_ZONE, fromWallTime, toWallTime } from "@ngomten/shared/src/timezone";
+  import { DEFAULT_TIME_ZONE, fromWallTime } from "@ngomten/shared/src/timezone";
   import type { Snippet } from "svelte";
   import { page } from "$app/stores";
   import { untrack } from "svelte";
@@ -16,6 +16,8 @@
   import { flattenForTiktok, INSTAGRAM_CAROUSEL_PAUSED, SOCIAL_LIMITS, socialMediaWarnings, validateSocialMedia, type MediaFacts, type SocialKind } from "@ngomten/shared/src/social-limits";
   import { META_COPY } from "@ngomten/publishing/src/meta";
   import StepBar from "$lib/components/StepBar.svelte";
+  import ScheduleShortcuts from "./ScheduleShortcuts.svelte";
+  import { scheduleIn } from "$lib/schedule-time";
   import StoryEditor from "./StoryEditor.svelte";
   import StoryPreview from "./StoryPreview.svelte";
   import { storyVideoReason } from "$lib/story-frame";
@@ -267,7 +269,7 @@
     } finally { submitting = false; }
   }
 
-  const minSchedule = $derived(new Date(toWallTime(Date.now() + 5 * 60_000, zone)).toISOString().slice(0, 16));
+  const minSchedule = $derived(scheduleIn(5, zone));
   const mediaUrl = (file: Facts) => `/api/storage/${file.storageKey}`;
 
   // --- steps ---
@@ -561,6 +563,7 @@
               <Label for="post-when" class="sr-only">Tanggal dan jam ({zoneLabel})</Label>
               <Input id="post-when" type="datetime-local" bind:value={scheduleLocal} min={minSchedule} class="w-56" />
               <span class="text-muted-foreground text-xs">{zoneLabel}</span>
+              <ScheduleShortcuts {zone} onpick={(value) => (scheduleLocal = value)} />
             </div>
           {/if}
           {@render stepProblems("waktu")}

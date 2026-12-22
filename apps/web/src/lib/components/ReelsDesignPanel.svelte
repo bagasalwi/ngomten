@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clockLabel } from "$lib/playback-time";
   import TitleField from "./editor/TitleField.svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
@@ -25,7 +26,6 @@
   $: c = resolveReelsDesign(value);
   $: kind = reelsDesignKind(c);
   function set(next: Record<string, unknown>) { dispatch("change", { ...value, ...next }); }
-  const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, "0")}`;
 
   // ---------------------------------------------------------------- Quote: subtitle lines
   type Line = { start: number; end: number; text: string; translation?: string; words?: Array<{ start: number; end: number; text: string }> };
@@ -155,7 +155,7 @@
       <div class="rq-lines" role="listbox" aria-label="Baris dialog">
         {#each lines as line, index (index)}
           <button type="button" role="option" aria-selected={timing?.start === line.start && timing?.text === line.text} class="rq-line" on:click={() => pickLine(line)}>
-            <span class="rq-line__time tabular-nums">{clock(line.start)}</span>
+            <span class="rq-line__time tabular-nums">{clockLabel(line.start)}</span>
             <span class="rq-line__text">{line.text}{#if line.translation}<small>{line.translation}</small>{/if}</span>
             {#if line.words?.length}<span class="{badgeVariants({ variant: "secondary" })}">kata</span>{/if}
           </button>
@@ -199,7 +199,7 @@
     <div class="ins-heading"><h3 id="rq-timing-heading">Muncul bersama dialog</h3></div>
     <label class="ins-check"><input type="checkbox" checked={c.quoteReveal} on:change={(e) => set({ quoteReveal: e.currentTarget.checked })} />Muncul kata demi kata</label>
     {#if timing}
-      <p class="text-muted-foreground text-xs mb-0">Dialog {clock(timing.start)}–{clock(timing.end)}{wordCount ? ` · ${wordCount} kata bertiming` : ""}.
+      <p class="text-muted-foreground text-xs mb-0">Dialog {clockLabel(timing.start)}–{clockLabel(timing.end)}{wordCount ? ` · ${wordCount} kata bertiming` : ""}.
         {#if c.quoteReveal && !revealSteps}Baris ini tidak punya waktu per kata, jadi kutipan tampil utuh.{/if}</p>
       <div class="grid grid-cols-12 gap-x-2 gap-y-2 items-end">
         <label class="col-span-6 ins-label">Geser waktu (detik)

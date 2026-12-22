@@ -1,7 +1,7 @@
 ---
 name: Ngomten
 description: Editorial content workbench on shadcn-svelte (Tailwind v4), paper-and-ink theme from the public page. Calm chrome, posts as the loudest thing on screen.
-updated: 2026-12-22 (Audio in the Reels editor: the video's volume, mute and fades, and uploaded music that steps back under speech, heard in the preview and shown as a Musik row. Before: Gabung video, several videos of a content joined into one. Before: Belah klip: the video split at the playhead, pieces numbered on the Video row, dropped with Delete and ordered in the panel. Before: Potong video in every reel: the Video row with the kept part and its wave under each design's preview, VideoTimeline, the cut kept on reopening and on a template switch, the cover's frame picked inside it. Before: Publishing review fixes: the Story preview laid out at 1080 × 1920 and scaled, a readable Story label pill on every palette, StepBar labels by the bar's own width, a picked render that cannot be used says why on Konten. Before: Ubah Story in Publikasi while a post is scheduled. Before: Buat post as a six-step wizard, PostWizard replacing PostComposer: picture cards with Sudah diposting, a Story step, Cek & kirim with Ubah per row. Before: Story setelah tayang: what goes to Story, its label, line, background and logo chosen in StoryEditor with a live StoryPreview drawn by the worker's own template. Before: Siapkan publikasi: a guided connect at /publishing/mulai, seven steps with a shared StepBar, Persiapan ticks with how-tos, the Graph API Explorer steps drawn as pictures, a pasted token checked into a plain-sentence checklist, Perpanjang only for a short-lived token, TikTok through the same TiktokConnect as Akun publikasi. Before: Token Meta: Instagram can be connected with a Meta token (official API) as a fourth way in the connect dialog, a short-lived token warned in amber and one without publish permission not connectable; token accounts show how they are connected, the token's expiry and the API quota on their card; the composer hides what the token cannot do with one muted line. Before: Apa isi kontennya?: a link without usable media (an X post that cannot be opened, a video that cannot be downloaded) makes nothing and asks for the video or photo and a Referensi on the content page; no stand-in photo or made-up text. Before: Self-hosting: Status sistem at /status for App Admins, a server pill and Atur AI on the dashboard, Topik konten on Brand → Identitas and in the setup wizard, no landing page at /. Before: Hapus file and Buat ulang on Konten: a content's files removed with its record kept, fetched again from the link and rendered again. Before: Penyimpanan in Pengaturan: a bucket (Cloudflare R2, Amazon S3, MinIO) tried before it is saved, turned on for new files, old files moved in the background and then removed from the server. Before: Masuk di aplikasi: a one-time QR code on /aplikasi signs the Android app in. Before: Aplikasi Android: /aplikasi for every member, the APK from the server's downloads folder behind sign-in, install steps and a QR code to open the page on the phone. Before: Akun & keamanan: Akun page, forced password change on /amankan-akun, Lupa password and password links by email, two-step verification with recovery codes, sign-in history, Keluar by POST. Before: Paper and ink: the app takes the public page's colours, a cream sidebar, warm page, white cards and warm near-black, with a neutral --canvas for the editor and builder stages. Before: Siapkan workspace in six steps: Isi dari website, category and watermark, Versi latar gelap for logos (also on Brand), Desain and Caption steps, a browser draft to pick up later, Undang tim on the done card. Before: Default kit on new images: "Pakai juga untuk gambar dan carousel baru" in Siapkan workspace and the brand kit form, colours and fonts in the plain designs, each design keeping its light or dark. Before: Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
+updated: 2026-12-22 (One form for sizes, logo, footer, moments and saved title styles in every editor: SizeField, LogoField, FooterField, TimeField, TextStylesField; "+30 menit / +1 jam / +2 jam" beside a schedule field. Before: Audio in the Reels editor: the video's volume, mute and fades, and uploaded music that steps back under speech, heard in the preview and shown as a Musik row. Before: Gabung video, several videos of a content joined into one. Before: Belah klip: the video split at the playhead, pieces numbered on the Video row, dropped with Delete and ordered in the panel. Before: Potong video in every reel: the Video row with the kept part and its wave under each design's preview, VideoTimeline, the cut kept on reopening and on a template switch, the cover's frame picked inside it. Before: Publishing review fixes: the Story preview laid out at 1080 × 1920 and scaled, a readable Story label pill on every palette, StepBar labels by the bar's own width, a picked render that cannot be used says why on Konten. Before: Ubah Story in Publikasi while a post is scheduled. Before: Buat post as a six-step wizard, PostWizard replacing PostComposer: picture cards with Sudah diposting, a Story step, Cek & kirim with Ubah per row. Before: Story setelah tayang: what goes to Story, its label, line, background and logo chosen in StoryEditor with a live StoryPreview drawn by the worker's own template. Before: Siapkan publikasi: a guided connect at /publishing/mulai, seven steps with a shared StepBar, Persiapan ticks with how-tos, the Graph API Explorer steps drawn as pictures, a pasted token checked into a plain-sentence checklist, Perpanjang only for a short-lived token, TikTok through the same TiktokConnect as Akun publikasi. Before: Token Meta: Instagram can be connected with a Meta token (official API) as a fourth way in the connect dialog, a short-lived token warned in amber and one without publish permission not connectable; token accounts show how they are connected, the token's expiry and the API quota on their card; the composer hides what the token cannot do with one muted line. Before: Apa isi kontennya?: a link without usable media (an X post that cannot be opened, a video that cannot be downloaded) makes nothing and asks for the video or photo and a Referensi on the content page; no stand-in photo or made-up text. Before: Self-hosting: Status sistem at /status for App Admins, a server pill and Atur AI on the dashboard, Topik konten on Brand → Identitas and in the setup wizard, no landing page at /. Before: Hapus file and Buat ulang on Konten: a content's files removed with its record kept, fetched again from the link and rendered again. Before: Penyimpanan in Pengaturan: a bucket (Cloudflare R2, Amazon S3, MinIO) tried before it is saved, turned on for new files, old files moved in the background and then removed from the server. Before: Masuk di aplikasi: a one-time QR code on /aplikasi signs the Android app in. Before: Aplikasi Android: /aplikasi for every member, the APK from the server's downloads folder behind sign-in, install steps and a QR code to open the page on the phone. Before: Akun & keamanan: Akun page, forced password change on /amankan-akun, Lupa password and password links by email, two-step verification with recovery codes, sign-in history, Keluar by POST. Before: Paper and ink: the app takes the public page's colours, a cream sidebar, warm page, white cards and warm near-black, with a neutral --canvas for the editor and builder stages. Before: Siapkan workspace in six steps: Isi dari website, category and watermark, Versi latar gelap for logos (also on Brand), Desain and Caption steps, a browser draft to pick up later, Undang tim on the done card. Before: Default kit on new images: "Pakai juga untuk gambar dan carousel baru" in Siapkan workspace and the brand kit form, colours and fonts in the plain designs, each design keeping its light or dark. Before: Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -821,11 +821,18 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
 - **The output's name** under the title follows the template in use when the name is an automatic
   one (`$lib/output-name`): a reel the importer named "Classic White Reel" shows its current
   template once it was moved to another.
-- **Logo**: one way to hide it per design. Where the design's Logo choice has "Tanpa logo"
-  (Kutipan, Judul Foto) the "Tampilkan logo" checkbox is not shown; where a design has its own
-  "Posisi logo" (Kutipan Card, Tweet) the general one is not shown. The choice is called
-  **Pilihan logo** in every design (Reels Card has it as the first thing in Logo, above "Waktu
-  logo"); its size is **Ukuran logo**, a slider.
+- **Logo and footer: one block each, in every editor** (`editor/LogoField`, `editor/FooterField`;
+  which choices a design draws and under which keys: `$lib/brand-parts`). Logo: **Pilihan logo**
+  (a select), the file under "Unggah logo sendiri" (`BrandUpload`), **Ukuran logo**, **Posisi logo**
+  (`.seg` Kiri · Tengah · Kanan). Footer: **Isi footer**, "Teks footer" or the file, **Ukuran
+  footer**, **Posisi footer**. Sizes are in percent and 100% is the design's own size, whatever it
+  stores (a scale or px). "Tanpa logo" / "Tanpa footer" is the only way to hide one, and it hides
+  the size and the side with it; a page hidden with the older `logoVisible: false` reads as "Tanpa
+  logo", and picking a logo shows it again. A part the design does not read is not passed, so it is
+  not shown. Reel designs with a field list go through `DesignBrandFields`; the finer settings
+  (distances, opacity) stay in the design's groups under Opsi lanjutan. What only one design has
+  (the carousel icon, "Letak logo", the brand hint) goes in the block as children. Never write a
+  logo or footer control by hand in a panel.
 - **A control is shown only where the design reads it.** Bincang draws from its own keys
   (palette, logo mark, label, title font, photo size): the general typography, logo, footer,
   "Framing foto" and "Sudut gambar" controls are left out there, as "Sudut gambar" is for Kutipan
@@ -915,10 +922,16 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   hide or show (a hidden layer's name is struck through; the video cannot be hidden).
 - **Mulai–Selesai** (`TimeWindowFields`, `$lib/time-window`): the one form for something that shows
   during part of the video (Reels Card's card and logo, each Sisipan gambar, a builder reel's
-  Waktu kartu): "Mulai (detik)", "Selesai (detik)" and the "Sampai akhir video" checkbox (Selesai
-  is then off). The same window as the clip on the timeline and as Potong video's Dari–Sampai.
+  Waktu kartu): **Mulai**, **Selesai** and the "Sampai akhir video" checkbox (Selesai is then off).
+  The same window as the clip on the timeline, and the same two words as in Potong video.
   A new Mulai keeps Selesai, a new Selesai keeps Mulai; a Selesai at or before Mulai is ignored.
   The config still stores a start and a length. Do not add a "Durasi" field for a time window.
+- **A moment in a panel** (`editor/TimeField`: Mulai–Selesai, Potong video, subtitle and lyric rows,
+  "Lagu mulai dari"): written like the playback bar, "0:12,3" (hundredths only when the stored moment
+  has them), typed as "12,3", "12.3" or "1:05". Enter or leaving stores it, ↑ ↓ move it 0,1 s (Shift
+  1 s), Esc puts it back; leaving it unchanged writes nothing. In text a moment is `clockLabel`
+  ("sampai 1:04,5"), a length is `secondsLabel` ("4,5 dtk"). Never "detik 12.3" and never a second
+  formatter.
 - **Timeline tools** (`ReelsTimeline`, every reel that has one): the readout and every clip's
   tooltip use the editor's clock ("0:07,3", "Kartu: 0:02,0 – akhir"). At the ruler's right end sit
   the tools: fold (only with more than one row; a phone starts folded when there are more than
@@ -1003,12 +1016,13 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   "Belah di sini" in Potong video makes two pieces at the playhead. On the Video row each piece is a
   clip with its number in play order and its length; a tapped piece can be dropped (the bin in the
   tools, Delete), its ends drag up to its neighbours, and what is left out is dimmed over every row.
-  With two or more pieces the panel's Dari / Sampai give way to the list (Lihat by tapping the times,
+  With two or more pieces the panel's Mulai / Selesai give way to the list (Lihat by tapping the times,
   earlier, later, Buang). One piece left is a plain cut again. The preview follows the pieces
   (`keptPlayer`), the ruler stays the source video's.
 - **Ukuran judul up front in the image studio**: every title field that carries Opsi lanjutan
   (cover, text pages, quote, closing, tweet, photo pages) shows "Ukuran pas otomatis" and the size
-  slider (24–140 px), as Bincang and the Reels editor already did. It is the one size control:
+  slider (24–140 px), then the colour chips Hitam · Putih · Neon (`TITLE_COLORS`) and Gaya tersimpan,
+  as in the Reels editor (Bincang has the size alone). It is the one size control:
   the px field and "Gunakan ukuran judul persis…" under Opsi lanjutan show only while the design
   has no size to put on the slider (`showHeadlineSize`). A title field that gets `advanced` gets
   `size` too, or the size has no control at all.
@@ -1055,30 +1069,38 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   60 left; marked "(perkiraan)" on the overlay, since TikTok publishes no fixed numbers for
   ordinary posts). The choice is kept on the device. The preview's tools wrap to a second line
   when they do not fit.
-- **Gaya tersimpan** (Reels editor, under the title in Judul; `$lib/text-styles`, `/api/text-styles`):
-  the title's size, colour, line spacing and letter spacing under a name, shared by the
-  workspace (any member saves or removes; at most twelve). Each style is an outline chip (pressed
+- **Gaya tersimpan** (`editor/TextStylesField`, `$lib/text-styles`, `/api/text-styles`; under the
+  title in the Reels and the photo editor and in a text's block of a builder design): the size,
+  colour, line spacing and letter spacing under a name, one list for the workspace and for all
+  three (any member saves or removes; at most twelve). Each editor brings a style into its own
+  range (`REELS_TITLE_RANGE`, `PHOTO_TITLE_RANGE`), and a style saved without a colour leaves a
+  photo's or builder text's colour alone. Each style is an outline chip (pressed
   when the title looks like it) with a small ghost × next to it; "Simpan gaya ini" opens a
   one-line form for the name ("Nama yang sudah ada akan diperbarui"). Removing shows a notice
-  with Urungkan (undo over confirm). Not for builder reels and the Tweet card, whose title
-  comes from the design. Saved in `app_settings` (`text_styles:<workspaceId>`), no migration.
+  with Urungkan (undo over confirm). Not for Bincang and the Tweet card on Reels, which draw
+  their own title colours and spacing. Saved in `app_settings` (`text_styles:<workspaceId>`), no migration.
 - **Preset sisipan** (Sisipan gambar, above "Posisi cepat"; `$lib/insert-presets`): Penuh, Kartu
   tengah, Pojok kanan atas, Stiker kiri bawah. One click sets the width, the place, the corner
   radius and the shadow, clear of the logo row (260 px) and of the caption zone; the picture, its
   time, its fade and its crop stay. A tall picture is made narrower so it fits.
+- **A size** (`editor/SizeField`: every text size, scale, width, distance, corner and opacity that has
+  a slider): the label, the number in a small bordered box with its unit, and the slider under them.
+  The number is typed (comma or point); Enter or leaving applies it, ↑ ↓ move it one step, Esc puts
+  it back, and a number past the end becomes the end. A value between two steps or outside the
+  slider stays as stored until someone changes it. `factor` shows a stored scale as percent. Its
+  inputs carry `data-setting`, so a click on a text in the preview never focuses them. The track is
+  a tint of the text colour, visible on white and on the beige of a folded group. Never a label with
+  a badge and a bare `<input type="range">`.
 - **Design fields** (`DesignField`, used by the Reels Card, Highlight, Music, Music layout and
   Reels design panels for the fields their templates define): one control per kind, the same in
   every template. A checkbox, a select (labels from `optionLabels`), a colour
-  (`HexColorControl`), a **slider with the value beside the label** for text sizes, scales and the
-  logo's size (keys ending in `Size` / `Scale`, `logoWidth`, `logoHeight`), a number field for
-  positions, distances and the rest. A number field takes a value only inside its range while
+  (`HexColorControl`), `SizeField` for text sizes and scales (keys ending in `Size` / `Scale`), a
+  number field for positions, distances and the rest. Logo and footer have their own blocks. A number field takes a value only inside its range while
   typing and brings it into range on leaving, so one stray number cannot stop the autosave. Do not
-  write these controls by hand in a panel. Shared labels: "Pilihan logo", "Ukuran logo", "Ukuran
-  judul", "Isi footer" (options "Media sosial resmi", "Logo utama", "Tanpa footer").
+  write these controls by hand in a panel. Shared label: "Ukuran judul".
   A select offers only what a person can complete in the panel. A value that needs more than the
-  panel has (a custom logo, a footer text: set by a brand kit) is declared in the field's
-  `otherLabels`: it stays valid, and the select shows it ("Logo dari brand kit") while it is in
-  use. Narrowing a field's `options` without it makes saved designs fail their validation.
+  panel has is declared in the field's `otherLabels`: it stays valid, and the select shows it while
+  it is in use. Narrowing a field's `options` without it makes saved designs fail their validation.
 - **One name per thing, in every template**: the credit line is **Sumber / kredit** (not "hak
   cipta", not "Baris kredit"), the badge text is **Kategori**, the logo choice **Pilihan logo**.
   A custom colour beside a row of swatches is a `HexColorControl` ("Warna judul lain", "Warna
@@ -1269,8 +1291,8 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   (lowered to 860 px from the bottom at most) and the video plays behind it.
 - **Reels Card → Sisipan gambar** (task `sisipan`, group Media, icon gallery-horizontal; `ReelsInsertsPanel`):
   photos of the content shown over the video from one second to another (a screenshot of the post,
-  a poster), above the logo and under the card. One row per insert: thumbnail + "Detik 2 – 5 · 720 px",
-  Lihat (seeks the preview to its start), Mulai / Durasi + "Sampai akhir video", Lebar / Tinggi +
+  a poster), above the logo and under the card. One row per insert: thumbnail + "0:02,0 – 0:05,0 · 720 px",
+  Lihat (seeks the preview to its start), Mulai / Selesai + "Sampai akhir video", Lebar / Tinggi +
   "Tinggi mengikuti gambar", then Posisi & gaya as Opsi lanjutan (X / Y, Radius, Bayangan, "Muncul dan
   hilang memudar"), Ganti gambar, Ke belakang / Ke depan (draw order) and Hapus. "Tambah gambar" opens
   a picker of the content's images (`.choice` rows with a thumbnail), "Unggah gambar" and "Tempel gambar"
@@ -1299,7 +1321,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   keys move a focused clip 0,1 s (Shift 1 s; Alt trims the end). Rows 1.75 rem, 2.1 rem on touch;
   the strip never exceeds 11.5 rem. The maths lives in `$lib/reels-timeline` (tested on its own).
 - **Reels Card → Waktu logo** (Logo task, `ReelsCardControls section="logo-timing"`): "Logo tampil
-  sepanjang video" on by default; off shows Mulai / Selesai (detik), "Sampai akhir video" and "Muncul dan
+  sepanjang video" on by default; off shows Mulai / Selesai, "Sampai akhir video" and "Muncul dan
   hilang memudar". The timeline gets a **Logo** row (light clip with the stamp icon) between Kartu and
   the Gambar rows, dragged and trimmed like the others; the preview hides the logo outside its window
   (fades while playing when asked) and its drag layer with it. Render: the logo overlay gets an enable
@@ -1320,7 +1342,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   open the Lirik task. A video also has the Video row (Potong video). The timeline's
   `timedLineIndex` reads "lyric:<n>" / "sub:<n>" clip ids back to a line.
 - **Reels Card → Potong video** (`ReelsTrimControls`, Gambar / Video task, video media only): "Hasil N dtk"
-  badge, Dari / Sampai (detik) + "Sampai akhir video (10,0 dtk)", "Mulai di sini (4,5)" / "Akhiri di sini"
+  badge, Mulai / Selesai + "Sampai akhir video (0:10,0)", "Mulai di sini (0:04,5)" / "Akhiri di sini"
   from the playhead, "Pakai seluruh video" when trimmed, Lihat. Seconds are the video's own everywhere
   (panel, ruler, card and inserts), so trimming never moves anything; the playback bar counts the
   reel, as in every design, and playback loops inside the kept part. On the timeline the last row is
@@ -1484,8 +1506,8 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   (a colour field). The first workspace's main logo is yellow, so its circle defaults to white. The block's heading is "Kartu" in Kartu and
   "Tampilan elemen" elsewhere, under the panel's own fields. Tata letak keeps the whole-part moves,
   the reset and the way into the builder.
-- **Waktu kartu** (builder Reels, Kartu panel, under the element blocks): Mulai (detik), Selesai
-  (detik) and "Sampai akhir video", the same fields as Reels Card (`TimeWindowFields`). It times the design's floating
+- **Waktu kartu** (builder Reels, Kartu panel, under the element blocks): Mulai, Selesai
+  and "Sampai akhir video", the same fields as Reels Card (`TimeWindowFields`). It times the design's floating
   card: the part that holds the title, when all of it lies above the video (`layersReelCard`); a
   design whose card holds the video has no Waktu kartu. Default: the whole video. In the preview
   the card is gone outside its time while the video plays and faint while it is paused, so it can
@@ -1759,7 +1781,9 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
     when TikTok is ticked, counts and limits as one muted line.
   - **Story**: `StoryEditor` + `StoryPreview` (below). Skipped in the bar, with one line saying why
     when opened, when Instagram is not ticked or the kind is Story.
-  - **Waktu**: Sekarang / Jadwalkan as two radio cards, the date and time field under Jadwalkan.
+  - **Waktu**: Sekarang / Jadwalkan as two radio cards, the date and time field under Jadwalkan with
+    **+30 menit · +1 jam · +2 jam** beside it (`ScheduleShortcuts`: that long from the moment of the
+    click, in the app's zone; also beside "Ubah jadwal" in Publikasi).
   - **Cek & kirim**: a `dl` (Konten, Tujuan, Caption first line + "N karakter · N hashtag", Story
     summary, Waktu), **Ubah** on each row; open problems in "Belum bisa dikirim", each with "Ke
     langkah X"; the button **Kirim** / **Jadwalkan** stays off until there are none.

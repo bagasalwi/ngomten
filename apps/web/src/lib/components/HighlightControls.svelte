@@ -6,13 +6,15 @@
   import { createEventDispatcher } from "svelte";
   import { HIGHLIGHT_FIELDS, resolveHighlight, type HighlightField } from "@ngomten/template-engine";
   import DesignField from "./DesignField.svelte";
+  import DesignBrandFields from "./editor/DesignBrandFields.svelte";
+  import { isBrandField } from "$lib/brand-parts";
   import Icon from "./Icon.svelte";
   export let value: Record<string, any>;
   /** "media": video frame and canvas; "style": logos (with the partner upload), headline, label, footer. */
   export let section: "media" | "style" = "style";
   const dispatch = createEventDispatcher();
   $: config = resolveHighlight(value);
-  $: fields = HIGHLIGHT_FIELDS.filter(f => (section === "media" ? f.group === "Video" : f.group !== "Video"));
+  $: fields = HIGHLIGHT_FIELDS.filter(f => !isBrandField(f) && (section === "media" ? f.group === "Video" : f.group !== "Video"));
   $: groups = [...new Set(fields.map(f => f.group))];
   const groupTitles: Record<string, string> = { Logo: "Logo", Judul: "Judul & kotak", Label: "Label artis/lagu", Footer: "Footer", Video: "Bingkai video" };
   let uploading = false;
@@ -40,6 +42,9 @@
 </script>
 
 {#if section === "style"}
+  <div class="ins-section">
+    <DesignBrandFields fields={HIGHLIGHT_FIELDS} {config} onpatch={patch} onpart={(group) => { const part = partForGroup(group); if (part) highlightSelection.set(part); }} />
+  </div>
   <section class="ins-section" data-task="logo" aria-labelledby="hl-partner-heading" on:focusin={() => highlightSelection.set("logo")}>
     <div class="ins-heading"><h3 id="hl-partner-heading">Logo partner</h3></div>
     <div class="upload-box">

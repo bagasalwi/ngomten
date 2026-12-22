@@ -60,14 +60,6 @@ export function roundTime(seconds: number): number {
   return Math.max(0, Math.round(seconds * 100) / 100);
 }
 
-/** "12.3" → "0:12,3" for compact time labels. */
-export function formatTimecode(seconds: number): string {
-  const safe = Math.max(0, seconds);
-  const minutes = Math.floor(safe / 60);
-  const rest = (safe - minutes * 60).toFixed(1).padStart(4, "0").replace(".", ",");
-  return `${minutes}:${rest}`;
-}
-
 /**
  * libass sizes text by line height (ascender + descender) while CSS sizes by em.
  * For Inter that is 2048 / (1984 + 494) ≈ 0.83, so CSS needs a smaller px value to match.

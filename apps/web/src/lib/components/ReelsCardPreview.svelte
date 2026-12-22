@@ -516,7 +516,7 @@
   {/if}
   {#if selected && selSpec}
     <SelectionBar label={selSpec.label} value={displaySize(selSpec, selValue)} atMin={selValue <= selSpec.min} atMax={selValue >= selSpec.max}
-      hint={selected === 'card' && !visible ? "Kartu tersembunyi di waktu ini" : selected === 'logo' && !logoVisible ? `Logo muncul di detik ${c.logoStartSeconds}` : selectedInsert && !insertShown[selectedInsert.id] ? `Sisipan muncul di detik ${selectedInsert.start}` : ""} onStep={d => selected && stepSize(selected, d)} onDone={() => select(null)} />
+      hint={selected === 'card' && !visible ? "Kartu tersembunyi di waktu ini" : selected === 'logo' && !logoVisible ? `Logo muncul di ${clockLabel(c.logoStartSeconds)}` : selectedInsert && !insertShown[selectedInsert.id] ? `Sisipan muncul di detik ${selectedInsert.start}` : ""} onStep={d => selected && stepSize(selected, d)} onDone={() => select(null)} />
   {/if}
   {#if issue}<p role="alert" class="text-destructive text-sm mb-0">{issue}</p>{/if}
 

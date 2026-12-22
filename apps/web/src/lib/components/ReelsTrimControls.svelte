@@ -1,16 +1,16 @@
 <script lang="ts">
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
-  import { ui } from "$lib/ui-classes";
   import { createEventDispatcher } from "svelte";
   import { dropPiece, MEDIA_PIECES_MAX, mediaPieces, movePiece, NO_MEDIA_CUT, REELS_TRIM_MIN, reelKeptRange, reelsCardRange, resolveReelsCard, sourceSecond, splitPiece, type PiecesPatch } from "@ngomten/template-engine";
-  import { clockLabel } from "$lib/playback-time";
+  import { clockLabel, secondsLabel } from "$lib/playback-time";
+  import TimeField from "./editor/TimeField.svelte";
   import { reelsPreviewSeek, reelsPreviewTime } from "$lib/card-reels-edit";
   import Icon from "./Icon.svelte";
 
   /**
    * Potong video of a reel, whatever its design: the part of the source video the reel uses, in the video's own
-   * seconds (Dari / Sampai, or "Sampai akhir video"). "Mulai di sini" / "Akhiri di sini" take the
+   * seconds (Mulai / Selesai, or "Sampai akhir video"). "Mulai di sini" / "Akhiri di sini" take the
    * preview's playhead; the video track of the timeline drags the same ends. "Belah di sini" (Belah
    * klip) makes two pieces at the playhead; the list then orders and drops them. Card and insert
    * seconds stay the video's, so trimming never moves them. Emits `change` (config).
@@ -32,8 +32,6 @@
   $: trimmed = range.start > 0 || c.mediaTrimEnd !== null || pieces.length > 1;
   $: splitHere = playhead ? splitPiece(c, $reelsPreviewTime, duration) : null;
   const apply = (patch: PiecesPatch | null) => { if (patch) update({ ...patch }); };
-  const seconds = (v: number) => (Math.round(v * 10) / 10).toFixed(1).replace(".", ",");
-  const num = (event: Event) => (event.currentTarget as HTMLInputElement).valueAsNumber;
   function update(patch: Record<string, any>) { dispatch("change", { ...value, ...patch }); }
   function setStart(start: number) {
     const end = c.mediaTrimEnd === null ? duration : c.mediaTrimEnd;
@@ -48,7 +46,7 @@
 <section class="ins-section" data-task="media" aria-labelledby="reels-trim-heading">
   <div class="ins-heading">
     <h3 id="reels-trim-heading">Potong video</h3>
-    {#if duration > 0}<span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })} data-testid="trim-result">Hasil {seconds(range.duration)} dtk</span>{/if}
+    {#if duration > 0}<span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })} data-testid="trim-result">Hasil {secondsLabel(range.duration)}</span>{/if}
   </div>
   {#if duration > 0}
     {#if pieces.length > 1}
@@ -66,19 +64,19 @@
       </ol>
     {:else}
     <div class="grid grid-cols-12 gap-x-2 gap-y-2">
-      <div class="col-span-6"><label class="ins-label">Dari (detik)<input type="number" class={ui.input} min="0" max={Math.max(0, duration - REELS_TRIM_MIN)} step="0.1" value={range.start} data-testid="trim-start" on:change={(e) => setStart(num(e))} /></label></div>
-      <div class="col-span-6"><label class="ins-label">Sampai (detik)<input type="number" class={ui.input} min={REELS_TRIM_MIN} max={duration} step="0.1" disabled={c.mediaTrimEnd === null} value={range.end} data-testid="trim-end" on:change={(e) => setEnd(num(e))} /></label></div>
-      <label class="ins-check col-span-12"><input type="checkbox" checked={c.mediaTrimEnd === null} on:change={(e) => setEnd(e.currentTarget.checked ? null : Math.min(duration, range.start + Math.max(REELS_TRIM_MIN, Math.round((range.end - range.start) * 10) / 10)))} />Sampai akhir video ({seconds(duration)} dtk)</label>
+      <div class="col-span-6"><TimeField label="Mulai" value={range.start} max={Math.max(0, duration - REELS_TRIM_MIN)} testid="trim-start" onchange={setStart} /></div>
+      <div class="col-span-6"><TimeField label="Selesai" value={range.end} min={REELS_TRIM_MIN} max={duration} disabled={c.mediaTrimEnd === null} testid="trim-end" onchange={setEnd} /></div>
+      <label class="ins-check col-span-12"><input type="checkbox" checked={c.mediaTrimEnd === null} on:change={(e) => setEnd(e.currentTarget.checked ? null : Math.min(duration, range.start + Math.max(REELS_TRIM_MIN, Math.round((range.end - range.start) * 10) / 10)))} />Sampai akhir video ({clockLabel(duration)})</label>
     </div>
     {/if}
     <div class="flex flex-wrap items-center gap-2">
-      {#if playhead}<button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} data-testid="split-here" disabled={!splitHere} title={pieces.length >= MEDIA_PIECES_MAX ? `Paling banyak ${MEDIA_PIECES_MAX} bagian` : "Belah video di posisi putar (S)"} on:click={() => apply(splitHere)}><Icon name="scissors" size={13} />Belah di sini ({seconds($reelsPreviewTime)})</button>{/if}
-      {#if playhead && pieces.length < 2}<button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} data-testid="trim-start-here" title="Potong dari posisi playhead" on:click={() => setStart($reelsPreviewTime)}><Icon name="chevron-right" size={13} />Mulai di sini ({seconds($reelsPreviewTime)})</button>
+      {#if playhead}<button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} data-testid="split-here" disabled={!splitHere} title={pieces.length >= MEDIA_PIECES_MAX ? `Paling banyak ${MEDIA_PIECES_MAX} bagian` : "Belah video di posisi putar (S)"} on:click={() => apply(splitHere)}><Icon name="scissors" size={13} />Belah di sini ({clockLabel($reelsPreviewTime)})</button>{/if}
+      {#if playhead && pieces.length < 2}<button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} data-testid="trim-start-here" title="Potong dari posisi playhead" on:click={() => setStart($reelsPreviewTime)}><Icon name="chevron-right" size={13} />Mulai di sini ({clockLabel($reelsPreviewTime)})</button>
       <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} data-testid="trim-end-here" title="Potong sampai posisi playhead" on:click={() => setEnd($reelsPreviewTime)}><Icon name="chevron-left" size={13} />Akhiri di sini</button>{/if}
       {#if trimmed}<button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} data-testid="trim-reset" on:click={() => update({ ...NO_MEDIA_CUT })}><Icon name="refresh" size={13} />Pakai seluruh video</button>{/if}
       {#if playhead}<button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} title="Lihat awal potongan" on:click={() => reelsPreviewSeek.set(sourceSecond(0, range))}><Icon name="eye" size={13} />Lihat</button>{/if}
     </div>
-    {#if overlong}<p class="text-xs">Reels paling lama 180 detik, jadi video ini dipakai sampai detik {seconds(range.end)}. Atur Sampai kalau mau berhenti lebih awal.</p>{/if}
+    {#if overlong}<p class="text-xs">Reels paling lama 180 detik, jadi video ini dipakai sampai {clockLabel(range.end)}. Atur Selesai kalau mau berhenti lebih awal.</p>{/if}
     <p class="text-muted-foreground text-xs">{playhead ? "Bagian yang dibuang tampak redup di timeline; tarik ujung klip video di sana untuk memotong, atau belah lalu buang bagian tengahnya. " : ""}{card ? "Detik kartu dan sisipan tetap mengikuti detik video." : "Subtitle, lirik, dan kartu tetap di tempatnya di video."}</p>
   {:else}
     <p class="text-muted-foreground text-xs">Potong video tersedia setelah durasi video terbaca (pilih video sebagai media utama).</p>

@@ -1,4 +1,9 @@
 <script lang="ts">
+  import SizeField from "./editor/SizeField.svelte";
+  import { clockLabel } from "$lib/playback-time";
+  import LogoField from "./editor/LogoField.svelte";
+  import FooterField from "./editor/FooterField.svelte";
+  import { FOOTER_CHOICES_ALL, LOGO_CHOICES_ALL } from "$lib/brand-parts";
   import TimeWindowFields from "./TimeWindowFields.svelte";
   import PlaybackBar from "./PlaybackBar.svelte";
   import ZoomControl from "./ZoomControl.svelte";
@@ -65,7 +70,7 @@
   import { frequentTemplateIds, orderByUsage, type TemplateUsage } from "$lib/template-usage";
   import { pickerImages } from "$lib/picker-images";
   import { uploadLimitError } from "$lib/upload-limits";
-  import { uploadBrandingImage, uploadContentAsset } from "$lib/upload";
+  import { uploadContentAsset } from "$lib/upload";
   import ClassicWhiteEditLayer from "./ClassicWhiteEditLayer.svelte";
   import LayerAdjustPanel from "./builder/LayerAdjustPanel.svelte";
   import LayerElementControls from "./builder/LayerElementControls.svelte";
@@ -82,7 +87,8 @@
   import ScaledPreview from "./ScaledPreview.svelte";
   import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
   import { SAFE_ZONES, chooseSafeZone, loadSafeZonePlatform, safeZonePlatform } from "$lib/reels-safe-zone";
-  import { TEXT_STYLE_MAX, TEXT_STYLE_NAME_MAX, addTextStyle, applyTextStyle, normalizeTextStyles, removeTextStyle, textStyleOf, usesTextStyle, type TextStyle } from "$lib/text-styles";
+  import { REELS_TITLE_RANGE, TITLE_COLORS } from "$lib/text-styles";
+  import TextStylesField from "./editor/TextStylesField.svelte";
   import EditorialStyleControls from "./EditorialStyleControls.svelte";
   import { capitalizeWords } from "$lib/text";
   import StudioShell from "./StudioShell.svelte";
@@ -545,11 +551,6 @@
     { value: "contain", label: "Polos", hint: "Video utuh di atas latar warna polos" },
     { value: "cover", label: "Penuh", hint: "Video memenuhi seluruh layar, sisi luar terpotong" },
   ];
-  const headlineColors = [
-    { name: "Hitam", hex: "#000000" },
-    { name: "Putih", hex: "#FFFFFF" },
-    { name: "Neon", hex: "#F1FF32" },
-  ];
   const badgeTextColors = [
     { name: "Hitam", hex: "#000000" },
     { name: "Putih", hex: "#FFFFFF" },
@@ -774,34 +775,14 @@
   }
   let isSaving = false;
   let saveSuccess = false;
-  let isUploadingBranding = false;
-  let brandingUploadError = "";
   let isSavingDefault = false;
   let defaultSaveSuccess = false;
   let defaultSaveError = "";
 
-  async function handleBrandingUpload(event: Event, type: "logo" | "footer") {
-    const input = event.target as HTMLInputElement;
-    if (!input.files || input.files.length === 0) return;
-    const file = input.files[0];
-    isUploadingBranding = true;
-    brandingUploadError = "";
-    try {
-      const data = await uploadBrandingImage(file, type, { failure: "Gagal mengunggah file gambar" });
-      if (type === "logo") {
-        config.customLogoUrl = `/api/storage/${data.storageKey}`;
-        config.logoType = "custom";
-      } else {
-        config.customFooterUrl = `/api/storage/${data.storageKey}`;
-        config.footerType = "custom";
-      }
-      triggerAutoSave();
-    } catch (err: any) {
-      brandingUploadError = err.message || "Gagal upload";
-    } finally {
-      isUploadingBranding = false;
-      input.value = "";
-    }
+  /** A change from a panel block: into the config and saved. */
+  function patchConfig(patch: Record<string, unknown>) {
+    config = { ...config, ...patch };
+    triggerAutoSave();
   }
 
   function renderHeadlineHtml(text: string, color?: string): string {
@@ -1015,51 +996,6 @@
   // The ruler's guide (Instagram or TikTok) as chosen last on this device.
   onMount(loadSafeZonePlatform);
 
-  // Gaya tersimpan: the title's size, colour and spacing under a name, shared by the workspace (text-styles.ts).
-  let textStyles: TextStyle[] = [];
-  let namingStyle = false;
-  let styleName = "";
-  onMount(() => {
-    fetch("/api/text-styles").then((res) => (res.ok ? res.json() : null)).then((body) => { textStyles = normalizeTextStyles(body); }).catch(() => undefined);
-  });
-  /** Shows the new list at once and saves it; back to the previous one when saving fails. */
-  async function storeTextStyles(next: TextStyle[]): Promise<boolean> {
-    const previous = textStyles;
-    textStyles = next;
-    try {
-      const res = await fetch("/api/text-styles", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styles: next }) });
-      if (!res.ok) throw new Error();
-      textStyles = normalizeTextStyles(await res.json());
-      return true;
-    } catch {
-      textStyles = previous;
-      toast.error("Gaya belum tersimpan. Coba lagi.");
-      return false;
-    }
-  }
-  function useTextStyle(style: TextStyle) {
-    config = { ...config, ...applyTextStyle(style) };
-    triggerAutoSave();
-  }
-  async function saveTextStyle() {
-    const style = textStyleOf(config, styleName);
-    if (!style) return;
-    const known = textStyles.some((item) => item.name.toLowerCase() === style.name.toLowerCase());
-    const next = addTextStyle(textStyles, style);
-    if (next === textStyles) { toast.info(`Sudah ada ${TEXT_STYLE_MAX} gaya. Hapus satu dulu.`); return; }
-    if (await storeTextStyles(next)) {
-      namingStyle = false;
-      styleName = "";
-      toast.success(known ? `Gaya "${style.name}" diperbarui` : `Gaya "${style.name}" disimpan untuk workspace ini`);
-    }
-  }
-  async function dropTextStyle(style: TextStyle) {
-    const before = textStyles;
-    if (await storeTextStyles(removeTextStyle(textStyles, style.id))) {
-      toast(`Gaya "${style.name}" dihapus`, { action: { label: "Urungkan", onClick: () => { void storeTextStyles(before); } } });
-    }
-  }
-  const focusOnMount = (node: HTMLInputElement) => { node.focus(); };
   function trackConfig() {
     const now = designPoint();
     if (!configKnown) { configKnown = now; return; }
@@ -1365,6 +1301,9 @@
         {/if}
         <section class="ins-section" aria-labelledby="reels-headline-heading" on:focusin={() => selectClassic("headline")}>
           <h3 id="reels-headline-heading" class="sr-only">Judul</h3>
+          {#snippet titleStyles()}
+            <TextStylesField look={{ headlineSize: Number(config.headlineSize || 64), headlineColor: config.headlineColor || "", headlineLineHeight: Number(config.headlineLineHeight), headlineLetterSpacing: Number(config.headlineLetterSpacing) }} range={REELS_TITLE_RANGE} onuse={(look) => patchConfig(look)} />
+          {/snippet}
           <TitleField
             id="reels-headline"
             label={isTweetCardStyle ? "Teks tweet" : undefined}
@@ -1377,38 +1316,11 @@
             ideas={isTweetCardStyle ? undefined : titleIdeasFor(output?.id, { maxLength: 120 })}
             size={layersReel ? undefined : { value: Number(config.headlineSize || 64), min: 36, max: 90, step: 2 }}
             onSize={(next) => { config.headlineSize = next; triggerAutoSave(); }}
-            colors={layersReel || isTweetCardStyle ? undefined : headlineColors}
+            colors={layersReel || isTweetCardStyle ? undefined : TITLE_COLORS}
             color={config.headlineColor || ""}
             onColor={(hex) => { config.headlineColor = hex; triggerAutoSave(); }}
+            styles={layersReel || isTweetCardStyle ? undefined : titleStyles}
           />
-          {#if !layersReel && !isTweetCardStyle}
-            <!-- Gaya tersimpan: one click gives the title a saved size, colour and spacing; shared by the workspace. -->
-            <div class="ins-label" data-task="judul" data-testid="text-styles">
-              <span id="title-styles-label">Gaya tersimpan</span>
-              <div class="title-styles" role="group" aria-labelledby="title-styles-label">
-                {#each textStyles as style (style.id)}
-                  {@const on = usesTextStyle(config, style)}
-                  <span class="title-style">
-                    <button type="button" class={buttonVariants({ variant: on ? "secondary" : "outline", size: "sm" })} aria-pressed={on} title={`${style.headlineSize} px · ${style.headlineColor || "warna template"} · jarak baris ${style.headlineLineHeight}`} on:click={() => useTextStyle(style)}>{style.name}</button>
-                    <button type="button" class={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label={`Hapus gaya ${style.name}`} title="Hapus gaya ini (untuk semua anggota workspace)" on:click={() => dropTextStyle(style)}><Icon name="close" size={12} /></button>
-                  </span>
-                {/each}
-                {#if !namingStyle}
-                  <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={textStyles.length >= TEXT_STYLE_MAX && !textStyles.some((style) => usesTextStyle(config, style))} title={textStyles.length >= TEXT_STYLE_MAX ? `Sudah ada ${TEXT_STYLE_MAX} gaya` : "Simpan ukuran, warna, dan jarak judul ini dengan sebuah nama"} on:click={() => (namingStyle = true)}><Icon name="plus" size={14} />Simpan gaya ini</button>
-                {/if}
-              </div>
-              {#if namingStyle}
-                <form class="title-style-form" on:submit|preventDefault={saveTextStyle}>
-                  <input type="text" class={ui.input} aria-label="Nama gaya" maxlength={TEXT_STYLE_NAME_MAX} placeholder="Contoh: Judul besar kuning" bind:value={styleName} use:focusOnMount />
-                  <button type="submit" class={buttonVariants({ size: "sm" })} disabled={!styleName.trim()}>Simpan</button>
-                  <button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} on:click={() => { namingStyle = false; styleName = ""; }}>Batal</button>
-                </form>
-                <p class="text-muted-foreground mb-0 text-xs">Nama yang sudah ada akan diperbarui. Gaya tersimpan dipakai bersama satu workspace.</p>
-              {:else if !textStyles.length}
-                <p class="text-muted-foreground mb-0 text-xs">Belum ada. Atur ukuran dan warna judul, lalu simpan supaya bisa dipakai lagi di konten lain.</p>
-              {/if}
-            </div>
-          {/if}
           <!-- Template builder reels: size, colour and spacing come from the design. -->
           <details class="ins-details" data-task="judul" data-task-adv hidden={layersReel}>
             <summary>Lanjutan</summary>
@@ -1417,14 +1329,8 @@
                 <!-- Hitam, Putih and Neon sit beside the title field; any other colour is chosen here. -->
                 <HexColorControl label="Warna judul lain" value={config.headlineColor || "#000000"} on:change={(e) => { config.headlineColor = e.detail; triggerAutoSave(); }} />
               {/if}
-              <label class="ins-label">
-                <span class="ins-label-row"><span>Jarak baris</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Number(config.headlineLineHeight || 1.14).toFixed(2)}</span></span>
-                <input type="range" min="0.85" max="1.60" step="0.02" bind:value={config.headlineLineHeight} on:input={triggerAutoSave} class="{ui.range}" />
-              </label>
-              <label class="ins-label">
-                <span class="ins-label-row"><span>Jarak huruf</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Number(config.headlineLetterSpacing !== undefined ? config.headlineLetterSpacing : -0.8).toFixed(1)}px</span></span>
-                <input type="range" min="-3.0" max="4.0" step="0.1" bind:value={config.headlineLetterSpacing} on:input={triggerAutoSave} class="{ui.range}" />
-              </label>
+              <SizeField label="Jarak baris" value={config.headlineLineHeight} min={0.85} max={1.6} step={0.02} unit="" onchange={(next) => { config.headlineLineHeight = next; triggerAutoSave(); }} />
+              <SizeField label="Jarak huruf" value={config.headlineLetterSpacing} min={-3} max={4} step={0.1} onchange={(next) => { config.headlineLetterSpacing = next; triggerAutoSave(); }} />
             </div>
           </details>
         </section>
@@ -1473,10 +1379,7 @@
               <button type="button" class="text-primary -my-2.5 inline-flex min-h-9 items-center px-1 font-medium underline-offset-2 hover:underline" on:click={() => { config.source = sourceCredit; triggerAutoSave(); }}>Pakai</button></p>
           {/if}
           {#if isClassicWhite}
-            <label class="ins-label">
-              <span class="ins-label-row"><span>Ukuran sumber</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round((Number(config.sourceScale) || 1) * 100)}%</span></span>
-              <input type="range" min="0.5" max="2.5" step="0.05" value={Number(config.sourceScale) || 1} on:input={(e) => { config.sourceScale = e.currentTarget.valueAsNumber; triggerAutoSave(); }} class="{ui.range}" />
-            </label>
+            <SizeField label="Ukuran sumber" value={Number(config.sourceScale) || 1} min={0.5} max={2.5} step={0.05} unit="%" factor={100} onchange={(next) => { config.sourceScale = next; triggerAutoSave(); }} />
           {/if}
           {#if aiCopyright && aiCopyright !== config.source}
             <button type="button" class={buttonVariants({ variant: "outline", class: "h-auto min-h-11 w-full justify-between py-2 text-start whitespace-normal ins-suggestion" })} on:click={() => useSource(aiCopyright)}>
@@ -1511,23 +1414,11 @@
               </div>
             </div>
             {#if config.mediaFit === "blur-backdrop"}
-              <label class="ins-label">
-                <span class="ins-label-row"><span>Kekuatan blur latar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{config.blurIntensity}px</span></span>
-                <input type="range" min="0" max="40" step="1" value={config.blurIntensity} on:input={(e) => { config.blurIntensity = e.currentTarget.valueAsNumber; triggerAutoSave(); }} class="{ui.range}" />
-              </label>
+              <SizeField label="Kekuatan blur latar" value={config.blurIntensity} min={0} max={40} onchange={(next) => { config.blurIntensity = next; triggerAutoSave(); }} />
             {/if}
-            <label class="ins-label">
-              <span class="ins-label-row"><span>Ukuran video</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round((config.mediaScale ?? 1) * 100)}%</span></span>
-              <input type="range" min="0.35" max="2" step="0.05" value={config.mediaScale ?? 1} on:input={(e) => { config.mediaScale = e.currentTarget.valueAsNumber; triggerAutoSave(); }} class="{ui.range}" />
-            </label>
-            <label class="ins-label">
-              <span class="ins-label-row"><span>Posisi horizontal</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{config.mediaOffsetX > 0 ? `+${config.mediaOffsetX}` : config.mediaOffsetX || 0}px</span></span>
-              <input type="range" min="-540" max="540" step="5" value={config.mediaOffsetX || 0} on:input={(e) => { config.mediaOffsetX = e.currentTarget.valueAsNumber; triggerAutoSave(); }} class="{ui.range}" />
-            </label>
-            <label class="ins-label">
-              <span class="ins-label-row"><span>Posisi vertikal</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{config.mediaOffsetY > 0 ? `+${config.mediaOffsetY}` : config.mediaOffsetY || 0}px</span></span>
-              <input type="range" min="-960" max="960" step="5" value={config.mediaOffsetY || 0} on:input={(e) => { config.mediaOffsetY = e.currentTarget.valueAsNumber; triggerAutoSave(); }} class="{ui.range}" />
-            </label>
+            <SizeField label="Ukuran video" value={config.mediaScale ?? 1} min={0.35} max={2} step={0.05} unit="%" factor={100} onchange={(next) => { config.mediaScale = next; triggerAutoSave(); }} />
+            <SizeField label="Posisi horizontal" value={config.mediaOffsetX || 0} min={-540} max={540} step={5} signed onchange={(next) => { config.mediaOffsetX = next; triggerAutoSave(); }} />
+            <SizeField label="Posisi vertikal" value={config.mediaOffsetY || 0} min={-960} max={960} step={5} signed onchange={(next) => { config.mediaOffsetY = next; triggerAutoSave(); }} />
             <p class="text-muted-foreground text-xs">Atau geser video, kartu, dan logo langsung di preview.</p>
           </section>
           <!-- Potong video: the part of the source video the reel uses (video media only). -->
@@ -1589,10 +1480,7 @@
               </button>
             </div>
             {#each ['cropX', 'cropY', ...(config.secondaryImage ? ['secondaryCropX', 'secondaryCropY'] : [])] as key}
-              <label class="ins-label">
-                <span class="ins-label-row"><span>{key.startsWith('secondary') ? 'Inset' : 'Media utama'}: posisi {key.endsWith('X') ? 'horizontal' : 'vertikal'}</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{(config as any)[key]}%</span></span>
-                <input type="range" min="0" max="100" value={(config as any)[key]} on:input={(e) => { (config as any)[key] = Number(e.currentTarget.value); triggerAutoSave(); }} class="{ui.range}" />
-              </label>
+              <SizeField label={`${key.startsWith('secondary') ? 'Inset' : 'Media utama'}: posisi ${key.endsWith('X') ? 'horizontal' : 'vertikal'}`} value={(config as any)[key]} min={0} max={100} unit="%" onchange={(next) => { (config as any)[key] = next; triggerAutoSave(); }} />
             {/each}
           {/if}
         </section>
@@ -1614,10 +1502,7 @@
             {#if layersReelOutdated}<button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} on:click={useLatestLayersReel}><Icon name="refresh" size={14} />Pakai versi terbaru template</button>{/if}
             {#if userRole === "admin" && layersReelSource}<a class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} href={`/templates/builder/${layersReelSource.id}`}><Icon name="edit" size={14} />Edit template</a>{/if}
             {#each [["mediaFocusX", "Fokus video horizontal"], ["mediaFocusY", "Fokus video vertikal"]] as [key, label] (key)}
-              <label class="ins-label">
-                <span class="ins-label-row"><span>{label}</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(Number(config[key] ?? 50))}%</span></span>
-                <input type="range" min="0" max="100" value={Number(config[key] ?? 50)} on:input={(e) => { config[key] = e.currentTarget.valueAsNumber; triggerAutoSave(); }} class="{ui.range}" />
-              </label>
+              <SizeField label={label} value={Number(config[key] ?? 50)} min={0} max={100} unit="%" onchange={(next) => { config[key] = next; triggerAutoSave(); }} />
             {/each}
           </section>
           {#if layersReelDoc}
@@ -1649,7 +1534,7 @@
                       <TimeWindowFields start={Number(config.layerCardStart) || 0} duration={untilEnd ? null : Number(config.layerCardDuration) || 5} fallback={5} checkboxClass={ui.checkbox}
                         onchange={(next) => { config.layerCardStart = next.start; config.layerCardDuration = next.duration; triggerAutoSave(); }} />
                       {#if videoLength && (Number(config.layerCardStart) || 0) >= videoLength}
-                        <p role="alert" class="text-destructive mb-0 text-xs">Mulai kartu melewati akhir video (detik {Math.round(videoLength)}), jadi kartu tidak akan tampil.</p>
+                        <p role="alert" class="text-destructive mb-0 text-xs">Mulai kartu melewati akhir video ({clockLabel(videoLength)}), jadi kartu tidak akan tampil.</p>
                       {:else}
                         <p class={ui.hint}>Di luar waktu ini kartu tidak tampil di video. Saat preview dijeda, kartu tetap terlihat pudar supaya bisa diklik.</p>
                       {/if}
@@ -1693,21 +1578,12 @@
             {#if config.mediaFit === "cover" && config.layoutStyle !== "classic-white"}
               <p class="text-muted-foreground text-xs">Mode Penuh memenuhi seluruh layar. Pilih Blur atau Polos untuk mengatur ukuran dan posisi video.</p>
             {:else}
-            <label class="ins-label">
-              <span class="ins-label-row"><span>Posisi vertikal</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{config.mediaOffsetY > 0 ? `+${config.mediaOffsetY}` : config.mediaOffsetY}px</span></span>
-              <!-- Classic White: the whole canvas height the video can be dragged over. -->
-              <input type="range" min={isClassicWhite ? -360 : -250} max={isClassicWhite ? classicWhiteFrame(config).height - classicWhiteFrame(config).mediaTop - classicWhiteMediaBox(config).height : 250} step="5" bind:value={config.mediaOffsetY} on:input={triggerAutoSave} class="{ui.range}" />
-            </label>
-            <label class="ins-label">
-              <span class="ins-label-row"><span>Ukuran video</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round((config.mediaScale || 1.0) * 100)}%</span></span>
-              <input type="range" min="0.5" max="1.5" step="0.05" bind:value={config.mediaScale} on:input={triggerAutoSave} class="{ui.range}" />
-            </label>
+            <!-- Classic White: the whole canvas height the video can be dragged over. -->
+            <SizeField label="Posisi vertikal" value={config.mediaOffsetY || 0} min={isClassicWhite ? -360 : -250} max={isClassicWhite ? classicWhiteFrame(config).height - classicWhiteFrame(config).mediaTop - classicWhiteMediaBox(config).height : 250} step={5} signed onchange={(next) => { config.mediaOffsetY = next; triggerAutoSave(); }} />
+            <SizeField label="Ukuran video" value={config.mediaScale || 1.0} min={0.5} max={1.5} step={0.05} unit="%" factor={100} onchange={(next) => { config.mediaScale = next; triggerAutoSave(); }} />
             {/if}
             {#if config.mediaFit === "blur-backdrop" && config.layoutStyle !== "classic-white"}
-              <label class="ins-label">
-                <span class="ins-label-row"><span>Kekuatan blur latar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{config.blurIntensity}px</span></span>
-                <input type="range" min="5" max="40" step="1" bind:value={config.blurIntensity} on:input={triggerAutoSave} class="{ui.range}" />
-              </label>
+              <SizeField label="Kekuatan blur latar" value={config.blurIntensity} min={5} max={40} onchange={(next) => { config.blurIntensity = next; triggerAutoSave(); }} />
             {/if}
           </section>
 
@@ -1730,10 +1606,7 @@
                 {/each}
               </div>
             </div>
-            <label class="ins-label">
-              <span class="ins-label-row"><span>Ukuran badge</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round((config.badgeScale || 1.0) * 100)}%</span></span>
-              <input type="range" min="0.35" max="1.5" step="0.05" bind:value={config.badgeScale} on:input={triggerAutoSave} class="{ui.range}" />
-            </label>
+            <SizeField label="Ukuran badge" value={config.badgeScale || 1.0} min={0.35} max={1.5} step={0.05} unit="%" factor={100} onchange={(next) => { config.badgeScale = next; triggerAutoSave(); }} />
           </section>
 
           {#if config.layoutStyle === "split"}
@@ -1745,96 +1618,25 @@
                 {/each}
               </div>
               <HexColorControl label="Warna kartu lain" value={config.cardBg || "#0F172A"} on:change={(e) => { config.cardBg = e.detail; triggerAutoSave(); }} />
-              <label class="ins-label">
-                <span class="ins-label-row"><span>Posisi vertikal kartu</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Number(config.cardOffsetY || 0)}px</span></span>
-                <input type="range" min="-120" max="120" step="4" bind:value={config.cardOffsetY} on:input={triggerAutoSave} class="{ui.range}" />
-                <span class="text-muted-foreground text-xs">Nilai positif menurunkan kartu.</span>
-              </label>
+              <SizeField label="Posisi vertikal kartu" value={Number(config.cardOffsetY || 0)} min={-120} max={120} step={4} hint="Nilai positif menurunkan kartu." onchange={(next) => { config.cardOffsetY = next; triggerAutoSave(); }} />
             </section>
           {/if}
 
-          <section class="ins-section" on:focusin={() => selectClassic("logo")}>
-            <div class="ins-heading"><h3>Logo</h3></div>
-            <div class="grid gap-3" data-task="logo">
-              <label class="ins-label">Pilihan logo
-                <select class="{ui.select}" bind:value={config.logoType} on:change={triggerAutoSave}>
-                  <option value="dual">{LOGO_CHOICE_LABELS.dual}</option>
-                  <option value="mokultur">{LOGO_CHOICE_LABELS.mokultur}</option>
-                  <option value="ngobrolin">{LOGO_CHOICE_LABELS.ngobrolin}</option>
-                  <option value="custom">Unggah logo sendiri</option>
-                  <option value="none">{LOGO_CHOICE_LABELS.none}</option>
-                </select>
-              </label>
+          <section class="ins-section" data-task="logo" on:focusin={() => selectClassic("logo")}>
+            <LogoField choices={LOGO_CHOICES_ALL} choice={config.logoType} onchoice={(logoType) => patchConfig({ logoType })} url={config.customLogoUrl} onurl={(customLogoUrl) => patchConfig({ customLogoUrl })}
+              size={{ value: config.logoScale || 0.8, min: 0.4, max: 1.6, step: 0.05, factor: 100 }} onsize={(logoScale) => patchConfig({ logoScale })}
+              position={config.logoPosition} onposition={(logoPosition) => patchConfig({ logoPosition })}>
               {#if missingBrand.length}
                 <p class="text-muted-foreground text-xs brand-hint" role="note">Brand workspace belum lengkap ({missingBrand.join(" dan ")}), jadi bagian itu tidak tampil. Isi di <a href="/brand">halaman Brand</a> (admin workspace).</p>
               {/if}
-              {#if config.logoType === "custom"}
-                <div class="upload-box">
-                  {#if config.customLogoUrl}
-                    <img src={config.customLogoUrl} alt="Logo terpasang" class="h-8 max-w-[120px] object-contain" />
-                    <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => { config.customLogoUrl = ""; triggerAutoSave(); }}>Hapus</button>
-                  {/if}
-                  <label class={buttonVariants({ variant: "outline", size: "sm", class: "cursor-pointer" })}>
-                    <Icon name="image" size={14} />{isUploadingBranding ? "Mengunggah…" : config.customLogoUrl ? "Ganti logo" : "Pilih file logo"}
-                    <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" on:change={(e) => handleBrandingUpload(e, "logo")} class="sr-only" />
-                  </label>
-                  <span class="text-muted-foreground text-xs">PNG transparan atau WebP.</span>
-                </div>
-                {#if brandingUploadError}<p class="text-destructive text-xs" role="alert">{brandingUploadError}</p>{/if}
-              {/if}
-            </div>
-            {#if config.logoType !== "none"}
-              <div class="grid gap-3" data-task="logo" data-task-adv>
-              <label class="ins-label">
-                <span class="ins-label-row"><span>Ukuran logo</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round((config.logoScale || 0.8) * 100)}%</span></span>
-                <input type="range" min="0.4" max="1.6" step="0.05" bind:value={config.logoScale} on:input={triggerAutoSave} class="{ui.range}" />
-              </label>
-              <div class="ins-label">
-                <span id="reels-logo-position">Posisi logo</span>
-                <div class="seg" role="group" aria-labelledby="reels-logo-position">
-                  {#each [{ value: "left", label: "Kiri" }, { value: "center", label: "Tengah" }, { value: "right", label: "Kanan" }] as position}
-                    <button type="button" aria-pressed={config.logoPosition === position.value} on:click={() => { config.logoPosition = position.value; triggerAutoSave(); }}>{position.label}</button>
-                  {/each}
-                </div>
-              </div>
-              </div>
-            {/if}
+            </LogoField>
           </section>
 
-          <section class="ins-section" on:focusin={() => selectClassic("footer")}>
-            <div class="ins-heading"><h3>Footer</h3></div>
-            <div class="grid gap-3" data-task="footer">
-              <label class="ins-label">Isi footer
-                <select class="{ui.select}" bind:value={config.footerType} on:change={triggerAutoSave}>
-                  <option value="official-socials">{FOOTER_CHOICE_LABELS["official-socials"]}</option>
-                  <option value="logo-single">{FOOTER_CHOICE_LABELS["logo-single"]}</option>
-                  <option value="text">Teks watermark</option>
-                  <option value="custom">Unggah gambar sendiri</option>
-                  <option value="none">Tanpa footer</option>
-                </select>
-              </label>
-              {#if config.footerType === "text"}
-                <label class="ins-label">Teks watermark
-                  <input type="text" bind:value={config.watermark} on:input={triggerAutoSave} placeholder={liveBrand.instagram || "@akun"} class="{ui.input}" />
-                </label>
-              {/if}
-              {#if config.footerType === "custom"}
-                <div class="upload-box">
-                  <label class={buttonVariants({ variant: "outline", size: "sm", class: "cursor-pointer" })}>
-                    <Icon name="image" size={14} />{config.customFooterUrl ? "Ganti gambar footer" : "Pilih gambar footer"}
-                    <input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" on:change={(e) => handleBrandingUpload(e, "footer")} class="sr-only" />
-                  </label>
-                </div>
-              {/if}
-            </div>
-            {#if config.footerType !== "none"}
-              <div class="grid gap-3" data-task="footer" data-task-adv>
-              <label class="ins-label">
-                <span class="ins-label-row"><span>Ukuran footer</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round((config.watermarkScale || 1.0) * 100)}%</span></span>
-                <input type="range" min="0.4" max="1.8" step="0.05" bind:value={config.watermarkScale} on:input={triggerAutoSave} class="{ui.range}" />
-              </label>
-              </div>
-            {/if}
+          <section class="ins-section" data-task="footer" on:focusin={() => selectClassic("footer")}>
+            <FooterField choices={FOOTER_CHOICES_ALL} choice={config.footerType} onchoice={(footerType) => patchConfig({ footerType })}
+              text={config.watermark} placeholder={liveBrand.instagram} ontext={(watermark) => patchConfig({ watermark })}
+              url={config.customFooterUrl} onurl={(customFooterUrl) => patchConfig({ customFooterUrl })}
+              size={{ value: config.watermarkScale || 1, min: 0.4, max: 1.8, step: 0.05, factor: 100 }} onsize={(watermarkScale) => patchConfig({ watermarkScale })} />
           </section>
         {/if}
 
@@ -1867,11 +1669,7 @@
                   <option value="slow">Kualitas lebih tinggi (paling lama)</option>
                 </select>
               </label>
-              <label class="ins-label">
-                <span class="ins-label-row"><span>Detail gambar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{exportDetailLabel(config.exportQuality.crf)}</span></span>
-                <input type="range" min="16" max="28" step="1" value={44 - Number(config.exportQuality.crf)} on:input={(e) => { config.exportQuality.crf = 44 - Number(e.currentTarget.value); triggerAutoSave(); }} class="{ui.range}" aria-label="Detail gambar" />
-                <span class="text-muted-foreground text-xs">Geser ke kanan untuk detail lebih tajam. File menjadi lebih besar.</span>
-              </label>
+              <SizeField label="Detail gambar" value={44 - Number(config.exportQuality.crf)} min={16} max={28} unit="" hint="Geser ke kanan untuk detail lebih tajam. File menjadi lebih besar." onchange={(next) => { config.exportQuality.crf = 44 - next; triggerAutoSave(); }} />
             </div>
           </details>
         {/if}
@@ -2536,10 +2334,6 @@
   :global([data-tools-float="narrow"]) .reels-zone-short { display: inline; }
   :global([data-tools-float="narrow"]) .reels-preview-tools :global(.render-chip) { width: 2rem; min-height: 2rem; justify-content: center; padding: 0; overflow: visible; }
   @media (max-width: 767px) { :global([data-tools-float="narrow"]) .reels-preview-tools :global(.render-chip) { width: 2.75rem; min-height: 2.75rem; } }
-  .title-styles { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
-  .title-style { display: inline-flex; align-items: center; }
-  .title-style-form { display: flex; gap: .375rem; margin-top: .5rem; }
-  .title-style-form input { min-width: 0; flex: 1; }
   .reels-preview-zone button { min-height: calc(2rem - 2px); padding: 0 .55rem; font-size: .75rem; }
   /* As tall as the sm buttons beside it (2rem with the 1px border), so the preview keeps its size. */
   .reels-preview-ratio button { min-height: calc(2rem - 2px); padding: 0 .55rem; font-size: .75rem; font-variant-numeric: tabular-nums; }
@@ -2563,7 +2357,6 @@
   @media (min-width: 576px) { .asset-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .preset-icon { display: inline-grid; width: 2.5rem; height: 2.5rem; flex-shrink: 0; place-items: center; border-radius: .6rem; background: var(--muted); color: var(--foreground); }
   .badge-preview { max-width: 9rem; overflow: hidden; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-  .upload-box { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem; border: 1px dashed color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); border-radius: .75rem; }
   /* Phones: one row of playback buttons and the scrubber; the time readout needs a wider screen. */
   @media (max-width: 767px) {
     .reels-ruler span { display: none; }

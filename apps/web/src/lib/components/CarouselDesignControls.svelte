@@ -1,25 +1,27 @@
 <script lang="ts">
-  import { badgeVariants } from "$lib/components/ui/badge/index.js";
+  import SizeField from "./editor/SizeField.svelte";
+  import LogoField from "./editor/LogoField.svelte";
+  import { photoLogo, photoLogoChoice, photoLogoPatch } from "$lib/brand-parts";
   import { ui } from "$lib/ui-classes";
   import HexColorControl from './HexColorControl.svelte';
   import ElementPositionControls from './ElementPositionControls.svelte';
   import { createEventDispatcher } from 'svelte';
-  import { LOGO_CHOICE_LABELS, MEDIA_BORDER, MEDIA_SIZE, STIKER_RUBRIKS, BINCANG_LABEL_COLORS, BINCANG_PALETTES, RUBRIK_NAME_MAX, TWEET_THEMES } from '@ngomten/template-engine';
+  import { MEDIA_BORDER, MEDIA_SIZE, STIKER_RUBRIKS, BINCANG_LABEL_COLORS, BINCANG_PALETTES, RUBRIK_NAME_MAX, TWEET_THEMES } from '@ngomten/template-engine';
   export let value: Record<string, any> = {};
   /** Single image template: photo height and photo-to-panel gradient. */
   export let singleImage = false;
-  /** Quote card: photo height, gradient, logo, the quote box and source tag colours (its own palette). */
+  /** Quote card: photo height, gradient, the quote box and source tag colours (its own palette). */
   export let quoteCard = false;
-  /** Tweet: the card theme (X's Terang/Redup/Gelap), the counts row and the logo; no palettes. */
+  /** Tweet: the card theme (X's Terang/Redup/Gelap), the counts row; no palettes. */
   export let tweetCard = false;
   /** Bincang: its own palettes and the "nk" bubble or the wordmark; nothing else applies. */
   export let bincang = false;
   /** Bincang foto layouts: the top-right label's colour (per pillar). */
   export let bincangLabel = false;
-  /** The Stiker kit: its rubrik tag, page theme, logo file and title emphasis (mkLayout says which apply). */
+  /** The Stiker kit: its rubrik tag, page theme and title emphasis (mkLayout says which apply). */
   export let stiker = false;
   export let stikerLayout = '';
-  /** Kutipan + Gambar and Judul Foto: the workspace logo, page colour, picture and element positions (type in Tipografi). */
+  /** Kutipan + Gambar and Judul Foto: page colour, picture and element positions (type in Tipografi). */
   export let clean = false;
   /** A clean picture page: its pictures share the page by a split, so "Ukuran gambar" does not apply. */
   export let photoPage = false;
@@ -29,6 +31,7 @@
   const dispatch = createEventDispatcher<{change: Record<string, any>}>();
   function set(key: string, next: unknown) { dispatch('change', { ...value, [key]: next }); }
   function setPart(part: string, key: string, next: unknown) { dispatch('change', { ...value, [part]: { ...(value[part] || {}), [key]: next } }); }
+  const bincangLogo = photoLogo("bincang");
   const palettes = [
     { name:'Classic', background:'#FFFFFF', ink:'#151515', accent:'#F1FF32', muted:'#475569' },
     { name:'Cinema', background:'#13151B', ink:'#FAF4E3', accent:'#F1FF32', muted:'#D5D0C3' },
@@ -38,20 +41,19 @@
 </script>
 
 {#snippet pictureSize()}
-  <label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Sudut gambar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.mediaRadius ?? (stiker ? 20 : 0)}px</span></span><input type="range" class="{ui.range}" aria-label="Sudut gambar" min="0" max="100" step="2" value={value.mediaRadius ?? (stiker ? 20 : 0)} on:change={e => set('mediaRadius', Number(e.currentTarget.value))} /><span class="text-muted-foreground text-xs">0 untuk sudut tajam; naikkan supaya gambar membulat.</span></label>
-  {#if !photoPage}<label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Ukuran gambar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.mediaSize ?? MEDIA_SIZE.fallback}%</span></span><input type="range" class="{ui.range}" aria-label="Ukuran gambar" min={MEDIA_SIZE.min} max={MEDIA_SIZE.max} step="5" value={value.mediaSize ?? MEDIA_SIZE.fallback} on:change={e => set('mediaSize', Number(e.currentTarget.value))} /></label>{/if}
+  <SizeField label="Sudut gambar" value={value.mediaRadius ?? (stiker ? 20 : 0)} min={0} max={100} step={2} release hint="0 untuk sudut tajam; naikkan supaya gambar membulat." data-task="media" data-task-adv onchange={(next) => set('mediaRadius', next)} />
+  {#if !photoPage}<SizeField label="Ukuran gambar" value={value.mediaSize ?? MEDIA_SIZE.fallback} min={MEDIA_SIZE.min} max={MEDIA_SIZE.max} step={5} unit="%" release data-task="media" data-task-adv onchange={(next) => set('mediaSize', next)} />{/if}
 {/snippet}
 
 {#if clean}
-<section class="ins-section design-controls" aria-label="Logo, halaman, gambar, dan posisi">
-  <label class="ins-label" data-task="logo">Logo<select class="{ui.select}" aria-label="Pilihan logo" value={value.logoVisible === false ? 'none' : value.logoVariant || 'mokultur'} on:change={e => e.currentTarget.value === 'none' ? set('logoVisible', false) : dispatch('change', { ...value, logoVariant: e.currentTarget.value, logoVisible: true })}><option value="mokultur">{LOGO_CHOICE_LABELS.mokultur}</option><option value="ngobrolin">{LOGO_CHOICE_LABELS.ngobrolin}</option><option value="dual">{LOGO_CHOICE_LABELS.dual}</option><option value="none">Tanpa logo</option></select></label>
+<section class="ins-section design-controls" aria-label="Halaman, gambar, dan posisi">
   <label class="ins-check" data-task="kategori"><input type="checkbox" checked={value.categoryVisible !== false} on:change={e => set('categoryVisible', e.currentTarget.checked)} />Tampilkan kategori (kalau diisi)</label>
   <div data-task="warna"><HexColorControl label="Warna halaman" value={value.backgroundColor || pageColor} on:change={e => set('backgroundColor', e.detail)} /></div>
   {@render pictureSize()}
   {#if value.cleanLayout === 'judul-foto'}
-    <label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Gradasi foto ke latar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.gradientStrength ?? 60}%</span></span><input type="range" class="{ui.range}" aria-label="Gradasi foto ke latar" min="0" max="100" step="5" value={value.gradientStrength ?? 60} on:change={e => set('gradientStrength', Number(e.currentTarget.value))} /></label>
+    <SizeField label="Gradasi foto ke latar" value={value.gradientStrength ?? 60} min={0} max={100} step={5} unit="%" release data-task="media" data-task-adv onchange={(next) => set('gradientStrength', next)} />
   {:else}
-    <label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Garis bingkai gambar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.mediaBorder ?? 4}px</span></span><input type="range" class="{ui.range}" aria-label="Garis bingkai gambar" min={MEDIA_BORDER.min} max={MEDIA_BORDER.max} step="1" value={value.mediaBorder ?? 4} on:change={e => set('mediaBorder', Number(e.currentTarget.value))} /><span class="text-muted-foreground text-xs">Warna bingkai ikut warna kutipan.</span></label>
+    <SizeField label="Garis bingkai gambar" value={value.mediaBorder ?? 4} min={MEDIA_BORDER.min} max={MEDIA_BORDER.max} release hint="Warna bingkai ikut warna kutipan." data-task="media" data-task-adv onchange={(next) => set('mediaBorder', next)} />
   {/if}
   <p class="text-muted-foreground text-xs" data-task="judul">Font, ukuran, warna, dan perataan tiap teks ada di Tipografi. Tulis frasa di antara **dua bintang** supaya tebal{value.cleanLayout === 'judul-foto' ? ' dan berwarna penekanan' : ''}.</p>
   <ElementPositionControls {value} height={canvasHeight} parts={[{ part: 'text', task: 'judul' }, { part: 'category', task: 'kategori' }, { part: 'source', task: 'sumber' }, { part: 'media', task: 'media' }, { part: 'logo', task: 'logo' }]} on:change={e => dispatch('change', e.detail)} />
@@ -75,7 +77,6 @@
     <label class="ins-label" data-task="warna">Tema<select class="{ui.select}" aria-label="Tema Stiker" value={value.mkTheme || 'kertas'} on:change={e => set('mkTheme', e.currentTarget.value)}><option value="kertas">Kertas (terang)</option><option value="tinta">Tinta (gelap)</option></select></label>
   {/if}
   <div data-task="warna"><HexColorControl label="Warna halaman" value={value.backgroundColor || pageColor} on:change={e => set('backgroundColor', e.detail)} /></div>
-  <label class="ins-label" data-task="logo">Logo<select class="{ui.select}" aria-label="Logo Stiker" value={value.mkLogo || 'auto'} on:change={e => set('mkLogo', e.currentTarget.value)}><option value="auto">Otomatis</option><option value="utama">Logo workspace</option><option value="putih">Versi latar gelap</option></select></label>
   <label class="ins-label" data-task="judul">Penekanan judul<select class="{ui.select}" aria-label="Penekanan judul Stiker" value={value.mkEmphasis || 'auto'} on:change={e => set('mkEmphasis', e.currentTarget.value)}><option value="auto">Otomatis</option><option value="sorot">Blok kuning</option><option value="italic">Miring</option></select></label>
   {@render pictureSize()}
   <p class="text-muted-foreground text-xs" data-task="judul">Font, ukuran, warna, dan perataan tiap teks ada di Tipografi. Tulis satu kata kunci judul di antara **dua bintang**: blok warna atau miring.</p>
@@ -91,7 +92,7 @@
       </button>
     {/each}
   </div>
-  <label class="ins-label" data-task="logo">Logo<select class="{ui.select}" aria-label="Logo Bincang" value={value.nkLogo || 'ikon'} on:change={e => set('nkLogo', e.currentTarget.value)}><option value="ikon">Gelembung inisial</option><option value="teks">Nama workspace</option></select></label>
+  <div data-task="logo"><LogoField choices={bincangLogo.choices} choice={photoLogoChoice(bincangLogo, value)} onchoice={(choice) => dispatch("change", { ...value, ...photoLogoPatch(bincangLogo, choice) })} /></div>
   {#if bincangLabel}
     <label class="ins-label" data-task="kategori">Warna label<select class="{ui.select}" aria-label="Warna label Bincang" value={value.nkLabel || 'auto'} on:change={e => set('nkLabel', e.currentTarget.value)}>{#each Object.entries(BINCANG_LABEL_COLORS) as [id, name] (id)}<option value={id}>{name}</option>{/each}</select></label>
   {/if}
@@ -119,33 +120,19 @@
   {/if}
   <div data-task="warna"><HexColorControl label={tweetCard ? "Warna latar halaman" : "Warna kanvas"} value={value.backgroundColor || (tweetCard ? '#0F1419' : '#FFFFFF')} on:change={e => set('backgroundColor',e.detail)} /></div>
   <label class="ins-label" data-task="media" data-task-adv>Framing gambar<select class="{ui.select}" aria-label="Framing gambar" value={value.mediaFit || 'cover'} on:change={e => set('mediaFit',e.currentTarget.value)}><option value="cover">Isi bingkai (crop)</option><option value="contain">Tampilkan seluruh gambar</option></select></label>
-  {#if tweetCard}
-    <div class="grid grid-cols-12 gap-x-2 gap-y-2" data-task="logo">
-      <div class="col-span-6"><label class="ins-label">Logo<select class="{ui.select}" aria-label="Pilihan logo" value={value.logoVariant || 'mokultur'} on:change={e => set('logoVariant',e.currentTarget.value)}><option value="mokultur">{LOGO_CHOICE_LABELS.mokultur}</option><option value="ngobrolin">{LOGO_CHOICE_LABELS.ngobrolin}</option><option value="dual">{LOGO_CHOICE_LABELS.dual}</option></select></label></div>
-      <div class="col-span-6"><label class="ins-label">Posisi logo<select class="{ui.select}" aria-label="Posisi logo" value={value.logoPosition || 'center'} on:change={e => set('logoPosition',e.currentTarget.value)}><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select></label></div>
-    </div>
-  {/if}
   {#if quoteCard}
-    <label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Tinggi foto</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.photoHeight ?? 62}%</span></span><input type="range" class="{ui.range}" aria-label="Tinggi foto" min="35" max="75" step="1" value={value.photoHeight ?? 62} on:input={e => set('photoHeight',Number(e.currentTarget.value))} /></label>
-    <label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Gradasi foto ke latar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.gradientStrength ?? 70}%</span></span><input type="range" class="{ui.range}" aria-label="Gradasi foto ke latar" min="0" max="100" step="5" value={value.gradientStrength ?? 70} on:input={e => set('gradientStrength',Number(e.currentTarget.value))} /></label>
-    <label class="ins-label" data-task="sumber" data-task-adv><span class="ins-label-row"><span>Jarak kutipan ke label sumber</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.sourceGap ?? 16}px</span></span><input type="range" class="{ui.range}" aria-label="Jarak kutipan ke label sumber" min="0" max="120" step="2" value={value.sourceGap ?? 16} on:input={e => set('sourceGap',Number(e.currentTarget.value))} /></label>
-    <div class="grid grid-cols-12 gap-x-2 gap-y-2" data-task="logo">
-      <div class="col-span-6"><label class="ins-label">Logo<select class="{ui.select}" aria-label="Pilihan logo" value={value.logoVariant || 'dual'} on:change={e => set('logoVariant',e.currentTarget.value)}><option value="mokultur">{LOGO_CHOICE_LABELS.mokultur}</option><option value="ngobrolin">{LOGO_CHOICE_LABELS.ngobrolin}</option><option value="dual">{LOGO_CHOICE_LABELS.dual}</option></select></label></div>
-      <div class="col-span-6"><label class="ins-label">Posisi logo<select class="{ui.select}" aria-label="Posisi logo" value={value.logoPosition || 'center'} on:change={e => set('logoPosition',e.currentTarget.value)}><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select></label></div>
-    </div>
+    <SizeField label="Tinggi foto" value={value.photoHeight ?? 62} min={35} max={75} unit="%" data-task="media" data-task-adv onchange={(next) => set('photoHeight',next)} />
+    <SizeField label="Gradasi foto ke latar" value={value.gradientStrength ?? 70} min={0} max={100} step={5} unit="%" data-task="media" data-task-adv onchange={(next) => set('gradientStrength',next)} />
+    <SizeField label="Jarak kutipan ke label sumber" value={value.sourceGap ?? 16} min={0} max={120} step={2} data-task="sumber" data-task-adv onchange={(next) => set('sourceGap',next)} />
   {/if}
   {#if singleImage}
-    <label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Tinggi foto</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.photoHeight ?? 58}%</span></span><input type="range" class="{ui.range}" aria-label="Tinggi foto" min="35" max="75" step="1" value={value.photoHeight ?? 58} on:input={e => set('photoHeight',Number(e.currentTarget.value))} /></label>
-    <label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Gradasi foto ke panel</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.gradientStrength ?? 60}%</span></span><input type="range" class="{ui.range}" aria-label="Gradasi foto ke panel" min="0" max="100" step="5" value={value.gradientStrength ?? 60} on:input={e => set('gradientStrength',Number(e.currentTarget.value))} /></label>
-    <label class="ins-label" data-task="sumber" data-task-adv><span class="ins-label-row"><span>Jarak judul ke sumber</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.sourceGap ?? 16}px</span></span><input type="range" class="{ui.range}" aria-label="Jarak judul ke sumber" min="0" max="120" step="2" value={value.sourceGap ?? 16} on:input={e => set('sourceGap',Number(e.currentTarget.value))} /></label>
-    <label class="ins-label" data-task="sumber" data-task-adv><span class="ins-label-row"><span>Jarak sumber ke byline</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.bylineGap ?? 56}px</span></span><input type="range" class="{ui.range}" aria-label="Jarak sumber ke byline" min="0" max="240" step="4" value={value.bylineGap ?? 56} on:input={e => set('bylineGap',Number(e.currentTarget.value))} /></label>
-    <div class="grid grid-cols-12 gap-x-2 gap-y-2" data-task="logo">
-      <div class="col-span-6"><label class="ins-label">Logo<select class="{ui.select}" aria-label="Pilihan logo" value={value.logoVariant || 'mokultur'} on:change={e => set('logoVariant',e.currentTarget.value)}><option value="mokultur">{LOGO_CHOICE_LABELS.mokultur}</option><option value="ngobrolin">{LOGO_CHOICE_LABELS.ngobrolin}</option><option value="dual">{LOGO_CHOICE_LABELS.dual}</option></select></label></div>
-      <div class="col-span-6"><label class="ins-label">Letak logo<select class="{ui.select}" aria-label="Letak logo" value={value.logoPlacement || 'inline'} on:change={e => set('logoPlacement',e.currentTarget.value)}><option value="inline">Di samping kategori</option><option value="top">Di atas foto</option></select></label></div>
-    </div>
+    <SizeField label="Tinggi foto" value={value.photoHeight ?? 58} min={35} max={75} unit="%" data-task="media" data-task-adv onchange={(next) => set('photoHeight',next)} />
+    <SizeField label="Gradasi foto ke panel" value={value.gradientStrength ?? 60} min={0} max={100} step={5} unit="%" data-task="media" data-task-adv onchange={(next) => set('gradientStrength',next)} />
+    <SizeField label="Jarak judul ke sumber" value={value.sourceGap ?? 16} min={0} max={120} step={2} data-task="sumber" data-task-adv onchange={(next) => set('sourceGap',next)} />
+    <SizeField label="Jarak sumber ke byline" value={value.bylineGap ?? 56} min={0} max={240} step={4} data-task="sumber" data-task-adv onchange={(next) => set('bylineGap',next)} />
   {/if}
   {#if !quoteCard && !tweetCard}
-  <label class="ins-label" data-task="media" data-task-adv><span class="ins-label-row"><span>Sudut gambar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{value.mediaRadius ?? 24}px</span></span><input type="range" class="{ui.range}" aria-label="Sudut gambar" min="0" max="100" value={value.mediaRadius ?? 24} on:input={e => set('mediaRadius',Number(e.currentTarget.value))} /></label>
+  <SizeField label="Sudut gambar" value={value.mediaRadius ?? 24} min={0} max={100} data-task="media" data-task-adv onchange={(next) => set('mediaRadius',next)} />
   <p class="text-muted-foreground text-xs" data-task="warna">Palet mengubah warna halaman ini. Isi dan gambar tetap tersimpan.</p>
   {/if}
 </section>

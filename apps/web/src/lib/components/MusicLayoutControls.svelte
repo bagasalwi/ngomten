@@ -5,6 +5,8 @@
   import { musicLayoutPartForGroup, musicLayoutSelection } from "$lib/music-layout-edit";
   import { taskForGroup } from "$lib/editor-tasks";
   import DesignField from "./DesignField.svelte";
+  import DesignBrandFields from "./editor/DesignBrandFields.svelte";
+  import { isBrandField } from "$lib/brand-parts";
   import LyricsFontPicker from "./LyricsFontPicker.svelte";
   import Icon from "./Icon.svelte";
   /** Design fields of a music layout. "media": the clip's frame and background; "style": everything else. */
@@ -15,7 +17,7 @@
   $: config = resolveMusicLayout(value);
   $: kind = musicLayoutKind(config);
   // The anime label is chosen in the text panel (MusicLayoutPanel).
-  $: fields = MUSIC_LAYOUT_FIELDS[kind].filter((f) => f.key !== "themeType" && (section === "media") === MEDIA_GROUPS.includes(f.group));
+  $: fields = MUSIC_LAYOUT_FIELDS[kind].filter((f) => f.key !== "themeType" && !isBrandField(f) && (section === "media") === MEDIA_GROUPS.includes(f.group));
   // Lyrics first in Media & Gaya: it is what editors tune most.
   $: groups = [...new Set(fields.map((f) => f.group))].sort((a, b) => (a === "Lirik" ? -1 : b === "Lirik" ? 1 : 0));
   $: sampleLine = (config.lyrics?.lines || []).find((line: any) => line?.text?.trim()) || { text: "夜に駆ける", romanized: "Yoru ni kakeru" };
@@ -35,6 +37,7 @@
     {/if}
   </div>
   {#if section === "media"}<p class="text-muted-foreground text-xs" data-task="media" data-task-adv>Video dipotong mengisi bingkainya. Atur fokus untuk memilih bagian video yang tampil, atau geser bingkai langsung di preview.</p>{/if}
+  {#if section === "style"}<DesignBrandFields fields={MUSIC_LAYOUT_FIELDS[kind]} {config} onpatch={(patch) => dispatch("change", { ...value, ...patch })} onpart={focusGroup} />{/if}
   {#each groups as group (group)}
     <!-- Focusing a field selects the element it edits in the preview. -->
     <details class="ins-details" open={group === "Lirik" || section === "media"} data-task={taskForGroup(group) ?? (section === "media" ? "media" : undefined)} data-task-adv on:focusin={() => focusGroup(group)}>

@@ -1,14 +1,16 @@
 <script lang="ts">
+  import SizeField from "./editor/SizeField.svelte";
   import Icon from "./Icon.svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
-  import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { ui } from "$lib/ui-classes";
   import HexColorControl from "./HexColorControl.svelte";
   import EditorialFooterControls from "./EditorialFooterControls.svelte";
+  import LogoField from "./editor/LogoField.svelte";
+  import { photoLogo, photoLogoChoice, photoLogoPatch } from "$lib/brand-parts";
   import CategoryThemePicker from "./CategoryThemePicker.svelte";
   import { CATEGORY_THEMES, type CategoryTheme } from "$lib/category-themes";
   import { createEventDispatcher } from "svelte";
-  import { EDITORIAL_FONT_OPTIONS, LOGO_CHOICE_LABELS, type EditorialStyleOverrides } from "@ngomten/template-engine";
+  import { EDITORIAL_FONT_OPTIONS, type EditorialStyleOverrides } from "@ngomten/template-engine";
   import WorkspaceFontOptions from "$lib/components/WorkspaceFontOptions.svelte";
 
   export let value: EditorialStyleOverrides | Record<string, any> = {};
@@ -21,12 +23,8 @@
   export let showDecorations = false;
   export let showSourceInput = true;
   export let showLogo = true;
-  /** "Tampilkan logo": off where the design's own Logo choice already has "Tanpa logo" (Kutipan, Judul Foto). */
-  export let showLogoToggle = true;
-  /** "Posisi logo": off where the design has its own (Kutipan Card, Tweet). */
-  export let showLogoPosition = true;
-  /** Classic White header: which brand logos, and the carousel icon. */
-  export let classicHeader = false;
+  /** The design the logo block is for: which logos it draws (photoLogo in $lib/brand-parts), "" = the main logo or none. */
+  export let logoDesign = "";
   /** Single image: typography for the "Oleh <nama>" byline. */
   export let showByline = false;
   /** Image templates: reels-style footer (socials, logo, text, upload, none). */
@@ -58,6 +56,7 @@
     return { ...defaults[name], ...(_base[name] || {}), ...Object.fromEntries(Object.entries(overrides).filter(([, item]) => item !== undefined)) };
   }
 
+  $: logo = photoLogo(logoDesign);
   $: headline = section("headline", value, baseStyles);
   $: category = section("category", value, baseStyles);
   $: summaryStyle = section("summary", value, baseStyles);
@@ -88,6 +87,11 @@
     dispatch("change", value as EditorialStyleOverrides);
   }
 
+  function patchTop(patch: Record<string, unknown>) {
+    value = { ...value, ...patch };
+    dispatch("change", value as EditorialStyleOverrides);
+  }
+
   function reset() {
     value = {};
     dispatch("change", value as EditorialStyleOverrides);
@@ -103,22 +107,14 @@
           </select>
         </label>
       </div>
+      <div class="col-span-6"><HexColorControl label={showHeadlineSize ? "Warna judul" : "Warna judul lain"} value={headline.color} on:change={e => setStyle('headline','color',e.detail)} /></div>
       {#if adaptiveHeadline}
         <div class="col-span-12">
-          <label class="ins-label">
-            <span class="ins-label-row"><span>Ukuran judul maksimum</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(Number(headline.fontSize))}px</span></span>
-            <input type="range" class="{ui.range}" min="36" max="90" step="2" value={headline.fontSize} aria-label="Ukuran judul maksimum" on:input={(event) => setStyle("headline", "fontSize", Number(event.currentTarget.value))} />
-            <span class="text-muted-foreground text-xs">Gambar mengecil lebih dulu. Judul hanya diperkecil otomatis jika ruang masih tidak cukup.</span>
-          </label>
+          <SizeField label="Ukuran judul maksimum" value={headline.fontSize} min={36} max={90} step={2} hint="Gambar mengecil lebih dulu. Judul hanya diperkecil otomatis jika ruang masih tidak cukup." onchange={(next) => setStyle("headline", "fontSize", next)} />
         </div>
       {:else if showHeadlineSize}
-        <div class="col-span-6">
-          <label class="ins-label">Ukuran (px)
-            <input aria-label="Ukuran judul" type="number" class="{ui.input}" min="10" max="140" step="1" value={headline.fontSize} on:input={(event) => setStyle("headline", "fontSize", Number(event.currentTarget.value))} />
-          </label>
-        </div>
+        <div class="col-span-12"><SizeField label="Ukuran judul" value={headline.fontSize} min={10} max={140} onchange={(next) => setStyle("headline", "fontSize", next)} /></div>
       {/if}
-      <div class="col-span-6"><HexColorControl label="Warna judul" value={headline.color} on:change={e => setStyle('headline','color',e.detail)} /></div>
       {#if showEmphasis}
         <div class="col-span-6">
           <HexColorControl label="Warna penekanan" value={(headline as any).emphasisColor || '#AD171C'} on:change={e => setStyle('headline','emphasisColor',e.detail)} />
@@ -151,20 +147,11 @@
         <details class="ins-details">
           <summary>Lanjutan · jarak baris &amp; huruf</summary>
           <div>
-            <label class="ins-label">
-              <span class="ins-label-row"><span>Jarak baris</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Number(headline.lineHeight).toFixed(2)}</span></span>
-              <input type="range" class="{ui.range}" min="0.8" max="2" step="0.05" value={headline.lineHeight} aria-label="Jarak baris judul" on:input={(event) => setStyle("headline", "lineHeight", Number(event.currentTarget.value))} />
-            </label>
+            <SizeField label="Jarak baris" name="Jarak baris judul" value={headline.lineHeight} min={0.8} max={2} step={0.05} unit="" onchange={(next) => setStyle("headline", "lineHeight", next)} />
             {#if showDecorations}
-              <label class="ins-label">Jarak antarbaris (+/− px)
-                <input type="number" class="{ui.input}" aria-label="Jarak antarbaris" min="-60" max="100" step="1" value={headline.lineSpacing} on:input={e => setStyle('headline','lineSpacing',Number(e.currentTarget.value))} />
-                <span class="text-muted-foreground text-xs">Nilai minus merapatkan baris, nilai plus merenggangkan. Background tetap berada di belakang teks.</span>
-              </label>
+              <SizeField label="Jarak antarbaris" value={headline.lineSpacing} min={-60} max={100} signed hint="Nilai minus merapatkan baris, nilai plus merenggangkan. Background tetap berada di belakang teks." onchange={(next) => setStyle("headline", "lineSpacing", next)} />
             {/if}
-            <label class="ins-label">
-              <span class="ins-label-row"><span>Jarak huruf</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Number(headline.letterSpacing).toFixed(1)}px</span></span>
-              <input type="range" class="{ui.range}" min="-6" max="10" step="0.1" value={headline.letterSpacing} aria-label="Jarak huruf judul" on:input={(event) => setStyle("headline", "letterSpacing", Number(event.currentTarget.value))} />
-            </label>
+            <SizeField label="Jarak huruf" name="Jarak huruf judul" value={headline.letterSpacing} min={-6} max={10} step={0.1} onchange={(next) => setStyle("headline", "letterSpacing", next)} />
           </div>
         </details>
       </div>
@@ -218,10 +205,10 @@
           <div class="col-span-6"><label class="ins-label">Font isi<select aria-label="Font isi" class="{ui.select}" value={summaryStyle.fontFamily} on:change={e => setStyle('summary','fontFamily',e.currentTarget.value)}>{#each EDITORIAL_FONT_OPTIONS as font}<option value={font.id}>{font.label}</option>{/each}<WorkspaceFontOptions /></select></label></div>
           <div class="col-span-6"><label class="ins-label">Ketebalan isi<select aria-label="Ketebalan isi" class="{ui.select}" value={summaryStyle.fontWeight} on:change={e => setStyle('summary','fontWeight',Number(e.currentTarget.value))}><option value={300}>Light</option><option value={400}>Regular</option><option value={500}>Medium</option><option value={600}>Semibold</option><option value={700}>Bold</option><option value={800}>Extra bold</option><option value={900}>Black</option></select></label></div>
         {/if}
-        <div class="col-span-6"><label class="ins-label">Ukuran isi<input aria-label="Ukuran isi" type="number" class="{ui.input}" min="10" max="140" value={summaryStyle.fontSize} on:input={e => setStyle('summary','fontSize',Number(e.currentTarget.value))} /></label></div>
+        <div class="col-span-12"><SizeField label="Ukuran isi" value={summaryStyle.fontSize} min={10} max={140} onchange={(next) => setStyle("summary", "fontSize", next)} /></div>
         <div class="col-span-6"><HexColorControl label="Warna isi" value={summaryStyle.color} on:change={e => setStyle('summary','color',e.detail)} /></div>
         <div class="col-span-6"><label class="ins-label">Perataan isi<select aria-label="Perataan isi" class="{ui.select}" value={summaryStyle.textAlign} on:change={e => setStyle('summary','textAlign',e.currentTarget.value)}><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select></label></div>
-        <div class="col-span-6"><label class="ins-label">Jarak baris isi<input aria-label="Jarak baris isi" type="number" class="{ui.input}" min="0.8" max="2" step="0.05" value={summaryStyle.lineHeight} on:input={e => setStyle('summary','lineHeight',Number(e.currentTarget.value))} /></label></div>
+        <div class="col-span-12"><SizeField label="Jarak baris isi" value={summaryStyle.lineHeight} min={0.8} max={2} step={0.05} unit="" onchange={(next) => setStyle("summary", "lineHeight", next)} /></div>
       </div>
     </details>
   {/if}
@@ -240,12 +227,12 @@
             <select class="{ui.select}" value={category.fontFamily} on:change={(event) => setStyle("category", "fontFamily", event.currentTarget.value)}>{#each EDITORIAL_FONT_OPTIONS as font}<option value={font.id}>{font.label}</option>{/each}<WorkspaceFontOptions /></select>
           </label>
         </div>
-        <div class="col-span-6"><label class="ins-label">Ukuran (px)<input type="number" class="{ui.input}" min="10" max="80" step="1" value={category.fontSize} on:input={(event) => setStyle("category", "fontSize", Number(event.currentTarget.value))} /></label></div>
         <div class="col-span-6">
           <label class="ins-label">Ketebalan
             <select class="{ui.select}" value={category.fontWeight} on:change={(event) => setStyle("category", "fontWeight", Number(event.currentTarget.value))}><option value={400}>Regular</option><option value={500}>Medium</option><option value={600}>Semibold</option><option value={700}>Bold</option><option value={800}>Extra bold</option><option value={900}>Black</option></select>
           </label>
         </div>
+        <div class="col-span-12"><SizeField label="Ukuran kategori" value={category.fontSize} min={10} max={80} onchange={(next) => setStyle("category", "fontSize", next)} /></div>
         <div class="col-span-6"><HexColorControl label="Warna teks kategori" hexLabel="Kode warna kategori" value={category.color} on:change={e => setStyle('category','color',e.detail)} /></div>
         <div class="col-span-6"><label class="ins-label">Perataan kategori<select aria-label="Perataan kategori" class="{ui.select}" value={category.textAlign} on:change={e => setStyle('category','textAlign',e.currentTarget.value)}><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select></label></div>
         {#if showDecorations}
@@ -254,7 +241,7 @@
         {#if !showDecorations || category.backgroundEnabled}
           <div class="col-span-6"><HexColorControl label="Warna latar kategori" value={category.backgroundColor} on:change={e => setStyle('category','backgroundColor',e.detail)} /></div>
           {#if showDecorations}
-            <div class="col-span-6"><label class="ins-label">Sudut kategori (px)<input type="number" class="{ui.input}" min="0" max="100" step="1" aria-label="Sudut kategori" value={category.backgroundRadius} on:input={e => setStyle('category','backgroundRadius',Number(e.currentTarget.value))} /><span class="text-muted-foreground text-xs">0 untuk kotak; naikkan untuk sudut membulat.</span></label></div>
+            <div class="col-span-12"><SizeField label="Sudut kategori" value={category.backgroundRadius} min={0} max={100} hint="0 untuk kotak; naikkan untuk sudut membulat." onchange={(next) => setStyle("category", "backgroundRadius", next)} /></div>
           {/if}
         {/if}
       </div>
@@ -279,12 +266,12 @@
               <select class="{ui.select}" value={sourceStyle.fontFamily} on:change={(event) => setStyle("source", "fontFamily", event.currentTarget.value)}>{#each EDITORIAL_FONT_OPTIONS as font}<option value={font.id}>{font.label}</option>{/each}<WorkspaceFontOptions /></select>
             </label>
           </div>
-          <div class="col-span-6"><label class="ins-label">Ukuran (px)<input type="number" class="{ui.input}" min="10" max="60" step="1" value={sourceStyle.fontSize} on:input={(event) => setStyle("source", "fontSize", Number(event.currentTarget.value))} /></label></div>
           <div class="col-span-6">
             <label class="ins-label">Ketebalan
               <select class="{ui.select}" value={sourceStyle.fontWeight} on:change={(event) => setStyle("source", "fontWeight", Number(event.currentTarget.value))}><option value={400}>Regular</option><option value={500}>Medium</option><option value={600}>Semibold</option><option value={700}>Bold</option><option value={800}>Extra bold</option><option value={900}>Black</option></select>
             </label>
           </div>
+          <div class="col-span-12"><SizeField label="Ukuran sumber" value={sourceStyle.fontSize} min={10} max={60} onchange={(next) => setStyle("source", "fontSize", next)} /></div>
           <div class="col-span-6"><label class="ins-label">Perataan sumber<select aria-label="Perataan sumber" class="{ui.select}" value={sourceStyle.textAlign} on:change={e => setStyle('source','textAlign',e.currentTarget.value)}><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select></label></div>
           <div class="col-span-6"><HexColorControl label="Warna sumber" value={sourceStyle.color} on:change={e => setStyle('source','color',e.detail)} /></div>
         </div>
@@ -301,13 +288,13 @@
             <select aria-label="Font byline" class="{ui.select}" value={bylineStyle.fontFamily} on:change={(event) => setStyle("byline", "fontFamily", event.currentTarget.value)}>{#each EDITORIAL_FONT_OPTIONS as font}<option value={font.id}>{font.label}</option>{/each}<WorkspaceFontOptions /></select>
           </label>
         </div>
-        <div class="col-span-6"><label class="ins-label">Ukuran (px)<input aria-label="Ukuran byline" type="number" class="{ui.input}" min="10" max="60" step="1" value={bylineStyle.fontSize} on:input={(event) => setStyle("byline", "fontSize", Number(event.currentTarget.value))} /></label></div>
         <div class="col-span-6">
           <label class="ins-label">Ketebalan awalan
             <select aria-label="Ketebalan byline" class="{ui.select}" value={bylineStyle.fontWeight} on:change={(event) => setStyle("byline", "fontWeight", Number(event.currentTarget.value))}><option value={300}>Light</option><option value={400}>Regular</option><option value={500}>Medium</option><option value={600}>Semibold</option></select>
             <span class="text-muted-foreground text-xs">Nama penulis selalu tampil lebih tebal.</span>
           </label>
         </div>
+        <div class="col-span-12"><SizeField label="Ukuran byline" value={bylineStyle.fontSize} min={10} max={60} onchange={(next) => setStyle("byline", "fontSize", next)} /></div>
         <div class="col-span-6"><label class="ins-label">Perataan byline<select aria-label="Perataan byline" class="{ui.select}" value={bylineStyle.textAlign} on:change={e => setStyle('byline','textAlign',e.currentTarget.value)}><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select></label></div>
         <div class="col-span-6"><HexColorControl label="Warna byline" value={bylineStyle.color} on:change={e => setStyle('byline','color',e.detail)} /></div>
       </div>
@@ -315,35 +302,23 @@
   {/if}
 
   {#if showLogo}
-    <div class="grid grid-cols-12 gap-x-2 gap-y-2 esc-group">
-      <div class="col-span-12" data-task="logo" data-task-adv>
-        <label class="ins-label">
-          <span class="ins-label-row"><span>Ukuran logo</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(Number(value.logoScale ?? 1) * 100)}%</span></span>
-          <input type="range" class="{ui.range}" min="0.4" max="1.8" step="0.05" value={value.logoScale ?? 1} aria-label="Ukuran logo" on:input={(event) => setTop("logoScale", Number(event.currentTarget.value))} />
-        </label>
-      </div>
-      {#if showLogoPosition}
-      <div class="col-span-6" data-task="logo" data-task-adv>
-        <label class="ins-label">Posisi logo
-          <select class="{ui.select}" value={value.logoPosition || "left"} aria-label="Posisi logo" on:change={(event) => setTop("logoPosition", event.currentTarget.value)}>{#if showByline}<option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option>{:else}<option value="left">Kiri atas</option><option value="center">Tengah atas</option><option value="right">Kanan atas</option>{/if}</select>
-        </label>
-      </div>
-      {/if}
-      {#if showLogoToggle}
-      <div class="col-span-6 flex items-end" data-task="logo">
-        <label class="ins-check"><input type="checkbox" checked={value.logoVisible !== false} on:change={(event) => setTop("logoVisible", event.currentTarget.checked)} />Tampilkan logo</label>
-      </div>
-      {/if}
-      {#if classicHeader}
-        <div class="col-span-6" data-task="logo">
-          <label class="ins-label">Logo
-            <select class="{ui.select}" value={value.logoVariant || "dual"} aria-label="Pilihan logo" on:change={(event) => setTop("logoVariant", event.currentTarget.value)}><option value="dual">{LOGO_CHOICE_LABELS.dual}</option><option value="mokultur">{LOGO_CHOICE_LABELS.mokultur}</option><option value="ngobrolin">{LOGO_CHOICE_LABELS.ngobrolin}</option></select>
-          </label>
-        </div>
-        <div class="col-span-6 flex items-end" data-task="logo">
+    <div class="grid gap-3 esc-group" data-task="logo">
+      <LogoField choices={logo.choices} choice={photoLogoChoice(logo, value)} onchoice={(choice) => patchTop(photoLogoPatch(logo, choice))}
+        size={{ value: Number(value.logoScale ?? 1), min: 0.4, max: 1.8, step: 0.05, factor: 100 }} onsize={(next) => setTop("logoScale", next)}
+        position={value.logoPosition || (logoDesign === "quote-card" || logoDesign === "tweet-card" ? "center" : "left")} onposition={(next) => setTop("logoPosition", next)}>
+        {#if logoDesign === "single-image" && value.logoVisible !== false}
+          <div class="ins-label">
+            <span id="logo-placement">Letak logo</span>
+            <div class="seg" role="group" aria-labelledby="logo-placement">
+              <button type="button" aria-pressed={(value.logoPlacement || "inline") === "inline"} on:click={() => setTop("logoPlacement", "inline")}>Di samping kategori</button>
+              <button type="button" aria-pressed={value.logoPlacement === "top"} on:click={() => setTop("logoPlacement", "top")}>Di atas foto</button>
+            </div>
+          </div>
+        {/if}
+        {#if logoDesign === "classic"}
           <label class="ins-check"><input type="checkbox" checked={value.carouselIcon !== false} on:change={(event) => setTop("carouselIcon", event.currentTarget.checked)} />Ikon carousel</label>
-        </div>
-      {/if}
+        {/if}
+      </LogoField>
     </div>
   {/if}
 
@@ -356,7 +331,6 @@
 <style>
   .esc { gap: .75rem; }
   .esc-group { padding-top: .75rem; border-top: 1px solid var(--border); }
-  .esc-group.row { margin-top: 0; }
 
   .type-references { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
   .type-reference { display: grid; gap: .35rem; padding: .65rem .3rem; border: 1px solid var(--border); border-radius: .5rem; text-align: center; color: var(--foreground); background: var(--muted); font-size: .75rem; font-weight: 600; cursor: pointer; }

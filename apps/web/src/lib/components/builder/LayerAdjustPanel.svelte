@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SizeField from "../editor/SizeField.svelte";
   import WorkspaceFontOptions from "$lib/components/WorkspaceFontOptions.svelte";
   import {
     LAYER_FONT_OPTIONS, applyDesignTone, designTones, layerDocPage, layerDocSize, layerGroups, moveLayerGroup, patchLayerGroup, scaleLayerGroup,
@@ -65,14 +66,8 @@
       <details class="ins-details" open={open === g.key} ontoggle={(e) => { if (e.currentTarget.open) chosen = g.key; else if (open === g.key) chosen = ""; }} data-testid="layout-part" data-part={g.label}>
         <summary><span class="la-name">{g.label}{#if g.hidden}<span class={badgeVariants({ variant: "secondary" })}>Disembunyikan</span>{/if}</span></summary>
         <div>
-          <label class="ins-label">
-            <span class="ins-label-row"><span>Naik / turun</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(g.box.y)} px</span></span>
-            <input type="range" class={ui.range} min={-Math.round(g.box.h / 2)} max={Math.round(size.height - g.box.h / 2)} step="2" value={g.box.y} oninput={(e) => move(g, "y", number(e))} aria-label="Naik / turun {g.label}" />
-          </label>
-          <label class="ins-label">
-            <span class="ins-label-row"><span>Kiri / kanan</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(g.box.x)} px</span></span>
-            <input type="range" class={ui.range} min={-Math.round(g.box.w / 2)} max={Math.round(size.width - g.box.w / 2)} step="2" value={g.box.x} oninput={(e) => move(g, "x", number(e))} aria-label="Kiri / kanan {g.label}" />
-          </label>
+          <SizeField label="Naik / turun" name="Naik / turun {g.label}" value={g.box.y} min={-Math.round(g.box.h / 2)} max={Math.round(size.height - g.box.h / 2)} step={2} onchange={(next) => move(g, "y", next)} />
+          <SizeField label="Kiri / kanan" name="Kiri / kanan {g.label}" value={g.box.x} min={-Math.round(g.box.w / 2)} max={Math.round(size.width - g.box.w / 2)} step={2} onchange={(next) => move(g, "x", next)} />
           <div class="la-row">
             <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} onclick={() => scale(g, 1 / 1.05)} aria-label="Perkecil {g.label}"><Icon name="minus" size={14} />Perkecil</button>
             <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} onclick={() => scale(g, 1.05)} aria-label="Perbesar {g.label}"><Icon name="plus" size={14} />Perbesar</button>
@@ -87,10 +82,7 @@
                   {#each LAYER_FONT_OPTIONS as font (font.id)}<option value={font.id}>{font.label}</option>{/each}<WorkspaceFontOptions />
                 </select>
               </label>
-              <label class="ins-label">
-                <span class="ins-label-row"><span>Ukuran huruf</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(main.size)} px</span></span>
-                <input type="range" class={ui.range} min="16" max="220" step="2" value={main.size} oninput={(e) => patch(g, [g.mainText], { size: number(e) })} />
-              </label>
+              <SizeField label="Ukuran huruf" value={main.size} min={16} max={220} step={2} onchange={(next) => patch(g, [g.mainText], { size: next })} />
               <div class="la-colours">
                 <label class="ins-label">Warna teks<input type="color" class={ui.color} value={hex(main.color, "#ffffff")} oninput={(e) => patch(g, [g.mainText], { color: e.currentTarget.value })} /></label>
                 <label class="ins-label">Kata tebal<input type="color" class={ui.color} value={hex(main.emph, "#ffe86a")} oninput={(e) => patch(g, [g.mainText], { emph: e.currentTarget.value })} /></label>
@@ -111,14 +103,8 @@
           {#if pane}
             <div class="la-block">
               <span class="ins-title">Kaca</span>
-              <label class="ins-label">
-                <span class="ins-label-row"><span>Buram</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(pane.blur)} px</span></span>
-                <input type="range" class={ui.range} min="0" max="100" step="2" value={pane.blur} oninput={(e) => patch(g, g.glass, { blur: number(e) })} />
-              </label>
-              <label class="ins-label">
-                <span class="ins-label-row"><span>Kepekatan</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{Math.round(pane.tint * 100)}%</span></span>
-                <input type="range" class={ui.range} min="0" max="1" step="0.02" value={pane.tint} oninput={(e) => patch(g, g.glass, { tint: number(e) })} />
-              </label>
+              <SizeField label="Buram" value={pane.blur} min={0} max={100} step={2} onchange={(next) => patch(g, g.glass, { blur: next })} />
+              <SizeField label="Kepekatan" value={pane.tint} min={0} max={1} step={0.02} unit="%" factor={100} onchange={(next) => patch(g, g.glass, { tint: next })} />
               <div class="seg" role="group" aria-label="Jenis kaca">
                 <button type="button" aria-pressed={!dark(pane.fill)} onclick={() => patch(g, g.glass, { fill: "#FFFFFF", tint: Math.min(pane.tint, .3) || .2 })}>Terang</button>
                 <button type="button" aria-pressed={dark(pane.fill)} onclick={() => patch(g, g.glass, { fill: "#101014", tint: Math.max(pane.tint, .6) })}>Gelap</button>

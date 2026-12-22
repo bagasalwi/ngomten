@@ -1,8 +1,8 @@
 <script lang="ts">
+  import SizeField from "./SizeField.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { ui } from "$lib/ui-classes";
-  import { badgeVariants } from "$lib/components/ui/badge/index.js";
   import { cn } from "$lib/utils.js";
   import FocusPad from "./FocusPad.svelte";
 
@@ -130,10 +130,7 @@
           </label>
         {/if}
         {#if onRadius}
-          <label class="ins-label">
-            <span class="ins-label-row"><span>Sudut gambar</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{radius}px</span></span>
-            <input type="range" class={ui.range} min="0" max="80" step="2" value={radius} oninput={(event) => onRadius(Number(event.currentTarget.value))} />
-          </label>
+          <SizeField label="Sudut gambar" value={radius} min={0} max={80} step={2} onchange={onRadius} />
         {/if}
       </div>
     </details>

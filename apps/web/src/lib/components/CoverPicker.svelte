@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clockLabel } from "$lib/playback-time";
   import ImageSearch from "./editor/ImageSearch.svelte";
   import { findWebImages, importWebImage } from "$lib/image-search";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
@@ -59,12 +60,6 @@
 
   // Keep the preview frame on the chosen time when the mode or saved value changes.
   $: if (previewEl && cover.mode === "frame" && Math.abs(previewEl.currentTime - frameTime) > 0.05) previewEl.currentTime = frameTime;
-
-  function formatTime(seconds: number): string {
-    const whole = Math.max(0, seconds);
-    const minutes = Math.floor(whole / 60);
-    return `${minutes}:${(whole - minutes * 60).toFixed(1).padStart(4, "0")}`;
-  }
 
   function setMode(mode: OutputCoverConfig["mode"]) {
     if (mode === cover.mode && !pendingUploadMode) return;
@@ -227,7 +222,7 @@
         </label>
         {#if designOnVideo}
           <label class="ins-label">
-            <span class="ins-label-row"><span>Waktu frame</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{formatTime(designTime)}</span></span>
+            <span class="ins-label-row"><span>Waktu frame</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{clockLabel(designTime)}</span></span>
             <input type="range" class="{ui.range}" aria-label="Waktu frame foto cover" min="0" max={designMax || 1} step="0.1" value={designTime} disabled={!designMax}
               on:input={(event) => { if (designVideo) designVideo.currentTime = event.currentTarget.valueAsNumber; }}
               on:change={(event) => setDesign({ timeSeconds: Number(event.currentTarget.valueAsNumber.toFixed(2)) })} />
@@ -238,7 +233,7 @@
         <p class="text-muted-foreground text-xs">Frame pertama video hasil render dipakai sebagai cover.</p>
       {:else if activeMode === "frame"}
         <label class="ins-label">
-          <span class="ins-label-row"><span>Waktu frame</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{formatTime(previewEl ? previewTime : frameTime)}</span></span>
+          <span class="ins-label-row"><span>Waktu frame</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{clockLabel(previewEl ? previewTime : frameTime)}</span></span>
           <input type="range" class="{ui.range}" aria-label="Waktu frame cover" min={minSeconds} max={maxSeconds || 1} step="0.1" value={frameTime} disabled={!maxSeconds} on:input={scrub} on:change={commitFrame} />
         </label>
         <p class="text-muted-foreground text-xs">Pratinjau dari video sumber. Cover diambil dari video hasil render, di gambar yang sama.</p>

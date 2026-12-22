@@ -170,10 +170,10 @@ Status per 14 November 2026 (setelah tahap 6): 19 butir selesai, 4 sebagian (3, 
 
 | # | Rekomendasi | Ukuran | Status |
 |---|---|---|---|
-| 12 | Satu pola ukuran (slider dengan nilai yang bisa diketik) untuk judul, kategori, sumber, logo, dan footer | S | Belum |
-| 13 | Photo: ukuran dan warna judul tampil di depan; Opsi lanjutan mengingat keadaannya | S | Selesai untuk ukuran (slider di depan di cover photo, Opsi lanjutan diingat); chip warna judul belum |
-| 14 | Satu blok logo dan footer; Reels Card mendapat pilihan logo, footer, dan warna badge | S | Belum |
-| 15 | Satu model waktu Mulai–Selesai dan satu format angka | S | Belum |
+| 12 | Satu pola ukuran (slider dengan nilai yang bisa diketik) untuk judul, kategori, sumber, logo, dan footer | S | Selesai (22 Desember 2026): `SizeField` di semua panel editor; angkanya bisa diketik |
+| 13 | Photo: ukuran dan warna judul tampil di depan; Opsi lanjutan mengingat keadaannya | S | Selesai: ukuran di depan, Opsi lanjutan diingat, dan chip Hitam / Putih / Neon (22 Desember 2026) |
+| 14 | Satu blok logo dan footer; Reels Card mendapat pilihan logo, footer, dan warna badge | S | Selesai (22 Desember 2026): `LogoField` dan `FooterField` di semua editor; Reels Card bisa memakai logo, gambar, dan teks footer sendiri. Warna badge sudah ada sejak 1 Desember |
+| 15 | Satu model waktu Mulai–Selesai dan satu format angka | S | Selesai (22 Desember 2026): kata Mulai–Selesai dan format 0:12,3 di semua panel, bisa diketik. Fade audio, durasi fakta, dan posisi klip di lagu tetap dalam detik karena itu lama, bukan posisi di video |
 | 16 | Satu pemilih gambar dengan Cari gambar di sisipan Reels, cover, foto inset, dan Ranking | S | Selesai (foto inset, baris Ranking, sisipan Reels, dan cover; sumbernya ikut ke caption) |
 | 17 | Subtitle disamakan dengan lirik; klik klip menggulir ke barisnya | S | Selesai untuk Reels Card dan Classic White (baris aktif ditandai dan digulir, Putar dari sini, tambah baris di posisi putar) |
 | 18 | Petunjuk `**kata**` menyebut efeknya di tiap kolom | K | Tidak diubah: petunjuk tiap kolom sudah menyebut efeknya |
@@ -183,16 +183,16 @@ Status per 14 November 2026 (setelah tahap 6): 19 butir selesai, 4 sebagian (3, 
 | # | Rekomendasi | Ukuran | Status |
 |---|---|---|---|
 | 19 | Potong video dan timeline di Classic White Reels | B | Selesai (render potongan diuji di produksi: 7,5 detik sesuai) |
-| 20 | Pintasan keyboard editor (Spasi, J/K/L, panah per frame, Ctrl+B, Delete) dan daftarnya di bantuan | S | Selesai (Spasi/K, panah, J/L, Home, Ctrl+B; Delete untuk klip belum) |
-| 21 | Klik teks di pratinjau langsung memfokuskan kolomnya; ketik di pratinjau sebagai langkah berikutnya | S | Sebagian: klik teks di pratinjau memfokuskan kolomnya; mengetik langsung di pratinjau belum |
+| 20 | Pintasan keyboard editor (Spasi, J/K/L, panah per frame, Ctrl+B, Delete) dan daftarnya di bantuan | S | Selesai (Spasi/K, panah, J/L, Home, S, Ctrl+B, Delete untuk sisipan dan potongan video) |
+| 21 | Klik teks di pratinjau langsung memfokuskan kolomnya; ketik di pratinjau sebagai langkah berikutnya | S | Selesai: satu klik memfokuskan kolomnya, dua klik mengetik langsung di pratinjau |
 | 22 | Judul, Sumber, dan Kategori dalam satu panel ringkas | S | Selesai untuk Reels (panel Judul memuat Kategori dan Sumber) |
-| 23 | Halaman: seret untuk mengurutkan, pilih beberapa, salin gaya, terapkan ke semua dengan Urungkan | S | Belum |
+| 23 | Halaman: seret untuk mengurutkan, pilih beberapa, salin gaya, terapkan ke semua dengan Urungkan | S | Selesai (15 November 2026, tahap 8 rencana kanvas) |
 | 24 | Putar hasil render di editor; batalkan render; render beberapa konten sekaligus dari daftar Konten | S | Selesai: "Putar hasil" / "Lihat hasil" membuka file render di editor; "Batalkan" menghentikan render video di server; tombol "Render" untuk konten terpilih di daftar Konten |
 | 25 | Duplikat output ke rasio lain (9:16 ke 4:5) | S | Selesai: "Duplikat output" untuk semua desain; "Duplikat sebagai 4:5 / 9:16" untuk Classic White, Kutipan + Gambar Reel, dan Ranking List |
-| 26 | Preset: gaya teks tersimpan, warna terakhir dan warna brand di pemilih warna, preset sisipan | S | Belum |
-| 27 | Audio: volume atau bisukan video sumber, fade, musik latar | B | Belum |
-| 28 | Timeline: snap ke posisi putar, zoom, belah klip, beberapa klip | B | Belum |
-| 29 | Panduan area aman TikTok | K | Belum |
+| 26 | Preset: gaya teks tersimpan, warna terakhir dan warna brand di pemilih warna, preset sisipan | S | Selesai: warna terakhir dan warna brand, preset sisipan, dan gaya tersimpan untuk judul Reels, judul foto, dan teks desain builder (22 Desember 2026) |
+| 27 | Audio: volume atau bisukan video sumber, fade, musik latar | B | Selesai (22 Desember 2026, tahap 7 rencana kanvas); satu lagu per reels |
+| 28 | Timeline: snap ke posisi putar, zoom, belah klip, beberapa klip | B | Selesai (22 Desember 2026, tahap 3 dan 6 rencana kanvas), termasuk Gabung video |
+| 29 | Panduan area aman TikTok | K | Selesai: Ruler caption punya pilihan TikTok (angka perkiraan) |
 | 30 | Cari gambar: konteks dari halaman isi; kunci pencarian gambar khusus untuk hasil HD yang lebih stabil | K | Sebagian: pencarian membaca judul dan isi halaman isi; kunci pencarian gambar khusus belum |
 | 35 | Rasio video hanya menawarkan yang benar-benar dirender. Ditemukan 13 November: Classic White dan Reels berita selalu dirender 1080 × 1920 walau editor menawarkan 4:5 dan 1:1 | S | Selesai untuk Classic White: 4:5 dirender 1080 × 1350 dan pratinjau sama dengan hasil render (diuji otomatis). 1:1 dan rasio lain di Reels berita dimatikan di editor karena memang tidak pernah dirender; menambahkannya butuh tata letak sendiri |
 
