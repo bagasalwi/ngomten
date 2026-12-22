@@ -1,18 +1,19 @@
--- 0052 Cahaya and Arcade: four templates in the bank only (no workspace has them switched on).
+-- 0052 Cahaya and Arcade: 19 + 10 templates in the bank only (no workspace has them switched on).
 --
 -- Insert-only. The designs come from packages/template-engine/src/cahaya.ts (one photo, one tilted
 -- line of light; frosted glass for information; dark or light is the page style's chTheme) and
--- arcade.ts (the pixel game look: a dialog box over a full-page screenshot), all at 1080 × 1440 (3:4).
--- Tahukah Kamu is a carousel: cover, content pages (chPage: bawah, atas, angka) and a closing page.
+-- arcade.ts (the pixel game look: screens of a game over a screenshot), 1080 × 1440 (3:4), and the
+-- Reels covers 1080 × 1920 (used from a video's cover picker, never as an image post).
+-- Carousels: Tahukah Kamu, Daftar, Panorama (chPage picks a page's arrangement) and Stage (arPage).
 -- Layout, theme and segment live in the page style (template-defaults.ts: chLayout, chTheme,
 -- chRubrik, arLayout, arRubrik). A workspace admin adds them from the template bank. Re-running is a no-op.
 --
--- The mascot and the Arcade logo are brand pictures a workspace uploads (Brand → Identitas); they are
--- stored in workspaces.brand, which is JSON: no column is added.
+-- The mascot's poses, the one-colour logo and the Arcade logo are brand pictures a workspace uploads
+-- (Brand → Identitas); they are stored in workspaces.brand, which is JSON: no column is added.
 --
 -- Rollback (outputs made with them must be deleted or moved first):
---   DELETE FROM workspace_templates WHERE template_id IN ('tmpl_cahaya_berita', 'tmpl_cahaya_berita_kaca', 'tmpl_cahaya_kyc', 'tmpl_arcade_berita');
---   DELETE FROM templates WHERE id IN ('tmpl_cahaya_berita', 'tmpl_cahaya_berita_kaca', 'tmpl_cahaya_kyc', 'tmpl_arcade_berita');
+--   DELETE FROM workspace_templates WHERE template_id LIKE 'tmpl\_cahaya\_%' OR template_id LIKE 'tmpl\_arcade\_%';
+--   DELETE FROM templates WHERE id LIKE 'tmpl\_cahaya\_%' OR id LIKE 'tmpl\_arcade\_%';
 
 SET NAMES utf8mb4;
 
@@ -23,9 +24,84 @@ INSERT IGNORE INTO `templates` (`id`, `name`, `slug`, `type`, `version`, `render
   ('tmpl_cahaya_berita_kaca', 'Cahaya · Berita Kaca', 'cahaya-berita-kaca', 'carousel', 1, 'html',
     JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'single', 'variantId', 'classic'),
     JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_cahaya_berita_maskot', 'Cahaya · Berita + Maskot', 'cahaya-berita-maskot', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_cahaya_tanggal', 'Cahaya · Tanggal Rilis', 'cahaya-tanggal', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_cahaya_kronologi', 'Cahaya · Kronologi', 'cahaya-kronologi', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_cahaya_dua_foto', 'Cahaya · Dua Foto', 'cahaya-dua-foto', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_cahaya_ringkasan', 'Cahaya · Ringkasan', 'cahaya-ringkasan', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_cahaya_catatan', 'Cahaya · Catatan Maskot', 'cahaya-catatan', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_cahaya_kutipan', 'Cahaya · Kutipan', 'cahaya-kutipan', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_cahaya_rumor', 'Cahaya · Rumor', 'cahaya-rumor', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_cahaya_duka', 'Cahaya · Mengenang', 'cahaya-duka', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_cahaya_hottake', 'Cahaya · Hot Take', 'cahaya-hottake', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_cahaya_ulasan', 'Cahaya · Ulasan', 'cahaya-ulasan', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_cahaya_tanya', 'Cahaya · Tanya Jawab', 'cahaya-tanya', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
   ('tmpl_cahaya_kyc', 'Cahaya · Tahukah Kamu', 'cahaya-kyc', 'carousel', 1, 'html',
     JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'carousel', 'variantId', 'classic'),
     JSON_OBJECT('slideTypes', JSON_ARRAY('cover', 'textImage', 'closing')), TRUE),
+  ('tmpl_cahaya_daftar', 'Cahaya · Daftar', 'cahaya-daftar', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'carousel', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover', 'textImage', 'closing')), TRUE),
+  ('tmpl_cahaya_panorama', 'Cahaya · Panorama', 'cahaya-panorama', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'carousel', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover', 'textImage', 'closing')), TRUE),
+  ('tmpl_cahaya_reels_cover', 'Cahaya · Cover Reels', 'cahaya-reels-cover', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1920, 'aspectRatio', '9:16', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_cahaya_reels_cover_maskot', 'Cahaya · Cover Reels + Maskot', 'cahaya-reels-cover-maskot', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1920, 'aspectRatio', '9:16', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
   ('tmpl_arcade_berita', 'Arcade · Berita', 'arcade-berita', 'carousel', 1, 'html',
     JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_arcade_rilis', 'Arcade · Rilis', 'arcade-rilis', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_arcade_versus', 'Arcade · Versus', 'arcade-versus', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_arcade_ulasan', 'Arcade · Ulasan', 'arcade-ulasan', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_arcade_hottake', 'Arcade · Hot Take', 'arcade-hottake', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_arcade_tanya', 'Arcade · Tanya', 'arcade-tanya', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_arcade_polling', 'Arcade · Polling', 'arcade-polling', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_arcade_stage', 'Arcade · Stage', 'arcade-stage', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1440, 'aspectRatio', '3:4', 'imageMode', 'carousel', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover', 'textImage', 'closing')), TRUE),
+  ('tmpl_arcade_reels_cover', 'Arcade · Cover Reels', 'arcade-reels-cover', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1920, 'aspectRatio', '9:16', 'imageMode', 'single', 'variantId', 'classic'),
+    JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE),
+  ('tmpl_arcade_reels_cover_maskot', 'Arcade · Cover Reels + Maskot', 'arcade-reels-cover-maskot', 'carousel', 1, 'html',
+    JSON_OBJECT('width', 1080, 'height', 1920, 'aspectRatio', '9:16', 'imageMode', 'single', 'variantId', 'classic'),
     JSON_OBJECT('slideTypes', JSON_ARRAY('cover')), TRUE);

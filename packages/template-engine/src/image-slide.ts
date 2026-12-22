@@ -7,7 +7,9 @@ import { renderStikerHtml } from "./stiker";
 import { renderStikerPageHtml } from "./stiker-pages";
 import { renderCleanHtml } from "./clean";
 import { renderCahayaHtml } from "./cahaya";
+import { cahayaItemNumber, cahayaPanorama, type CahayaPanorama } from "./cahaya-templates";
 import { renderArcadeHtml } from "./arcade";
+import { arcadeItemNumber } from "./arcade-templates";
 import { renderBincangPageHtml } from "./bincang-pages";
 import { isExtraPageType } from "./extra-page-types";
 import { withOptionalFonts } from "./editorial-style";
@@ -70,8 +72,31 @@ export interface ImageSlideInput {
   /** 1-based position of the slide and the output's slide count (carousel numbers, "2/5"). */
   slideNumber?: number;
   slideCount?: number;
-  /** Cahaya: a content page's number among the content pages (cahayaItemNumber). */
+  /** Cahaya and Arcade: what a page takes from its carousel (pageContext). */
   itemNumber?: number;
+  itemCount?: number;
+  panorama?: CahayaPanorama;
+}
+
+export interface PageContext { content: Record<string, any>; itemNumber?: number; itemCount?: number; panorama?: CahayaPanorama }
+/**
+ * What a slide takes from the pages around it, for every renderer (preview, server, browser export):
+ * its number among the content pages, how many there are and, in a Panorama, the photo it shares with
+ * the page beside it. Other designs get the slide's own content back.
+ */
+export function pageContext(
+  design: string | undefined, slides: ReadonlyArray<{ templateSlideType?: string | null; content?: any; styleOverrides?: any }>, index: number, style?: Record<string, any> | null,
+): PageContext {
+  const content = slides[index]?.content || {};
+  if (design !== "cahaya" && design !== "arcade") return { content };
+  const itemCount = slides.filter((slide) => slide.templateSlideType === "textImage").length;
+  if (design === "arcade") return { content, itemNumber: arcadeItemNumber(slides, index), itemCount };
+  const page = { itemNumber: cahayaItemNumber(slides, index), itemCount };
+  const layout = style?.editorialStyle?.chLayout ?? style?.chLayout;
+  const panorama = layout === "panorama" ? cahayaPanorama(slides, index) : undefined;
+  if (!panorama || panorama.owner === index) return { content, ...page, ...(panorama ? { panorama } : {}) };
+  const { image, cropX, cropY } = slides[panorama.owner].content || {};
+  return { content: { ...content, image, cropX, cropY }, ...page, panorama };
 }
 
 const num = (value: unknown) => (value === undefined || value === null || value === "" ? undefined : Number(value));
@@ -184,10 +209,11 @@ function renderSlideDocument(input: ImageSlideInput): string {
   if (design === "cahaya" || design === "arcade") {
     const page = {
       slideType: input.slideType, headline, summary, badge: text(c.badge), source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY),
+      secondaryImageUrl: images.secondary, secondaryCropX: num(c.secondaryCropX), secondaryCropY: num(c.secondaryCropY),
+      numberText: text(c.nkNumber), extra: text(c.nkExtra), stats: c.stats, itemNumber: input.itemNumber, slideNumber: input.slideNumber, slideCount: input.slideCount,
       style, imageSlots, slideId, logoUrl, brand, fontOrigin,
     };
-    return design === "arcade" ? renderArcadeHtml(page)
-      : renderCahayaHtml({ ...page, numberText: text(c.nkNumber), itemNumber: input.itemNumber, slideNumber: input.slideNumber, slideCount: input.slideCount });
+    return design === "arcade" ? renderArcadeHtml(page) : renderCahayaHtml({ ...page, itemCount: input.itemCount, panorama: input.panorama });
   }
 
   // Kutipan + Gambar and Judul Foto: one renderer, the layout in the template's page style (cleanLayout).

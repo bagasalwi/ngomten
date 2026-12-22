@@ -11,7 +11,7 @@
   import { uploadContentAsset } from "$lib/upload";
   import ScaledPreview from "./ScaledPreview.svelte";
   import EditorialPreview from "./EditorialPreview.svelte";
-  import { STIKER_FIELD_LABELS, STIKER_RUBRIKS, BINCANG_FIELD_LABELS, bincangLayoutFor, reelsCoverDesign, reelsCoverStyle, type BincangFotoLayout } from "@ngomten/template-engine";
+  import { STIKER_FIELD_LABELS, STIKER_RUBRIKS, BINCANG_FIELD_LABELS, bincangLayoutFor, familyPageEditor, familyTemplate, reelsCoverDesign, reelsCoverNeedsPhoto, reelsCoverStyle, type BincangFotoLayout } from "@ngomten/template-engine";
 
   /** `output.config.cover`; missing means automatic. */
   export let value: unknown = undefined;
@@ -85,11 +85,14 @@
     dispatch("change", { ...cover, ...patch, mode: "design" });
   }
   $: designLayout = cover.mode === "design" ? (bincangLayoutFor(cover.templateId) as BincangFotoLayout | undefined) : undefined;
-  /** Bincang's covers or the Stiker kit's (its rubrik tag is chosen per cover). */
+  /** Bincang's covers, the Stiker kit's (its rubrik tag is chosen per cover), Cahaya's (dark or light) or Arcade's. */
   $: designKind = cover.mode === "design" && cover.templateId ? reelsCoverDesign(cover.templateId) : "bincang";
-  $: designFields = designKind === "stiker" ? STIKER_FIELD_LABELS.reels : designLayout ? BINCANG_FIELD_LABELS[designLayout] : undefined;
-  $: designStyle = (() => { try { return cover.mode === "design" && cover.templateId ? reelsCoverStyle(cover.templateId, cover.rubrik) : null; } catch { return null; } })();
-  $: designOnVideo = cover.mode === "design" && Boolean(sourceAsset && sourceAsset.type === "video" && cover.assetId === sourceAsset.id && videoSrc);
+  $: designFamily = cover.mode === "design" ? familyTemplate(cover.templateId) : null;
+  /** Off for a cover the mascot fills. */
+  $: designPhoto = !(cover.mode === "design" && cover.templateId) || reelsCoverNeedsPhoto(cover.templateId);
+  $: designFields = designFamily ? familyPageEditor(designFamily, "cover", null).fields : designKind === "stiker" ? STIKER_FIELD_LABELS.reels : designLayout ? BINCANG_FIELD_LABELS[designLayout] : undefined;
+  $: designStyle = (() => { try { return cover.mode === "design" && cover.templateId ? reelsCoverStyle(cover.templateId, cover.rubrik, cover.theme) : null; } catch { return null; } })();
+  $: designOnVideo = cover.mode === "design" && designPhoto && Boolean(sourceAsset && sourceAsset.type === "video" && cover.assetId === sourceAsset.id && videoSrc);
   $: designImage = cover.mode === "design" && !designOnVideo ? imageAssets.find((asset) => asset.id === cover.assetId) : undefined;
   // The photo comes straight from the source video: any second of it, cut or not.
   $: designMax = Math.max(previewDuration || duration || 0, 0);
@@ -196,11 +199,13 @@
         </label>
         <label class="ins-label">{designFields?.title || "Judul"}
           <textarea class="{ui.textarea}" rows="2" maxlength="300" value={cover.title || ""} on:input={(event) => setDesign({ title: event.currentTarget.value })}></textarea>
-          <span class="text-muted-foreground text-xs">{designKind === "stiker" ? "Stiker kuning paling atas. Satu kata di antara **dua bintang** jadi blok kuning." : "Tulis satu kata di antara **dua bintang** supaya tampil miring dan berwarna."}</span>
+          <span class="text-muted-foreground text-xs">{designKind === "stiker" ? "Stiker kuning paling atas. Satu kata di antara **dua bintang** jadi blok kuning." : designFamily ? "Tulis satu kata kunci di antara **dua bintang** supaya menonjol." : "Tulis satu kata di antara **dua bintang** supaya tampil miring dan berwarna."}</span>
         </label>
-        <label class="ins-label">{designFields?.badge || "Label"}
-          <input class="{ui.input}" maxlength="60" value={cover.badge || ""} placeholder={designFields?.badgePlaceholder || ""} on:input={(event) => setDesign({ badge: event.currentTarget.value })} />
-        </label>
+        {#if !designFields || designFields.badge}
+          <label class="ins-label">{designFields?.badge || "Label"}
+            <input class="{ui.input}" maxlength="60" value={cover.badge || ""} placeholder={designFields?.badgePlaceholder || ""} on:input={(event) => setDesign({ badge: event.currentTarget.value })} />
+          </label>
+        {/if}
         {#if designFields?.subtitle}
           <label class="ins-label">{designFields.subtitle}
             <input class="{ui.input}" maxlength="300" value={cover.subtitle || ""} placeholder={designFields.subtitlePlaceholder || ""} on:input={(event) => setDesign({ subtitle: event.currentTarget.value })} />
@@ -213,6 +218,12 @@
             </select>
           </label>
         {/if}
+        {#if designKind === "cahaya"}
+          <label class="ins-label">Tema
+            <select class="{ui.select}" value={cover.theme || "gelap"} on:change={(event) => setDesign({ theme: event.currentTarget.value === "terang" ? "terang" : "gelap" })}><option value="gelap">Gelap</option><option value="terang">Terang</option></select>
+          </label>
+        {/if}
+        {#if designPhoto}
         <label class="ins-label">Foto
           <select class="{ui.select}" value={cover.assetId || ""} on:change={(event) => setDesign({ assetId: event.currentTarget.value || undefined, ...(event.currentTarget.value === sourceAsset?.id && sourceAsset?.type === "video" ? { timeSeconds: designTime } : {}) })}>
             {#if sourceAsset?.type === "video" && videoSrc}<option value={sourceAsset.id}>Frame dari video sumber</option>{/if}
@@ -220,6 +231,9 @@
             {#if !cover.assetId}<option value="" disabled>Frame video hasil render</option>{/if}
           </select>
         </label>
+        {:else}
+          <p class="text-muted-foreground text-xs">Desain ini memakai maskot dari Brand → Identitas, tanpa foto.</p>
+        {/if}
         {#if designOnVideo}
           <label class="ins-label">
             <span class="ins-label-row"><span>Waktu frame</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{clockLabel(designTime)}</span></span>

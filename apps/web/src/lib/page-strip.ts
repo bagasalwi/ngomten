@@ -65,12 +65,16 @@ export function pickPages(selection: string[], ids: string[], id: string, anchor
 /**
  * A page's look (its styleOverrides) as another page gets it: a page of the same kind takes all
  * of it; a page of another kind (an isi page after the cover) takes everything but the element
- * positions and the title's size, and keeps its own. How a Cahaya page is arranged (chPage) always stays.
+ * positions and the title's size, and keeps its own. How a Cahaya or Arcade page is arranged (chPage,
+ * arPage) and its mascot's pose always stay.
  */
 export function lookOnto(look: Record<string, any>, own: Record<string, any> | null | undefined, sameKind: boolean): Record<string, any> {
-  const { chPage: _arrangement, ...copy }: Record<string, any> = JSON.parse(JSON.stringify(look || {}));
+  const copy: Record<string, any> = JSON.parse(JSON.stringify(look || {}));
   const mine = own || {};
-  if (mine.chPage !== undefined) copy.chPage = mine.chPage;
+  for (const key of ["chPage", "arPage", "chPose"]) {
+    delete copy[key];
+    if (mine[key] !== undefined) copy[key] = mine[key];
+  }
   if (sameKind) return copy;
   const { elementOffsets: _offsets, ...next } = copy;
   if (copy.headline || mine.headline?.fontSize !== undefined || mine.headline?.autoFit !== undefined) {

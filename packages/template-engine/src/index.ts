@@ -57,6 +57,8 @@ export * from "./image-slots";
 import { RANKING_LIST_TEMPLATE } from "./ranking-list";
 import { LAYERS_REEL_TEMPLATE, LAYERS_TEMPLATE } from "./layers";
 export * from "./image-slide";
+export * from "./families";
+export * from "./family-fields";
 export * from "./layers";
 import { CLASSIC_WHITE_IMAGES, SPOTLIGHT_IMAGES } from "./classic-white";
 import { NEWS_NEW_IMAGES } from "./news-new";

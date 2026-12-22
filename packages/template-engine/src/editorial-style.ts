@@ -11,6 +11,7 @@ import { validReelsBrandUrl } from "./reels-card";
 import { validateRankingStyle } from "./ranking-list";
 import { validateBincangStyle } from "./bincang-templates";
 import { validateStikerStyle } from "./stiker-templates";
+import { MASCOT_POSES } from "./brand";
 import { validateCahayaStyle } from "./cahaya-templates";
 import { validateArcadeStyle } from "./arcade-templates";
 import { ARCHIVO_FONT_FACES } from "./fonts/archivo-fonts";
@@ -377,6 +378,7 @@ export function validateEditorialStyleOverrides(input: unknown): string | null {
   if (cleanIssue) return cleanIssue;
   const stikerIssue = validateStikerStyle(value);
   if (stikerIssue) return stikerIssue;
+  if (value.chPose !== undefined && !MASCOT_POSES.some((pose) => pose.id === value.chPose)) return "Pose maskot tidak dikenal.";
   const familyIssue = validateCahayaStyle(value) || validateArcadeStyle(value);
   if (familyIssue) return familyIssue;
   const bincangIssue = validateBincangStyle(value);

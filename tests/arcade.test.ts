@@ -10,7 +10,7 @@ const render = (content: Record<string, any>, extra: Record<string, any> = {}, i
 
 describe("Arcade templates", () => {
   test("Berita is a 3:4 single image: a game's dialog box", () => {
-    expect(ARCADE_TEMPLATES.map((t) => [t.id, t.layout])).toEqual([["tmpl_arcade_berita", "dialog"]]);
+    expect(ARCADE_TEMPLATES[0]).toMatchObject({ id: "tmpl_arcade_berita", layout: "dialog" });
     expect(imageDesignForTemplate("tmpl_arcade_berita")).toBe("arcade");
     expect(templateRegistry.get("arcade-berita")?.dimensions).toEqual({ width: 1080, height: 1440 });
     const html = render({ title: "Trilogi remake", subtitle: "Judul Game", badge: "Acara 2026", source: "© Pemilik" });

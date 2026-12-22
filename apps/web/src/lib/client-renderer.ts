@@ -1,4 +1,4 @@
-import { cahayaItemNumber, cahayaPageIssue, imageDesignForTemplate, mergeSlideStyle, normalizeBrand, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml } from "@ngomten/template-engine";
+import { familyPage, imageDesignForTemplate, mergeSlideStyle, normalizeBrand, pageContext, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml } from "@ngomten/template-engine";
 import type { ClientRenderManifest, ClientRenderProgress, ClientRenderSlide, ClientRenderSource } from "@ngomten/shared";
 
 export type RenderProgressHandler = (progress: ClientRenderProgress) => void;
@@ -10,11 +10,13 @@ function sourceUrl(reference: unknown, sources: ClientRenderSource[]): string | 
 }
 
 function slideHtml(manifest: ClientRenderManifest, slide: ClientRenderSlide, index = 0): string {
-  const content = slide.content || {};
+  const design = imageDesignForTemplate(manifest.templateId || "") || "classic";
+  const style = mergeSlideStyle(manifest.config as Record<string, any>, slide.styleOverrides as Record<string, any>);
+  const { content, ...pagePlace } = pageContext(design, manifest.slides, index, style);
   // Ranking List: a still and an optional title logo per row (content images or branding uploads).
   const rows: any[] = Array.isArray(content.rows) ? content.rows : [];
   return renderImageSlideHtml({
-    design: imageDesignForTemplate(manifest.templateId || "") || "classic",
+    design,
     slideType: slide.templateSlideType,
     content,
     images: {
@@ -30,10 +32,10 @@ function slideHtml(manifest: ClientRenderManifest, slide: ClientRenderSlide, ind
     footerUrl: manifest.footerUrl,
     // Handles and texts of the output's workspace brand (the manifest carries its name too).
     brand: normalizeBrand(manifest.brand, manifest.brand?.name),
-    style: mergeSlideStyle(manifest.config as Record<string, any>, slide.styleOverrides as Record<string, any>),
+    style,
     slideNumber: index + 1,
     slideCount: manifest.slides.length,
-    itemNumber: cahayaItemNumber(manifest.slides, index),
+    ...pagePlace,
   });
 }
 
@@ -159,7 +161,7 @@ export async function renderClientCarousel(manifest: ClientRenderManifest, onPro
     const ranking = imageDesignForTemplate(manifest.templateId || "") === "ranking-list";
     const issue = ranking ? rankingContentIssue(slide.content || {}, style) : null;
     if (issue) throw new Error(issue);
-    const pageIssue = imageDesignForTemplate(manifest.templateId || "") === "cahaya" ? cahayaPageIssue(slide.templateSlideType, slide.content, style) : null;
+    const pageIssue = familyPage(imageDesignForTemplate(manifest.templateId || ""), slide.templateSlideType, style)?.issue(slide.content);
     if (pageIssue) throw new Error(`Slide ${index + 1}: ${pageIssue}`);
     // The ranking canvas (4:5 or 9:16) is the page's own; the manifest carries the same size.
     const size = ranking ? rankingCanvasSize(style) : { width: manifest.width, height: manifest.height };

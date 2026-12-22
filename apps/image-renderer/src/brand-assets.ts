@@ -8,7 +8,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { StorageProvider } from "@ngomten/storage";
 import { getWorkspaceBrandRow } from "@ngomten/database";
-import { BRAND_FONT_URL, brandAssets, normalizeBrand, validBrandAssetUrl, type BrandAssets, type BrandRenderAssets, type WorkspaceBrand } from "@ngomten/template-engine";
+import { BRAND_FONT_URL, BRAND_URL_KEYS, brandAssets, normalizeBrand, validBrandAssetUrl, type BrandAssets, type BrandRenderAssets, type WorkspaceBrand } from "@ngomten/template-engine";
 
 const STATIC_ROOT = path.resolve(import.meta.dir, "../../web/static");
 
@@ -47,21 +47,18 @@ export async function loadWorkspaceBrand(workspaceId: string | null | undefined)
 }
 
 /**
- * The brand's logos and social footer as data URIs. The dark-background logos, the
- * mascot and the Arcade logo are embedded in the returned `brand` itself (the designs read them there); one that cannot be read is left empty,
- * so that design draws the normal logo instead of a broken image. Pass `assets.brand` on.
+ * The brand's logos and social footer as data URIs. The dark-background logos, the mascot's poses,
+ * the white logo and the Arcade logo are embedded in the returned `brand` itself (the designs read
+ * them there); one that cannot be read is left empty, so that design draws the normal logo or the
+ * main pose instead of a broken image. Pass `assets.brand` on.
  */
 export async function resolveBrandAssets(brand: WorkspaceBrand, storage: StorageProvider): Promise<BrandAssets> {
-  const [primaryLogo, secondaryLogo, socialFooter, primaryLogoDarkUrl, secondaryLogoDarkUrl, mascotUrl, arcadeLogoUrl] = await Promise.all([
-    brandFileDataUri(brand.primaryLogoUrl, storage),
-    brandFileDataUri(brand.secondaryLogoUrl, storage),
-    brandFileDataUri(brand.socialFooterUrl, storage),
-    brandFileDataUri(brand.primaryLogoDarkUrl, storage),
-    brandFileDataUri(brand.secondaryLogoDarkUrl, storage),
-    brandFileDataUri(brand.mascotUrl, storage),
-    brandFileDataUri(brand.arcadeLogoUrl, storage),
-  ]);
-  return { ...brandAssets({ ...brand, primaryLogoDarkUrl, secondaryLogoDarkUrl, mascotUrl, arcadeLogoUrl }), primaryLogo, secondaryLogo, socialFooter };
+  const { primaryLogoUrl, secondaryLogoUrl, socialFooterUrl } = brand;
+  const own = BRAND_URL_KEYS.filter((key) => !["primaryLogoUrl", "secondaryLogoUrl", "socialFooterUrl"].includes(key));
+  const [primaryLogo, secondaryLogo, socialFooter, ...embedded] = await Promise.all(
+    [primaryLogoUrl, secondaryLogoUrl, socialFooterUrl, ...own.map((key) => brand[key])].map((url) => brandFileDataUri(url, storage)),
+  );
+  return { ...brandAssets({ ...brand, ...Object.fromEntries(own.map((key, i) => [key, embedded[i]])) }), primaryLogo, secondaryLogo, socialFooter };
 }
 
 /** Brand assets plus the embedded Inter font, for the Reels Card, Music and Highlight captures. */

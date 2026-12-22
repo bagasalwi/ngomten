@@ -17,6 +17,7 @@
    */
   let {
     title = "Gambar",
+    empty = 'Halaman ini tanpa foto. Pilih layout lain lewat "Tambah halaman" kalau butuh foto.',
     slots,
     layout = null,
     layouts = undefined,
@@ -32,6 +33,8 @@
     onRadius,
   }: {
     title?: string;
+    /** Said when the page has no photo of its own. */
+    empty?: string;
     slots: MediaSlot[];
     /** null: this page has one fixed photo area (no layout choice). */
     layout?: Layout | null;
@@ -80,7 +83,7 @@
   {/if}
 
   {#if !slots.length}
-    <p class="text-muted-foreground text-xs">Halaman ini tanpa foto. Pilih layout lain lewat "Tambah halaman" kalau butuh foto.</p>
+    <p class="text-muted-foreground text-xs">{empty}</p>
   {/if}
 
   {#each slots as slot (slot.key)}

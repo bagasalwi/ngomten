@@ -6,7 +6,7 @@
   import HexColorControl from './HexColorControl.svelte';
   import ElementPositionControls from './ElementPositionControls.svelte';
   import { createEventDispatcher } from 'svelte';
-  import { ARCADE_RUBRIKS, CAHAYA_RUBRIKS, MEDIA_BORDER, MEDIA_SIZE, STIKER_RUBRIKS, resolveArcadeStyle, resolveCahayaStyle, pixelIconPath, BINCANG_LABEL_COLORS, BINCANG_PALETTES, RUBRIK_NAME_MAX, TWEET_THEMES } from '@ngomten/template-engine';
+  import { ARCADE_RUBRIKS, CAHAYA_RUBRIKS, MEDIA_BORDER, MEDIA_SIZE, MASCOT_POSES, STIKER_RUBRIKS, type MascotPose, resolveArcadeStyle, resolveCahayaStyle, pixelIconPath, BINCANG_LABEL_COLORS, BINCANG_PALETTES, RUBRIK_NAME_MAX, TWEET_THEMES } from '@ngomten/template-engine';
   export let value: Record<string, any> = {};
   /** Single image template: photo height and photo-to-panel gradient. */
   export let singleImage = false;
@@ -21,9 +21,10 @@
   /** The Stiker kit: its rubrik tag, page theme and title emphasis (mkLayout says which apply). */
   export let stiker = false;
   export let stikerLayout = '';
-  /** Cahaya: dark or light, the segment's light, and the mascot on the closing page. */
+  /** Cahaya: dark or light and the segment's light. */
   export let cahaya = false;
-  export let cahayaClosing = false;
+  /** Cahaya and Arcade pages with the mascot: the pose they draw by themselves; null: no mascot here. */
+  export let pose: MascotPose | null = null;
   /** Arcade: the segment's pixel tile and name. */
   export let arcade = false;
   /** Kutipan + Gambar and Judul Foto: page colour, picture and element positions (type in Tipografi). */
@@ -48,6 +49,19 @@
 {#snippet pictureSize()}
   <SizeField label="Sudut gambar" value={value.mediaRadius ?? (stiker ? 20 : 0)} min={0} max={100} step={2} release hint="0 untuk sudut tajam; naikkan supaya gambar membulat." data-task="media" data-task-adv onchange={(next) => set('mediaRadius', next)} />
   {#if !photoPage}<SizeField label="Ukuran gambar" value={value.mediaSize ?? MEDIA_SIZE.fallback} min={MEDIA_SIZE.min} max={MEDIA_SIZE.max} step={5} unit="%" release data-task="media" data-task-adv onchange={(next) => set('mediaSize', next)} />{/if}
+{/snippet}
+
+{#snippet mascot(look: { mascot: boolean; pose: string })}
+  {#if pose}
+    <label class="ins-label" data-task="media">Maskot
+      <select class="{ui.select}" aria-label="Maskot" value={!look.mascot ? 'tanpa' : look.pose} on:change={e => { const next = e.currentTarget.value; dispatch('change', { ...value, chMascot: next === 'tanpa' ? false : undefined, chPose: next === 'tanpa' || !next ? undefined : next }); }}>
+        <option value="">Otomatis: {MASCOT_POSES.find((entry) => entry.id === pose)?.name.toLowerCase()}</option>
+        {#each MASCOT_POSES as entry (entry.id)}<option value={entry.id}>{entry.name}</option>{/each}
+        <option value="tanpa">Tanpa maskot</option>
+      </select>
+      <span class="text-muted-foreground text-xs">Gambarnya dari Brand → Identitas. Pose yang belum diunggah memakai gambar utama maskot.</span>
+    </label>
+  {/if}
 {/snippet}
 
 {#if clean}
@@ -104,9 +118,7 @@
     <span class="text-muted-foreground text-xs">Kosongkan untuk memakai nama rubrik. Halaman isi menampilkan nomor halaman.</span>
   </label>
   <label class="ins-check" data-task="kategori"><input type="checkbox" checked={value.categoryVisible !== false} on:change={e => set('categoryVisible', e.currentTarget.checked)} />Tampilkan pita rubrik</label>
-  {#if cahayaClosing}
-    <label class="ins-check" data-task="media"><input type="checkbox" checked={look.mascot} on:change={e => set('chMascot', e.currentTarget.checked ? undefined : false)} />Tampilkan maskot (dari Brand → Identitas)</label>
-  {/if}
+  {@render mascot(look)}
   <p class="text-muted-foreground text-xs" data-task="judul">Tulis satu kata kunci judul di antara **dua bintang**: kuning di tema gelap, blok kuning di tema terang.</p>
   <ElementPositionControls {value} height={canvasHeight} parts={[{ part: 'category', task: 'kategori', label: 'Pita rubrik' }, { part: 'source', task: 'sumber' }, { part: 'logo', task: 'logo' }]} on:change={e => dispatch('change', e.detail)} />
 </section>
@@ -126,6 +138,7 @@
     <span class="text-muted-foreground text-xs">Kosongkan untuk memakai nama rubrik.</span>
   </label>
   <label class="ins-check" data-task="kategori"><input type="checkbox" checked={value.categoryVisible !== false} on:change={e => set('categoryVisible', e.currentTarget.checked)} />Tampilkan ikon dan nama rubrik</label>
+  {@render mascot(look)}
   <p class="text-muted-foreground text-xs" data-task="logo">Logo desain ini diunggah di Brand → Identitas (“Logo untuk desain Arcade”). Tanpa itu, logo utama yang tampil.</p>
 </section>
 {:else if bincang}

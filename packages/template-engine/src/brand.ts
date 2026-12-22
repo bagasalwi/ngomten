@@ -25,8 +25,20 @@ export interface WorkspaceBrand {
    */
   primaryLogoDarkUrl: string;
   secondaryLogoDarkUrl: string;
-  /** Optional mascot (a transparent picture): the closing page of the Cahaya carousel shows it. */
+  /**
+   * Optional mascot (transparent pictures) for the Cahaya and Arcade designs. `mascotUrl` is the
+   * main picture (waving); the others are its poses, and a missing pose shows the main picture.
+   */
   mascotUrl: string;
+  mascotPointUrl: string;
+  mascotThinkUrl: string;
+  mascotLaughUrl: string;
+  mascotThumbUrl: string;
+  mascotHeartUrl: string;
+  /** The mascot's name: "Kata <name>", the label on a game dialog. Empty: neutral words. */
+  mascotName: string;
+  /** Optional one-colour main logo in white (memorial posts); light pages show it inverted. */
+  monoLogoUrl: string;
   /** Optional logo for the Arcade designs, drawn instead of the main one. */
   arcadeLogoUrl: string;
   /** Optional ready-made social footer image; without it the footer is drawn from the handles. */
@@ -59,21 +71,37 @@ export interface WorkspaceBrand {
 
 export type BrandTextKey = Exclude<keyof WorkspaceBrand, "name">;
 export const BRAND_KEYS: BrandTextKey[] = [
-  "primaryLogoUrl", "primaryLogoName", "secondaryLogoUrl", "secondaryLogoName", "primaryLogoDarkUrl", "secondaryLogoDarkUrl", "mascotUrl", "arcadeLogoUrl", "socialFooterUrl",
+  "primaryLogoUrl", "primaryLogoName", "secondaryLogoUrl", "secondaryLogoName", "primaryLogoDarkUrl", "secondaryLogoDarkUrl", "mascotUrl", "mascotPointUrl", "mascotThinkUrl", "mascotLaughUrl", "mascotThumbUrl", "mascotHeartUrl", "monoLogoUrl", "arcadeLogoUrl", "mascotName", "socialFooterUrl",
   "instagram", "website", "tiktok", "youtube", "x", "watermark", "byline", "tagline", "category", "topic", "accent", "ink", "highlight",
 ];
-export const BRAND_URL_KEYS = ["primaryLogoUrl", "secondaryLogoUrl", "primaryLogoDarkUrl", "secondaryLogoDarkUrl", "mascotUrl", "arcadeLogoUrl", "socialFooterUrl"] as const;
+export const BRAND_URL_KEYS = ["primaryLogoUrl", "secondaryLogoUrl", "primaryLogoDarkUrl", "secondaryLogoDarkUrl", "mascotUrl", "mascotPointUrl", "mascotThinkUrl", "mascotLaughUrl", "mascotThumbUrl", "mascotHeartUrl", "monoLogoUrl", "arcadeLogoUrl", "socialFooterUrl"] as const;
 export const BRAND_HANDLE_KEYS = ["instagram", "website", "tiktok", "youtube", "x"] as const;
 export const BRAND_COLOR_KEYS = ["accent", "ink", "highlight"] as const;
 
-export const BRAND_LIMITS = { name: 60, handle: 60, website: 100, watermark: 30, byline: 60, tagline: 40, category: 40, topic: 120 } as const;
+export const BRAND_LIMITS = { name: 60, handle: 60, website: 100, watermark: 30, byline: 60, tagline: 40, category: 40, topic: 120, mascot: 24 } as const;
 
 /** A workspace that has not entered its brand yet: no logos, no handles, no texts. */
 export const EMPTY_BRAND: WorkspaceBrand = Object.freeze({
-  name: "", primaryLogoUrl: "", primaryLogoName: "", secondaryLogoUrl: "", secondaryLogoName: "", primaryLogoDarkUrl: "", secondaryLogoDarkUrl: "", mascotUrl: "", arcadeLogoUrl: "", socialFooterUrl: "",
+  name: "", primaryLogoUrl: "", primaryLogoName: "", secondaryLogoUrl: "", secondaryLogoName: "", primaryLogoDarkUrl: "", secondaryLogoDarkUrl: "", mascotUrl: "", mascotPointUrl: "", mascotThinkUrl: "", mascotLaughUrl: "", mascotThumbUrl: "", mascotHeartUrl: "", mascotName: "", monoLogoUrl: "", arcadeLogoUrl: "", socialFooterUrl: "",
   instagram: "", website: "", tiktok: "", youtube: "", x: "",
   watermark: "", byline: "", tagline: "", category: "", topic: "", accent: "", ink: "", highlight: "",
 }) as WorkspaceBrand;
+
+/** The mascot's poses: each its own optional picture (see WorkspaceBrand.mascotUrl). */
+export type MascotPose = "sapa" | "tunjuk" | "pikir" | "tawa" | "jempol" | "hati";
+export const MASCOT_POSES = [
+  { id: "sapa", name: "Menyapa", key: "mascotUrl" },
+  { id: "tunjuk", name: "Menunjuk", key: "mascotPointUrl" },
+  { id: "pikir", name: "Berpikir", key: "mascotThinkUrl" },
+  { id: "tawa", name: "Tertawa", key: "mascotLaughUrl" },
+  { id: "jempol", name: "Jempol", key: "mascotThumbUrl" },
+  { id: "hati", name: "Bentuk hati", key: "mascotHeartUrl" },
+] as const satisfies ReadonlyArray<{ id: MascotPose; name: string; key: keyof WorkspaceBrand }>;
+/** The picture for a pose: its own, else the main one; "" without a mascot. */
+export function brandMascot(brand: Partial<WorkspaceBrand> | null | undefined, pose: string): string {
+  const key = MASCOT_POSES.find((entry) => entry.id === pose)?.key;
+  return (key && brand?.[key]) || brand?.mascotUrl || "";
+}
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const BUNDLED = /^\/logos\/[a-z0-9][a-z0-9._-]*\.(png|svg|webp|jpe?g)$/i;
@@ -89,13 +117,15 @@ export function validBrandAssetUrl(value: unknown): boolean {
 const LABELS: Record<BrandTextKey, string> = {
   primaryLogoUrl: "Logo utama", primaryLogoName: "Nama logo utama", secondaryLogoUrl: "Logo kedua", secondaryLogoName: "Nama logo kedua",
   primaryLogoDarkUrl: "Logo utama untuk latar gelap", secondaryLogoDarkUrl: "Logo kedua untuk latar gelap",
-  mascotUrl: "Maskot", arcadeLogoUrl: "Logo untuk desain Arcade",
+  mascotUrl: "Maskot", mascotPointUrl: "Maskot menunjuk", mascotThinkUrl: "Maskot berpikir", mascotLaughUrl: "Maskot tertawa", mascotThumbUrl: "Maskot jempol", mascotHeartUrl: "Maskot membentuk hati",
+  mascotName: "Nama maskot", monoLogoUrl: "Logo putih satu warna", arcadeLogoUrl: "Logo untuk desain Arcade",
   socialFooterUrl: "Gambar footer media sosial", instagram: "Instagram", website: "Website", tiktok: "TikTok", youtube: "YouTube", x: "X",
   watermark: "Watermark", byline: "Byline", tagline: "Tagline", category: "Kategori utama", topic: "Topik konten", accent: "Warna aksen", ink: "Warna tinta", highlight: "Warna sorotan",
 };
 const maxLength = (key: BrandTextKey): number =>
   key === "website" ? BRAND_LIMITS.website : key === "watermark" ? BRAND_LIMITS.watermark : key === "byline" ? BRAND_LIMITS.byline
     : key === "tagline" ? BRAND_LIMITS.tagline : key === "category" ? BRAND_LIMITS.category : key === "topic" ? BRAND_LIMITS.topic
+    : key === "mascotName" ? BRAND_LIMITS.mascot
     : key === "primaryLogoName" || key === "secondaryLogoName" ? BRAND_LIMITS.name : BRAND_LIMITS.handle;
 
 /** Returns an Indonesian message for the first problem, or null when the brand can be saved. */

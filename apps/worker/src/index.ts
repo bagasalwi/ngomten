@@ -20,7 +20,7 @@ import {
   workspaceHashtag,
 } from "@ngomten/caption-engine";
 import { aiTitleUpdate, purgeTrash, purgeAssetTrash, suggestWorkKind, syncContentTitle, workspaceCaptionRules, captionSyncedConfig, contentEngine, enabledTemplateIds, expireStaleClientRenders, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@ngomten/content-engine";
-import { cahayaLayoutFor, cahayaTakesCredit, imageDesignForTemplate, resolveTemplateConfig } from "../../../packages/template-engine/src/index";
+import { familyTakesCredit, familyTemplate, imageDesignForTemplate, resolveTemplateConfig } from "../../../packages/template-engine/src/index";
 import { closeRenderBrowser } from "../../image-renderer/src/browser";
 import { setTimeout as sleep } from "node:timers/promises";
 import { QueuePollSchedule } from "./polling";
@@ -705,9 +705,12 @@ export class JobWorker {
                 source: generatedCaption.copyright?.[0] || seed.source || "",
               };
               const nextContent = { ...current };
-              // Cahaya covers without a credit line (Berita Kaca's companion fact, Tahukah Kamu) take the title only.
-              const cahaya = cahayaLayoutFor(newsNewOutput.templateId);
-              for (const key of isNewsNew ? ["badge", "title", "subtitle", "source"] as const : cahaya && !cahayaTakesCredit(cahaya, "cover") ? ["title"] as const : ["title", "source"] as const) {
+              // Cahaya and Arcade covers without a credit line (Berita Kaca's companion fact, Tahukah Kamu)
+              // take the title only; a quote and a memorial's name are never the AI's headline.
+              const layout = familyTemplate(newsNewOutput.templateId)?.layout;
+              const keys: Array<"badge" | "title" | "subtitle" | "source"> = isNewsNew ? ["badge", "title", "subtitle", "source"]
+                : layout === "kutipan" || layout === "duka" ? [] : familyTakesCredit(newsNewOutput.templateId, "cover") ? ["title", "source"] : ["title"];
+              for (const key of keys) {
                 if (current[key] === seed[key]) nextContent[key] = suggested[key];
               }
               await db.update(schema.carouselSlides).set({ content: nextContent, updatedAt: new Date() }).where(eq(schema.carouselSlides.id, slide.id));

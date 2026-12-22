@@ -6,7 +6,7 @@ import { defaultRankingContent } from "./ranking-list";
 import { BINCANG_TEMPLATES, isReelsCoverTemplate } from "./bincang-templates";
 import { STIKER_TEMPLATES } from "./stiker-templates";
 import { CLEAN_TEMPLATES } from "./clean-templates";
-import { CAHAYA_TEMPLATES } from "./cahaya-templates";
+import { CAHAYA_TEMPLATES, type CahayaPanorama } from "./cahaya-templates";
 import { ARCADE_TEMPLATES } from "./arcade-templates";
 export type EditorialDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "tweet-card" | "bincang" | "stiker" | "clean" | "cahaya" | "arcade" | "ranking-list" | "layers" | "pop-culture-spotlight" | "culture-collage";
 export interface ImageDesignDefinition {
@@ -39,8 +39,8 @@ export const IMAGE_DESIGNS: readonly ImageDesignDefinition[] = [
   // Kutipan + Gambar and Judul Foto (clean.ts): the layout is each template's cleanLayout.
   ...CLEAN_TEMPLATES.map((template) => ({ id: template.id, name: template.name, design: "clean" as const, allowedModes: template.modes, maxSingleSources: 2 })),
   // Cahaya (cahaya.ts, chLayout) and Arcade (arcade.ts, arLayout): 3:4 designs.
-  ...CAHAYA_TEMPLATES.map((template) => ({ id: template.id, name: template.name, design: "cahaya" as const, allowedModes: template.modes, maxSingleSources: 1 })),
-  ...ARCADE_TEMPLATES.map((template) => ({ id: template.id, name: template.name, design: "arcade" as const, allowedModes: template.modes, maxSingleSources: 1 })),
+  ...CAHAYA_TEMPLATES.map((template) => ({ id: template.id, name: template.name, design: "cahaya" as const, allowedModes: template.modes, maxSingleSources: template.layout === "duafoto" ? 2 : 1 })),
+  ...ARCADE_TEMPLATES.map((template) => ({ id: template.id, name: template.name, design: "arcade" as const, allowedModes: template.modes, maxSingleSources: template.layout === "versus" ? 2 : 1 })),
 ];
 /** Templates that easy mode can start from: any image design that renders a single image. */
 // Reels covers (9:16) are made in the Reels editor's cover picker, not as image posts.
@@ -168,8 +168,8 @@ export interface EditorialInput {
   slideId?: string;
   /** 1-based slide position and the slide count (Bincang carousel numbers). */
   slideNumber?: number; slideCount?: number;
-  /** Cahaya: a content page's number among the content pages (cahayaItemNumber). */
-  itemNumber?: number;
+  /** Cahaya and Arcade: what a page takes from its carousel (pageContext). */
+  itemNumber?: number; itemCount?: number; panorama?: CahayaPanorama;
   /** Bincang carousel foto items: the page's photo arrangement (atas, penuh, dua). */
   nkPhoto?: string;
   /** A quote or closing page made from the layout gallery (drawn as a page layout, see image-slide.ts). */

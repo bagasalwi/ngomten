@@ -6,7 +6,7 @@
   import { Label } from "$lib/components/ui/label/index.js";
   import { uploadBrandingImage } from "$lib/brand-kits";
   import LogoDarkVersion from "./LogoDarkVersion.svelte";
-  import { BRAND_LIMITS, brandSocialFooterHtml, type WorkspaceBrand } from "@ngomten/template-engine";
+  import { BRAND_LIMITS, MASCOT_POSES, brandSocialFooterHtml, type WorkspaceBrand } from "@ngomten/template-engine";
 
   /**
    * "Identitas" on /brand: who the workspace is. Logos, social accounts, the social footer and the
@@ -19,17 +19,22 @@
     onError: (message: string) => void;
   } = $props();
 
-  type UrlKey = "primaryLogoUrl" | "secondaryLogoUrl" | "socialFooterUrl" | "mascotUrl" | "arcadeLogoUrl";
+  type PoseKey = (typeof MASCOT_POSES)[number]["key"];
+  type DesignLogoKey = "monoLogoUrl" | "arcadeLogoUrl";
+  type UrlKey = "primaryLogoUrl" | "secondaryLogoUrl" | "socialFooterUrl" | PoseKey | DesignLogoKey;
   const LOGO_SLOTS: Array<{ key: UrlKey; nameKey: "primaryLogoName" | "secondaryLogoName"; darkKey: "primaryLogoDarkUrl" | "secondaryLogoDarkUrl"; label: string; hint: string }> = [
     { key: "primaryLogoUrl", nameKey: "primaryLogoName", darkKey: "primaryLogoDarkUrl", label: "Logo utama", hint: "Tampil di semua template." },
     { key: "secondaryLogoUrl", nameKey: "secondaryLogoName", darkKey: "secondaryLogoDarkUrl", label: "Logo kedua", hint: "Opsional. Tampil di samping logo utama bila template memilih “Keduanya”." },
   ];
-  /** Pictures only some designs draw; without one, the design leaves it out or takes the main logo. */
-  const DESIGN_IMAGES: Array<{ key: "mascotUrl" | "arcadeLogoUrl"; label: string; hint: string }> = [
-    { key: "mascotUrl", label: "Maskot", hint: "Tampil di halaman penutup desain Cahaya. PNG atau WebP transparan, posisi berdiri." },
+  /** Logos only some designs draw; without one, the design takes the main logo. */
+  const DESIGN_LOGOS: Array<{ key: DesignLogoKey; label: string; hint: string }> = [
+    { key: "monoLogoUrl", label: "Logo putih satu warna", hint: "Untuk desain Mengenang. Kosong berarti logo utama tanpa warna." },
     { key: "arcadeLogoUrl", label: "Logo untuk desain Arcade", hint: "Versi piksel atau versi gaming. Kosong berarti logo utama." },
   ];
-  const UPLOAD_NAMES: Record<UrlKey, string> = { primaryLogoUrl: "logo", secondaryLogoUrl: "logo-second", socialFooterUrl: "footer", mascotUrl: "mascot", arcadeLogoUrl: "logo-arcade" };
+  const UPLOAD_NAMES: Record<UrlKey, string> = {
+    primaryLogoUrl: "logo", secondaryLogoUrl: "logo-second", socialFooterUrl: "footer", monoLogoUrl: "logo-mono", arcadeLogoUrl: "logo-arcade",
+    ...(Object.fromEntries(MASCOT_POSES.map((pose) => [pose.key, pose.id === "sapa" ? "mascot" : `mascot-${pose.id}`])) as Record<PoseKey, string>),
+  };
   const HANDLES: Array<{ key: "instagram" | "website" | "tiktok" | "youtube" | "x"; label: string; icon: string; placeholder: string; optional?: boolean }> = [
     { key: "instagram", label: "Instagram", icon: "instagram", placeholder: "@namamedia" },
     { key: "tiktok", label: "TikTok", icon: "tiktok", placeholder: "@namamedia" },
@@ -58,9 +63,9 @@
   const hint = "text-muted-foreground text-xs";
 </script>
 
-{#snippet uploadButton(key: UrlKey, newLabel: string, replaceLabel: string)}
+{#snippet uploadButton(key: UrlKey, newLabel: string, replaceLabel: string, what = "")}
   <label class={buttonVariants({ variant: "outline", size: "sm" })}>
-    <Icon name="upload" size={15} />{uploading === key ? "Mengunggah…" : brand[key] ? replaceLabel : newLabel}
+    <Icon name="upload" size={15} />{uploading === key ? "Mengunggah…" : brand[key] ? replaceLabel : newLabel}{#if what}<span class="sr-only">{` ${what}`}</span>{/if}
     <input class="sr-only" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" disabled={!!uploading} onchange={(event) => upload(event, key)} />
   </label>
 {/snippet}
@@ -106,7 +111,33 @@
       <Card.Description>Opsional. Disimpan di workspace ini saja dan dipakai semua konten dengan desain itu.</Card.Description>
     </Card.Header>
     <Card.Content class="grid gap-6">
-      {#each DESIGN_IMAGES as slot (slot.key)}
+      <div class="grid gap-3">
+        <div class="grid gap-0.5">
+          <span class="text-sm font-medium">Maskot</span>
+          <span class={hint}>Dipakai desain Cahaya dan Arcade. PNG atau WebP transparan, posisi berdiri. Pose yang kosong memakai gambar “Menyapa”.</span>
+        </div>
+        <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {#each MASCOT_POSES as pose (pose.key)}
+            <li class="grid min-w-0 content-start justify-items-start gap-2 rounded-lg border p-2">
+              {#if brand[pose.key]}
+                <span class="flex h-24 w-full items-center justify-center rounded-md bg-neutral-900 p-2"><img class="max-h-full max-w-full object-contain" src={brand[pose.key]} alt={`Maskot, ${pose.name.toLowerCase()}`} /></span>
+              {:else}
+                <span class="bg-muted text-muted-foreground flex h-24 w-full items-center justify-center rounded-md border border-dashed" aria-hidden="true"><Icon name="image" size={16} /></span>
+              {/if}
+              <span class="text-xs font-medium">{pose.name}</span>
+              <div class="flex flex-wrap gap-1">
+                {@render uploadButton(pose.key, "Unggah", "Ganti", `maskot ${pose.name.toLowerCase()}`)}
+                {#if brand[pose.key]}<Button variant="ghost" size="sm" aria-label={`Hapus maskot ${pose.name.toLowerCase()}`} onclick={() => (brand = { ...brand, [pose.key]: "" })}>Hapus</Button>{/if}
+              </div>
+            </li>
+          {/each}
+        </ul>
+        <div class="grid max-w-sm gap-1.5">
+          <Label for="brand-mascot-name" class="text-xs">Nama maskot</Label>
+          <Input id="brand-mascot-name" maxlength={BRAND_LIMITS.mascot} placeholder="Nama yang tampil di balon dialog" bind:value={brand.mascotName} />
+        </div>
+      </div>
+      {#each DESIGN_LOGOS as slot (slot.key)}
         <div class="grid items-start gap-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
           {#if brand[slot.key]}
             <span class="flex h-24 items-center justify-center rounded-md border bg-neutral-900 p-2"><img class="max-h-full max-w-full object-contain" src={brand[slot.key]} alt={slot.label} /></span>

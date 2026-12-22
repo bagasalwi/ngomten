@@ -32,13 +32,16 @@ export function kitLookForNewPage(styleOverrides: Record<string, any>, keys: rea
 
 /** What a new Cahaya page takes from the open one: the same idea, without its arrangement (chPage). */
 const CAHAYA_PAGE_KEYS = ["chTheme", "chRubrik", "chRubrikName", "chLogo", "categoryVisible", "logoVisible", "logoScale", "logoPosition", "mediaFit"];
+/** And a new Arcade page (its arrangement is arPage). */
+const ARCADE_PAGE_KEYS = ["arRubrik", "arRubrikName", "categoryVisible", "logoVisible", "logoScale", "logoPosition", "mediaFit"];
 
 /**
  * The page style a page added after the open one starts with (null: none, the template's look):
  * Kutipan + Gambar and Judul Foto take the open page's look without its title size and positions,
- * the Stiker kit and Cahaya their page choices and fonts.
+ * the Stiker kit, Cahaya and Arcade their page choices and fonts.
  */
 export function pageLookForNewPage(design: string | null | undefined, styleOverrides: Record<string, any> | null | undefined): Record<string, any> | null {
   if (!styleOverrides) return null;
-  return design === "clean" ? lookForOtherPage(styleOverrides) : design === "stiker" ? kitLookForNewPage(styleOverrides) : design === "cahaya" ? kitLookForNewPage(styleOverrides, CAHAYA_PAGE_KEYS) : null;
+  return design === "clean" ? lookForOtherPage(styleOverrides) : design === "stiker" ? kitLookForNewPage(styleOverrides) : design === "cahaya" ? kitLookForNewPage(styleOverrides, CAHAYA_PAGE_KEYS)
+    : design === "arcade" ? kitLookForNewPage(styleOverrides, ARCADE_PAGE_KEYS) : null;
 }

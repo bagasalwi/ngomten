@@ -309,6 +309,197 @@
       "isActive": true
     },
     {
+      "id": "tmpl_arcade_hottake",
+      "name": "Arcade · Hot Take",
+      "slug": "arcade-hottake",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_arcade_polling",
+      "name": "Arcade · Polling",
+      "slug": "arcade-polling",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_arcade_reels_cover",
+      "name": "Arcade · Cover Reels",
+      "slug": "arcade-reels-cover",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1920,
+        "aspectRatio": "9:16",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_arcade_reels_cover_maskot",
+      "name": "Arcade · Cover Reels + Maskot",
+      "slug": "arcade-reels-cover-maskot",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1920,
+        "aspectRatio": "9:16",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_arcade_rilis",
+      "name": "Arcade · Rilis",
+      "slug": "arcade-rilis",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_arcade_stage",
+      "name": "Arcade · Stage",
+      "slug": "arcade-stage",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "carousel",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover",
+          "textImage",
+          "closing"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_arcade_tanya",
+      "name": "Arcade · Tanya",
+      "slug": "arcade-tanya",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_arcade_ulasan",
+      "name": "Arcade · Ulasan",
+      "slug": "arcade-ulasan",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_arcade_versus",
+      "name": "Arcade · Versus",
+      "slug": "arcade-versus",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
       "id": "tmpl_cahaya_berita",
       "name": "Cahaya · Berita",
       "slug": "cahaya-berita",
@@ -351,6 +542,176 @@
       "isActive": true
     },
     {
+      "id": "tmpl_cahaya_berita_maskot",
+      "name": "Cahaya · Berita + Maskot",
+      "slug": "cahaya-berita-maskot",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_cahaya_catatan",
+      "name": "Cahaya · Catatan Maskot",
+      "slug": "cahaya-catatan",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_cahaya_daftar",
+      "name": "Cahaya · Daftar",
+      "slug": "cahaya-daftar",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "carousel",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover",
+          "textImage",
+          "closing"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_cahaya_dua_foto",
+      "name": "Cahaya · Dua Foto",
+      "slug": "cahaya-dua-foto",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_cahaya_duka",
+      "name": "Cahaya · Mengenang",
+      "slug": "cahaya-duka",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_cahaya_hottake",
+      "name": "Cahaya · Hot Take",
+      "slug": "cahaya-hottake",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_cahaya_kronologi",
+      "name": "Cahaya · Kronologi",
+      "slug": "cahaya-kronologi",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_cahaya_kutipan",
+      "name": "Cahaya · Kutipan",
+      "slug": "cahaya-kutipan",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
       "id": "tmpl_cahaya_kyc",
       "name": "Cahaya · Tahukah Kamu",
       "slug": "cahaya-kyc",
@@ -369,6 +730,176 @@
           "cover",
           "textImage",
           "closing"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_cahaya_panorama",
+      "name": "Cahaya · Panorama",
+      "slug": "cahaya-panorama",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "carousel",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover",
+          "textImage",
+          "closing"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_cahaya_reels_cover",
+      "name": "Cahaya · Cover Reels",
+      "slug": "cahaya-reels-cover",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1920,
+        "aspectRatio": "9:16",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_cahaya_reels_cover_maskot",
+      "name": "Cahaya · Cover Reels + Maskot",
+      "slug": "cahaya-reels-cover-maskot",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1920,
+        "aspectRatio": "9:16",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_cahaya_ringkasan",
+      "name": "Cahaya · Ringkasan",
+      "slug": "cahaya-ringkasan",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_cahaya_rumor",
+      "name": "Cahaya · Rumor",
+      "slug": "cahaya-rumor",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_cahaya_tanggal",
+      "name": "Cahaya · Tanggal Rilis",
+      "slug": "cahaya-tanggal",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_cahaya_tanya",
+      "name": "Cahaya · Tanya Jawab",
+      "slug": "cahaya-tanya",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_cahaya_ulasan",
+      "name": "Cahaya · Ulasan",
+      "slug": "cahaya-ulasan",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
         ]
       },
       "isActive": true

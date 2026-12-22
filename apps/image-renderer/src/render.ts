@@ -8,7 +8,7 @@ import { getStorageProvider } from "@ngomten/storage";
 import { db, schema } from "@ngomten/database";
 import { eq, asc } from "drizzle-orm";
 import { RENDER_ASSET_ORIGIN, renderAssetUrl, routeRenderAssets } from "./asset-route";
-import { cahayaItemNumber, cahayaNeedsPhoto, cahayaPageIssue, cleanPageNeedsPhoto, imageDesignForTemplate, isCleanPhotoPage, isExtraPageType, mediaLayoutOf, mergeSlideStyle, PAGE_LAYOUT_DESIGNS, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl, layerDocSize, normalizeLayerDoc } from "@ngomten/template-engine";
+import { cleanPageNeedsPhoto, familyPage, imageDesignForTemplate, isCleanPhotoPage, isExtraPageType, mediaLayoutOf, mergeSlideStyle, pageContext, PAGE_LAYOUT_DESIGNS, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl, layerDocSize, normalizeLayerDoc } from "@ngomten/template-engine";
 
 export interface RenderCarouselResult {
   renderId: string;
@@ -98,14 +98,16 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
       : resolveImage(reference);
     for (let i = 0; i < slides.length; i++) {
       const slide = slides[i];
-      const slideData = slide.content as Record<string, any>;
       const variantId = String(slide.styleOverrides?.variantId || output.config?.variantId || "classic");
       const slideStyle = mergeSlideStyle(output.config as Record<string, any>, slide.styleOverrides as Record<string, any>);
+      // Cahaya and Arcade: the page's number and, in a Panorama, the photo it shares with its neighbour.
+      const { content: slideData, ...pagePlace } = pageContext(design, slides, i, slideStyle);
       const ranking = design === "ranking-list";
       // Ranking List: no main image; every row has its own (optional) still and title logo.
       const imageUrl = design && !ranking ? await resolveImage(slideData.image) : undefined;
       // Classic's quote, text and closing pages need no photo (the quote's speaker photo is optional).
       const pageType = slide.templateSlideType;
+      const family = familyPage(design, pageType, slideStyle);
       const pageDesign = Boolean(design) && (PAGE_LAYOUT_DESIGNS as readonly string[]).includes(design!);
       const photoOptional = (pageDesign && (pageType === "textOnly" || (["quote", "closing"].includes(pageType) && (design === "classic" || slideData.pageLayout === true))))
         // Tweet: a tweet may have no photo.
@@ -118,9 +120,9 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
         || (design === "clean" && slideStyle.cleanLayout === "kutipan" && !cleanPageNeedsPhoto(pageType))
         // Angka event and Rundown draw no photo in either clean layout.
         || (design === "clean" && ["eventStats", "eventRundown"].includes(pageType))
-        // Cahaya: its number page and closing page draw no photo.
-        || (design === "cahaya" && !cahayaNeedsPhoto(pageType, slideStyle));
-      const pageIssue = design === "cahaya" ? cahayaPageIssue(pageType, slideData, slideStyle) : null;
+        // Cahaya and Arcade: number and data pages, the mascot's pages and closing pages draw no photo.
+        || family?.needsPhoto === false;
+      const pageIssue = family?.issue(slideData);
       if (pageIssue) throw new Error(`Slide ${slide.position}: ${pageIssue}`);
       // Builder designs may have no photo layer at all.
       if (design && !ranking && design !== "layers" && !imageUrl && !photoOptional) throw new Error(`Slide ${slide.position}: pilih gambar utama sebelum render.`);
@@ -144,7 +146,7 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
               primary: imageUrl,
               // Hanya resolve slot yang dipakai desainnya: referensi lama yang basi di slot
               // tak terpakai tidak boleh menggagalkan render (perilaku sebelumnya).
-              secondary: design === "spotlight" || design === "news-new" || ((design === "layers" || design === "bincang" || design === "clean" || (design === "stiker" && isCleanPhotoPage(pageType))) && Boolean(slideData.secondaryImage)) || (["classic", "cinema", "notes", "news-poster"].includes(design!) && mediaLayoutOf(slideData.mediaLayout) !== "single") || (pageDesign && ["twoImage", "grid4"].includes(pageType)) ? await resolveImage(slideData.secondaryImage) : undefined,
+              secondary: family?.secondPhoto || design === "spotlight" || design === "news-new" || ((design === "layers" || design === "bincang" || design === "clean" || (design === "stiker" && isCleanPhotoPage(pageType))) && Boolean(slideData.secondaryImage)) || (["classic", "cinema", "notes", "news-poster"].includes(design!) && mediaLayoutOf(slideData.mediaLayout) !== "single") || (pageDesign && ["twoImage", "grid4"].includes(pageType)) ? await resolveImage(slideData.secondaryImage) : undefined,
               tertiary: design === "news-new" || (design === "layers" && Boolean(slideData.tertiaryImage)) || (pageDesign && pageType === "grid4") || ((design === "clean" || design === "bincang" || design === "stiker") && isCleanPhotoPage(pageType) && Boolean(slideData.tertiaryImage)) ? await resolveImage(slideData.tertiaryImage) : undefined,
               quaternary: (pageDesign && pageType === "grid4") || ((design === "clean" || design === "bincang" || design === "stiker") && isCleanPhotoPage(pageType) && Boolean(slideData.quaternaryImage)) ? await resolveImage(slideData.quaternaryImage) : undefined,
               rows: rowImages,
@@ -160,7 +162,7 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
             fontOrigin: RENDER_ASSET_ORIGIN,
             slideNumber: i + 1,
             slideCount: slides.length,
-            ...(design === "cahaya" ? { itemNumber: cahayaItemNumber(slides, i) } : {}),
+            ...pagePlace,
           })
         : output.templateId === "tmpl_classic_white_images"
         ? renderClassicWhiteSlideHtml({

@@ -1,4 +1,6 @@
 import { validateEditorialStyleOverrides } from "./editorial-style";
+import { CAHAYA_TEMPLATES } from "./cahaya-templates";
+import { ARCADE_TEMPLATES } from "./arcade-templates";
 import { REELS_CARD_DEFAULTS, REELS_CARD_FIELDS, isReelsCard, validateReelsCard } from "./reels-card";
 import { MUSIC_LYRICS_DEFAULTS, MUSIC_LYRICS_FIELDS, isMusicLyrics, validateMusicLyrics } from "./music-lyrics";
 import { HIGHLIGHT_DEFAULTS, HIGHLIGHT_FIELDS, isHighlight, validateHighlight } from "./highlight";
@@ -22,10 +24,7 @@ const TEMPLATE_ID_TO_SLUG: Record<string, string> = {
   tmpl_stiker_ulasan: "stiker-ulasan",
   tmpl_stiker_hottake: "stiker-hottake",
   tmpl_stiker_reels_cover: "stiker-reels-cover",
-  tmpl_cahaya_berita: "cahaya-berita",
-  tmpl_cahaya_berita_kaca: "cahaya-berita-kaca",
-  tmpl_cahaya_kyc: "cahaya-kyc",
-  tmpl_arcade_berita: "arcade-berita",
+  ...Object.fromEntries([...CAHAYA_TEMPLATES, ...ARCADE_TEMPLATES].map((template) => [template.id, template.slug])),
   tmpl_bincang_kabar: "bincang-kabar",
   tmpl_bincang_kutipan: "bincang-kutipan",
   tmpl_bincang_hottake: "bincang-hottake",
@@ -94,10 +93,10 @@ export const TEMPLATE_DESIGN_DEFAULTS: Record<string, TemplateDesignConfig> = {
   "stiker-hottake": { width: 1080, height: 1440, aspectRatio: "3:4", imageMode: "single", editorialStyle: { mkLayout: "hottake", mkRubrik: "hottake", mkTheme: "tinta", mkLogo: "auto", mkEmphasis: "auto", headline: { autoFit: true } } },
   "stiker-reels-cover": { width: 1080, height: 1920, aspectRatio: "9:16", imageMode: "single", editorialStyle: { mkLayout: "reels", mkRubrik: "berita", mkTheme: "kertas", mkLogo: "auto", mkEmphasis: "auto", headline: { autoFit: true } } },
   // Cahaya (cahaya.ts): layout, dark or light, rubrik and logo in ch* keys; Arcade (arcade.ts): ar* keys.
-  "cahaya-berita": { width: 1080, height: 1440, aspectRatio: "3:4", imageMode: "single", editorialStyle: { chLayout: "berita", chTheme: "gelap", chRubrik: "berita", chLogo: "auto", headline: { autoFit: true } } },
-  "cahaya-berita-kaca": { width: 1080, height: 1440, aspectRatio: "3:4", imageMode: "single", editorialStyle: { chLayout: "kaca", chTheme: "gelap", chRubrik: "berita", chLogo: "auto", headline: { autoFit: true } } },
-  "cahaya-kyc": { width: 1080, height: 1440, aspectRatio: "3:4", imageMode: "carousel", editorialStyle: { chLayout: "kyc", chTheme: "gelap", chRubrik: "kyc", chLogo: "auto", headline: { autoFit: true } } },
-  "arcade-berita": { width: 1080, height: 1440, aspectRatio: "3:4", imageMode: "single", editorialStyle: { arLayout: "dialog", arRubrik: "berita", headline: { autoFit: true } } },
+  ...Object.fromEntries([
+    ...CAHAYA_TEMPLATES.map((template) => ({ template, look: { chLayout: template.layout, chTheme: "gelap", chRubrik: template.rubrik, chLogo: "auto" } })),
+    ...ARCADE_TEMPLATES.map((template) => ({ template, look: { arLayout: template.layout, arRubrik: template.rubrik } })),
+  ].map(({ template, look }) => [template.slug, { ...template.dimensions, aspectRatio: template.dimensions.height === 1920 ? "9:16" : "3:4", imageMode: template.modes[0], editorialStyle: { ...look, headline: { autoFit: true } } }])),
   "quote-card": { width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "single", editorialStyle: { headline: { fontFamily: "space-grotesk", fontSize: 56, fontWeight: 700, color: "#000000", backgroundColor: "#F2FF3A", autoFit: true }, source: { fontFamily: "space-grotesk", fontSize: 34, fontWeight: 600, color: "#000000", backgroundColor: "#FFD45E" }, backgroundColor: "#000000", photoHeight: 62, gradientStrength: 70, logoPlacement: "top", logoPosition: "center", logoVariant: "dual", footerType: "official-socials" } },
   "tweet-card": { width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "single", editorialStyle: { headline: { fontFamily: "inter", fontSize: 46, fontWeight: 400, autoFit: true }, backgroundColor: "#0F1419", tweetTheme: "light", tweetStats: true, logoPosition: "center", footerType: "official-socials" } },
   "news-poster-images": { width: 1080, height: 1350, aspectRatio: "4:5", imageMode: "carousel", editorialStyle: { headline: { fontSize: 72 }, summary: { fontSize: 27 }, category: { fontSize: 22 }, source: { fontSize: 15 } } },

@@ -101,7 +101,7 @@ export const STIKER_SAMPLES: Record<StikerLayout, { headline: string; badge: str
 };
 
 /** A template picture's words: the kit's own samples for its templates, else the given ones. */
-export function templatePreviewSample<T extends { headline?: string; category?: string; summary?: string; source?: string }>(templateId: string, sample: T): T {
+export function templatePreviewSample<T extends { headline?: string; category?: string; summary?: string; source?: string; content?: Record<string, any> }>(templateId: string, sample: T): T {
   const clean = CLEAN_TEMPLATES.find((template) => template.id === templateId)?.layout;
   if (clean) return { ...sample, ...CLEAN_SAMPLES[clean], category: "" };
   const layout = stikerLayoutFor(templateId);
@@ -109,5 +109,5 @@ export function templatePreviewSample<T extends { headline?: string; category?: 
   const arcade = arcadeLayoutFor(templateId);
   const kit = layout ? STIKER_SAMPLES[layout] : cahaya ? CAHAYA_SAMPLES[cahaya] : arcade ? ARCADE_SAMPLES[arcade] : undefined;
   if (!kit) return sample;
-  return { ...sample, headline: kit.headline, category: kit.badge, summary: kit.summary, source: kit.source };
+  return { ...sample, headline: kit.headline, category: kit.badge, summary: kit.summary, source: kit.source, ...("content" in kit && kit.content ? { content: kit.content } : {}) };
 }

@@ -12,13 +12,11 @@ const count = (html: string, part: string) => html.split(part).length - 1;
 
 describe("Cahaya templates", () => {
   test("are 3:4 image designs of their own, registered with their layout", () => {
-    expect(CAHAYA_TEMPLATES.map((t) => [t.id, t.layout, t.modes[0]])).toEqual([
-      ["tmpl_cahaya_berita", "berita", "single"], ["tmpl_cahaya_berita_kaca", "kaca", "single"], ["tmpl_cahaya_kyc", "kyc", "carousel"],
-    ]);
+    expect(CAHAYA_TEMPLATES.filter((t) => t.modes[0] === "carousel").map((t) => [t.id, t.layout])).toEqual([["tmpl_cahaya_kyc", "kyc"], ["tmpl_cahaya_daftar", "daftar"], ["tmpl_cahaya_panorama", "panorama"]]);
     for (const t of CAHAYA_TEMPLATES) {
       expect(imageDesignForTemplate(t.id)).toBe("cahaya");
       expect(IMAGE_DESIGNS.find((d) => d.id === t.id)?.allowedModes).toEqual(t.modes);
-      expect(templateRegistry.get(t.slug)?.dimensions).toEqual({ width: 1080, height: 1440 });
+      expect(templateRegistry.get(t.slug)?.dimensions).toEqual({ width: 1080, height: t.layout.startsWith("reels") ? 1920 : 1440 });
       expect((getBuiltInTemplateDefaults(t.id) as any).editorialStyle).toMatchObject({ chLayout: t.layout, chTheme: "gelap", chRubrik: t.rubrik });
       expect(templateRegistry.createDefaultSlide(t.slug, "cover", 1).content?.badge).toBe("");
     }

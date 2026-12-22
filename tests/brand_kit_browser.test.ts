@@ -92,10 +92,10 @@ test("Brand page: Identitas and Gaya tabs manage the brand and kits; editors app
     const identitas = page.getByRole("tab", { name: /Identitas/ }), gaya = page.getByRole("tab", { name: /Gaya/ });
     expect(await identitas.getAttribute("aria-selected")).toBe("true");
     await page.getByRole("region", { name: "Logo", exact: true }).waitFor();
-    // Pictures only some designs draw: the mascot and the Arcade logo, uploaded here.
+    // Pictures only some designs draw: six mascot poses and two logos, uploaded here.
     const designImages = page.getByRole("region", { name: "Gambar untuk desain tertentu" });
     expect(await designImages.getByText("Belum ada").count()).toBe(2);
-    expect(await designImages.getByRole("button", { name: /Unggah/ }).count()).toBe(2);
+    expect(await designImages.getByRole("button", { name: /Unggah/ }).count()).toBe(8);
     await page.screenshot({ path: `${shots}/brand-identitas-1440.png`, fullPage: true });
     // Editing the identity shows the save bar; Batalkan restores it.
     await page.getByLabel("Watermark").fill("UJI");

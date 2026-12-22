@@ -12,7 +12,8 @@ import { searchWebForCaption, type WebGrounding } from "@ngomten/caption-engine"
 import { chatJson, extractJson, type LyricsAiConfig } from "@ngomten/lyrics";
 import { contentEngine } from "@ngomten/content-engine";
 import { getStorageProvider, StoragePath } from "@ngomten/storage";
-import { arcadeLayoutFor, cahayaLayoutFor, cahayaTakesCredit, cleanLayoutFor, imageDesignForTemplate, stikerLayoutFor, bincangLayoutFor } from "../../../packages/template-engine/src/index";
+import { cleanLayoutFor, familyTemplate, imageDesignForTemplate, stikerLayoutFor, bincangLayoutFor } from "../../../packages/template-engine/src/index";
+import { fill, planFamilyCarousel, planFamilyPost } from "./bedah-families";
 import { runRenderProcess } from "../../video-renderer/src/process";
 import { editorRole } from "@ngomten/shared";
 import { workspaceBrand } from "@ngomten/content-engine";
@@ -142,20 +143,6 @@ export interface SlideRow { id: string; position: number; templateSlideType: str
 export interface PlannedSlide { id?: string; templateSlideType: string; content: Record<string, any>; styleOverrides?: Record<string, unknown> }
 
 const empty = (value: unknown) => value === undefined || value === null || String(value).trim() === "";
-/** Only fields still empty take the brief's copy: a person's text is never replaced. */
-function fill(content: Record<string, any>, patch: Record<string, unknown>): Record<string, any> {
-  const next = { ...content };
-  for (const [key, value] of Object.entries(patch)) if (!empty(value) && empty(next[key])) next[key] = value;
-  return next;
-}
-
-/** The first fact whose label names it, when its value is short enough for one line. Never a score or a rating. */
-function factLike(facts: ContentBrief["facts"], label: RegExp, max: number): string | undefined {
-  return facts.find((fact) => label.test(fact.label) && !/skor|nilai|rating|score/i.test(fact.label) && fact.value.length <= max)?.value;
-}
-const WORK_FACT = /^(judul|karya|game|gim|film|anime|serial|series|manga|komik|album|lagu)\b/i;
-const DATE_FACT = /tanggal|rilis|tayang|jadwal|premier/i;
-const PLACE_FACT = /platform|konsol|tersedia|bioskop|streaming|kanal/i;
 
 /**
  * The output's pages with the brief's copy and the article's images. A carousel gets one content
@@ -167,9 +154,10 @@ export function planSlides(slides: SlideRow[], input: { templateId: string; imag
   const layout = bincangLayoutFor(input.templateId);
   const mkLayout = stikerLayoutFor(input.templateId);
   const cleanLayout = cleanLayoutFor(input.templateId);
-  const cahaya = cahayaLayoutFor(input.templateId);
-  const arcade = arcadeLayoutFor(input.templateId);
   const ordered = [...slides].sort((a, b) => a.position - b.position);
+  // Cahaya and Arcade: every layout has fields of its own.
+  const family = familyTemplate(input.templateId);
+  if (family && ordered.length) return input.imageMode === "single" ? planFamilyPost(family, input.templateId, ordered[0], input) : planFamilyCarousel(family, input.templateId, ordered, input);
   const credit = { source: siteName };
   if (input.imageMode === "single" || ordered.length <= 1) {
     const first = ordered[0];
@@ -183,15 +171,12 @@ export function planSlides(slides: SlideRow[], input: { templateId: string; imag
       : layout === "dulu-sekarang" ? { badge: brief.category }
       // Stiker kit: the badge is a tag label, an episode number or a score, never the brief's category.
       : mkLayout ? { title: brief.cover.title || brief.headline, subtitle: mkLayout === "ulasan" || mkLayout === "hottake" ? brief.summary : brief.cover.subtitle || brief.summary }
-      // Berita Kaca: the date and the platforms, when the article gives them; Cahaya and Arcade Berita: the work's name.
-      : cahaya === "kaca" ? { title: brief.cover.title || brief.headline, subtitle: factLike(brief.facts, DATE_FACT, 28), source: factLike(brief.facts, PLACE_FACT, 44) }
-      : cahaya || arcade ? { title: brief.cover.title || brief.headline, subtitle: cahaya === "kyc" ? "" : factLike(brief.facts, WORK_FACT, 48) }
       // Kutipan + Gambar draws the article's quote; Judul Foto a lead line over its headline.
       : cleanLayout === "kutipan" ? { title: quote?.text || brief.cover.title || brief.headline }
       : cleanLayout ? { title: brief.cover.title || brief.headline, subtitle: brief.cover.subtitle || brief.summary }
       : { badge: brief.cover.label || brief.category, title: brief.cover.title || brief.headline, subtitle: brief.cover.subtitle || brief.summary };
     // The kit's Ulasan and Hot Take use the bottom line for the platform and the call, not the site.
-    const keepsSource = mkLayout === "ulasan" || mkLayout === "hottake" || (cahaya !== undefined && !cahayaTakesCredit(cahaya, "cover"));
+    const keepsSource = mkLayout === "ulasan" || mkLayout === "hottake";
     return [{ id: first.id, templateSlideType: first.templateSlideType, content: fill(first.content, { ...patch, ...(keepsSource ? {} : credit), image: imageIds[0] }) }];
   }
 
@@ -200,34 +185,23 @@ export function planSlides(slides: SlideRow[], input: { templateId: string; imag
   const items = ordered.filter((slide) => slide.templateSlideType === "textImage");
   const planned: PlannedSlide[] = [];
   let page = 0;
-  // Cahaya: glass pages take turns, photo on top then photo below.
-  let glassPages = 0;
   const nextItem = (row?: SlideRow): PlannedSlide | null => {
     const copy = pages[page];
     if (!copy && row && empty(row.content.heading) && empty(row.content.body) && empty(row.content.image)) return null;
     const content = fill(row?.content || {}, { heading: copy?.title, body: copy?.body, image: imageIds[page + 1], ...credit });
     page++;
-    glassPages++;
-    return { id: row?.id, templateSlideType: "textImage", content, ...(cahaya && !row ? { styleOverrides: { chPage: glassPages % 2 ? "bawah" : "atas" } } : {}) };
-  };
-  /**
-   * Cahaya's number page: the article's sentence about its key number, never the number itself (a
-   * person types that). Without one an untouched page goes; a page a person wrote on stays as it is.
-   */
-  const numberPage = (row: SlideRow): PlannedSlide | null => {
-    if (["heading", "body", "nkNumber"].some((key) => !empty(row.content[key]))) return { id: row.id, templateSlideType: "textImage", content: row.content };
-    return brief.keyNumber ? { id: row.id, templateSlideType: "textImage", content: fill(row.content, { body: brief.keyNumber.sentence, ...credit }) } : null;
+    return { id: row?.id, templateSlideType: "textImage", content };
   };
   for (const row of ordered) {
     const type = row.templateSlideType as SlideType;
     if (type === "textImage") {
-      const item = cahaya && row.styleOverrides?.chPage === "angka" ? numberPage(row) : nextItem(row);
+      const item = nextItem(row);
       if (item) planned.push(item);
       // After the last existing content page, the brief's remaining pages follow it.
       if (row === items[items.length - 1]) while (page < Math.min(pages.length, 8)) planned.push(nextItem()!);
       continue;
     }
-    if (type === "cover") planned.push({ id: row.id, templateSlideType: type, content: fill(row.content, { ...(mkLayout || cleanLayout || cahaya ? {} : { badge: brief.cover.label || brief.category }), title: brief.cover.title || brief.headline, ...(bincangCarousel || mkLayout || cahaya ? {} : { subtitle: brief.cover.subtitle }), image: imageIds[0], ...(cahaya && !cahayaTakesCredit(cahaya, "cover") ? {} : credit) }) });
+    if (type === "cover") planned.push({ id: row.id, templateSlideType: type, content: fill(row.content, { ...(mkLayout || cleanLayout ? {} : { badge: brief.cover.label || brief.category }), title: brief.cover.title || brief.headline, ...(bincangCarousel || mkLayout ? {} : { subtitle: brief.cover.subtitle }), image: imageIds[0], ...credit }) });
     else if (type === "quote") planned.push({ id: row.id, templateSlideType: type, content: fill(row.content, { quote: brief.funFact?.text || brief.quotes[0]?.text, note: brief.funFact ? brief.funFact.opener : brief.quotes[0]?.by }) });
     else if (type === "closing") {
       // No content page at all yet: the brief's pages go before the closing page.

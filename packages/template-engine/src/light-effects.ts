@@ -37,13 +37,17 @@ const BEAM = {
     along: [31, 35, 37, 41, 47, 57, 69, 82, 94, 100, 100, 93, 81, 68, 56, 47, 37],
   },
 } as const;
+/** A grey beam on a light page is a shadow, not a glow: weaker than the coloured ones. */
+const GREY_ACROSS = [150, 114, 91, 71, 53, 41, 31, 24, 17.5, 11.6, 6.8, 2.9, 0];
 
 /**
  * The beam: `top` is where its 720 px high picture starts (its middle lies 360 px lower). Dark
  * pages: a near-white core in the glow's colour. Light pages: a solid 4 px line in `line`.
  */
 export function lightBeam(input: { top: number; theme: "gelap" | "terang"; glow: Rgb; line?: Rgb; opacity?: number }): string {
-  const { across, along } = BEAM[input.theme];
+  const { along } = BEAM[input.theme];
+  const grey = Math.max(...input.glow) - Math.min(...input.glow) < 10;
+  const across: readonly number[] = grey && input.theme === "terang" ? GREY_ACROSS : BEAM[input.theme].across;
   const stops = [
     ...ACROSS_AT.map((at, i) => [360 - at, across[i]] as const).reverse(),
     ...ACROSS_AT.map((at, i) => [360 + at, across[i]] as const).slice(1),

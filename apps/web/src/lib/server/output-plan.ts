@@ -1,4 +1,4 @@
-import { IMAGE_DESIGNS, LAYERS_REEL_STYLE, bincangCarouselSlides, bincangLayoutFor, stikerCarouselSlides, stikerLayoutFor, cleanLayoutFor, arcadeLayoutFor, cahayaCarouselPages, cahayaLayoutFor, cahayaTakesCredit, type CahayaPageSeed, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, RANKING_FORMATS, RANKING_LIST_ID, defaultRankingContent, layerDocPages, layerOutputConfig, type LayerDoc, type WorkspaceBrand } from "@ngomten/template-engine";
+import { IMAGE_DESIGNS, LAYERS_REEL_STYLE, bincangCarouselSlides, bincangLayoutFor, stikerCarouselSlides, stikerLayoutFor, cleanLayoutFor, familyAddedStyle, familyOwnPhotos, familyPage, familyStartPages, familyTakesCredit, familyTemplate, type FamilyPageSeed, type FamilyTemplate, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, RANKING_FORMATS, RANKING_LIST_ID, defaultRankingContent, layerDocPages, layerOutputConfig, type LayerDoc, type WorkspaceBrand } from "@ngomten/template-engine";
 import { VIDEO_OUTPUT_TEMPLATES, isLayerChoice, type OutputRequest } from "../output-formats";
 
 /** A template builder design an output request names ("layer:<id>"), loaded by the caller. */
@@ -23,24 +23,35 @@ export function withSourceCredit(input: CreateOutputInput, source: string | unde
   // The Stiker kit's Ulasan and Hot Take use that line for the platform and the call.
   const ownLine = ["ulasan", "hottake"].includes(stikerLayoutFor(input.templateId) || "");
   if (!source || ownLine) return input;
-  // Cahaya: only the pages whose bottom line is a credit.
-  const cahaya = cahayaLayoutFor(input.templateId);
-  const takes = (slide: { templateSlideType: string }) => !cahaya || cahayaTakesCredit(cahaya, slide.templateSlideType);
+  // Cahaya and Arcade: only the pages whose bottom line is a credit.
+  const takes = (slide: { templateSlideType: string }) => familyTakesCredit(input.templateId, slide.templateSlideType);
   return { ...input, initialSlides: input.initialSlides?.map((slide) => (slide.content.source || !takes(slide) ? slide : { ...slide, content: { ...slide.content, source } })) };
 }
 
+/** The most slides a new Panorama takes: two pages share a photo, and Instagram stops at twenty. */
+const MAX_PAGES = 20;
 /**
- * A Cahaya carousel's pages. The source images go to the pages that draw one, in order (the number
- * page and the closing page do not); more images add glass pages before the closing page, turn about.
+ * A Cahaya or Arcade output's pages. The source images go to the pages that hold one, in order (not a
+ * number page, a closing page or a Panorama's right half); more images add pages before the closing
+ * page. A post with two photos takes the second image too.
  */
-function cahayaSlides(seeds: CahayaPageSeed[], images: string[], title: string, variantId: string): NonNullable<CreateOutputInput["initialSlides"]> {
-  const pages = [...seeds];
-  const drawsPhoto = (page: CahayaPageSeed) => page.type !== "closing" && page.style?.chPage !== "angka";
-  for (let glass = 0; pages.filter(drawsPhoto).length < images.length; glass++) pages.splice(pages.length - 1, 0, { type: "textImage", style: { chPage: glass % 2 ? "atas" : "bawah" } });
+function familySlides(family: FamilyTemplate, imageMode: "single" | "carousel", images: string[], title: string, variantId: string): NonNullable<CreateOutputInput["initialSlides"]> {
+  const pages: FamilyPageSeed[] = imageMode === "single" ? [{ type: "cover" }] : familyStartPages(family);
+  const held = () => familyOwnPhotos(family, pages);
+  if (pages.length > 1) {
+    for (let added = 0; held().filter(Boolean).length < images.length && (family.layout !== "panorama" || pages.length < MAX_PAGES); added++) {
+      pages.splice(pages.length - 1, 0, { type: "textImage", style: familyAddedStyle(family, added) });
+    }
+  }
+  const own = held();
+  const pair = pages.length === 1 && familyPage(family.design, "cover", { chLayout: family.layout, arLayout: family.layout })!.secondPhoto;
   let next = 0;
-  return pages.map((page) => ({
+  return pages.map((page, index) => ({
     templateSlideType: page.type,
-    content: { ...(page.type === "cover" ? { badge: "", title } : page.type === "textImage" ? { heading: "", body: "" } : {}), image: (drawsPhoto(page) && images[next++]) || "", source: "" },
+    content: {
+      ...(page.type === "cover" ? { badge: "", title } : page.type === "textImage" ? { heading: "", body: "" } : {}),
+      image: (own[index] && images[next++]) || "", ...(pair ? { secondaryImage: images[1] || "" } : {}), source: "",
+    },
     styleOverrides: { variantId, ...page.style },
   }));
 }
@@ -76,8 +87,9 @@ export function buildImageOutputInput(input: {
     tertiaryImage: sourceAssetIds[2] || "",
     cropX: 50, cropY: 50, secondaryCropX: 50, secondaryCropY: 50, tertiaryCropX: 50, tertiaryCropY: 50,
   };
+  const family = familyTemplate(imageTemplateId);
   // The Stiker kit's, Cahaya's and Arcade's badge is a score, an episode number, a label or an event: it starts empty.
-  const kitBadge = stikerLayoutFor(imageTemplateId) || cleanLayoutFor(imageTemplateId) || cahayaLayoutFor(imageTemplateId) || arcadeLayoutFor(imageTemplateId) ? "" : "BERITA";
+  const kitBadge = stikerLayoutFor(imageTemplateId) || cleanLayoutFor(imageTemplateId) || family ? "" : "BERITA";
   const slideImages = sourceAssetIds.length > 0 ? sourceAssetIds : imageMode === "carousel" ? ["", ""] : [""];
   // Bincang carousels start as their five pages; more source images add items before the last page.
   const nkLayout = imageMode === "carousel" ? bincangLayoutFor(imageTemplateId) : undefined;
@@ -85,15 +97,14 @@ export function buildImageOutputInput(input: {
   // The Stiker kit's KYC carousel starts the same way: cover, isi pages, the CTA page.
   const nkTypes: ("cover" | "textImage" | "quote" | "closing")[] = nkLayout ? bincangCarouselSlides(nkLayout) : mkLayout ? stikerCarouselSlides(mkLayout) : [];
   while (nkTypes.length > 1 && nkTypes.length < sourceAssetIds.length) nkTypes.splice(nkTypes.length - 1, 0, "textImage");
-  const chLayout = imageMode === "carousel" ? cahayaLayoutFor(imageTemplateId) : undefined;
   // Ranking List: one cover whose rows take the source images in order (four sample rows at least).
   const isRanking = imageTemplateId === RANKING_LIST_ID;
   const slides = isRanking
     ? [{ templateSlideType: "cover" as const, content: defaultRankingContent(sourceAssetIds.slice(0, RANKING_FORMATS["4:5"].maxRows)) as unknown as Record<string, unknown>, styleOverrides: { variantId } }]
     : isNewsNew
     ? [{ templateSlideType: "cover" as const, content: initialNewsContent, styleOverrides: { variantId } }]
-    : chLayout
-    ? cahayaSlides(cahayaCarouselPages(chLayout), sourceAssetIds, title, variantId)
+    : family
+    ? familySlides(family, imageMode, sourceAssetIds, title, variantId)
     : nkTypes.length > 1
     ? nkTypes.map((type, index) => ({
         templateSlideType: type,

@@ -3,7 +3,7 @@
  * - auto: first frame of the rendered video
  * - frame: frame of the reel at `timeSeconds`, counted in the source video (as every time in the editor)
  * - upload: an image asset of the same content, fitted to 9:16
- * - design: a cover template (Bincang's Reels covers) with its texts; the photo is an image of the
+ * - design: a cover template (isReelsCoverTemplate) with its texts; the photo is an image of the
  *   content (`assetId`) or a frame of its source video (`assetId` + `timeSeconds`)
  */
 export type OutputCoverMode = "auto" | "frame" | "upload" | "design";
@@ -18,6 +18,8 @@ export interface OutputCoverConfig {
   subtitle?: string;
   /** design, Stiker kit cover: its rubrik tag (berita, kyc, ulasan, hottake, mokuzine, kolab). */
   rubrik?: string;
+  /** design, a cover drawn dark or light: which one (missing = dark). */
+  theme?: "gelap" | "terang";
 }
 
 export const OUTPUT_COVER_MODES: readonly OutputCoverMode[] = ["auto", "frame", "upload", "design"];
@@ -49,6 +51,7 @@ export function validateCoverConfig(input: unknown): string | null {
     const time = cover.timeSeconds;
     if (time !== undefined && (typeof time !== "number" || !Number.isFinite(time) || time < 0 || time > MAX_COVER_SOURCE_SECONDS)) return "Waktu foto cover harus 0 detik sampai akhir video sumber.";
     if (cover.rubrik !== undefined && (typeof cover.rubrik !== "string" || !COVER_RUBRIKS.includes(cover.rubrik))) return "Rubrik cover tidak dikenal.";
+    if (cover.theme !== undefined && cover.theme !== "gelap" && cover.theme !== "terang") return "Tema cover tidak dikenal.";
     for (const key of ["title", "badge", "subtitle"]) {
       const text = cover[key];
       if (text !== undefined && (typeof text !== "string" || text.length > COVER_TEXT_MAX)) return `Teks cover maksimal ${COVER_TEXT_MAX} karakter.`;
@@ -66,7 +69,7 @@ export function resolveCoverConfig(input: unknown): OutputCoverConfig {
   if (cover.mode === "design") {
     return {
       mode: "design", templateId: cover.templateId, title: cover.title || "", badge: cover.badge || "", subtitle: cover.subtitle || "",
-      ...(cover.rubrik ? { rubrik: cover.rubrik } : {}),
+      ...(cover.rubrik ? { rubrik: cover.rubrik } : {}), ...(cover.theme ? { theme: cover.theme } : {}),
       ...(cover.assetId ? { assetId: cover.assetId } : {}), ...(cover.timeSeconds !== undefined ? { timeSeconds: cover.timeSeconds } : {}),
     };
   }

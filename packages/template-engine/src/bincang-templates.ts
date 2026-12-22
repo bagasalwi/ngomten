@@ -1,5 +1,7 @@
-/** Bincang's templates (bincang.ts draws them). Imports only the import-free kit list: editorial-designs.ts lists them. */
+/** Bincang's templates (bincang.ts draws them). Imports only the other families' lists: editorial-designs.ts lists them. */
 import { STIKER_REELS_COVER_IDS } from "./stiker-templates";
+import { CAHAYA_REELS_COVER_IDS } from "./cahaya-templates";
+import { ARCADE_REELS_COVER_IDS } from "./arcade-templates";
 /**
  * The first six come from a redesign canvas made for a media brand; the rest ("foto" family, drawn by
  * bincang-foto.ts) from the Figma page "Template Foto Instagram" (file Fi5Fsh20gmc0W4bEe02APG, 14:2).
@@ -40,7 +42,7 @@ export const BINCANG_TEMPLATES: ReadonlyArray<BincangTemplate> = [
 
 /** Bincang's Reels covers: designs for a video's cover (CoverPicker "Desain"), never an image or carousel post. */
 export const BINCANG_REELS_COVER_IDS: readonly string[] = ["tmpl_bincang_reels_review", "tmpl_bincang_reels_ngobrol", "tmpl_bincang_reels_kenapa"];
-export const isReelsCoverTemplate = (templateId: unknown): boolean => BINCANG_REELS_COVER_IDS.includes(String(templateId)) || STIKER_REELS_COVER_IDS.includes(String(templateId));
+export const isReelsCoverTemplate = (templateId: unknown): boolean => [BINCANG_REELS_COVER_IDS, STIKER_REELS_COVER_IDS, CAHAYA_REELS_COVER_IDS, ARCADE_REELS_COVER_IDS].some((ids) => ids.includes(String(templateId)));
 
 export const bincangLayoutFor = (templateId?: string | null): BincangLayout | undefined =>
   BINCANG_TEMPLATES.find((template) => template.id === templateId)?.layout;

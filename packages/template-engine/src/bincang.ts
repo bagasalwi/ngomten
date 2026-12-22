@@ -23,6 +23,8 @@ export * from "./bincang-templates";
 import { BINCANG_PALETTES, BINCANG_TEMPLATES, bincangMark, isBincangFotoLayout, isReelsCoverTemplate, titleFontCss, bincangLayoutFor, bincangTitlePx, resolveBincangStyle, type BincangLayout, type BincangPalette, type BincangStyle } from "./bincang-templates";
 import { renderBincangFotoHtml } from "./bincang-foto";
 import { stikerLayoutFor, stikerReelsCoverStyle, renderStikerHtml } from "./stiker";
+import { CAHAYA_REELS_COVER_IDS, cahayaLayoutFor, renderCahayaHtml } from "./cahaya";
+import { ARCADE_REELS_COVER_IDS, arcadeLayoutFor, renderArcadeHtml } from "./arcade";
 
 /** Registry entries (templateRegistry): the canvas (3:4, Reels covers 9:16) sets the render size. */
 export const BINCANG_TEMPLATE_DEFINITIONS = BINCANG_TEMPLATES.map((template) => ({
@@ -109,21 +111,28 @@ function listRows(summary: string): string[] {
 
 const pad = (n: number) => String(Math.max(1, n)).padStart(2, "0");
 
-/** The text a cover design takes (the CoverPicker's fields; rubrik = the Stiker kit cover's tag). */
+/** The text a cover design takes (the CoverPicker's fields; rubrik = the Stiker kit cover's tag, theme = Cahaya's). */
 export interface ReelsCoverInput {
-  templateId: string; title?: string; badge?: string; subtitle?: string; rubrik?: string; imageUrl?: string; imageSlots?: boolean;
+  templateId: string; title?: string; badge?: string; subtitle?: string; rubrik?: string; theme?: string; imageUrl?: string; imageSlots?: boolean;
   /** The workspace's main logo (a data URI when rendering) and its brand, for the dark version. */
   logoUrl?: string; brand?: WorkspaceBrand;
 }
 
-/** The design that draws a Reels cover template: Bincang's covers or the Stiker kit's. */
-export function reelsCoverDesign(templateId: string): "bincang" | "stiker" {
+/** The design that draws a Reels cover template: Bincang's covers, the Stiker kit's, Cahaya's or Arcade's. */
+export function reelsCoverDesign(templateId: string): "bincang" | "stiker" | "cahaya" | "arcade" {
+  if (CAHAYA_REELS_COVER_IDS.includes(templateId)) return "cahaya";
+  if (ARCADE_REELS_COVER_IDS.includes(templateId)) return "arcade";
   return stikerLayoutFor(templateId) === "reels" ? "stiker" : "bincang";
 }
+/** A cover drawn without a photo (the mascot fills it). */
+export const reelsCoverNeedsPhoto = (templateId: string): boolean => (cahayaLayoutFor(templateId) || arcadeLayoutFor(templateId)) !== "reels-maskot";
 
 /** The page style a Reels cover is drawn with: its template's (layout, palette, logo). */
-export function reelsCoverStyle(templateId: string, rubrik?: string): Record<string, any> {
-  if (reelsCoverDesign(templateId) === "stiker") return stikerReelsCoverStyle(templateId, rubrik);
+export function reelsCoverStyle(templateId: string, rubrik?: string, theme?: string): Record<string, any> {
+  const design = reelsCoverDesign(templateId);
+  if (design === "cahaya") return { chLayout: cahayaLayoutFor(templateId), chTheme: theme === "terang" ? "terang" : "gelap", chRubrik: "berita", headline: { autoFit: true } };
+  if (design === "arcade") return { arLayout: arcadeLayoutFor(templateId), arRubrik: "berita", headline: { autoFit: true } };
+  if (design === "stiker") return stikerReelsCoverStyle(templateId, rubrik);
   const layout = bincangLayoutFor(templateId);
   if (!layout || !isReelsCoverTemplate(templateId)) throw new Error("Desain cover tidak dikenal.");
   return { nkLayout: layout, nkPalette: "sambal", nkLogo: "ikon", nkLabel: "auto", headline: { autoFit: true } };
@@ -131,8 +140,13 @@ export function reelsCoverStyle(templateId: string, rubrik?: string): Record<str
 
 /** A Reels cover design as a 1080 × 1920 document (the worker's cover step; the editor previews the same). */
 export function reelsCoverHtml(input: ReelsCoverInput): string {
-  const style = reelsCoverStyle(input.templateId, input.rubrik);
-  if (reelsCoverDesign(input.templateId) === "stiker") {
+  const style = reelsCoverStyle(input.templateId, input.rubrik, input.theme);
+  const design = reelsCoverDesign(input.templateId);
+  if (design === "cahaya" || design === "arcade") {
+    const page = { slideType: "cover", headline: input.title || "", summary: input.subtitle || "", badge: input.badge || "", imageUrl: input.imageUrl, style, imageSlots: input.imageSlots, logoUrl: input.logoUrl, brand: input.brand };
+    return design === "cahaya" ? renderCahayaHtml(page) : renderArcadeHtml(page);
+  }
+  if (design === "stiker") {
     return renderStikerHtml({ layout: "reels", slideType: "cover", headline: input.title || "", summary: input.subtitle || "", badge: input.badge || "", imageUrl: input.imageUrl, style, imageSlots: input.imageSlots, logoUrl: input.logoUrl, brand: input.brand });
   }
   return renderBincangHtml({ layout: style.nkLayout, slideType: "cover", headline: input.title || "", summary: input.subtitle || "", badge: input.badge || "", imageUrl: input.imageUrl, style, imageSlots: input.imageSlots });
