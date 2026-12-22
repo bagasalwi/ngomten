@@ -31,7 +31,7 @@
     cancelled: { tone: "neutral", label: "Dibatalkan" },
   };
   const KIND: Record<string, string> = { photo: "Foto", carousel: "Carousel", video: "Video", reels: "Reels", story: "Story" };
-  const NAME: Record<string, string> = { instagram: "Instagram", tiktok: "TikTok" };
+  const NAME: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
   const timeZone = $derived(String($page.data?.timeZone || DEFAULT_TIME_ZONE));
   const zoneLabel = $derived(String($page.data?.timeZoneLabel || "WIB"));
   const time = (value: string | Date | null) => (value ? new Date(value).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone }) : "");
@@ -59,10 +59,11 @@
 
   async function act(post: Post, target: Target, action: "retry" | "cancel") {
     let body: Record<string, unknown> = {};
-    if (action === "retry" && target.status === "needs_action" && target.platform === "instagram") {
+    if (action === "retry" && target.status === "needs_action" && target.platform !== "tiktok") {
+      const facebook = target.platform === "facebook";
       const ok = await confirmAction({
-        title: "Sudah dicek di Instagram?",
-        description: "Upload sebelumnya terputus, jadi post ini mungkin sudah tayang. Coba lagi hanya kalau post ini belum ada di profil Instagram, supaya tidak tayang dua kali.",
+        title: `Sudah dicek di ${NAME[target.platform]}?`,
+        description: `Upload sebelumnya terputus, jadi post ini mungkin sudah tayang. Coba lagi hanya kalau post ini belum ada di ${facebook ? "Halaman Facebook" : "profil Instagram"}, supaya tidak tayang dua kali.`,
         confirmLabel: "Belum tayang, coba lagi",
       });
       if (!ok) return;
@@ -76,18 +77,46 @@
     await invalidateAll();
   }
 
-  // --- Ubah Story: the Story after a scheduled Instagram feed post, while it still waits ---
+  // --- Kirim ke Facebook: a post that is out elsewhere, sent to the Page too ---
+  let sending = $state("");
+  const mainTargets = (post: Post) => post.targets.filter((target) => !target.options?.storyOf);
+  const canSendToFacebook = (post: Post) => Boolean(data.facebookPage) && !post.manual && post.kind !== "story" && post.files.length > 0
+    && mainTargets(post).some((target) => target.status === "published" && !target.manual)
+    && !mainTargets(post).some((target) => (target.platform === "facebook" && target.status !== "cancelled") || (target.status === "published" && target.options?.shareToFacebook));
+  async function sendToFacebook(post: Post) {
+    const ok = await confirmAction({
+      title: `Kirim ke Facebook ${data.facebookPage}?`,
+      description: "Post ini langsung tayang di Halaman dengan media dan caption yang sama, tanpa Story.",
+      confirmLabel: "Kirim ke Facebook",
+    });
+    if (!ok || sending) return;
+    sending = post.id;
+    try {
+      const response = await fetch(`/api/social/posts/${post.id}/facebook`, { method: "POST" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) { toast.error(result.error || result.message || "Belum bisa dikirim ke Facebook.", { duration: 10_000 }); return; }
+      toast.success("Masuk antrean ke Facebook.");
+      await invalidateAll();
+    } catch {
+      toast.error("Belum bisa dikirim ke Facebook. Coba lagi.");
+    } finally { sending = ""; }
+  }
+
+  // --- Ubah Story: the Story after a scheduled Instagram or Facebook feed post, while it still waits ---
   let storyOpen = $state(false);
   let storyEdit = $state<StoryEditTarget | null>(null);
-  /** Instagram feed targets of a post still more than a minute away can change their Story. */
-  const storyEditable = (post: Post, target: Target) => target.platform === "instagram" && target.status === "queued" && !target.options?.storyOf
+  let storyPlatform = $state<"instagram" | "facebook">("instagram");
+  const storyAccount = (platform: string) => (platform === "facebook" ? data.storyAccounts.facebook : data.storyAccounts.instagram);
+  /** Instagram and Facebook feed targets of a post still more than a minute away can change their Story. */
+  const storyEditable = (post: Post, target: Target) => target.platform !== "tiktok" && target.status === "queued" && !target.options?.storyOf
     && (target.options?.kind || post.kind) !== "story" && Boolean(post.scheduledAt) && new Date(post.scheduledAt!).getTime() > now + 60_000;
   function storyLine(post: Post, target: Target): string {
     const kind = String(target.options?.kind || post.kind);
-    const settings = readStorySettings(target.options?.story ?? {}, { connection: data.instagram?.connection || "session", videoFits: storyVideoFits(kind, post.files[0]) });
+    const settings = readStorySettings(target.options?.story ?? {}, { connection: storyAccount(target.platform)?.connection || "session", videoFits: storyVideoFits(kind, post.files[0]) });
     return storySummary(settings);
   }
   function openStory(post: Post, target: Target) {
+    storyPlatform = target.platform === "facebook" ? "facebook" : "instagram";
     storyEdit = { postId: post.id, targetId: target.id, kind: String(target.options?.kind || post.kind), options: target.options, file: post.files[0] || null };
     storyOpen = true;
   }
@@ -113,7 +142,7 @@
 <svelte:head><title>Publikasi · Ngomten</title></svelte:head>
 
 <div data-slot="page" class="grid gap-6">
-  <PageHeader title="Publikasi" description="Post ke Instagram dan TikTok, dan status tiap akun tujuan.">
+  <PageHeader title="Publikasi" description="Post ke Instagram, Facebook, dan TikTok, dan status tiap akun tujuan.">
     {#snippet actions()}
       {#if $page.data.workspaceRole === "admin"}<Button variant="outline" href="/publishing"><Icon name="publishing" />Akun publikasi</Button>{/if}
       <Button href="/posts/new"><Icon name="plus" />Buat post</Button>
@@ -125,7 +154,7 @@
       <Empty.Header>
         <Empty.Media variant="icon"><Icon name="send" /></Empty.Media>
         <Empty.Title>Belum ada post</Empty.Title>
-        <Empty.Description>Publikasikan hasil render atau file dari perangkat Anda ke Instagram dan TikTok.</Empty.Description>
+        <Empty.Description>Publikasikan hasil render atau file dari perangkat Anda ke Instagram, Facebook, dan TikTok.</Empty.Description>
       </Empty.Header>
       <Empty.Content><Button href="/posts/new"><Icon name="plus" />Buat post pertama</Button></Empty.Content>
     </Empty.Root>
@@ -175,6 +204,9 @@
                 {#if target.publishedAt}<p class="text-muted-foreground text-xs">Tayang {time(target.publishedAt)}{target.manual ? " · ditandai manual (diunggah sendiri)" : target.attempts > 1 ? ` · ${target.attempts} percobaan` : ""}</p>{/if}
               </li>
             {/each}
+            {#if canSendToFacebook(post)}
+              <li><Button variant="outline" size="sm" disabled={Boolean(sending)} onclick={() => sendToFacebook(post)} data-testid="send-facebook"><Icon name="facebook" size={14} />{sending === post.id ? "Mengirim…" : "Kirim ke Facebook"}</Button></li>
+            {/if}
           </ul>
         </li>
       {/each}
@@ -182,4 +214,4 @@
   {/if}
 </div>
 
-<StoryEditDialog bind:open={storyOpen} edit={storyEdit} instagram={data.instagram} onsaved={() => invalidateAll()} />
+<StoryEditDialog bind:open={storyOpen} edit={storyEdit} account={data.storyAccounts[storyPlatform]} onsaved={() => invalidateAll()} />

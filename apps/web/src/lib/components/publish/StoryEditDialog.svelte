@@ -10,23 +10,25 @@
   import StoryPreview from "./StoryPreview.svelte";
 
   type PostFile = { storageKey: string; mimeType: string; width?: number | null; height?: number | null; duration?: number | null; bytes?: number | null };
+  export type StoryAccount = { connection: StoryConnection; username: string | null; page: string | null; storyUnsupported: boolean };
   export type StoryEditTarget = { postId: string; targetId: string; kind: string; options: Record<string, any> | null; file: PostFile | null };
 
   /**
-   * Publikasi → Ubah Story / Atur Story: the Story after a scheduled Instagram post, changed while
+   * Publikasi → Ubah Story / Atur Story: the Story after a scheduled Instagram or Facebook post, changed while
    * the post still waits. Saves through PATCH …/targets/[targetId]/story; the server checks the
    * time and status again and answers 409 when the post is already being processed.
    */
-  let { open = $bindable(false), edit, instagram, onsaved }: {
+  let { open = $bindable(false), edit, account, onsaved }: {
     open?: boolean;
     edit: StoryEditTarget | null;
-    instagram: { connection: StoryConnection; username: string | null; storyUnsupported: boolean } | null;
+    /** The target's account: how it is connected and what its Story's automatic line names. */
+    account: StoryAccount | null;
     onsaved: () => void | Promise<void>;
   } = $props();
 
-  const connection = $derived<StoryConnection>(instagram?.connection || "session");
+  const connection = $derived<StoryConnection>(account?.connection || "session");
   const videoFits = $derived(Boolean(edit) && storyVideoFits(edit!.kind, edit!.file || undefined));
-  const refused = $derived(instagram?.storyUnsupported ? META_COPY.storyBusiness : "");
+  const refused = $derived(account?.storyUnsupported ? META_COPY.storyBusiness : "");
   let enabled = $state(false);
   let settings = $state<StorySettings>(readStorySettings({}, { connection: "session", videoFits: false }));
   let saving = $state(false);
@@ -74,10 +76,10 @@
     {#if edit && loadedKey}
       {#key loadedKey}
       <div class="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_15rem]">
-        <StoryEditor bind:enabled bind:settings {connection} {videoFits} videoReason={storyVideoReason(edit.kind, edit.file || undefined)} {refused} username={instagram?.username || null} idPrefix="edit-story" />
+        <StoryEditor bind:enabled bind:settings {connection} {videoFits} videoReason={storyVideoReason(edit.kind, edit.file || undefined)} {refused} username={account?.username || null} page={account?.page || null} idPrefix="edit-story" />
         <div class="max-md:order-first">
           {#if enabled && !refused}
-            <StoryPreview {settings} file={edit.file} username={instagram?.username || null} {aspect} />
+            <StoryPreview {settings} file={edit.file} username={account?.username || null} page={account?.page || null} {aspect} />
           {:else}
             <p class="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-sm">Story mati untuk post ini.</p>
           {/if}

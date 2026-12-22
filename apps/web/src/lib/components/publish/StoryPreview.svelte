@@ -13,11 +13,13 @@
    * here and passed in as a data URL (the frame sends no session cookie); a video shows its frame
    * at one second, like the worker's card.
    */
-  let { settings, file, thumbUrl = null, username, aspect = 0.8 }: {
+  let { settings, file, thumbUrl = null, username, page = null, aspect = 0.8 }: {
     settings: StorySettings;
     file: { storageKey: string; mimeType: string } | null;
     thumbUrl?: string | null;
     username: string | null;
+    /** The Facebook Page's name when this is its Story (the automatic line names the Page). */
+    page?: string | null;
     /** width / height of the post. */
     aspect?: number;
   } = $props();
@@ -39,7 +41,7 @@
 
   const look = $derived(resolveStoryLook(settings.background, { ink: $brand.ink, accent: $brand.accent, highlight: $brand.highlight, hasDarkLogo: Boolean($brand.primaryLogoDarkUrl) }));
   const logoUrl = $derived(settings.showLogo ? (look.logo === "dark" ? $brand.primaryLogoDarkUrl : $brand.primaryLogoUrl) || undefined : undefined);
-  const hint = $derived(settings.hint ?? shareStoryHint({ tappable: settings.content === "sticker", username }));
+  const hint = $derived(settings.hint ?? shareStoryHint({ tappable: settings.content === "sticker", username, page }));
   const html = $derived(picture ? withLiveBody(renderShareStoryHtml({
     imageUrl: picture, aspect, logoUrl, label: settings.label, hint,
     accent: look.labelColor, accentText: look.labelTextColor, backgroundColor: look.backgroundColor, textColor: look.textColor,

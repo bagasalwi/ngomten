@@ -1,6 +1,7 @@
-# Social publishing (Instagram, TikTok)
+# Social publishing (Instagram, Facebook Page, TikTok)
 
-Ngomten publishes to **one Instagram and one TikTok account per workspace**. Workspace admins
+Ngomten publishes to **one Instagram account, its Facebook Page and one TikTok account per
+workspace** (the Page needs a Meta token, see "Facebook Page"). Workspace admins
 connect the accounts in **Akun publikasi** (`/publishing`); members publish renders or uploaded
 files in **Publikasi → Buat post** (`/posts/new`), now or on a schedule.
 
@@ -24,7 +25,7 @@ browser ─▶ web (SvelteKit) ─┬─▶ social-service (FastAPI, 127.0.0.1:3
     `queued → processing → published | failed | needs_action | cancelled`.
   - **Retries:**
     - TikTok: only errors autotok marks `retryable`, at most 3 attempts.
-    - Instagram: never once an upload started. An interrupted upload becomes `needs_action`
+    - Instagram and Facebook: never once the post may be out. An interrupted upload becomes `needs_action`
       ("cek profil"); retrying it requires the person to confirm the post is not online.
   - **Throttle per account:** `SOCIAL_MIN_GAP_SECONDS` (default 120) between publishes and at most
     `SOCIAL_MAX_PER_HOUR` (default 6) per hour. Throttled jobs are deferred, not failed.
@@ -150,8 +151,9 @@ Content Publishing API (Facebook Login variant, `graph.facebook.com`, version fr
   collaborators (up to 3, usernames checked by Meta when the post is created) and Story. "Bagikan
   juga ke Story" sends the same video when the Reels is 60 s or shorter, else a "Post baru" card
   without a sticker (the API has none).
-- **What does not:** Instagram music and "Bagikan juga ke Facebook" (the form hides them; posts
-  queued before a switch go out without them, with a note).
+- **What does not:** Instagram music and Instagram's own "Bagikan juga ke Facebook" (the form hides
+  them; posts queued before a switch go out without them, with a note). For Facebook, the Page is a
+  target of its own (next section).
 - **Business accounts:** Meta refuses Stories from Creator accounts. The first refusal marks the
   account (`metadata.storyUnsupported`) and the form stops offering Story; reconnecting clears it.
 - **Media links:** Meta downloads every file from `/api/social/media/<token>/<name>`, a link signed
@@ -165,6 +167,38 @@ Content Publishing API (Facebook Login variant, `graph.facebook.com`, version fr
   ("mungkin sudah tayang"). Held posts are not retried on connect: use "Coba lagi semua".
 - **Switching:** connecting with a token or a session replaces the other on the same account row
   (`metadata.connection` is `meta_token` or `session`).
+
+## Facebook Page
+
+With a Meta token, the Page linked to the Instagram account is a target of its own: the same media,
+caption and time as Instagram, its own status, Coba lagi, throttle and Story
+(`packages/publishing/src/facebook.ts`; design in
+`docs/superpowers/specs/2026-12-22-facebook-page-publishing-design.md`).
+
+- **Account:** `social_accounts.platform = "facebook"`, with the same encrypted Page token as
+  Instagram's. It is saved together with Instagram when the token also has `pages_manage_posts` for
+  that Page; without it only Instagram connects. For an account connected earlier, **Aktifkan** on the
+  Facebook card (`POST /api/social/facebook/connect`) uses the stored token. A Page that was
+  disconnected stays off until Aktifkan. Connecting another Instagram account whose token can't post
+  to its Page disconnects the old Page.
+- **What goes where:**
+
+  | Post | Calls |
+  |---|---|
+  | Video of 3–90 s, 9:16 to 16:9, short side ≥ 540 px | `/{page}/video_reels`: start, the file by `file_url` on `rupload.facebook.com`, finish |
+  | Any other video | `/{page}/videos` with `file_url` |
+  | Photo | `/{page}/photos` |
+  | Carousel (2–20 photos) | unpublished `/{page}/photos`, then `/{page}/feed` with `attached_media` |
+  | Story | `/{page}/photo_stories` or `/{page}/video_stories` (3–60 s) |
+
+  A carousel with a video is refused in the form. Pictures keep their shape (no 4:5 padding).
+- **Never twice:** no answer, or Meta's "unknown error", after the publishing call makes the target
+  "Perlu dicek", as does a video still processing after 15 minutes; Coba lagi then asks to look at the
+  Page first. Anything before that call is tried again (up to 3 times) or fails with Meta's reason.
+- **Kirim ke Facebook** (Publikasi, `POST /api/social/posts/[id]/facebook`) adds the target to a post
+  that is already out: once per post, only while its files are still the ones that went out, without a
+  Story. Nothing is ever sent there by itself.
+- **Not covered:** Instagram collaborators and music, personal profiles, groups.
 
 ## TikTok login
 
@@ -217,7 +251,9 @@ Publishing uses autotok's HTTP upload: chunks go straight from the server to Tik
 - `apps/social-service`: `~/.local/share/ngomten/social-venv/bin/python -m pytest -q`. Fakes
   replace instagrapi, autotok and Steel; nothing reaches Instagram or TikTok.
 - `bun test tests/social_publish.test.ts tests/admin_routes.test.ts` covers encryption,
-  decisions, throttle, limits, the worker flow with a fake service, and permissions.
+  decisions, throttle, limits, the worker flow with a fake service, and permissions. Facebook:
+  `tests/facebook_publish.test.ts`, `tests/facebook_target.test.ts` and
+  `tests/facebook_target_browser.test.ts`, all against a fake Graph API.
 - **A real account** (operators). Connect a **test account** in Akun publikasi; the login needs a
   person. Then, from `apps/web`:
   ```

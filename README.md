@@ -33,7 +33,7 @@ interface is in **Bahasa Indonesia**; the code, comments and most technical docs
 - **Rendering** — images and videos are rendered on the server with Playwright (Chromium) and
   ffmpeg; optional desktop **render nodes** (Windows/Linux tray app) can take over video encodes.
 - **Subtitles** — transcription with local `whisper.cpp` or a hosted provider.
-- **Publishing** — Instagram and TikTok, now or on a schedule, with per-account throttling and
+- **Publishing** — Instagram, Facebook Pages (with a Meta token) and TikTok, now or on a schedule, with per-account throttling and
   encrypted session storage ([docs](docs/social-publishing.md)).
 - **Teams** — workspaces, roles (App Admin, workspace admin, creator), API tokens for automation
   ([agent API](docs/agent-api.md)), PWA with web push, link-in-bio page, in-app updates.

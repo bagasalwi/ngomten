@@ -17,7 +17,7 @@
    */
   let {
     enabled = $bindable(false), settings = $bindable(), connection, videoFits, videoReason = "", refused = "",
-    username = null, makeDefault = $bindable(undefined), idPrefix = "story",
+    username = null, page = null, makeDefault = $bindable(undefined), idPrefix = "story",
   }: {
     enabled?: boolean;
     settings: StorySettings;
@@ -28,6 +28,8 @@
     /** Instagram refused Stories for this account: the reason, and the switch stays off. */
     refused?: string;
     username?: string | null;
+    /** The Facebook Page's name when this is its Story. */
+    page?: string | null;
     /** "Jadikan bawaan untuk post berikutnya" (admins in Buat post); hidden when undefined. */
     makeDefault?: boolean;
     idPrefix?: string;
@@ -43,7 +45,7 @@
       { id: "sticker", title: "Post asli (bisa diketuk)", text: "Kartu dengan stiker post Instagram: orang mengetuknya untuk membuka post." },
       { id: "card", title: "Kartu \"post baru\"", text: "Tanpa stiker; kalimat di bawah menunjuk ke profil." },
     ]);
-  const autoHint = $derived(shareStoryHint({ tappable: settings.content === "sticker", username }));
+  const autoHint = $derived(shareStoryHint({ tappable: settings.content === "sticker", username, page }));
   const BACKGROUNDS = [
     { kind: "blur", label: "Buram dari post" },
     { kind: "brand", label: "Warna brand" },
