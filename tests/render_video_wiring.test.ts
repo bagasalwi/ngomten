@@ -131,10 +131,11 @@ describe("the reel's sound (config.audio)", () => {
     const child = Bun.spawn(["ffmpeg", "-hide_banner", "-i", file, "-af", `bandpass=f=${hertz}:width_type=h:w=200,bandpass=f=${hertz}:width_type=h:w=200,volumedetect`, "-vn", "-f", "null", "-"], { stderr: "pipe", stdout: "ignore" });
     return Number(/mean_volume: (-?[\d.]+) dB/.exec(await new Response(child.stderr).text())?.[1] ?? "-120");
   };
-  test("the video muted under music, in every design's command", async () => {
+  // Three ways a design makes its command; the step itself is tested on its own (reel_audio.test.ts).
+  test("the video muted under music", async () => {
     await run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=3000:duration=1.5", "-af", "volume=4", stored(song.storageKey)]);
     assets.push(song);
-    for (const [label, templateId, config] of DESIGNS) {
+    for (const [label, templateId, config] of DESIGNS.slice(0, 3)) {
       const { mp4, video } = await render({ ...config, mediaTrimStart: 1, mediaTrimEnd: 4, audio: { muted: true, music: { assetId: "ast_song", volume: 100 } } }, templateId);
       expect({ label, duration: video.duration, music: await loudness(mp4, 3000) > -30, voice: await loudness(mp4, 440) < -60 }).toEqual({ label, duration: 3, music: true, voice: true });
     }
