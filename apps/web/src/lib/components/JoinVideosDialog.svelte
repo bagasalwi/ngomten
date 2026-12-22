@@ -30,7 +30,9 @@
   let uploading = $state(false), joining = $state(false), problem = $state("");
   let fileInput: HTMLInputElement | undefined = $state();
   let poll: ReturnType<typeof setTimeout> | undefined;
-  onDestroy(() => clearTimeout(poll));
+  /** The editor was closed: its config is old by the time a join answers. */
+  let gone = false;
+  onDestroy(() => { gone = true; clearTimeout(poll); });
   let wasOpen = false;
   // Each opening starts from the reel's video; a join still running keeps its list.
   $effect(() => {
@@ -72,7 +74,7 @@
     }
   }
 
-  function failed(message: string) { problem = message; joining = false; if (!open) toast.error(message); }
+  function failed(message: string) { if (gone) return; problem = message; joining = false; if (!open) toast.error(message); }
   async function join() {
     const ids = chosen.map((video) => video.id);
     problem = "";
@@ -81,11 +83,13 @@
       const response = await fetch(`/api/content/${encodeURIComponent(contentId)}/assets/join`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ assetIds: ids }) });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) return failed(body.error || body.message || "Video belum bisa digabung.");
+      if (gone) return;
       const started = Date.now();
       const check = async () => {
         try {
           const res = await fetch(`/api/content/${encodeURIComponent(contentId)}/assets/join?jobId=${encodeURIComponent(body.jobId)}`);
           const state = await res.json().catch(() => ({}));
+          if (gone) return;
           if (res.ok && state.status === "completed" && state.asset) {
             joining = false;
             open = false;
@@ -94,6 +98,7 @@
           }
           if (state.status === "failed" || res.status === 404) return failed(state.error || "Video belum bisa digabung. Coba lagi.");
         } catch { /* a dropped connection: asked again below */ }
+        if (gone) return;
         if (Date.now() - started > 40 * 60_000) return failed("Penggabungan terlalu lama. Coba lagi nanti.");
         poll = setTimeout(check, 2000);
       };

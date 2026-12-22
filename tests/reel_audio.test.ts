@@ -121,6 +121,32 @@ describe("the render", () => {
     expect(await seconds(once)).toEqual([["video", 6], ["audio", 6]]);
   }, 60_000);
 
+  test("a song that starts late and loops: right length, and its fade-out is there", async () => {
+    // Three-second song from its second 2 under six seconds: it starts over twice.
+    for (const [set, input, hasAudio] of [[audio({ muted: true, music: music({ volume: 100, start: 2, fadeIn: 0, fadeOut: 2 }) }), voice, true], [audio({ music: music({ volume: 100, start: 2, fadeIn: 0, fadeOut: 2, duck: false }) }), voice, true]] as const) {
+      const out = join(dir, `late-${made++}.mp4`);
+      const child = Bun.spawn(["ffmpeg", "-hide_banner", ...withReelAudio(command(input, out), { audio: set, duration: 6, hasAudio, musicPath: song })], { stderr: "pipe", stdout: "ignore" });
+      const log = await new Response(child.stderr).text();
+      expect(log).not.toMatch(/non.?monoton/i);
+      expect(await seconds(out)).toEqual([["video", 6], ["audio", 6]]);
+      expect(await tone(out, 3000, 2.4, 0.4)).toBeGreaterThan(-25);
+      expect(await tone(out, 3000, 2.4, 0.4) - await tone(out, 3000, 5.8, 0.2)).toBeGreaterThan(10);
+    }
+  }, 60_000);
+
+  test("a voice track that starts after the picture stays where it was", async () => {
+    const late = join(dir, "late.mp4"), out = join(dir, "late-out.mp4");
+    await run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0x204060:s=160x90:r=30:d=6", "-itsoffset", "1", "-f", "lavfi", "-i", "sine=frequency=300:duration=3", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", late]);
+    await run(["ffmpeg", "-v", "error", ...withReelAudio(command(late, out), { audio: audio({ volume: 90 }), duration: 6, hasAudio: true })]);
+    expect(await tone(out, 300, 0.1, 0.7)).toBeLessThan(-50);
+    expect(await tone(out, 300, 1.3, 2)).toBeGreaterThan(-35);
+    const pieces = [{ start: 0, end: 2 }, { start: 3, end: 4 }];
+    const cut = ["-y", "-t", "2", ...command(late, out).slice(1)].map((arg) => (arg === "6" ? "3" : arg));
+    await run(["ffmpeg", "-y", "-v", "error", ...withPieces(cut, { input: late, pieces, hasAudio: true })]);
+    expect(await tone(out, 300, 0.1, 0.7)).toBeLessThan(-50);
+    expect(await tone(out, 300, 1.2, 0.7)).toBeGreaterThan(-35);
+  }, 60_000);
+
   test("a video without sound, a still's silent track, and joined pieces", async () => {
     const out = await render(audio({ music: music({ volume: 100 }) }), silent, false);
     expect(await tone(out, 3000, 2, 2)).toBeGreaterThan(-30);

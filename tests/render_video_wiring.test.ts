@@ -115,6 +115,16 @@ describe("a video in pieces (Belah klip)", () => {
   }, 90_000);
 });
 
+describe("a card torn apart by the order of the pieces", () => {
+  test("a builder design's floating card shows in both parts", async () => {
+    // From the source's second 3 to the end, in pieces 4–6 then 0–4: the reel's 0–2 and 5–6.
+    const { mp4 } = await render({ layoutStyle: "layers-reel", layerCardStart: 3, layerCardDuration: null, mediaPieces: [{ start: 4, end: 6 }, { start: 0, end: 4 }], mediaTrimStart: 0, mediaTrimEnd: 6,
+      layerDoc: { ...floating, layers: [floating.layers[0], makeLayer("rect", { group: "Kartu", x: 56, y: 1020, w: 968, h: 460, fill: "#FFFFFF" } as any, "s"), floating.layers[2]] } }, "tmpl_layers_reel");
+    const white = async (at: number) => { const pixels = await run(["ffmpeg", "-v", "error", "-ss", String(at), "-i", mp4, "-frames:v", "1", "-vf", "crop=60:60:900:1040,scale=1:1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]); return Math.min(...pixels) > 200; };
+    expect(await Promise.all([0.5, 1.8, 2.5, 4.5, 5.3].map(white))).toEqual([true, true, false, false, true]);
+  }, 90_000);
+});
+
 describe("the reel's sound (config.audio)", () => {
   const song = { ...asset, id: "ast_song", type: "audio", mimeType: "audio/mpeg", storageKey: "content/cnt/source/song.mp3", originalFilename: "song.mp3" };
   const loudness = async (file: string, hertz: number) => {

@@ -110,7 +110,9 @@ const fades = (duration: number, fadeIn: number, fadeOut: number) => {
   const up = fadeIn * scale, down = fadeOut * scale;
   return `${up > 0 ? `,afade=t=in:st=0:d=${n(up)}` : ""}${down > 0 ? `,afade=t=out:st=${n(Math.max(0, duration - down))}:d=${n(down)}` : ""}`;
 };
-const STEREO = "aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo";
+const STEREO = "aformat=sample_fmts=fltp:channel_layouts=stereo";
+/** A video's sound on the picture's clock: a track that starts late gets silence in front, not a jump forward. */
+export const ON_THE_PICTURE = "aresample=44100:async=1:first_pts=0";
 
 /**
  * The reel's sound as one ffmpeg graph ending in `[ra]`, `duration` seconds long. `source` and
@@ -120,9 +122,10 @@ const STEREO = "aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo"
 export function reelAudioFilter(audio: ReelAudio, duration: number, source: string | null, music: string | null): string {
   const length = `apad=whole_dur=${n(duration)},atrim=0:${n(duration)}`;
   const voice = source && !audio.muted && audio.volume > 0
-    ? `${source}asetpts=PTS-STARTPTS,${STEREO},${length},volume=${n(audio.volume / 100)}${fades(duration, audio.fadeIn, audio.fadeOut)}` : null;
+    ? `${source}${ON_THE_PICTURE},${STEREO},${length},volume=${n(audio.volume / 100)}${fades(duration, audio.fadeIn, audio.fadeOut)}` : null;
   const track = music && audio.music && audio.music.volume > 0
-    ? `${music}asetpts=PTS-STARTPTS,${STEREO},${length},volume=${n(audio.music.volume / 100)}${fades(duration, audio.music.fadeIn, audio.music.fadeOut)}` : null;
+    // Counted anew: a song that loops from a later second jumps back in its own clock.
+    ? `${music}aresample=44100,${STEREO},asetpts=N/SR/TB,${length},volume=${n(audio.music.volume / 100)}${fades(duration, audio.music.fadeIn, audio.music.fadeOut)}` : null;
   if (voice && track) {
     const mix = "amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=0[ra]";
     // The compressor turns the music down by the voice's level, quickly in and slowly back.

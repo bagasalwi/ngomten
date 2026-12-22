@@ -9,6 +9,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { blurBackdropFilter } from "@ngomten/template-engine";
+import { ON_THE_PICTURE } from "@ngomten/template-engine/src/reel-audio";
 import { JOIN_VIDEOS_MAX, JOIN_VIDEOS_MAX_SECONDS, JOIN_VIDEOS_MIN } from "@ngomten/shared/src/join-videos";
 import { removeDir } from "@ngomten/shared/src/platform";
 
@@ -37,7 +38,7 @@ export function joinVideosArgs(clips: JoinClip[], output: string): string[] {
         `[b${i}]scale=${width}:${height}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,setsar=1[fg${i}]`,
         `[bg${i}][fg${i}]overlay=(W-w)/2:(H-h)/2,${end}`,
       ];
-    const sound = clip.hasAudio ? `[${i}:a:0]asetpts=PTS-STARTPTS,aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,apad=whole_dur=${length},atrim=0:${length}`
+    const sound = clip.hasAudio ? `[${i}:a:0]${ON_THE_PICTURE},aformat=sample_fmts=fltp:channel_layouts=stereo,apad=whole_dur=${length},atrim=0:${length}`
       : `anullsrc=channel_layout=stereo:sample_rate=44100,atrim=0:${length},aformat=sample_fmts=fltp:channel_layouts=stereo`;
     return [...video, `${sound}[s${i}]`];
   });

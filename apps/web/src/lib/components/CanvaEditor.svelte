@@ -713,7 +713,7 @@
   }
   // A reel in pieces opens at the piece that plays first, which need not be the earliest.
   let classicOpened = "";
-  $: if (videoEl && classicRange?.trimmed && currentAsset && classicOpened !== currentAsset.id && videoEl.readyState >= 1) { classicOpened = currentAsset.id; seekClassic(sourceClock(0, classicRange)); }
+  $: if (videoEl && classicRange && currentAsset && classicOpened !== currentAsset.id && videoEl.readyState >= 1) { classicOpened = currentAsset.id; if (classicRange.trimmed) seekClassic(sourceClock(0, classicRange)); }
   // A new cut while paused: the playhead moves into it.
   $: if (videoEl && classicRange?.trimmed && videoEl.paused && videoEl.readyState >= 1 && !inKept(videoEl.currentTime, classicRange)) seekClassic(videoEl.currentTime);
   // The kept part for what sits outside the previews (the cover's frame picker); null while the whole video is used.

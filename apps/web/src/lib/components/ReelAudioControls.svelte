@@ -6,6 +6,8 @@
   import { ui } from "$lib/ui-classes";
   import { uploadContentAsset } from "$lib/upload";
   import { uploadLimitError } from "$lib/upload-limits";
+  import { volumeIsFixed } from "$lib/preview-sound";
+  import { onMount } from "svelte";
   import Icon from "./Icon.svelte";
 
   /**
@@ -38,6 +40,8 @@
   const num = (event: Event) => (event.currentTarget as HTMLInputElement).valueAsNumber;
   const bounded = (amount: number, max: number) => (Number.isFinite(amount) ? Math.round(Math.max(0, Math.min(max, amount)) * 10) / 10 : 0);
 
+  let fixedVolume = $state(false);
+  onMount(() => { fixedVolume = volumeIsFixed(); });
   let fileInput: HTMLInputElement | undefined = $state();
   let uploading = $state(false), problem = $state("");
   async function upload(event: Event) {
@@ -105,5 +109,6 @@
     <label class="ins-check"><input type="checkbox" checked={music.loop} onchange={(event) => setMusic({ loop: event.currentTarget.checked })} />Ulangi lagu kalau lebih pendek dari video</label>
     {@render fades(music, "musik", (patch) => setMusic(patch))}
   {/if}
+  {#if fixedVolume}<p class={ui.hint}>Di iPhone dan iPad, preview memutar semua suara dengan volume perangkat. Volume, fade, dan musik yang mengecil terdengar di hasil render.</p>{/if}
   <p class={ui.hint}>MP3, M4A, WAV, OGG, atau FLAC sampai 40 MB. Musik ikut masuk ke file video, jadi pakai yang boleh kamu pakai. Musik dari Instagram dipilih saat membuat post.</p>
 </section>

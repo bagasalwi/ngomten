@@ -13,15 +13,18 @@ export async function probeAudioFile(file: string): Promise<{ duration: number }
   }
 }
 
-/** The first video stream of a file (duration, size, sound), or null when the file has none. */
+/** The first video stream of a file (duration, size as shown, sound), or null when the file has none. */
 export async function probeVideoFile(file: string): Promise<ProbedVideo | null> {
   try {
-    const probe = JSON.parse(await runRenderProcess("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,width,height,duration:format=duration", "-of", "json", file], { timeoutMs: 30_000 }));
-    const streams = (probe.streams || []) as Array<{ codec_type?: string; width?: number; height?: number; duration?: string }>;
+    const probe = JSON.parse(await runRenderProcess("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,width,height,duration:stream_tags=rotate:stream_side_data=rotation:format=duration", "-of", "json", file], { timeoutMs: 30_000 }));
+    const streams = (probe.streams || []) as Array<{ codec_type?: string; width?: number; height?: number; duration?: string; tags?: { rotate?: string }; side_data_list?: Array<{ rotation?: number }> }>;
     const video = streams.find((stream) => stream.codec_type === "video" && Number(stream.width) > 0 && Number(stream.height) > 0);
     const duration = Number(video?.duration || probe.format?.duration);
     if (!video || !Number.isFinite(duration) || duration <= 0) return null;
-    return { duration, width: Number(video.width), height: Number(video.height), hasAudio: streams.some((stream) => stream.codec_type === "audio") };
+    // A phone stores a portrait video sideways with a rotation; ffmpeg and browsers turn it upright.
+    const turned = Math.abs(Number(video.tags?.rotate || video.side_data_list?.find((item) => item.rotation !== undefined)?.rotation || 0)) % 180 === 90;
+    const [width, height] = turned ? [Number(video.height), Number(video.width)] : [Number(video.width), Number(video.height)];
+    return { duration, width, height, hasAudio: streams.some((stream) => stream.codec_type === "audio") };
   } catch {
     return null;
   }

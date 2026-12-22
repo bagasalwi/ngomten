@@ -1,3 +1,5 @@
+import { ON_THE_PICTURE } from "@ngomten/template-engine/src/reel-audio";
+
 /**
  * Belah klip in the render (media-pieces.ts): the main video read in several pieces, joined in play
  * order in front of the design's own graph. One step over the finished command, like the auto
@@ -34,7 +36,7 @@ export function withPieces(args: string[], { input, pieces, hasAudio }: PiecesIn
     const length = piece.end - piece.start;
     const video = `[${label(index)}:v]setpts=PTS-STARTPTS[pcv${index}]`;
     // Padded and cut to the piece: sound that ends early must not pull the next piece's forward.
-    const audio = `[${label(index)}:a]asetpts=PTS-STARTPTS,apad=whole_dur=${n(length)},atrim=0:${n(length)},afade=t=in:st=0:d=${JOINT_FADE},afade=t=out:st=${n(Math.max(0, length - JOINT_FADE))}:d=${JOINT_FADE}[pca${index}]`;
+    const audio = `[${label(index)}:a]${ON_THE_PICTURE},apad=whole_dur=${n(length)},atrim=0:${n(length)},afade=t=in:st=0:d=${JOINT_FADE},afade=t=out:st=${n(Math.max(0, length - JOINT_FADE))}:d=${JOINT_FADE}[pca${index}]`;
     return sound ? `${video};${audio}` : video;
   });
   const parts = pieces.map((_, index) => (sound ? `[pcv${index}][pca${index}]` : `[pcv${index}]`)).join("");

@@ -991,7 +991,8 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   second, Ulangi lagu and its fades. Untouched settings are not saved. The preview plays it all from
   the playback bar (`previewSound` in `$lib/preview-sound`; a preview only passes its video through
   `setPreviewSound`), and the timeline ends with a **Musik** row under the kept part that opens the
-  task. Say where the preview differs from the render (above 100% it stays at 100%).
+  task. Say where the preview differs from the render (above 100% it stays at 100%; iPhones and iPads
+  play everything at the device's volume, `volumeIsFixed`).
 - **Gabung video** (`JoinVideosDialog`, under the media in Gambar / Video while a video is the main
   media): the content's videos in a chosen order become one new source video, made by the worker
   (`media.join`). The dialog lists the order with lengths and the total, offers every video of the

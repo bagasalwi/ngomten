@@ -56,8 +56,9 @@
     if (!song || !now?.music || !now.audio.music) return;
     const second = musicSecond(now.audio.music, at, now.music.seconds);
     const loud = (now.peaks?.peaks[Math.floor($reelsPreviewTime / now.peaks.step)] ?? 0) > DUCK_PEAK;
-    song.muted = $previewMuted;
-    song.volume = Math.min(1, musicGainAt(now.audio, at, length, loud));
+    const gain = musicGainAt(now.audio, at, length, loud);
+    song.muted = $previewMuted || gain <= 0;
+    song.volume = Math.min(1, gain);
     if (second === null || !playing) { if (!song.paused) song.pause(); }
     // The browser may refuse sound before the first click; playing again after one works.
     else if (song.paused) void song.play().catch(() => undefined);

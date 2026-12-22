@@ -7,6 +7,7 @@ import { imageSlotHead, imageSlotPlaceholder, slideSlotAttrs, type SlideSlots } 
 import type { TemplateDefinition } from "./index";
 import { DEFAULT_LAYER_ICON, LAYER_ICON_IDS, layerIconSvg } from "./layer-icons";
 import { designImageUrl, isDesignImageKey } from "./design-images";
+import { shownBetween } from "./media-pieces";
 export * from "./layer-icons";
 export * from "./design-images";
 
@@ -713,7 +714,7 @@ export function layersReelEffects(doc: LayerDoc): LayersReelEffects {
  * size (a CSS blur of N px is a gaussian of sigma N), then scale back.
  */
 export function layersReelFilter(
-  doc: LayerDoc, mediaFocus: { x?: unknown; y?: unknown } = {}, card: { ids: string[]; start: number; end: number } | null = null,
+  doc: LayerDoc, mediaFocus: { x?: unknown; y?: unknown } = {}, card: { ids: string[]; start: number; end: number; windows?: Array<{ start: number; end: number }> } | null = null,
 ): { graph: string; mask: boolean; glassMask: boolean; cardGlassMask: boolean; cardOver: boolean } {
   const box = layersReelVideoBox(doc);
   const fx = layersReelEffects(doc);
@@ -725,7 +726,7 @@ export function layersReelFilter(
   const cardPanes = card ? panes.filter((l) => card.ids.includes(l.id)) : [];
   const glassMask = Boolean(fx.glass) && panes.length > cardPanes.length;
   const cardGlassMask = Boolean(fx.glass) && cardPanes.length > 0;
-  const shown = card && card.end > card.start ? `gte(t,${+card.start.toFixed(3)})*lt(t,${+card.end.toFixed(3)})` : "0";
+  const shown = card?.windows ? shownBetween(card.windows) : card && card.end > card.start ? `gte(t,${+card.start.toFixed(3)})*lt(t,${+card.end.toFixed(3)})` : "0";
   const { width: W, height: H } = layerDocSize(doc);
   const q = (value: number) => Math.max(2, Math.round(value / 8) * 2);
   const sigma = (blur: number) => +(Math.max(1, blur) / 4).toFixed(2);

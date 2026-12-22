@@ -66,6 +66,27 @@ describe("Gabung video", () => {
     expect(rows.get("ast_join_1").metadata.joined.map((p: any) => [p.assetId, Math.round(p.start * 10) / 10])).toEqual([["a", 0], ["b", 2], ["c", 3]]);
   }, 60_000);
 
+  test("a phone video stored sideways is joined upright, and never stretched", async () => {
+    // Red over blue, 360 × 640 as shown, stored as 640 × 360 with a rotation tag.
+    await run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0xFF0000:s=640x360:r=30:d=1", "-vf", "drawbox=x=0:y=0:w=320:h=360:color=0x0000FF:t=fill", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", file("flat.mp4")]);
+    await run(["ffmpeg", "-y", "-v", "error", "-display_rotation", "90", "-i", file("flat.mp4"), "-c", "copy", file("phone.mp4")]);
+    expect(await probeVideoFile(file("phone.mp4"))).toMatchObject({ width: 360, height: 640 });
+    const { deps } = setup([{ id: "phone", contentId: "cnt", type: "video", role: "source", storageKey: "phone.mp4" }]);
+    await joinVideos({ contentId: "cnt", assetIds: ["phone", "a"], joinedId: "ast_join_3" }, deps);
+    expect(await probeVideoFile(file("joined.mp4"))).toMatchObject({ width: 360, height: 640 });
+    const halves = [await colourAt(0.5, 180, 100), await colourAt(0.5, 180, 540)];
+    expect([...halves].sort()).toEqual(["blue", "red"]);
+  }, 60_000);
+
+  test("sound that starts late stays with its picture", async () => {
+    // The tone is 0.5 s into a file whose audio track itself starts 0.5 s after the video.
+    await run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0xFF0000:s=360x640:r=30:d=2", "-itsoffset", "0.5", "-f", "lavfi", "-i", "sine=frequency=440:duration=1.5", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", file("late.mp4")]);
+    const { deps } = setup([{ id: "late", contentId: "cnt", type: "video", role: "source", storageKey: "late.mp4" }]);
+    await joinVideos({ contentId: "cnt", assetIds: ["b", "late"], joinedId: "ast_join_4" }, deps);
+    const child = Bun.spawn(["ffmpeg", "-hide_banner", "-i", file("joined.mp4"), "-af", "silencedetect=noise=-40dB:d=0.2", "-f", "null", "-"], { stderr: "pipe", stdout: "ignore" });
+    expect(Number(/silence_end: ([\d.]+)/.exec(await new Response(child.stderr).text())?.[1])).toBeCloseTo(1.5, 1);
+  }, 60_000);
+
   test("the same video twice is fetched once; a job that runs again changes nothing", async () => {
     const { fetched, stored, deps } = setup();
     await joinVideos({ contentId: "cnt", assetIds: ["b", "b"], joinedId: "ast_join_2" }, deps);

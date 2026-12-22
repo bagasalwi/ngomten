@@ -432,7 +432,8 @@
       if (playing) {
         if (isVideo && video) {
           time = video.currentTime;
-          const to = follow.next(time, range, sourceDuration);
+          // The file's own length: the design reads its first 180 seconds, the player goes on past them.
+          const to = follow.next(time, range, measuredDuration || Number(asset?.duration) || sourceDuration);
           if (to !== null) seek(to);
         } else time = (time + (now - last) / 1000) % duration;
       }

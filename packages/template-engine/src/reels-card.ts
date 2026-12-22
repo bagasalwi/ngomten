@@ -9,7 +9,7 @@ export const REELS_SAFE_CARD_BOTTOM = REELS_CAPTION_ZONE + 16;
 import { brandCategory, brandLogos, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets, type WorkspaceBrand } from "./brand";
 import { blurBackdropFilter } from "./blur-backdrop";
 import { dropUnsafeColors } from "./css-safety";
-import { keptRange, type MediaPiece } from "./media-pieces";
+import { keptRange, shownBetween, type MediaPiece } from "./media-pieces";
 import { BADGE_PATH, TWEET_BADGE_COLORS, TWEET_THEMES, X_LOGO_PATH, formatTweetText, safeTweetAvatar, tweetIcon, tweetThemeOf, tweetVerifiedOf } from "./tweet-parts";
 export const REELS_CARD_ID = "tmpl_reels_card";
 export const REELS_CARD_SLUG = "reels-card";
@@ -380,8 +380,9 @@ export function reelsCardVideoFilter(config: ReelsCardConfig, duration: number):
   const logoEnd = c.logoDurationSeconds === null ? duration : Math.max(logoStart, Math.min(duration, c.logoStartSeconds + c.logoDurationSeconds - trim));
   const logoTimed = c.logoType !== "none" && (logoStart > 0 || logoEnd < duration);
   const logoFadeOut = Math.max(logoStart, logoEnd - REELS_INSERT_FADE);
-  const logoFade = logoTimed && c.logoFade ? `,fade=t=in:st=${n(logoStart)}:d=${n(REELS_INSERT_FADE)}:alpha=1,fade=t=out:st=${n(logoFadeOut)}:d=${n(Math.max(0.01, logoEnd - logoFadeOut))}:alpha=1` : "";
-  const logoLayer = `${logoFade ? `[1:v]format=rgba${logoFade}[logoimg];[media][logoimg]` : "[media][1:v]"}overlay=0:0:eof_action=repeat${logoTimed ? `:enable='${logoEnd > logoStart ? `gte(t,${n(logoStart)})*lt(t,${n(logoEnd)})` : "0"}'` : ""}[branded]`;
+  // A logo torn apart by the order of the pieces (cutConfig) is switched on and off, without its fade.
+  const logoFade = logoTimed && c.logoFade && !c.logoWindows ? `,fade=t=in:st=${n(logoStart)}:d=${n(REELS_INSERT_FADE)}:alpha=1,fade=t=out:st=${n(logoFadeOut)}:d=${n(Math.max(0.01, logoEnd - logoFadeOut))}:alpha=1` : "";
+  const logoLayer = `${logoFade ? `[1:v]format=rgba${logoFade}[logoimg];[media][logoimg]` : "[media][1:v]"}overlay=0:0:eof_action=repeat${c.logoWindows ? `:enable='${shownBetween(c.logoWindows)}'` : logoTimed ? `:enable='${logoEnd > logoStart ? `gte(t,${n(logoStart)})*lt(t,${n(logoEnd)})` : "0"}'` : ""}[branded]`;
   // Inserts: inputs 3… (looped PNGs, one per insert, in config order), each shown between its seconds, fading when asked.
   let last = "branded";
   const insertGraph = reelsInserts(c).map((insert, index) => {
@@ -394,5 +395,5 @@ export function reelsCardVideoFilter(config: ReelsCardConfig, duration: number):
     last = `ins${index}`;
     return `[${3 + index}:v]format=rgba${fade}[insimg${index}];[${from}][insimg${index}]overlay=0:${y}:eof_action=repeat:enable='gte(t,${n(start)})*lt(t,${n(stop)})'[${last}]`;
   }).join(";");
-  return `[0:v]setpts=PTS-STARTPTS,setsar=1,fps=30[base];${bg};[foreground]scale=${sizeW}:${sizeH}:force_original_aspect_ratio=${fit}:flags=lanczos[fg];[bg][fg]overlay=x=(W-w)/2+${c.mediaOffsetX}:y=(H-h)/2+${c.mediaOffsetY}:shortest=1[media];${logoLayer};${insertGraph ? `${insertGraph};` : ""}[${last}][2:v]overlay=0:0:eof_action=repeat:enable='${c.cardVisible && end > cardStart ? `gte(t,${n(cardStart)})*lt(t,${n(end)})` : "0"}'[out]`;
+  return `[0:v]setpts=PTS-STARTPTS,setsar=1,fps=30[base];${bg};[foreground]scale=${sizeW}:${sizeH}:force_original_aspect_ratio=${fit}:flags=lanczos[fg];[bg][fg]overlay=x=(W-w)/2+${c.mediaOffsetX}:y=(H-h)/2+${c.mediaOffsetY}:shortest=1[media];${logoLayer};${insertGraph ? `${insertGraph};` : ""}[${last}][2:v]overlay=0:0:eof_action=repeat:enable='${c.cardVisible && c.cardWindows ? shownBetween(c.cardWindows) : c.cardVisible && end > cardStart ? `gte(t,${n(cardStart)})*lt(t,${n(end)})` : "0"}'[out]`;
 }

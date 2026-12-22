@@ -136,7 +136,7 @@ describe("editing the pieces", () => {
   });
 });
 
-import { cutConfig, REELS_CARD_DEFAULTS, reelsCardRange, validateReelsCard, videoCutInputArgs } from "../packages/template-engine/src";
+import { cutConfig, REELS_CARD_DEFAULTS, reelsCardRange, reelsCardVideoFilter, validateReelsCard, videoCutInputArgs, windowsInReel } from "../packages/template-engine/src";
 
 describe("a config in the reel's seconds, in pieces", () => {
   const range = keptRange(config([[2, 5], [10, 15]]), 30);
@@ -155,6 +155,28 @@ describe("a config in the reel's seconds, in pieces", () => {
   test("Reels Card's own range and checks know the pieces", () => {
     expect(reelsCardRange({ ...config([[2, 5], [10, 15]]), mediaTrimStart: 2, mediaTrimEnd: 15 }, 30)).toMatchObject({ start: 2, end: 15, duration: 8 });
     expect(validateReelsCard({ ...REELS_CARD_DEFAULTS, ...config([[2, 5], [10, 15]]), mediaTrimStart: 2, mediaTrimEnd: 15 }, 30)).toBeNull();
+  });
+  test("a window torn apart by a move is shown in every part it has", () => {
+    const moved = keptRange(config([[10, 20], [0, 10]]), 20);
+    expect(windowsInReel(2, null, moved)).toEqual([{ start: 0, end: 10 }, { start: 12, end: 20 }]);
+    const card = cutConfig({ ...REELS_CARD_DEFAULTS, ...config([[10, 20], [0, 10]]), cardStartSeconds: 2, cardDurationSeconds: null, inserts: [{ id: "a", assetId: "x", start: 8, duration: 4, x: 0, y: 0, width: 300, height: null }] }, moved);
+    const filter = reelsCardVideoFilter({ ...card, inserts: [] }, 20);
+    expect(filter).toContain("enable='gte(t,0)*lt(t,10)+gte(t,12)*lt(t,20)'");
+    // An insert becomes one per part, each with its own fade.
+    expect(card.inserts.map((i: any) => [i.start, i.duration])).toEqual([[0, 2], [18, 2]]);
+    expect(new Set(card.inserts.map((i: any) => i.id)).size).toBe(2);
+    const layered = cutConfig({ layerCardStart: 3, layerCardDuration: null }, keptRange(config([[12, 20], [0, 12]]), 20));
+    expect(layered.layerCardWindows).toEqual([{ start: 0, end: 8 }, { start: 11, end: 20 }]);
+    // In one part nothing extra is written.
+    expect(cutConfig({ layerCardStart: 4, layerCardDuration: 7 }, range).layerCardWindows).toBeUndefined();
+  });
+  test("the two plain keys changed by somebody who does not know pieces win over the list", () => {
+    const saved = { ...config([[0, 5], [10, 15]]), mediaTrimStart: 0, mediaTrimEnd: 15 };
+    expect(pairs(mediaPieces(saved, 30))).toEqual([[0, 5], [10, 15]]);
+    expect(pairs(mediaPieces({ ...saved, mediaTrimEnd: 12 }, 30))).toEqual([[0, 12]]);
+    expect(pairs(mediaPieces({ ...saved, mediaTrimStart: 3 }, 30))).toEqual([[3, 15]]);
+    // "To the end" is not a disagreement: the list may stop at what another design could read.
+    expect(pairs(mediaPieces({ ...config([[0, 5], [10, 30]]), mediaTrimStart: 0, mediaTrimEnd: null }, 30))).toEqual([[0, 5], [10, 30]]);
   });
   test("a builder card and a quote", () => {
     expect(cutConfig({ layerCardStart: 4, layerCardDuration: 7 }, range)).toMatchObject({ layerCardStart: 2, layerCardDuration: 2 });

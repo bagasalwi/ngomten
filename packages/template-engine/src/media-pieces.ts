@@ -34,13 +34,20 @@ const round = (value: number) => Math.round(value * 1000) / 1000;
 const round1 = (value: number) => Math.round(value * 10) / 10;
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
+/** Whether the plain keys are still the list's outer bounds: an editor that only knows those (the Android app, the API) may have set a new cut, which then counts. */
+function agrees(list: MediaPiece[], config: PiecesConfig | null | undefined): boolean {
+  if (!list.length) return false;
+  const near = (value: unknown, bound: number) => !finite(value) || Math.abs(value - bound) <= 0.15;
+  return near(config?.mediaTrimStart, Math.min(...list.map((p) => p.start))) && near(config?.mediaTrimEnd, Math.max(...list.map((p) => p.end)));
+}
+
 /** The pieces as they play, inside the video and never over each other. A split without a drop is two pieces that touch. */
 export function mediaPieces(config: PiecesConfig | null | undefined, sourceDuration: number): MediaPiece[] {
   const plain = videoTrimRange(config, sourceDuration);
   if (!plain.duration) return [];
   const pieces: MediaPiece[] = [];
-  for (const item of Array.isArray(config?.mediaPieces) ? config.mediaPieces.slice(0, MEDIA_PIECES_MAX) : []) {
-    if (!item || !finite(item.start) || !finite(item.end)) continue;
+  const list = (Array.isArray(config?.mediaPieces) ? config.mediaPieces.slice(0, MEDIA_PIECES_MAX) : []).filter((item): item is MediaPiece => Boolean(item) && finite(item.start) && finite(item.end));
+  for (const item of agrees(list, config) ? list : []) {
     let start = Math.max(0, item.start), end = Math.min(sourceDuration, item.end);
     // A second already used by an earlier piece belongs to that one.
     for (const used of pieces) {
@@ -114,8 +121,8 @@ export function sourceSecond(time: number, range: Range): number {
   return round(Math.min(piece.end, piece.start + at - piece.at));
 }
 
-/** A window of the video (`end` null: to the end) as the reel shows it; null when none of it is left. */
-export function windowInReel(start: number, end: number | null, range: Range): { start: number; end: number } | null {
+/** Every part of a window of the video (`end` null: to the end) as the reel shows it, in its order: a move can tear one apart. */
+export function windowsInReel(start: number, end: number | null, range: Range): Array<{ start: number; end: number }> {
   const runs: Array<{ start: number; end: number }> = [];
   for (const piece of reelPieces(range)) {
     const from = Math.max(start, piece.start), to = Math.min(end ?? Infinity, piece.end);
@@ -125,7 +132,11 @@ export function windowInReel(start: number, end: number | null, range: Range): {
     if (last && Math.abs(last.end - run.start) <= SAME) last.end = run.end;
     else runs.push(run);
   }
-  return runs.sort((a, b) => b.end - b.start - (a.end - a.start))[0] ?? null;
+  return runs;
+}
+/** The longest part of a window in the reel; null when none of it is left. */
+export function windowInReel(start: number, end: number | null, range: Range): { start: number; end: number } | null {
+  return windowsInReel(start, end, range).sort((a, b) => b.end - b.start - (a.end - a.start))[0] ?? null;
 }
 
 /** Timed lines (subtitles, lyrics; shown at line time + `offset`) in the reel's seconds, in its order. */
@@ -170,10 +181,12 @@ export function videoCutInputArgs(range: VideoTrimRange | null | undefined): str
 export function cutConfig<T extends Record<string, any>>(config: T, range: VideoTrimRange | null | undefined): T {
   if (!range?.trimmed || (!range.start && !range.pieces)) return config;
   const out: Record<string, any> = { ...config };
-  /** A window as [start, length]; null length: to the reel's end. */
+  /** A window as [start, length] (null length: to the reel's end), and all its parts when a move tore it apart. */
   const place = (start: number, length: number | null) => {
-    const window = windowInReel(start, length === null ? null : start + length, range);
-    return window ? { start: window.start, length: length === null && window.end >= range.duration - SAME ? null : round(window.end - window.start) } : null;
+    const parts = windowsInReel(start, length === null ? null : start + length, range);
+    const timed = (window: { start: number; end: number }) => ({ start: window.start, length: length === null && window.end >= range.duration - SAME ? null : round(window.end - window.start) });
+    const longest = [...parts].sort((a, b) => b.end - b.start - (a.end - a.start))[0];
+    return longest ? { ...timed(longest), parts: parts.map(timed), windows: parts.length > 1 ? parts : undefined } : null;
   };
   // The offset goes into the lines, so the cut applies to where a line shows.
   if (Array.isArray(config.lyrics?.lines)) {
@@ -186,6 +199,7 @@ export function cutConfig<T extends Record<string, any>>(config: T, range: Video
     // None of it left: a start at the reel's end, which never shows.
     out.layerCardStart = card ? card.start : range.duration;
     out.layerCardDuration = card ? card.length : null;
+    if (card?.windows) out.layerCardWindows = card.windows;
   }
   if (Array.isArray(config.quoteTiming?.words)) {
     const at = (value: number) => reelSecond(value + (Number(config.quoteOffset) || 0), range);
@@ -198,13 +212,12 @@ export function cutConfig<T extends Record<string, any>>(config: T, range: Video
   }
   if (range.pieces && config.cardStartSeconds !== undefined) {
     const card = place(Number(config.cardStartSeconds) || 0, config.cardDurationSeconds ?? null);
-    if (card) { out.cardStartSeconds = card.start; out.cardDurationSeconds = card.length; } else { out.cardVisible = false; out.cardStartSeconds = 0; out.cardDurationSeconds = null; }
+    if (card) { out.cardStartSeconds = card.start; out.cardDurationSeconds = card.length; if (card.windows) out.cardWindows = card.windows; } else { out.cardVisible = false; out.cardStartSeconds = 0; out.cardDurationSeconds = null; }
     const logo = place(Number(config.logoStartSeconds) || 0, config.logoDurationSeconds ?? null);
-    if (logo) { out.logoStartSeconds = logo.start; out.logoDurationSeconds = logo.length; } else { out.logoType = "none"; out.logoStartSeconds = 0; out.logoDurationSeconds = null; }
-    if (Array.isArray(config.inserts)) out.inserts = config.inserts.flatMap((insert: { start: number; duration: number | null }) => {
-      const shown = place(insert.start, insert.duration);
-      return shown ? [{ ...insert, start: shown.start, duration: shown.length }] : [];
-    });
+    if (logo) { out.logoStartSeconds = logo.start; out.logoDurationSeconds = logo.length; if (logo.windows) out.logoWindows = logo.windows; } else { out.logoType = "none"; out.logoStartSeconds = 0; out.logoDurationSeconds = null; }
+    // An insert in several parts becomes one insert per part (at most the ten a card may have).
+    if (Array.isArray(config.inserts)) out.inserts = config.inserts.flatMap((insert: { id: string; start: number; duration: number | null }) =>
+      (place(insert.start, insert.duration)?.parts ?? []).map((part, index) => ({ ...insert, id: index ? `${insert.id}-${index + 1}` : insert.id, start: part.start, duration: part.length }))).slice(0, 10);
     Object.assign(out, NO_MEDIA_CUT);
   }
   return out as T;
@@ -256,3 +269,7 @@ export function trimPieceEdge(config: PiecesConfig, index: number, edge: "start"
   }
   return piecesPatch(pieces, sourceDuration);
 }
+
+/** An ffmpeg `enable` expression for the seconds a layer shows ("0": never). */
+export const shownBetween = (windows: Array<{ start: number; end: number }>) =>
+  windows.filter((w) => w.end > w.start).map((w) => `gte(t,${round(w.start)})*lt(t,${round(w.end)})`).join("+") || "0";

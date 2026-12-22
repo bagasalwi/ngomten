@@ -19,6 +19,12 @@ describe("one kept part", () => {
     expect(keptPlayer().next(30, whole, 30)).toBeNull();
     expect(keptPlayer().next(180.1, { start: 0, end: 180, duration: 180 }, 300)).toBe(0);
   });
+  test("Reels Card reads 180 seconds of a longer video: past them it starts over, though the video goes on", () => {
+    const first = { start: 0, end: 180, duration: 180 }, player = keptPlayer();
+    // The length to pass is the file's, not the 180 seconds the design uses.
+    expect(player.next(180.2, first, 300)).toBe(0);
+    expect(player.next(0.1, first, 300)).toBeNull();
+  });
   test("the video's clock and the reel's clock convert into each other", () => {
     expect([8, 2, 99].map((t) => reelClock(t, cut))).toEqual([3, 0, 10]);
     expect([3, 12].map((t) => sourceClock(t, cut))).toEqual([8, 15]);

@@ -23,10 +23,11 @@ export interface LayersReelCapture {
  * The floating card's time for this render, or null when the card shows for the whole video (or
  * the design has no floating card): then nothing about the render differs from before.
  */
-export function layersReelCardTiming(doc: LayerDoc, config: Record<string, any>, duration: number): { ids: string[]; start: number; end: number } | null {
+export function layersReelCardTiming(doc: LayerDoc, config: Record<string, any>, duration: number): { ids: string[]; start: number; end: number; windows?: Array<{ start: number; end: number }> } | null {
   const ids = layersReelCard(doc);
   const window = ids.length ? layersReelCardWindow(config, duration) : null;
-  return window ? { ids, ...window } : null;
+  // Pieces in another order can tear the card's time apart (cutConfig).
+  return window ? { ids, ...window, ...(config.layerCardWindows ? { windows: config.layerCardWindows } : {}) } : null;
 }
 
 /** The output config's design, or the reason it cannot render. */

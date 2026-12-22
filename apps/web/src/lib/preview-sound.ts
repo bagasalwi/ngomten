@@ -32,7 +32,15 @@ export const previewGain = writable(1);
 /** Keeps a preview's video on this device's mute and the reel's own volume. */
 export function setPreviewSound(video: HTMLMediaElement | null | undefined, muted: boolean, gain: number) {
   if (!video) return;
-  video.muted = muted;
+  // iPhones and iPads ignore `volume`, but silence they understand.
+  video.muted = muted || gain <= 0;
   // Above 100% plays at full here: an element cannot be louder than its file (the render can).
   video.volume = Math.max(0, Math.min(1, gain));
+}
+/** iPhones and iPads play every element at the device's volume: levels and fades are heard only in the render. */
+export function volumeIsFixed(): boolean {
+  if (typeof Audio === "undefined") return false;
+  const probe = new Audio();
+  probe.volume = 0.5;
+  return probe.volume !== 0.5;
 }
