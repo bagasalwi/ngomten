@@ -47,19 +47,21 @@ export async function loadWorkspaceBrand(workspaceId: string | null | undefined)
 }
 
 /**
- * The brand's logos and social footer as data URIs. The dark-background logos are embedded in the
- * returned `brand` itself (brandLogos reads them there); one that cannot be read is left empty,
+ * The brand's logos and social footer as data URIs. The dark-background logos, the
+ * mascot and the Arcade logo are embedded in the returned `brand` itself (the designs read them there); one that cannot be read is left empty,
  * so that design draws the normal logo instead of a broken image. Pass `assets.brand` on.
  */
 export async function resolveBrandAssets(brand: WorkspaceBrand, storage: StorageProvider): Promise<BrandAssets> {
-  const [primaryLogo, secondaryLogo, socialFooter, primaryLogoDarkUrl, secondaryLogoDarkUrl] = await Promise.all([
+  const [primaryLogo, secondaryLogo, socialFooter, primaryLogoDarkUrl, secondaryLogoDarkUrl, mascotUrl, arcadeLogoUrl] = await Promise.all([
     brandFileDataUri(brand.primaryLogoUrl, storage),
     brandFileDataUri(brand.secondaryLogoUrl, storage),
     brandFileDataUri(brand.socialFooterUrl, storage),
     brandFileDataUri(brand.primaryLogoDarkUrl, storage),
     brandFileDataUri(brand.secondaryLogoDarkUrl, storage),
+    brandFileDataUri(brand.mascotUrl, storage),
+    brandFileDataUri(brand.arcadeLogoUrl, storage),
   ]);
-  return { ...brandAssets({ ...brand, primaryLogoDarkUrl, secondaryLogoDarkUrl }), primaryLogo, secondaryLogo, socialFooter };
+  return { ...brandAssets({ ...brand, primaryLogoDarkUrl, secondaryLogoDarkUrl, mascotUrl, arcadeLogoUrl }), primaryLogo, secondaryLogo, socialFooter };
 }
 
 /** Brand assets plus the embedded Inter font, for the Reels Card, Music and Highlight captures. */

@@ -8,7 +8,7 @@ import { getStorageProvider } from "@ngomten/storage";
 import { db, schema } from "@ngomten/database";
 import { eq, asc } from "drizzle-orm";
 import { RENDER_ASSET_ORIGIN, renderAssetUrl, routeRenderAssets } from "./asset-route";
-import { cleanPageNeedsPhoto, imageDesignForTemplate, isCleanPhotoPage, isExtraPageType, mediaLayoutOf, mergeSlideStyle, PAGE_LAYOUT_DESIGNS, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl, layerDocSize, normalizeLayerDoc } from "@ngomten/template-engine";
+import { cahayaItemNumber, cahayaNeedsPhoto, cahayaPageIssue, cleanPageNeedsPhoto, imageDesignForTemplate, isCleanPhotoPage, isExtraPageType, mediaLayoutOf, mergeSlideStyle, PAGE_LAYOUT_DESIGNS, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl, layerDocSize, normalizeLayerDoc } from "@ngomten/template-engine";
 
 export interface RenderCarouselResult {
   renderId: string;
@@ -117,7 +117,11 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
         // Kutipan + Gambar: a quote may stand without its pictures (its picture and product pages need one).
         || (design === "clean" && slideStyle.cleanLayout === "kutipan" && !cleanPageNeedsPhoto(pageType))
         // Angka event and Rundown draw no photo in either clean layout.
-        || (design === "clean" && ["eventStats", "eventRundown"].includes(pageType));
+        || (design === "clean" && ["eventStats", "eventRundown"].includes(pageType))
+        // Cahaya: its number page and closing page draw no photo.
+        || (design === "cahaya" && !cahayaNeedsPhoto(pageType, slideStyle));
+      const pageIssue = design === "cahaya" ? cahayaPageIssue(pageType, slideData, slideStyle) : null;
+      if (pageIssue) throw new Error(`Slide ${slide.position}: ${pageIssue}`);
       // Builder designs may have no photo layer at all.
       if (design && !ranking && design !== "layers" && !imageUrl && !photoOptional) throw new Error(`Slide ${slide.position}: pilih gambar utama sebelum render.`);
       const rankingIssue = ranking ? rankingContentIssue(slideData, slideStyle) : null;
@@ -156,6 +160,7 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
             fontOrigin: RENDER_ASSET_ORIGIN,
             slideNumber: i + 1,
             slideCount: slides.length,
+            ...(design === "cahaya" ? { itemNumber: cahayaItemNumber(slides, i) } : {}),
           })
         : output.templateId === "tmpl_classic_white_images"
         ? renderClassicWhiteSlideHtml({

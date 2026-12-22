@@ -15,6 +15,8 @@ export const MEDIA_SIZE = { min: 50, max: 150, fallback: 100 } as const;
 /** Frame line width around pictures, export px. */
 export const MEDIA_BORDER = { min: 0, max: 20 } as const;
 export const RUBRIK_NAME_MAX = 32;
+/** The largest title (px) of the designs with a thin or pixel title (cahaya.ts, arcade.ts); the others stop at 140. */
+export const TITLE_SIZE_LIMIT = 220;
 
 const finite = (value: unknown) => Number.isFinite(Number(value));
 
@@ -48,5 +50,6 @@ export function validateDesignOverrides(value: Record<string, any>): string | nu
   if (value.mediaBorder !== undefined && (!finite(value.mediaBorder) || Number(value.mediaBorder) < MEDIA_BORDER.min || Number(value.mediaBorder) > MEDIA_BORDER.max)) return `Garis bingkai harus ${MEDIA_BORDER.min}–${MEDIA_BORDER.max} px.`;
   if (value.categoryVisible !== undefined && typeof value.categoryVisible !== "boolean") return "categoryVisible must be boolean";
   if (value.mkRubrikName !== undefined && (typeof value.mkRubrikName !== "string" || value.mkRubrikName.length > RUBRIK_NAME_MAX)) return `Nama rubrik maksimal ${RUBRIK_NAME_MAX} karakter.`;
+  for (const key of ["chRubrikName", "arRubrikName"]) if (value[key] !== undefined && (typeof value[key] !== "string" || value[key].length > RUBRIK_NAME_MAX)) return `Nama rubrik maksimal ${RUBRIK_NAME_MAX} karakter.`;
   return null;
 }

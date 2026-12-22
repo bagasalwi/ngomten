@@ -14,7 +14,7 @@ test("editorial styles preserve legacy flat fields and accept nested overrides",
 });
 
 test("editorial style validation rejects unsafe or out of range values", () => {
-  expect(validateEditorialStyleOverrides({ headline: { fontSize: 200 } })).toContain("out of range");
+  expect(validateEditorialStyleOverrides({ headline: { fontSize: 240 } })).toContain("out of range");
   expect(validateEditorialStyleOverrides({ headline: { color: "red" } })).toContain("hex color");
   expect(validateEditorialStyleOverrides({ logoScale: 0.8, logoVisible: false })).toBeNull();
 });

@@ -13,6 +13,10 @@ import { CLEAN_REELS_ID, CLEAN_REELS_SLUG } from "./clean-reels";
 export * from "./stiker";
 export * from "./stiker-pages";
 import { STIKER_TEMPLATE_DEFINITIONS } from "./stiker";
+export * from "./cahaya";
+import { CAHAYA_TEMPLATE_DEFINITIONS } from "./cahaya";
+export * from "./arcade";
+import { ARCADE_TEMPLATE_DEFINITIONS } from "./arcade";
 export * from "./clean";
 export * from "./extra-page-types";
 export * from "./clean-reels";
@@ -285,6 +289,7 @@ export class TemplateRegistry {
     ["tweet-card", TWEET_CARD],
     ...BINCANG_TEMPLATE_DEFINITIONS.map((definition) => [definition.slug, definition] as [string, TemplateDefinition]),
     ...STIKER_TEMPLATE_DEFINITIONS.map((definition) => [definition.slug, definition] as [string, TemplateDefinition]),
+    ...[...CAHAYA_TEMPLATE_DEFINITIONS, ...ARCADE_TEMPLATE_DEFINITIONS].map((definition) => [definition.slug, definition] as [string, TemplateDefinition]),
     ...CLEAN_TEMPLATE_DEFINITIONS.map((definition) => [definition.slug, definition] as [string, TemplateDefinition]),
     ["cinema-images", CINEMA_IMAGES],
     ["notes-images", NOTES_IMAGES],

@@ -13,7 +13,7 @@ import {
   DISABLED_VIDEO_PLATFORM_MESSAGE,
 } from "@ngomten/shared";
 import { identityWithReference } from "@ngomten/caption-engine/src/reference";
-import { templateRegistry, imageDesignForTemplate, bincangCarouselSlides, bincangLayoutFor, stikerCarouselSlides, stikerLayoutFor, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicTemplate, isMusicLayout, validateMusicLayout, isReelsDesign, validateReelsDesign, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, brandKitForNewImage, normalizeBrandKit, validateBrandKit, type BrandKit } from "@ngomten/template-engine";
+import { templateRegistry, imageDesignForTemplate, bincangCarouselSlides, bincangLayoutFor, stikerCarouselSlides, stikerLayoutFor, cahayaCarouselPages, cahayaLayoutFor, resolveTemplateConfig, isReelsCard, validateReelsCard, isMusicTemplate, isMusicLayout, validateMusicLayout, isReelsDesign, validateReelsDesign, isHighlight, validateHighlight, isClassicWhiteReels, validateClassicWhiteLayout, applyBrandKit, brandKitFamilyFor, brandKitDesignFor, brandKitForNewImage, normalizeBrandKit, validateBrandKit, type BrandKit } from "@ngomten/template-engine";
 import { createHash } from "node:crypto";
 import { getStorageProvider } from "@ngomten/storage";
 export * from "./image-content";
@@ -489,7 +489,9 @@ export class ContentEngine {
     const bincang = imageDesign === "bincang" ? bincangCarouselSlides(bincangLayoutFor(templateRegistry.get(templateSlug)?.id))
       // The Stiker kit's KYC carousel: cover, four isi pages, the CTA page.
       : imageDesign === "stiker" ? stikerCarouselSlides(stikerLayoutFor(templateRegistry.get(templateSlug)?.id)) : null;
-    const slideTypes: ("cover" | "textImage" | "quote" | "closing")[] = bincang ? [...bincang] : imageDesign === "news-new" || imageDesign === "fact-card" || imageDesign === "news-poster" || imageDesign === "single-image" || imageDesign === "quote-card" || imageDesign === "tweet-card" || imageDesign === "ranking-list" || imageDesign === "layers" ? ["cover"] : imageDesign ? ["cover", "textImage"] : [
+    // Cahaya: the pages with their arrangement (glass below, a number, glass above).
+    const cahaya = imageDesign === "cahaya" ? cahayaCarouselPages(cahayaLayoutFor(templateRegistry.get(templateSlug)?.id)) : null;
+    const slideTypes: ("cover" | "textImage" | "quote" | "closing")[] = cahaya ? cahaya.map((page) => page.type) : bincang ? [...bincang] : imageDesign === "news-new" || imageDesign === "fact-card" || imageDesign === "news-poster" || imageDesign === "single-image" || imageDesign === "quote-card" || imageDesign === "tweet-card" || imageDesign === "ranking-list" || imageDesign === "layers" || imageDesign === "arcade" ? ["cover"] : imageDesign ? ["cover", "textImage"] : [
       "cover",
       "textImage",
       "quote",
@@ -507,7 +509,7 @@ export class ContentEngine {
         position: partial.position || i + 1,
         templateSlideType: partial.templateSlideType || type,
         content: partial.content || {},
-        styleOverrides: partial.styleOverrides || {},
+        styleOverrides: { ...(partial.styleOverrides || {}), ...cahaya?.[i]?.style },
         createdAt: new Date(),
         updatedAt: new Date(),
       });

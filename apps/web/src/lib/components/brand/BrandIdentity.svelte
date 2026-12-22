@@ -19,11 +19,17 @@
     onError: (message: string) => void;
   } = $props();
 
-  type UrlKey = "primaryLogoUrl" | "secondaryLogoUrl" | "socialFooterUrl";
+  type UrlKey = "primaryLogoUrl" | "secondaryLogoUrl" | "socialFooterUrl" | "mascotUrl" | "arcadeLogoUrl";
   const LOGO_SLOTS: Array<{ key: UrlKey; nameKey: "primaryLogoName" | "secondaryLogoName"; darkKey: "primaryLogoDarkUrl" | "secondaryLogoDarkUrl"; label: string; hint: string }> = [
     { key: "primaryLogoUrl", nameKey: "primaryLogoName", darkKey: "primaryLogoDarkUrl", label: "Logo utama", hint: "Tampil di semua template." },
     { key: "secondaryLogoUrl", nameKey: "secondaryLogoName", darkKey: "secondaryLogoDarkUrl", label: "Logo kedua", hint: "Opsional. Tampil di samping logo utama bila template memilih “Keduanya”." },
   ];
+  /** Pictures only some designs draw; without one, the design leaves it out or takes the main logo. */
+  const DESIGN_IMAGES: Array<{ key: "mascotUrl" | "arcadeLogoUrl"; label: string; hint: string }> = [
+    { key: "mascotUrl", label: "Maskot", hint: "Tampil di halaman penutup desain Cahaya. PNG atau WebP transparan, posisi berdiri." },
+    { key: "arcadeLogoUrl", label: "Logo untuk desain Arcade", hint: "Versi piksel atau versi gaming. Kosong berarti logo utama." },
+  ];
+  const UPLOAD_NAMES: Record<UrlKey, string> = { primaryLogoUrl: "logo", secondaryLogoUrl: "logo-second", socialFooterUrl: "footer", mascotUrl: "mascot", arcadeLogoUrl: "logo-arcade" };
   const HANDLES: Array<{ key: "instagram" | "website" | "tiktok" | "youtube" | "x"; label: string; icon: string; placeholder: string; optional?: boolean }> = [
     { key: "instagram", label: "Instagram", icon: "instagram", placeholder: "@namamedia" },
     { key: "tiktok", label: "TikTok", icon: "tiktok", placeholder: "@namamedia" },
@@ -40,7 +46,7 @@
     uploading = key;
     onError("");
     try {
-      const url = await uploadBrandingImage(file, key === "socialFooterUrl" ? "footer" : key === "secondaryLogoUrl" ? "logo-second" : "logo");
+      const url = await uploadBrandingImage(file, UPLOAD_NAMES[key]);
       brand = { ...brand, [key]: url };
     } catch (error) {
       onError(error instanceof Error ? error.message : "Gambar gagal diunggah.");
@@ -87,6 +93,31 @@
             <div class="grid gap-1.5 pt-1">
               <Label for={`brand-${slot.nameKey}`} class="text-xs">Nama logo (teks alternatif)</Label>
               <Input id={`brand-${slot.nameKey}`} maxlength={BRAND_LIMITS.name} placeholder={slot.key === "primaryLogoUrl" ? workspaceName : "Nama program atau mitra"} bind:value={brand[slot.nameKey]} />
+            </div>
+          </div>
+        </div>
+      {/each}
+    </Card.Content>
+  </Card.Root>
+
+  <Card.Root role="region" aria-labelledby="brand-design-images">
+    <Card.Header>
+      <Card.Title id="brand-design-images">Gambar untuk desain tertentu</Card.Title>
+      <Card.Description>Opsional. Disimpan di workspace ini saja dan dipakai semua konten dengan desain itu.</Card.Description>
+    </Card.Header>
+    <Card.Content class="grid gap-6">
+      {#each DESIGN_IMAGES as slot (slot.key)}
+        <div class="grid items-start gap-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
+          {#if brand[slot.key]}
+            <span class="flex h-24 items-center justify-center rounded-md border bg-neutral-900 p-2"><img class="max-h-full max-w-full object-contain" src={brand[slot.key]} alt={slot.label} /></span>
+          {:else}
+            <span class="bg-muted text-muted-foreground flex h-12 items-center justify-center gap-1.5 rounded-md border border-dashed text-xs sm:h-24" aria-hidden="true"><Icon name="image" size={16} />Belum ada</span>
+          {/if}
+          <div class="grid min-w-0 gap-2">
+            <div class="grid gap-0.5"><span class="text-sm font-medium">{slot.label}</span><span class={hint}>{slot.hint}</span></div>
+            <div class="flex flex-wrap gap-2">
+              {@render uploadButton(slot.key, "Unggah", "Ganti")}
+              {#if brand[slot.key]}<Button variant="ghost" size="sm" onclick={() => (brand = { ...brand, [slot.key]: "" })}>Hapus</Button>{/if}
             </div>
           </div>
         </div>

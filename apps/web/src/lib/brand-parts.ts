@@ -25,7 +25,7 @@ export const SIDES: PartChoice[] = [{ value: "left", label: "Kiri" }, { value: "
 export interface PhotoLogo {
   choices: PartChoice[];
   /** The style key that holds the choice; none where the design only draws the main logo. */
-  key?: "logoVariant" | "mkLogo" | "nkLogo";
+  key?: "logoVariant" | "mkLogo" | "nkLogo" | "chLogo";
   /** What the design draws while the key is unset. */
   fallback: string;
 }
@@ -35,6 +35,7 @@ const HIDE: PartChoice = { value: "none", label: LOGO_CHOICE_LABELS.none };
 export function photoLogo(design: string | null | undefined): PhotoLogo {
   if (design === "bincang") return { key: "nkLogo", fallback: "ikon", choices: [{ value: "ikon", label: "Gelembung inisial" }, { value: "teks", label: "Nama workspace" }] };
   if (design === "stiker") return { key: "mkLogo", fallback: "auto", choices: [{ value: "auto", label: "Otomatis" }, { value: "utama", label: "Logo workspace" }, { value: "putih", label: "Versi latar gelap" }, HIDE] };
+  if (design === "cahaya") return { ...photoLogo("stiker"), key: "chLogo" };
   if (["classic", "single-image", "quote-card", "tweet-card", "clean"].includes(design || "")) {
     return { key: "logoVariant", fallback: design === "classic" || design === "quote-card" ? "dual" : "mokultur", choices: logoChoices("dual", "mokultur", "ngobrolin", "none") };
   }

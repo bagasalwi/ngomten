@@ -18,5 +18,5 @@ for (const design of DESIGNS) {
 }
 
 test("designs that draw their own titles have no default here", () => {
-  for (const design of ["bincang", "stiker", "clean", "layers", "ranking-list"]) expect(defaultTitleSize(design, "cover")).toBeUndefined();
+  for (const design of ["bincang", "stiker", "clean", "cahaya", "arcade", "layers", "ranking-list"]) expect(defaultTitleSize(design, "cover")).toBeUndefined();
 });

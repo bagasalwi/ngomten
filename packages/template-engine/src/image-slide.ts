@@ -6,6 +6,8 @@ import { BINCANG_LAYOUTS, renderBincangHtml, type BincangLayout } from "./bincan
 import { renderStikerHtml } from "./stiker";
 import { renderStikerPageHtml } from "./stiker-pages";
 import { renderCleanHtml } from "./clean";
+import { renderCahayaHtml } from "./cahaya";
+import { renderArcadeHtml } from "./arcade";
 import { renderBincangPageHtml } from "./bincang-pages";
 import { isExtraPageType } from "./extra-page-types";
 import { withOptionalFonts } from "./editorial-style";
@@ -18,7 +20,7 @@ import { renderRankingListHtml } from "./ranking-list";
 import type { WorkspaceBrand } from "./brand";
 import { normalizeLayerDoc, renderLayersHtml } from "./layers";
 
-export type ImageDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "tweet-card" | "bincang" | "stiker" | "clean" | "ranking-list" | "layers";
+export type ImageDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "tweet-card" | "bincang" | "stiker" | "clean" | "cahaya" | "arcade" | "ranking-list" | "layers";
 
 /** Urutan merge style yang dipakai preview, render browser, dan render server. */
 export function mergeSlideStyle(
@@ -68,6 +70,8 @@ export interface ImageSlideInput {
   /** 1-based position of the slide and the output's slide count (carousel numbers, "2/5"). */
   slideNumber?: number;
   slideCount?: number;
+  /** Cahaya: a content page's number among the content pages (cahayaItemNumber). */
+  itemNumber?: number;
 }
 
 const num = (value: unknown) => (value === undefined || value === null || value === "" ? undefined : Number(value));
@@ -174,6 +178,16 @@ function renderSlideDocument(input: ImageSlideInput): string {
       slideNumber: input.slideNumber, slideCount: input.slideCount, style, imageSlots, slideId,
       logoUrl, logoAltUrl: input.logoAltUrl, brand, fontOrigin,
     });
+  }
+
+  // Cahaya (chLayout, dark or light in chTheme) and Arcade (arLayout): one renderer each.
+  if (design === "cahaya" || design === "arcade") {
+    const page = {
+      slideType: input.slideType, headline, summary, badge: text(c.badge), source: text(c.source), imageUrl: images.primary, cropX: num(c.cropX), cropY: num(c.cropY),
+      style, imageSlots, slideId, logoUrl, brand, fontOrigin,
+    };
+    return design === "arcade" ? renderArcadeHtml(page)
+      : renderCahayaHtml({ ...page, numberText: text(c.nkNumber), itemNumber: input.itemNumber, slideNumber: input.slideNumber, slideCount: input.slideCount });
   }
 
   // Kutipan + Gambar and Judul Foto: one renderer, the layout in the template's page style (cleanLayout).

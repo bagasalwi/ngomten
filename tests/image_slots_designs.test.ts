@@ -37,6 +37,8 @@ describe("image slots in every single-image and carousel design (preview only)",
         .filter((type) => !(["tmpl_bincang_hottake", "tmpl_bincang_peringkat", "tmpl_bincang_versus"].includes(definition.id) || (definition.id === "tmpl_bincang_carousel" && ["cover", "quote", "closing"].includes(type))))
         // The Stiker kit: Hot Take, quote and CTA pages draw no photo.
         .filter((type) => !(definition.id === "tmpl_stiker_hottake" || (definition.id.startsWith("tmpl_stiker_") && ["quote", "closing"].includes(type))))
+        // Cahaya: its closing page draws no photo.
+        .filter((type) => !(definition.design === "cahaya" && type === "closing"))
         // Tweet: the photo is optional (a "+ Tambah foto" button, see "the slots per design").
         .filter(() => definition.id !== "tmpl_tweet_card");
       for (const type of types) {
@@ -402,6 +404,38 @@ const RECORDED: Record<string, string> = {
   "tmpl_stiker_reels_cover/cover/custom-footer": "656325b13a11668f9c6a0382688615a9b88d10f1394db7ef55bf8052b66e00c9",
   "tmpl_stiker_reels_cover/cover/custom-footer-empty": "656325b13a11668f9c6a0382688615a9b88d10f1394db7ef55bf8052b66e00c9",
   "tmpl_stiker_reels_cover/cover/resolved-footer": "656325b13a11668f9c6a0382688615a9b88d10f1394db7ef55bf8052b66e00c9",
+  "tmpl_cahaya_berita/cover/full": "0141b22f78e96a27c28333844935a02115869ad650d1b49ecd9fbbb891cdc663",
+  "tmpl_cahaya_berita/cover/empty": "b3dd4649041f8ae83382a7d1113919d8afbc2c8017210011ec839648e18d08ea",
+  "tmpl_cahaya_berita/cover/primary-only": "0141b22f78e96a27c28333844935a02115869ad650d1b49ecd9fbbb891cdc663",
+  "tmpl_cahaya_berita/cover/custom-footer": "0141b22f78e96a27c28333844935a02115869ad650d1b49ecd9fbbb891cdc663",
+  "tmpl_cahaya_berita/cover/custom-footer-empty": "0141b22f78e96a27c28333844935a02115869ad650d1b49ecd9fbbb891cdc663",
+  "tmpl_cahaya_berita/cover/resolved-footer": "0141b22f78e96a27c28333844935a02115869ad650d1b49ecd9fbbb891cdc663",
+  "tmpl_cahaya_berita_kaca/cover/full": "ae26a2facd36bb06f13b9fe616077870a9045af9c38c97e690dbcba37181d67a",
+  "tmpl_cahaya_berita_kaca/cover/empty": "b3dd4649041f8ae83382a7d1113919d8afbc2c8017210011ec839648e18d08ea",
+  "tmpl_cahaya_berita_kaca/cover/primary-only": "ae26a2facd36bb06f13b9fe616077870a9045af9c38c97e690dbcba37181d67a",
+  "tmpl_cahaya_berita_kaca/cover/custom-footer": "ae26a2facd36bb06f13b9fe616077870a9045af9c38c97e690dbcba37181d67a",
+  "tmpl_cahaya_berita_kaca/cover/custom-footer-empty": "ae26a2facd36bb06f13b9fe616077870a9045af9c38c97e690dbcba37181d67a",
+  "tmpl_cahaya_berita_kaca/cover/resolved-footer": "ae26a2facd36bb06f13b9fe616077870a9045af9c38c97e690dbcba37181d67a",
+  "tmpl_cahaya_kyc/cover/full": "7a35fe52954899488f761ab60bf10fae6d6b18ae7f8376d6a9759e65183b0d5f",
+  "tmpl_cahaya_kyc/cover/empty": "b3dd4649041f8ae83382a7d1113919d8afbc2c8017210011ec839648e18d08ea",
+  "tmpl_cahaya_kyc/textImage/full": "36d3de0f9185c48e00e6a4c82069b7510c0322857e5055ab478cc5619245e6ea",
+  "tmpl_cahaya_kyc/textImage/empty": "69346abf75d167c9c56043f1e0d5b0d90ef97cf386274dc022a60ca5122334b8",
+  "tmpl_cahaya_kyc/quote/full": "0c4cb42e5fd731d88eeb87f00f986bc8505ce8753b881955c669ca662a4e08d2",
+  "tmpl_cahaya_kyc/quote/empty": "b3dd4649041f8ae83382a7d1113919d8afbc2c8017210011ec839648e18d08ea",
+  "tmpl_cahaya_kyc/closing/full": "a796fd4c6bd769eb1b6932442475459212cd5b52a7fc821e73c845726d016a16",
+  "tmpl_cahaya_kyc/closing/empty": "c0d1315d926d1b24bfdcede723ce06cf211dfd003e453f5db2b2ea3e88500690",
+  "tmpl_cahaya_kyc/fullImage/full": "d50a53e218cdad1e88a4abbbcc0e3beead4354deaeb342987b1cad403f733948",
+  "tmpl_cahaya_kyc/fullImage/empty": "b3dd4649041f8ae83382a7d1113919d8afbc2c8017210011ec839648e18d08ea",
+  "tmpl_cahaya_kyc/cover/primary-only": "7a35fe52954899488f761ab60bf10fae6d6b18ae7f8376d6a9759e65183b0d5f",
+  "tmpl_cahaya_kyc/cover/custom-footer": "7a35fe52954899488f761ab60bf10fae6d6b18ae7f8376d6a9759e65183b0d5f",
+  "tmpl_cahaya_kyc/cover/custom-footer-empty": "7a35fe52954899488f761ab60bf10fae6d6b18ae7f8376d6a9759e65183b0d5f",
+  "tmpl_cahaya_kyc/cover/resolved-footer": "7a35fe52954899488f761ab60bf10fae6d6b18ae7f8376d6a9759e65183b0d5f",
+  "tmpl_arcade_berita/cover/full": "288fed7c0c48798869c958dbf1e902f029a48b52e697a79947b856748943f8c8",
+  "tmpl_arcade_berita/cover/empty": "ab2503bfbd9435a2d99c71a2a72c5c2a0dac592b425d11f80152412aeafe3ae0",
+  "tmpl_arcade_berita/cover/primary-only": "288fed7c0c48798869c958dbf1e902f029a48b52e697a79947b856748943f8c8",
+  "tmpl_arcade_berita/cover/custom-footer": "288fed7c0c48798869c958dbf1e902f029a48b52e697a79947b856748943f8c8",
+  "tmpl_arcade_berita/cover/custom-footer-empty": "288fed7c0c48798869c958dbf1e902f029a48b52e697a79947b856748943f8c8",
+  "tmpl_arcade_berita/cover/resolved-footer": "288fed7c0c48798869c958dbf1e902f029a48b52e697a79947b856748943f8c8",
   "tmpl_kutipan_gambar/cover/full": "d87d72d47fff53c3f37f5bcd9fb001e8b9bd2c975b02c7b01510a21e89f36dc7",
   "tmpl_kutipan_gambar/cover/empty": "77ea8d95db89bd2e2d1e2965a65c6a80666dafcb2c042c9281a494d896ee9956",
   "tmpl_kutipan_gambar/textImage/full": "7afee59274b8cd07e8173ebfaea657084d333f0220bf0b9f407e6ce1c50c5ea1",

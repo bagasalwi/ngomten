@@ -246,7 +246,7 @@ describe("Default kit on new images (Pakai juga untuk gambar baru)", () => {
 
   test("designs with a look of their own are left alone", () => {
     const kit = kitOf("malam");
-    for (const design of ["quote-card", "tweet-card", "ranking-list", "bincang", "stiker", "clean", "layers", undefined]) {
+    for (const design of ["quote-card", "tweet-card", "ranking-list", "bincang", "stiker", "clean", "cahaya", "arcade", "layers", undefined]) {
       expect(brandKitForNewImage({}, kit, design)).toBeNull();
     }
     expect(NEW_IMAGE_KIT_DESIGNS).toContain("classic");

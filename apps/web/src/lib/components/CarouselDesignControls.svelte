@@ -6,7 +6,7 @@
   import HexColorControl from './HexColorControl.svelte';
   import ElementPositionControls from './ElementPositionControls.svelte';
   import { createEventDispatcher } from 'svelte';
-  import { MEDIA_BORDER, MEDIA_SIZE, STIKER_RUBRIKS, BINCANG_LABEL_COLORS, BINCANG_PALETTES, RUBRIK_NAME_MAX, TWEET_THEMES } from '@ngomten/template-engine';
+  import { ARCADE_RUBRIKS, CAHAYA_RUBRIKS, MEDIA_BORDER, MEDIA_SIZE, STIKER_RUBRIKS, resolveArcadeStyle, resolveCahayaStyle, pixelIconPath, BINCANG_LABEL_COLORS, BINCANG_PALETTES, RUBRIK_NAME_MAX, TWEET_THEMES } from '@ngomten/template-engine';
   export let value: Record<string, any> = {};
   /** Single image template: photo height and photo-to-panel gradient. */
   export let singleImage = false;
@@ -21,6 +21,11 @@
   /** The Stiker kit: its rubrik tag, page theme and title emphasis (mkLayout says which apply). */
   export let stiker = false;
   export let stikerLayout = '';
+  /** Cahaya: dark or light, the segment's light, and the mascot on the closing page. */
+  export let cahaya = false;
+  export let cahayaClosing = false;
+  /** Arcade: the segment's pixel tile and name. */
+  export let arcade = false;
   /** Kutipan + Gambar and Judul Foto: page colour, picture and element positions (type in Tipografi). */
   export let clean = false;
   /** A clean picture page: its pictures share the page by a split, so "Ukuran gambar" does not apply. */
@@ -81,6 +86,47 @@
   {@render pictureSize()}
   <p class="text-muted-foreground text-xs" data-task="judul">Font, ukuran, warna, dan perataan tiap teks ada di Tipografi. Tulis satu kata kunci judul di antara **dua bintang**: blok warna atau miring.</p>
   <ElementPositionControls {value} height={canvasHeight} parts={[{ part: 'text', task: 'judul' }, { part: 'category', task: 'kategori', label: 'Tag rubrik' }, { part: 'source', task: 'sumber' }, { part: 'media', task: 'media', label: 'Foto' }, { part: 'logo', task: 'logo' }]} on:change={e => dispatch('change', e.detail)} />
+</section>
+{:else if cahaya}
+{@const look = resolveCahayaStyle(value)}
+<section class="ins-section design-controls" aria-label="Tema dan rubrik Cahaya">
+  <label class="ins-label" data-task="warna">Tema<select class="{ui.select}" aria-label="Tema Cahaya" value={look.theme} on:change={e => set('chTheme', e.currentTarget.value)}><option value="gelap">Gelap</option><option value="terang">Terang</option></select></label>
+  <div class="ins-heading" data-task="kategori"><h3>Rubrik</h3></div>
+  <div class="palettes palettes--3" data-task="kategori" role="radiogroup" aria-label="Rubrik Cahaya">
+    {#each Object.entries(CAHAYA_RUBRIKS) as [id, rubrik] (id)}
+      <button type="button" role="radio" aria-checked={look.rubrik === id} class="palette" class:palette--on={look.rubrik === id} on:click={() => set('chRubrik', id)}>
+        <span class="palette__swatch" style:background={look.theme === 'gelap' ? '#0C0D0D' : '#FFFFFA'} style:color={look.theme === 'gelap' ? '#FFFFFA' : '#141414'}><strong>Aa</strong><i style:background={rubrik[look.theme].bar}></i></span>{rubrik.name}
+      </button>
+    {/each}
+  </div>
+  <label class="ins-label" data-task="kategori">Nama rubrik
+    <input type="text" class="{ui.input}" maxlength={RUBRIK_NAME_MAX} value={value.chRubrikName || ''} placeholder={CAHAYA_RUBRIKS[look.rubrik].name} on:change={e => set('chRubrikName', e.currentTarget.value.trim() || undefined)} />
+    <span class="text-muted-foreground text-xs">Kosongkan untuk memakai nama rubrik. Halaman isi menampilkan nomor halaman.</span>
+  </label>
+  <label class="ins-check" data-task="kategori"><input type="checkbox" checked={value.categoryVisible !== false} on:change={e => set('categoryVisible', e.currentTarget.checked)} />Tampilkan pita rubrik</label>
+  {#if cahayaClosing}
+    <label class="ins-check" data-task="media"><input type="checkbox" checked={look.mascot} on:change={e => set('chMascot', e.currentTarget.checked ? undefined : false)} />Tampilkan maskot (dari Brand → Identitas)</label>
+  {/if}
+  <p class="text-muted-foreground text-xs" data-task="judul">Tulis satu kata kunci judul di antara **dua bintang**: kuning di tema gelap, blok kuning di tema terang.</p>
+  <ElementPositionControls {value} height={canvasHeight} parts={[{ part: 'category', task: 'kategori', label: 'Pita rubrik' }, { part: 'source', task: 'sumber' }, { part: 'logo', task: 'logo' }]} on:change={e => dispatch('change', e.detail)} />
+</section>
+{:else if arcade}
+{@const look = resolveArcadeStyle(value)}
+<section class="ins-section design-controls" aria-label="Rubrik Arcade">
+  <div class="ins-heading" data-task="kategori"><h3>Rubrik</h3></div>
+  <div class="palettes palettes--3" data-task="kategori" role="radiogroup" aria-label="Rubrik Arcade">
+    {#each Object.entries(ARCADE_RUBRIKS) as [id, rubrik] (id)}
+      <button type="button" role="radio" aria-checked={look.rubrik === id} class="palette" class:palette--on={look.rubrik === id} on:click={() => set('arRubrik', id)}>
+        <span class="palette__swatch" style:background={rubrik.tile} style:color="#141414"><svg viewBox="0 0 8 8" width="20" height="20" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d={pixelIconPath(rubrik.icon)} /></svg></span>{rubrik.name}
+      </button>
+    {/each}
+  </div>
+  <label class="ins-label" data-task="kategori">Nama rubrik
+    <input type="text" class="{ui.input}" maxlength={RUBRIK_NAME_MAX} value={value.arRubrikName || ''} placeholder={ARCADE_RUBRIKS[look.rubrik].name} on:change={e => set('arRubrikName', e.currentTarget.value.trim() || undefined)} />
+    <span class="text-muted-foreground text-xs">Kosongkan untuk memakai nama rubrik.</span>
+  </label>
+  <label class="ins-check" data-task="kategori"><input type="checkbox" checked={value.categoryVisible !== false} on:change={e => set('categoryVisible', e.currentTarget.checked)} />Tampilkan ikon dan nama rubrik</label>
+  <p class="text-muted-foreground text-xs" data-task="logo">Logo desain ini diunggah di Brand → Identitas (“Logo untuk desain Arcade”). Tanpa itu, logo utama yang tampil.</p>
 </section>
 {:else if bincang}
 <section class="ins-section design-controls" aria-label="Palet dan logo Bincang">

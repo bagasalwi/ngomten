@@ -288,6 +288,92 @@
       "isActive": true
     },
     {
+      "id": "tmpl_arcade_berita",
+      "name": "Arcade · Berita",
+      "slug": "arcade-berita",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_cahaya_berita",
+      "name": "Cahaya · Berita",
+      "slug": "cahaya-berita",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_cahaya_berita_kaca",
+      "name": "Cahaya · Berita Kaca",
+      "slug": "cahaya-berita-kaca",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "single",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover"
+        ]
+      },
+      "isActive": true
+    },
+    {
+      "id": "tmpl_cahaya_kyc",
+      "name": "Cahaya · Tahukah Kamu",
+      "slug": "cahaya-kyc",
+      "type": "carousel",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1440,
+        "aspectRatio": "3:4",
+        "imageMode": "carousel",
+        "variantId": "classic"
+      },
+      "schema": {
+        "slideTypes": [
+          "cover",
+          "textImage",
+          "closing"
+        ]
+      },
+      "isActive": true
+    },
+    {
       "id": "tmpl_cinema_images",
       "name": "Cinema",
       "slug": "cinema-images",

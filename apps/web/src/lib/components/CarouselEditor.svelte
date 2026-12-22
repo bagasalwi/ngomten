@@ -62,6 +62,7 @@
   import MediaPanel, { type MediaSlot } from "./editor/MediaPanel.svelte";
   import { isRenderedRole } from "$lib/asset-roles";
   import { CLEAN_FIELD_LABELS, CLEAN_PHOTO_KEYS, CLEAN_PHOTO_LIMIT, EVENT_STATS_MAX, STIKER_FIELD_LABELS, PHOTO_SPLIT, PHOTO_SPLIT_MESSAGE, cleanLayoutFor, cleanPhotoArea, cleanPhotoGrid, cleanTextDefaults, isCleanEventPage, isCleanPhotoPage, isExtraPageType, stikerLayoutFor, stikerPageTextDefaults, stikerTextDefaults, photoArrangeOf, photoSplitOf, type CleanPhotoArrange, type CleanPhotoPage } from "@ngomten/template-engine";
+  import { ARCADE_FIELD_LABELS, CAHAYA_FIELD_LABELS, CAHAYA_PAGES, TITLE_SIZE_LIMIT, arcadeLayoutFor, arcadeTextDefaults, cahayaItemNumber, cahayaLayoutFor, cahayaNeedsPhoto, cahayaTakesCredit, cahayaTextDefaults } from "@ngomten/template-engine";
   import { brandLabel, BINCANG_FIELD_LABELS, BINCANG_ITEM_PHOTOS, isBincangFotoLayout, isReelsCoverTemplate, bincangHeadlineSize, bincangItemPhoto, bincangLayoutFor, bincangPhotoAspect, bincangTitlePx, BINCANG_LAYOUTS, BINCANG_PAGE_LAYOUTS, BINCANG_TITLE_FONTS, BINCANG_PHOTO_SIZE, type BincangItemPhoto, type BincangLayout } from "@ngomten/template-engine";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   // The workspace brand's texts for the first-generation carousel preview (image-renderer/src/templates/editorial-v1.ts).
@@ -88,6 +89,9 @@
   export let onSaveTemplateDefault: (templateId: string, config: any) => Promise<void>;
 
   const LIGHT_TEMPLATES = ["tmpl_classic_white_images", "tmpl_news_new_images", "tmpl_fact_card_images"];
+  /** A page with a light ground: the box behind it is light too, so no dark line shows at its edge. */
+  const isLightPage = (output: any, slide: any) => LIGHT_TEMPLATES.includes(output?.templateId)
+    || (cahayaLayoutFor(output?.templateId) !== undefined && mergeSlideStyle(output?.config, slide?.styleOverrides).chTheme === "terang");
 
   $: assets = data.assets || [];
   $: currentSlides = (data.slides || []).filter((s: any) => s.outputId === output.id).sort((a: any, b: any) => a.position - b.position);
@@ -102,6 +106,14 @@
   $: isStiker = design === "stiker";
   $: mkLayout = isStiker ? stikerLayoutFor(output?.templateId) : undefined;
   $: mkFields = mkLayout ? STIKER_FIELD_LABELS[mkLayout] : undefined;
+  // Cahaya (dark or light, one photo and a line of light) and Arcade (the pixel game look): the same.
+  $: isCahaya = design === "cahaya";
+  $: chLayout = isCahaya ? cahayaLayoutFor(output?.templateId) : undefined;
+  $: isArcade = design === "arcade";
+  $: arLayout = isArcade ? arcadeLayoutFor(output?.templateId) : undefined;
+  $: lightFields = chLayout ? CAHAYA_FIELD_LABELS[chLayout] : arLayout ? ARCADE_FIELD_LABELS[arLayout] : undefined;
+  /** A Cahaya content page's arrangement: glass under the photo, over it, or one big number. */
+  $: chPage = isCahaya && currentSlide?.templateSlideType === "textImage" ? currentSlide.styleOverrides?.chPage || "bawah" : null;
   // Kutipan + Gambar and Judul Foto: their own field names, a second picture beside the first (Kutipan).
   $: isClean = design === "clean";
   $: cleanLayout = isClean ? cleanLayoutFor(output?.templateId) : undefined;
@@ -133,22 +145,24 @@
     && ((isClean && (ownLookStyle?.cleanLayout || cleanLayout) === "kutipan") || (isBincang && nkLayout === "kutipan"));
   $: quoteMarksOn = (ownLookStyle ?? { ...(output?.config?.editorialStyle || {}), ...(currentSlide?.styleOverrides || {}) }).quoteMarks !== false;
   /** The cover's field names: Bincang foto layouts, the Stiker kit or the clean pair, else the generic ones. */
-  $: coverFields = nkFields || mkFields || cleanFields;
+  $: coverFields = nkFields || mkFields || cleanFields || lightFields;
   /** Designs with their own field names (no "Tipografi judul" for Bincang, which sizes its titles itself). */
-  $: ownTitleType = isBincang || isStiker || isClean;
+  $: ownTitleType = isBincang || isStiker || isClean || isCahaya || isArcade;
   /**
    * The Stiker kit and the clean pair draw their own look but let everything be changed: their
    * controls work on the page style as stored (the template's editorialStyle under the page's own
    * keys), not on resolveEditorialStyles' generic defaults, and start from the design's own values.
    */
-  $: ownLookCustom = isStiker || isClean;
+  $: ownLookCustom = isStiker || isClean || isCahaya || isArcade;
   $: ownLookStyle = ownLookCustom && output && currentSlide ? (() => {
     const { editorialStyle: _nested, ...page } = { ...(output.config?.editorialStyle || {}), ...(currentSlide.styleOverrides || {}), ...(currentSlide.styleOverrides?.editorialStyle || {}) };
     // A plain copy: nested parts (headline…) of reactive page data cannot be structured-cloned on save.
     return JSON.parse(JSON.stringify(page)) as Record<string, any>;
   })() : null;
   $: ownLookDefaults = ownLookStyle
-    ? isClean ? cleanTextDefaults(cleanLayout || "kutipan", $workspaceBrand.highlight || undefined, currentSlide?.templateSlideType)
+    ? isCahaya ? cahayaTextDefaults(ownLookStyle, chLayout || "berita", currentSlide?.templateSlideType)
+      : isArcade ? arcadeTextDefaults(ownLookStyle)
+      : isClean ? cleanTextDefaults(cleanLayout || "kutipan", $workspaceBrand.highlight || undefined, currentSlide?.templateSlideType)
       : extraPageType ? stikerPageTextDefaults(ownLookStyle, mkLayout || "berita", extraPageType)
       : stikerTextDefaults(ownLookStyle, mkLayout || "berita", currentSlide?.templateSlideType)
     : null;
@@ -337,7 +351,7 @@
   // Most pages and templates store no size: the slider starts at the one the design draws.
   $: plainSize = plainTitle ? Number(plainTitle.fontSize) || defaultTitleSize(design, currentSlide?.templateSlideType || "cover", currentSlide?.content?.pageLayout === true) || 0 : 0;
   $: titleSize = nkTitleSize ?? (plainTitle && plainSize > 0
-    ? { value: Math.round(plainSize), min: 24, max: 140, step: 2, auto: plainTitle.autoFit !== false }
+    ? { value: Math.round(plainSize), min: 24, max: isCahaya || isArcade ? TITLE_SIZE_LIMIT : 140, step: 2, auto: plainTitle.autoFit !== false }
     : undefined);
   // The cover's and the text pages' title fields: where typography is offered (the same rule as their
   // Opsi lanjutan). Every title field that carries Opsi lanjutan carries the size too: the px field
@@ -630,7 +644,7 @@
   function editorialInput(slide: any) {
     // Slide position for designs that number their slides (Bincang carousel: "2/5", "01").
     const index = currentSlides.findIndex((item: any) => item.id === slide.id);
-    return { ...editorialInputFor(design!, slide, previewOutput, assets), slideNumber: index + 1, slideCount: currentSlides.length };
+    return { ...editorialInputFor(design!, slide, previewOutput, assets), slideNumber: index + 1, slideCount: currentSlides.length, itemNumber: isCahaya ? cahayaItemNumber(currentSlides, index) : undefined };
   }
 
   // --- Inspector ---
@@ -1235,6 +1249,8 @@
     if (cleanEventPage === "eventSpotlight") return isBincang ? 760 / 570 : isStiker ? 448 / 1040 : 486 / 1000;
     if (nkFoto) return bincangPhotoAspect(nkFoto, currentSlide?.templateSlideType, nkItemPhoto);
     const type = currentSlide?.templateSlideType;
+    if (isArcade) return 1080 / 1530;
+    if (isCahaya) return 1080 / (chPage === "bawah" ? 820 : chPage === "atas" ? 970 : chLayout === "kaca" ? 960 : 1440);
     if (type === "fullImage") return 4 / 5;
     if (type === "twoImage") return 982 / 430;
     if (type === "grid4") return 485 / 400;
@@ -1256,7 +1272,9 @@
   };
   // Older Editorial V1 quote/closing slides keep the design's own photo; gallery pages are marked pageLayout.
   // The Stiker kit's claim card and CTA page draw no photo.
-  $: pagePhotos = currentSlide && isStiker && ["quote", "closing"].includes(currentSlide.templateSlideType) ? []
+  // Cahaya's number page and closing page draw none either.
+  $: pagePhotos = currentSlide && isCahaya && !cahayaNeedsPhoto(currentSlide.templateSlideType, currentSlide.styleOverrides) ? []
+    : currentSlide && isStiker && ["quote", "closing"].includes(currentSlide.templateSlideType) ? []
     : currentSlide && (design === "classic" || currentSlide.content?.pageLayout === true || !["quote", "closing"].includes(currentSlide.templateSlideType))
     ? PAGE_PHOTOS[currentSlide.templateSlideType] : undefined;
   // Builder designs: one slot per image their photo layers show.
@@ -1335,7 +1353,7 @@
   }
 
   // The article's site name as the Sumber of every page that shows one (not quote or closing pages).
-  const slideTakesSource = (slide: any) => !["quote", "closing"].includes(slide.templateSlideType) && slide.templateSlideType !== "fullImage";
+  const slideTakesSource = (slide: any) => (isCahaya ? cahayaTakesCredit(chLayout, slide.templateSlideType) : true) && !["quote", "closing"].includes(slide.templateSlideType) && slide.templateSlideType !== "fullImage";
   let applyingSource = false;
   /** Puts one source line on every page that shows a source, with a toast to undo it. */
   async function applySourceToAll(value: string = articleSource) {
@@ -1647,7 +1665,7 @@
         <ZoomControl />
       </div>
     </div>
-    <ScaledPreview ratio={canvasRatio} maxScale={carouselZoom} fitPanel={true} fitFrom={1200} class="carousel-preview preview-host {LIGHT_TEMPLATES.includes(output?.templateId) ? 'preview-host--light' : 'preview-host--dark'}">
+    <ScaledPreview ratio={canvasRatio} maxScale={carouselZoom} fitPanel={true} fitFrom={1200} class="carousel-preview preview-host {isLightPage(output, currentSlide) ? 'preview-host--light' : 'preview-host--dark'}">
       {#if currentSlide}
         {#if design}
           <div class="absolute inset-0">
@@ -1755,7 +1773,7 @@
           <div class="carousel-slide-card" class:is-selected={selectedSlideId === s.id} class:is-picked={pickedIds.length > 1 && pickedIds.includes(s.id)} class:is-dragging={stripDrag?.moved && stripDrag.from === idx} role="listitem" data-testid="page-card">
             <button type="button" class="carousel-slide-select" aria-label={`Pilih halaman ${idx + 1}`} aria-pressed={selectedSlideId === s.id} title={singlePage || currentSlides.length < 2 ? undefined : "Seret untuk memindahkan (atau Alt + ← →). Ctrl + klik atau Shift + klik untuk memilih beberapa halaman."}
               on:click={(e) => pickPage(e, s.id)} on:pointerdown={(e) => startStripDrag(e, idx)} on:pointermove={moveStripDrag} on:pointerup={endStripDrag} on:pointercancel={endStripDrag} on:keydown={(e) => stripKey(e, idx)}>
-              <div class="carousel-slide-card__thumb" class:is-light={LIGHT_TEMPLATES.includes(output?.templateId)} style:aspect-ratio={canvasRatio} use:inView={{ onChange: (visible) => setThumbVisible(s.id, visible) }}>
+              <div class="carousel-slide-card__thumb" class:is-light={isLightPage(output, s)} style:aspect-ratio={canvasRatio} use:inView={{ onChange: (visible) => setThumbVisible(s.id, visible) }}>
                 {#if design && $thumbUrls.get(s.id)}
                   <img src={$thumbUrls.get(s.id)} alt="" class="carousel-thumbnail-image" />
                 {:else if slideImageUrl(s)}
@@ -1882,7 +1900,7 @@
                   <input id="slide-field-4b" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={nkFields?.badgePlaceholder || ""} class="{ui.input}" />
                 </label>
               {/if}
-              <TitleField id="slide-field-4" label={nkSinglePage ? nkFields?.title || "Judul" : isStiker ? "Nama item atau poin" : "Judul halaman"} rows={2} maxLength={160}
+              <TitleField id="slide-field-4" label={nkSinglePage ? nkFields?.title || "Judul" : isStiker ? "Nama item atau poin" : chPage ? "Judul halaman (2 baris)" : "Judul halaman"} rows={2} maxLength={160}
                 ideas={nkSinglePage ? titleIdeasFor(output?.id, { maxLength: 120 }) : undefined}
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
                 emphasis="huruf tebal" advanced={design && (!ownTitleType || ownLookCustom) ? titleAdvanced : undefined}
@@ -1924,12 +1942,23 @@
                 <input id="slide-field-9" type="text" value={currentSlide.content.note || ""} on:input={(event) => updateSlideField("note", event.currentTarget.value)} placeholder={nkFoto === "carousel-foto" ? "Tahukah kamu?" : ""} class="{ui.input}" />
               </label>
             {:else if currentSlide.templateSlideType === "closing"}
-              <TitleField id="slide-field-10" label={isStiker ? "Judul penutup" : "Ajakan"} rows={2} maxLength={120}
+              <TitleField id="slide-field-10" label={isStiker || isCahaya ? "Judul penutup" : "Ajakan"} rows={2} maxLength={120}
                 value={currentSlide.content.cta || ""} onChange={(next) => updateSlideField("cta", next)} advanced={design && (!ownTitleType || ownLookCustom) ? titleAdvanced : undefined}
                 {...(coverTitleSize ? titleLook : {})} styles={coverTitleSize && plainTitle ? titleStyles : undefined} />
+              {#if isCahaya}
+                <!-- Cahaya's closing page: the accounts, large, and a note at the bottom left. -->
+                <label for="slide-field-11" class="ins-label" data-task="teks">Akun (satu per baris)
+                  <textarea id="slide-field-11" rows="2" maxlength="120" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} placeholder={$workspaceBrand.instagram || "@akunanda"} class="{ui.textarea}"></textarea>
+                  <span class="text-muted-foreground text-xs">Kosongkan untuk memakai akun Instagram workspace.</span>
+                </label>
+                <label for="slide-closing-note" class="ins-label" data-task="teks">Catatan di kiri bawah (opsional)
+                  <textarea id="slide-closing-note" rows="2" maxlength="160" value={currentSlide.content.source || ""} on:input={(event) => updateSlideField("source", event.currentTarget.value)} placeholder={$workspaceBrand.tiktok ? `Di TikTok: ${$workspaceBrand.tiktok}` : "Contoh: Di TikTok: @akunanda"} class="{ui.textarea}"></textarea>
+                </label>
+              {:else}
               <label for="slide-field-11" class="ins-label" data-task="teks">{ownTitleType ? "Tombol" : "Akun media sosial"}
                 <input id="slide-field-11" type="text" value={currentSlide.content.handle || ""} on:input={(event) => updateSlideField("handle", event.currentTarget.value)} placeholder={isStiker ? "Follow @akunanda" : isBincang ? "Simpan & bagikan" : "@akun"} class="{ui.input}" />
               </label>
+              {/if}
             {:else if currentSlide.templateSlideType === "textPhotos" || currentSlide.templateSlideType === "eventRecap"}
               <label for="slide-photos-badge" class="ins-label" data-task="kategori">{currentSlide.templateSlideType === "eventRecap" ? "Label (opsional)" : "Kategori (opsional)"}
                 <input id="slide-photos-badge" type="text" value={currentSlide.content.badge || ""} on:input={(event) => updateSlideField("badge", event.currentTarget.value)} placeholder={currentSlide.templateSlideType === "eventRecap" ? "Rekap" : "Contoh: Kata Mereka"} class="{ui.input}" />
@@ -2062,6 +2091,22 @@
             </section>
           {/if}
 
+          {#if chPage}
+            <!-- Cahaya: this page's own arrangement and its number. -->
+            <section class="ins-section" data-task="teks">
+              <div class="ins-heading"><h3>Halaman ini</h3></div>
+              <label for="ch-page" class="ins-label">Tata letak halaman
+                <select id="ch-page" class={ui.select} value={chPage} on:change={(event) => setPageStyle({ chPage: event.currentTarget.value })}>
+                  {#each CAHAYA_PAGES as option (option.id)}<option value={option.id}>{option.name}</option>{/each}
+                </select>
+              </label>
+              <label for="ch-number" class="ins-label">{chPage === "angka" ? "Angka besar" : "Nomor"}
+                <input id="ch-number" type="text" maxlength="12" value={currentSlide.content.nkNumber || ""} on:input={(event) => updateSlideField("nkNumber", event.currentTarget.value)} placeholder={chPage === "angka" ? "Contoh: 50%" : String(cahayaItemNumber(currentSlides, slideIndex))} class={ui.input} />
+                <span class="text-muted-foreground text-xs">{chPage === "angka" ? "Isi sendiri dari sumbernya. AI tidak mengisi angka ini, dan halaman tanpa angka belum bisa dirender." : "Kosongkan untuk nomor urut otomatis."}</span>
+              </label>
+            </section>
+          {/if}
+
           {#if isSingleImage && currentSlide.templateSlideType === "cover"}
             <section class="ins-section" data-task="teks">
               <div class="ins-heading">
@@ -2085,10 +2130,10 @@
           {/if}
 
           <!-- Tweet: the card credits the account itself (no source line). -->
-          {#if !isTweetCard && !(mkFields && currentSlide.templateSlideType === "cover" && !mkFields.source) && currentSlide.templateSlideType !== "quote" && currentSlide.templateSlideType !== "closing" && (currentSlide.templateSlideType !== "fullImage" || ["credit", "headline-credit"].includes(currentSlide.content.overlay || "none"))}
+          {#if !isTweetCard && !((mkFields || lightFields) && currentSlide.templateSlideType === "cover" && !(mkFields || lightFields)?.source) && currentSlide.templateSlideType !== "quote" && currentSlide.templateSlideType !== "closing" && (currentSlide.templateSlideType !== "fullImage" || ["credit", "headline-credit"].includes(currentSlide.content.overlay || "none"))}
             <section class="ins-section" data-task="sumber">
-              <label for="slide-field-6" class="ins-label">{(mkFields || cleanFields) && currentSlide.templateSlideType === "cover" ? (mkFields || cleanFields)?.source : "Sumber / kredit"}
-                <input id="slide-field-6" type="text" value={currentSlide.content.source || ""} on:input={(event) => updateSlideField("source", event.currentTarget.value)} placeholder={(mkFields || cleanFields) && currentSlide.templateSlideType === "cover" ? (mkFields || cleanFields)?.sourcePlaceholder || "" : "Nama situs atau © pemilik karya, mis. Dexerto"} class="{ui.input}" />
+              <label for="slide-field-6" class="ins-label">{(mkFields || cleanFields || lightFields) && currentSlide.templateSlideType === "cover" ? (mkFields || cleanFields || lightFields)?.source : "Sumber / kredit"}
+                <input id="slide-field-6" type="text" value={currentSlide.content.source || ""} on:input={(event) => updateSlideField("source", event.currentTarget.value)} placeholder={(mkFields || cleanFields || lightFields) && currentSlide.templateSlideType === "cover" ? (mkFields || cleanFields || lightFields)?.sourcePlaceholder || "" : "Nama situs atau © pemilik karya, mis. Dexerto"} class="{ui.input}" />
               </label>
               {#if captions?.[0]?.structuredContent?.copyright?.[0] && currentSlides.some((slide: any) => slideTakesSource(slide) && slide.content?.source !== captions[0].structuredContent.copyright[0])}
                 <button type="button" class={buttonVariants({ variant: "outline", class: "h-auto min-h-11 w-full justify-between py-2 text-start whitespace-normal ins-suggestion" })} disabled={applyingSource} on:click={() => applySourceToAll(captions[0].structuredContent.copyright[0])}>
@@ -2183,7 +2228,7 @@
 
           {#if currentSlide.templateSlideType !== "fullImage" && !isLayers}
             <section class="ins-section">
-              <CarouselDesignControls value={pageControls} pageColor={ownLookDefaults?.backgroundColor || "#FFFFFF"} canvasHeight={templateSize?.height || 1350} singleImage={isSingleImage} quoteCard={isQuoteCard} tweetCard={isTweetCard} bincang={isBincang} bincangLabel={Boolean(nkFoto) && nkFoto !== "carousel-foto"} stiker={isStiker} stikerLayout={mkLayout || ""} clean={isClean} photoPage={Boolean(cleanPhotoPage || cleanProductPage || cleanEventPage)} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
+              <CarouselDesignControls value={pageControls} pageColor={ownLookDefaults?.backgroundColor || "#FFFFFF"} canvasHeight={templateSize?.height || 1350} singleImage={isSingleImage} quoteCard={isQuoteCard} tweetCard={isTweetCard} bincang={isBincang} bincangLabel={Boolean(nkFoto) && nkFoto !== "carousel-foto"} stiker={isStiker} stikerLayout={mkLayout || ""} cahaya={isCahaya} cahayaClosing={currentSlide.templateSlideType === "closing"} arcade={isArcade} clean={isClean} photoPage={Boolean(cleanPhotoPage || cleanProductPage || cleanEventPage)} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
             </section>
           {/if}
         {/if}

@@ -31,6 +31,10 @@ const within = (value: unknown, min: number, max: number): number | null => {
 export interface DesignOverrideOptions {
   /** The design draws **emphasis** as a coloured block already (the kit's "sorot"): a set block colour recolours it. */
   emphasisBlock?: boolean;
+  /** The largest title in px (140 unless the design's own titles are larger). */
+  maxTitle?: number;
+  /** Font choices the document already draws with, in its own cut: choosing one changes nothing. */
+  ownFonts?: readonly string[];
 }
 
 /** The override CSS, and whether a chosen font needs editorialFontCss() in the document. */
@@ -48,7 +52,7 @@ export function designOverrideCss(style: Record<string, any> | undefined, select
     const p = s[part];
     if (!selector || !p || typeof p !== "object") continue;
     const decls: string[] = [];
-    const font = EDITORIAL_FONT_OPTIONS.find((option) => option.id === p.fontFamily);
+    const font = options.ownFonts?.includes(p.fontFamily) ? undefined : EDITORIAL_FONT_OPTIONS.find((option) => option.id === p.fontFamily);
     if (font) {
       decls.push(`font-family:${font.value}`);
       if (EDITORIAL_CSS_FONTS.has(font.id)) editorialFonts = true;
@@ -57,7 +61,7 @@ export function designOverrideCss(style: Record<string, any> | undefined, select
       decls.push(`font-family:${customFontStack(p.fontFamily)}`);
       editorialFonts = true;
     }
-    const size = within(p.fontSize, 10, 140);
+    const size = within(p.fontSize, 10, part === "headline" ? options.maxTitle ?? 140 : 140);
     // Titles and second texts still shrink with the page (--k) when they would overflow.
     if (size !== null) decls.push(`font-size:${part === "headline" || part === "summary" ? `calc(var(--k, 1) * ${cq(size)})` : cq(size)}`);
     const weight = within(p.fontWeight, 300, 900);

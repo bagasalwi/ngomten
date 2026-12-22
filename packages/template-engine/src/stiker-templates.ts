@@ -1,6 +1,8 @@
 import { CLEAN_SAMPLES, CLEAN_TEMPLATES } from "./clean-templates";
+import { CAHAYA_SAMPLES, cahayaLayoutFor } from "./cahaya-templates";
+import { ARCADE_SAMPLES, arcadeLayoutFor } from "./arcade-templates";
 /**
- * The Stiker kit's templates (stiker.ts draws them). Imports only the import-free clean list: editorial-designs.ts and
+ * The Stiker kit's templates (stiker.ts draws them). Imports only the other families' import-free lists: editorial-designs.ts and
  * bincang-templates.ts list them.
  *
  * The look (from the brand kit of the newsroom Ngomten was first built for, 24 Oct 2026):
@@ -103,7 +105,9 @@ export function templatePreviewSample<T extends { headline?: string; category?: 
   const clean = CLEAN_TEMPLATES.find((template) => template.id === templateId)?.layout;
   if (clean) return { ...sample, ...CLEAN_SAMPLES[clean], category: "" };
   const layout = stikerLayoutFor(templateId);
-  if (!layout) return sample;
-  const kit = STIKER_SAMPLES[layout];
+  const cahaya = cahayaLayoutFor(templateId);
+  const arcade = arcadeLayoutFor(templateId);
+  const kit = layout ? STIKER_SAMPLES[layout] : cahaya ? CAHAYA_SAMPLES[cahaya] : arcade ? ARCADE_SAMPLES[arcade] : undefined;
+  if (!kit) return sample;
   return { ...sample, headline: kit.headline, category: kit.badge, summary: kit.summary, source: kit.source };
 }

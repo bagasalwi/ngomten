@@ -11,10 +11,14 @@ import { validReelsBrandUrl } from "./reels-card";
 import { validateRankingStyle } from "./ranking-list";
 import { validateBincangStyle } from "./bincang-templates";
 import { validateStikerStyle } from "./stiker-templates";
+import { validateCahayaStyle } from "./cahaya-templates";
+import { validateArcadeStyle } from "./arcade-templates";
 import { ARCHIVO_FONT_FACES } from "./fonts/archivo-fonts";
 import { PLUS_JAKARTA_SANS_FONT_FACE } from "./fonts/plus-jakarta-sans";
 import { validateCleanStyle } from "./clean-templates";
-import { validateDesignOverrides } from "./design-overrides-rules";
+import { ARCHIVO_FLEX_FONT_FACE } from "./fonts/archivo-flex";
+import { JERSEY_10_FONT_FACE } from "./fonts/jersey-10";
+import { TITLE_SIZE_LIMIT, validateDesignOverrides } from "./design-overrides-rules";
 import { customFontFaces, fontStackIn, isCustomFontId } from "./custom-fonts";
 export * from "./custom-fonts";
 
@@ -36,6 +40,7 @@ export const EDITORIAL_FONT_OPTIONS = [
   { id: "space-grotesk", label: "Space Grotesk", value: "'Space Grotesk', Inter, Arial, sans-serif" },
   { id: "plus-jakarta-sans", label: "Plus Jakarta Sans", value: "'Plus Jakarta Sans', Inter, Arial, sans-serif" },
   { id: "archivo", label: "Archivo", value: "Archivo, 'Arial Black', Arial, sans-serif" },
+  { id: "jersey-10", label: "Jersey 10 (piksel)", value: "'Jersey 10', monospace" },
 ] as const;
 
 /**
@@ -58,6 +63,7 @@ const OPTIONAL_FACES: ReadonlyArray<[RegExp, string]> = [
   [/font-family:'Space Grotesk'/, SPACE_GROTESK_FONT_FACE],
   [/font-family:'Plus Jakarta Sans'/, PLUS_JAKARTA_SANS_FONT_FACE],
   [/font-family:Archivo\b/, ARCHIVO_FONT_FACES],
+  [/font-family:'Jersey 10'/, JERSEY_10_FONT_FACE],
   // The template builder's display faces (DISPLAY_FONT_OPTIONS).
   ...Object.entries(DISPLAY_FONT_FACES).map(([family, face]): [RegExp, string] => [new RegExp(`font-family:'${family}'`), face]),
 ];
@@ -75,7 +81,7 @@ export function withOptionalFonts(html: string, fontOrigin?: string): string {
  * server they are data URIs, so call it in the browser only.
  */
 export function editorialFontFacesCss(fontOrigin = ""): string {
-  return editorialFontCss(fontOrigin) + SPACE_GROTESK_FONT_FACE + PLUS_JAKARTA_SANS_FONT_FACE + ARCHIVO_FONT_FACES;
+  return editorialFontCss(fontOrigin) + SPACE_GROTESK_FONT_FACE + PLUS_JAKARTA_SANS_FONT_FACE + ARCHIVO_FONT_FACES + JERSEY_10_FONT_FACE;
 }
 /** The CSS stack of a font choice of the editorial templates: one of EDITORIAL_FONT_OPTIONS or an uploaded face. */
 export const fontStackOf = (id: unknown): string => fontStackIn(EDITORIAL_FONT_OPTIONS, id);
@@ -89,7 +95,7 @@ export const EDITORIAL_FONT_IMPORT = editorialFontCss();
 
 export { EMBEDDED_FONTS_CORS_PATH } from "./fonts/embedded-font-files";
 /** Every face a document may embed; the route serves them by the names linkDataFonts gives. */
-const ALL_EMBEDDED_FONT_CSS = LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES + INTER_FONT_FACE + SPACE_GROTESK_FONT_FACE + BINCANG_FONT_FACES + ARCHIVO_FONT_FACES + PLUS_JAKARTA_SANS_FONT_FACE + Object.values(DISPLAY_FONT_FACES).join("");
+const ALL_EMBEDDED_FONT_CSS = LILITA_ONE_FONT_FACE + BARLOW_CONDENSED_FONT_FACES + INTER_FONT_FACE + SPACE_GROTESK_FONT_FACE + BINCANG_FONT_FACES + ARCHIVO_FONT_FACES + PLUS_JAKARTA_SANS_FONT_FACE + Object.values(DISPLAY_FONT_FACES).join("") + ARCHIVO_FLEX_FONT_FACE + JERSEY_10_FONT_FACE;
 let embeddedFiles: Map<string, { type: string; base64: string }> | null = null;
 function embedded() {
   if (embeddedFiles) return embeddedFiles;
@@ -371,6 +377,8 @@ export function validateEditorialStyleOverrides(input: unknown): string | null {
   if (cleanIssue) return cleanIssue;
   const stikerIssue = validateStikerStyle(value);
   if (stikerIssue) return stikerIssue;
+  const familyIssue = validateCahayaStyle(value) || validateArcadeStyle(value);
+  if (familyIssue) return familyIssue;
   const bincangIssue = validateBincangStyle(value);
   if (bincangIssue) return bincangIssue;
   const rankingIssue = validateRankingStyle(value);
@@ -383,7 +391,7 @@ export function validateEditorialStyleOverrides(input: unknown): string | null {
     for (const field of ["fontSize", "fontWeight", "lineHeight", "letterSpacing"]) {
       if (style[field] !== undefined && !Number.isFinite(Number(style[field]))) return `${key}.${field} must be numeric`;
     }
-    if (style.fontSize !== undefined && (Number(style.fontSize) < 10 || Number(style.fontSize) > 140)) return `${key}.fontSize is out of range`;
+    if (style.fontSize !== undefined && (Number(style.fontSize) < 10 || Number(style.fontSize) > (key === "headline" ? TITLE_SIZE_LIMIT : 140))) return `${key}.fontSize is out of range`;
     if (style.fontWeight !== undefined && (Number(style.fontWeight) < 300 || Number(style.fontWeight) > 900)) return `${key}.fontWeight is out of range`;
     if (style.lineHeight !== undefined && (Number(style.lineHeight) < 0.8 || Number(style.lineHeight) > 2)) return `${key}.lineHeight is out of range`;
     if (style.letterSpacing !== undefined && (Number(style.letterSpacing) < -6 || Number(style.letterSpacing) > 10)) return `${key}.letterSpacing is out of range`;

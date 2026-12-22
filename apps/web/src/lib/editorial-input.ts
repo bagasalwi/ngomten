@@ -45,7 +45,8 @@ export function editorialInputFor(design: EditorialInput["design"], slide: any, 
     // Tweet reads the account and counts (tweet* fields) from the content; the clean, Bincang and
     // Stiker kit designs their pictures' zoom, how a picture page shares its area and their extra
     // pages' fields (Bincang also its page number and extra paragraph, nkNumber / nkExtra).
+    // Cahaya its number page's number (nkNumber).
     // Builder designs read their own texts (Teks tambahan: extra1 … extra8) from the content.
-    ...(design === "tweet-card" || design === "clean" || design === "bincang" || design === "stiker" || design === "layers" ? { content: c } : {}),
+    ...(design === "tweet-card" || design === "clean" || design === "bincang" || design === "stiker" || design === "cahaya" || design === "layers" ? { content: c } : {}),
   };
 }

@@ -25,6 +25,10 @@ export interface WorkspaceBrand {
    */
   primaryLogoDarkUrl: string;
   secondaryLogoDarkUrl: string;
+  /** Optional mascot (a transparent picture): the closing page of the Cahaya carousel shows it. */
+  mascotUrl: string;
+  /** Optional logo for the Arcade designs, drawn instead of the main one. */
+  arcadeLogoUrl: string;
   /** Optional ready-made social footer image; without it the footer is drawn from the handles. */
   socialFooterUrl: string;
   instagram: string;
@@ -55,10 +59,10 @@ export interface WorkspaceBrand {
 
 export type BrandTextKey = Exclude<keyof WorkspaceBrand, "name">;
 export const BRAND_KEYS: BrandTextKey[] = [
-  "primaryLogoUrl", "primaryLogoName", "secondaryLogoUrl", "secondaryLogoName", "primaryLogoDarkUrl", "secondaryLogoDarkUrl", "socialFooterUrl",
+  "primaryLogoUrl", "primaryLogoName", "secondaryLogoUrl", "secondaryLogoName", "primaryLogoDarkUrl", "secondaryLogoDarkUrl", "mascotUrl", "arcadeLogoUrl", "socialFooterUrl",
   "instagram", "website", "tiktok", "youtube", "x", "watermark", "byline", "tagline", "category", "topic", "accent", "ink", "highlight",
 ];
-export const BRAND_URL_KEYS = ["primaryLogoUrl", "secondaryLogoUrl", "primaryLogoDarkUrl", "secondaryLogoDarkUrl", "socialFooterUrl"] as const;
+export const BRAND_URL_KEYS = ["primaryLogoUrl", "secondaryLogoUrl", "primaryLogoDarkUrl", "secondaryLogoDarkUrl", "mascotUrl", "arcadeLogoUrl", "socialFooterUrl"] as const;
 export const BRAND_HANDLE_KEYS = ["instagram", "website", "tiktok", "youtube", "x"] as const;
 export const BRAND_COLOR_KEYS = ["accent", "ink", "highlight"] as const;
 
@@ -66,7 +70,7 @@ export const BRAND_LIMITS = { name: 60, handle: 60, website: 100, watermark: 30,
 
 /** A workspace that has not entered its brand yet: no logos, no handles, no texts. */
 export const EMPTY_BRAND: WorkspaceBrand = Object.freeze({
-  name: "", primaryLogoUrl: "", primaryLogoName: "", secondaryLogoUrl: "", secondaryLogoName: "", primaryLogoDarkUrl: "", secondaryLogoDarkUrl: "", socialFooterUrl: "",
+  name: "", primaryLogoUrl: "", primaryLogoName: "", secondaryLogoUrl: "", secondaryLogoName: "", primaryLogoDarkUrl: "", secondaryLogoDarkUrl: "", mascotUrl: "", arcadeLogoUrl: "", socialFooterUrl: "",
   instagram: "", website: "", tiktok: "", youtube: "", x: "",
   watermark: "", byline: "", tagline: "", category: "", topic: "", accent: "", ink: "", highlight: "",
 }) as WorkspaceBrand;
@@ -85,6 +89,7 @@ export function validBrandAssetUrl(value: unknown): boolean {
 const LABELS: Record<BrandTextKey, string> = {
   primaryLogoUrl: "Logo utama", primaryLogoName: "Nama logo utama", secondaryLogoUrl: "Logo kedua", secondaryLogoName: "Nama logo kedua",
   primaryLogoDarkUrl: "Logo utama untuk latar gelap", secondaryLogoDarkUrl: "Logo kedua untuk latar gelap",
+  mascotUrl: "Maskot", arcadeLogoUrl: "Logo untuk desain Arcade",
   socialFooterUrl: "Gambar footer media sosial", instagram: "Instagram", website: "Website", tiktok: "TikTok", youtube: "YouTube", x: "X",
   watermark: "Watermark", byline: "Byline", tagline: "Tagline", category: "Kategori utama", topic: "Topik konten", accent: "Warna aksen", ink: "Warna tinta", highlight: "Warna sorotan",
 };

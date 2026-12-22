@@ -20,7 +20,7 @@ import {
   workspaceHashtag,
 } from "@ngomten/caption-engine";
 import { aiTitleUpdate, purgeTrash, purgeAssetTrash, suggestWorkKind, syncContentTitle, workspaceCaptionRules, captionSyncedConfig, contentEngine, enabledTemplateIds, expireStaleClientRenders, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@ngomten/content-engine";
-import { imageDesignForTemplate, resolveTemplateConfig } from "../../../packages/template-engine/src/index";
+import { cahayaLayoutFor, cahayaTakesCredit, imageDesignForTemplate, resolveTemplateConfig } from "../../../packages/template-engine/src/index";
 import { closeRenderBrowser } from "../../image-renderer/src/browser";
 import { setTimeout as sleep } from "node:timers/promises";
 import { QueuePollSchedule } from "./polling";
@@ -705,7 +705,9 @@ export class JobWorker {
                 source: generatedCaption.copyright?.[0] || seed.source || "",
               };
               const nextContent = { ...current };
-              for (const key of isNewsNew ? ["badge", "title", "subtitle", "source"] as const : ["title", "source"] as const) {
+              // Cahaya covers without a credit line (Berita Kaca's companion fact, Tahukah Kamu) take the title only.
+              const cahaya = cahayaLayoutFor(newsNewOutput.templateId);
+              for (const key of isNewsNew ? ["badge", "title", "subtitle", "source"] as const : cahaya && !cahayaTakesCredit(cahaya, "cover") ? ["title"] as const : ["title", "source"] as const) {
                 if (current[key] === seed[key]) nextContent[key] = suggested[key];
               }
               await db.update(schema.carouselSlides).set({ content: nextContent, updatedAt: new Date() }).where(eq(schema.carouselSlides.id, slide.id));

@@ -6,11 +6,13 @@ import { defaultRankingContent } from "./ranking-list";
 import { BINCANG_TEMPLATES, isReelsCoverTemplate } from "./bincang-templates";
 import { STIKER_TEMPLATES } from "./stiker-templates";
 import { CLEAN_TEMPLATES } from "./clean-templates";
-export type EditorialDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "tweet-card" | "bincang" | "stiker" | "clean" | "ranking-list" | "layers" | "pop-culture-spotlight" | "culture-collage";
+import { CAHAYA_TEMPLATES } from "./cahaya-templates";
+import { ARCADE_TEMPLATES } from "./arcade-templates";
+export type EditorialDesign = "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "tweet-card" | "bincang" | "stiker" | "clean" | "cahaya" | "arcade" | "ranking-list" | "layers" | "pop-culture-spotlight" | "culture-collage";
 export interface ImageDesignDefinition {
   id: string;
   name: string;
-  design: "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "tweet-card" | "bincang" | "stiker" | "clean" | "ranking-list";
+  design: "classic" | "spotlight" | "news-new" | "fact-card" | "cinema" | "notes" | "news-poster" | "single-image" | "quote-card" | "tweet-card" | "bincang" | "stiker" | "clean" | "cahaya" | "arcade" | "ranking-list";
   allowedModes: readonly ("single" | "carousel")[];
   maxSingleSources: number;
 }
@@ -36,6 +38,9 @@ export const IMAGE_DESIGNS: readonly ImageDesignDefinition[] = [
   ...STIKER_TEMPLATES.map((template) => ({ id: template.id, name: template.name, design: "stiker" as const, allowedModes: template.modes, maxSingleSources: 1 })),
   // Kutipan + Gambar and Judul Foto (clean.ts): the layout is each template's cleanLayout.
   ...CLEAN_TEMPLATES.map((template) => ({ id: template.id, name: template.name, design: "clean" as const, allowedModes: template.modes, maxSingleSources: 2 })),
+  // Cahaya (cahaya.ts, chLayout) and Arcade (arcade.ts, arLayout): 3:4 designs.
+  ...CAHAYA_TEMPLATES.map((template) => ({ id: template.id, name: template.name, design: "cahaya" as const, allowedModes: template.modes, maxSingleSources: 1 })),
+  ...ARCADE_TEMPLATES.map((template) => ({ id: template.id, name: template.name, design: "arcade" as const, allowedModes: template.modes, maxSingleSources: 1 })),
 ];
 /** Templates that easy mode can start from: any image design that renders a single image. */
 // Reels covers (9:16) are made in the Reels editor's cover picker, not as image posts.
@@ -49,7 +54,7 @@ export function easyCoverContent(design: ImageDesignDefinition["design"] | "laye
   if (design === "ranking-list") return defaultRankingContent() as unknown as Record<string, unknown>;
   return {
     // Bincang's labels default per layout (Kabar kultur, Fakta, Nostalgia…) while the badge is empty.
-    badge: design === "bincang" || design === "stiker" || design === "clean" ? "" : "BERITA", title: "", subtitle: "", source: "", image: "", cropX: 50, cropY: 50,
+    badge: ["bincang", "stiker", "clean", "cahaya", "arcade"].includes(design) ? "" : "BERITA", title: "", subtitle: "", source: "", image: "", cropX: 50, cropY: 50,
     ...(design === "single-image" ? { author, bylinePrefix: "Oleh" } : {}),
   };
 }
@@ -163,6 +168,8 @@ export interface EditorialInput {
   slideId?: string;
   /** 1-based slide position and the slide count (Bincang carousel numbers). */
   slideNumber?: number; slideCount?: number;
+  /** Cahaya: a content page's number among the content pages (cahayaItemNumber). */
+  itemNumber?: number;
   /** Bincang carousel foto items: the page's photo arrangement (atas, penuh, dua). */
   nkPhoto?: string;
   /** A quote or closing page made from the layout gallery (drawn as a page layout, see image-slide.ts). */

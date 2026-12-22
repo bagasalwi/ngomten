@@ -5,7 +5,7 @@
 export interface TemplateGroup<T> { label: string; items: T[] }
 
 /** Families in the order the panel shows them. */
-export const TEMPLATE_FAMILIES = ["Template buatan", "Berita & cerita", "Video & kartu", "Musik", "Kutipan, fakta & daftar", "Stiker", "Bincang", "Lainnya"] as const;
+export const TEMPLATE_FAMILIES = ["Template buatan", "Berita & cerita", "Video & kartu", "Musik", "Kutipan, fakta & daftar", "Stiker", "Bincang", "Cahaya", "Arcade", "Lainnya"] as const;
 export type TemplateFamily = (typeof TEMPLATE_FAMILIES)[number];
 
 const FAMILY_BY_ID: Record<string, TemplateFamily> = {
@@ -28,6 +28,8 @@ export function templateFamily(id: string): TemplateFamily {
   if (id.startsWith("tmpl_music_")) return "Musik";
   if (id.startsWith("tmpl_stiker_")) return "Stiker";
   if (id.startsWith("tmpl_bincang_")) return "Bincang";
+  if (id.startsWith("tmpl_cahaya_")) return "Cahaya";
+  if (id.startsWith("tmpl_arcade_")) return "Arcade";
   if (id.startsWith("tmpl_reels_")) return "Kutipan, fakta & daftar";
   if (id.startsWith("tmpl_news_") || id.startsWith("tmpl_carousel_") || id.startsWith("tmpl_video_")) return "Berita & cerita";
   return "Lainnya";

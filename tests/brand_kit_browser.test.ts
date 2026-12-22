@@ -4,6 +4,7 @@ import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { MOKULTUR } from "./helpers/mokultur-brand";
+import { viteAliases } from "./helpers/vite-aliases";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
 // Screenshots go to BRAND_KIT_SCREENSHOTS when set (evidence), otherwise to the temp dir.
@@ -44,7 +45,7 @@ test("Brand page: Identitas and Gaya tabs manage the brand and kits; editors app
   </Layout>`);
   await write("ts", `import { mount } from 'svelte'; import App from './${prefix}.svelte'; import './src/app.css'; mount(App, {target:document.getElementById('app')!});`);
   await write("html", `<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="app"></div><script type="module" src="/${prefix}.ts"></script></body></html>`);
-  await write("vite.ts", `import {defineConfig} from 'vite'; import {svelte} from '@sveltejs/vite-plugin-svelte'; import tailwindcss from '@tailwindcss/vite'; export default defineConfig({publicDir:'static', plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:{'$lib':${JSON.stringify(resolve(root, "src/lib"))},'$app/navigation':${JSON.stringify(resolve(root, `${prefix}.nav.ts`))},'$app/stores':${JSON.stringify(resolve(root, `${prefix}.stores.ts`))}}},server:{host:'127.0.0.1',port:${PORT},strictPort:true}});`);
+  await write("vite.ts", `import {defineConfig} from 'vite'; import {svelte} from '@sveltejs/vite-plugin-svelte'; import tailwindcss from '@tailwindcss/vite'; export default defineConfig({publicDir:'static', plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:{...${JSON.stringify(viteAliases(root))},'$app/navigation':${JSON.stringify(resolve(root, `${prefix}.nav.ts`))},'$app/stores':${JSON.stringify(resolve(root, `${prefix}.stores.ts`))}}},server:{host:'127.0.0.1',port:${PORT},strictPort:true}});`);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", `${prefix}.vite.ts`], { cwd: root, stdout: "ignore", stderr: "ignore" });
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
   const errors: string[] = [];
@@ -91,6 +92,10 @@ test("Brand page: Identitas and Gaya tabs manage the brand and kits; editors app
     const identitas = page.getByRole("tab", { name: /Identitas/ }), gaya = page.getByRole("tab", { name: /Gaya/ });
     expect(await identitas.getAttribute("aria-selected")).toBe("true");
     await page.getByRole("region", { name: "Logo", exact: true }).waitFor();
+    // Pictures only some designs draw: the mascot and the Arcade logo, uploaded here.
+    const designImages = page.getByRole("region", { name: "Gambar untuk desain tertentu" });
+    expect(await designImages.getByText("Belum ada").count()).toBe(2);
+    expect(await designImages.getByRole("button", { name: /Unggah/ }).count()).toBe(2);
     await page.screenshot({ path: `${shots}/brand-identitas-1440.png`, fullPage: true });
     // Editing the identity shows the save bar; Batalkan restores it.
     await page.getByLabel("Watermark").fill("UJI");
@@ -162,12 +167,12 @@ test("Brand page: Identitas and Gaya tabs manage the brand and kits; editors app
     const saved = await page.evaluate(() => (window as any).saved);
     expect(saved).toMatchObject({ categoryBg: "#E4572E", categoryColor: "#FFFFFF", headlineColor: "#FAF4E3", cardBg: "#1B1A2E", badgeRadius: 20, headlineFont: "Georgia", subtitleFont: "Arial", logoType: "ngobrolin", logoPosition: "left", footerType: "text", watermark: "@ngobrolinkultur", footerAlign: "left", headline: "Cerita di balik layar", category: "Film, Anime", source: "© Studio", mediaAssetId: "image" });
     await page.screenshot({ path: `${shots}/apply-result-reels-1440.png` });
-    await page.getByRole("button", { name: "Urungkan" }).click();
+    await page.getByRole("button", { name: "Urungkan" }).filter({ hasText: "Urungkan" }).click();
     await page.getByText("Brand kit diurungkan. Gaya sebelumnya dikembalikan.").waitFor();
     await page.waitForFunction(() => (window as any).saved?.categoryBg === "#F1FF32");
     const undone = await page.evaluate(() => (window as any).saved);
     expect(undone).toMatchObject({ categoryBg: "#F1FF32", headlineColor: "#000000", logoType: "dual", footerType: "official-socials", headline: "Cerita di balik layar" });
-    expect(await page.getByRole("button", { name: "Urungkan" }).count()).toBe(0);
+    expect(await page.getByRole("button", { name: "Urungkan" }).filter({ hasText: "Urungkan" }).count()).toBe(0);
 
     // --- Carousel editor: output editorialStyle and styled pages ---
     await go("carousel");
@@ -183,7 +188,7 @@ test("Brand page: Identitas and Gaya tabs manage the brand and kits; editors app
     expect(output.config.imageMode).toBe("carousel");
     expect(slideState[0].styleOverrides.headline).toMatchObject({ fontSize: 72, color: "#000000", emphasisColor: "#AD171C" });
     expect(slideState[0].content.title).toBe("Cerita di balik **layar**");
-    await page.getByRole("button", { name: "Urungkan" }).click();
+    await page.getByRole("button", { name: "Urungkan" }).filter({ hasText: "Urungkan" }).click();
     await page.getByText("Brand kit diurungkan. Gaya sebelumnya dikembalikan.").waitFor();
     expect(output.config.editorialStyle).toEqual({});
     expect(slideState[0].styleOverrides).toEqual({ headline: { fontSize: 72, color: "#000000" } });

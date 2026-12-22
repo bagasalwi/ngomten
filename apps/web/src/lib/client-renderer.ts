@@ -1,4 +1,4 @@
-import { imageDesignForTemplate, mergeSlideStyle, normalizeBrand, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml } from "@ngomten/template-engine";
+import { cahayaItemNumber, cahayaPageIssue, imageDesignForTemplate, mergeSlideStyle, normalizeBrand, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml } from "@ngomten/template-engine";
 import type { ClientRenderManifest, ClientRenderProgress, ClientRenderSlide, ClientRenderSource } from "@ngomten/shared";
 
 export type RenderProgressHandler = (progress: ClientRenderProgress) => void;
@@ -33,6 +33,7 @@ function slideHtml(manifest: ClientRenderManifest, slide: ClientRenderSlide, ind
     style: mergeSlideStyle(manifest.config as Record<string, any>, slide.styleOverrides as Record<string, any>),
     slideNumber: index + 1,
     slideCount: manifest.slides.length,
+    itemNumber: cahayaItemNumber(manifest.slides, index),
   });
 }
 
@@ -158,6 +159,8 @@ export async function renderClientCarousel(manifest: ClientRenderManifest, onPro
     const ranking = imageDesignForTemplate(manifest.templateId || "") === "ranking-list";
     const issue = ranking ? rankingContentIssue(slide.content || {}, style) : null;
     if (issue) throw new Error(issue);
+    const pageIssue = imageDesignForTemplate(manifest.templateId || "") === "cahaya" ? cahayaPageIssue(slide.templateSlideType, slide.content, style) : null;
+    if (pageIssue) throw new Error(`Slide ${index + 1}: ${pageIssue}`);
     // The ranking canvas (4:5 or 9:16) is the page's own; the manifest carries the same size.
     const size = ranking ? rankingCanvasSize(style) : { width: manifest.width, height: manifest.height };
     const blob = await htmlToPng(slideHtml(manifest, slide, index), size.width, size.height);
