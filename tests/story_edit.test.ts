@@ -47,6 +47,13 @@ describe("updateTargetStory", () => {
     expect(updates()[0].data).toMatchObject({ options });
   });
 
+  test("a Facebook target's Story too: never held back by Instagram's refusal, no post sticker", async () => {
+    targetRows = [target({ id: "pub_fa_1", platform: "facebook", socialAccountId: "sa_fb" })];
+    accountRows = [{ ...account(), id: "sa_fb", platform: "facebook" }];
+    const { options } = await updateTargetStory(input({ targetId: "pub_fa_1", story: { content: "sticker", label: "Rilis" } }), NOW);
+    expect(options).toMatchObject({ shareToStory: true, story: { content: "card", label: "Rilis" } });
+  });
+
   test("too late: due within a minute, already processing, a Story target, another workspace", async () => {
     postRows = [post(new Date(NOW.getTime() + 30_000))];
     await expect(updateTargetStory(input(), NOW)).rejects.toBeInstanceOf(StoryLockedError);

@@ -4,10 +4,10 @@ import { decryptSecret, encryptSecret, jsonObject, proxyHint, type MetaSecret } 
 import type { AccountStatus, SocialPlatform } from "@ngomten/publishing/src/rules";
 
 /**
- * Social accounts (one Instagram and one TikTok per workspace). The secret column holds the
- * encrypted session (and, for Instagram, the password and proxy), or for an Instagram account
- * connected with a Meta token (metadata.connection "meta_token") the Page token; only the columns
- * below ever reach a browser.
+ * Social accounts (one Instagram, one Facebook Page and one TikTok per workspace). The secret column
+ * holds the encrypted session (and, for Instagram, the password and proxy), or for an Instagram
+ * account connected with a Meta token (metadata.connection "meta_token") and its Facebook Page the
+ * Page token; only the columns below ever reach a browser. A Page's username is its name.
  */
 export const SOCIAL_ACCOUNT_PUBLIC_FIELDS = {
   id: schema.socialAccounts.id,

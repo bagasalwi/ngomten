@@ -20,7 +20,7 @@ async function tokenQuota(workspaceId: string): Promise<{ used: number; limit: n
   }
 }
 
-/** Akun publikasi: the workspace's Instagram and TikTok accounts (workspace admins). */
+/** Akun publikasi: the workspace's Instagram, Facebook Page and TikTok accounts (workspace admins). */
 export const load: PageServerLoad = async ({ locals }) => {
   const { workspace } = requireWorkspaceAdminPage(locals);
   const metaToken = process.env.SOCIAL_META_TOKEN === "1";

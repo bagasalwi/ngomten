@@ -18,7 +18,7 @@
     if (!value) return [];
     return [{ key, label, href: /^https?:\/\//i.test(value) ? value : url(value.replace(/^@/, "")) }];
   }));
-  const platformLabel: Record<string, string> = { instagram: "Instagram", tiktok: "TikTok" };
+  const platformLabel: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
   const postLink = (post: Post) => post.links.find((link) => link.platform === "instagram") ?? post.links[0];
   const title = $derived(data.workspace.name);
 </script>

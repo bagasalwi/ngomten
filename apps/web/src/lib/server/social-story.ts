@@ -13,7 +13,7 @@ export class StoryLockedError extends Error {
 const LOCK_MS = 60_000;
 
 /**
- * Ubah Story (Publikasi): a scheduled Instagram feed post's Story settings, changed while its
+ * Ubah Story (Publikasi): a scheduled Instagram or Facebook feed post's Story settings, changed while its
  * target still waits and the post is more than a minute away. Turning Story off keeps the
  * choices (so turning it on again brings them back); turning it on follows createPost's rules.
  */
@@ -24,7 +24,7 @@ export async function updateTargetStory(
   const [target] = await db.select().from(schema.publications)
     .where(and(eq(schema.publications.id, input.targetId), eq(schema.publications.postId, input.postId), eq(schema.publications.workspaceId, input.workspaceId))).limit(1);
   const options = jsonObject(target?.options) as Record<string, unknown>;
-  if (!target || target.workspaceId !== input.workspaceId || target.platform !== "instagram" || target.status !== "queued" || options.kind === "story" || options.storyOf) {
+  if (!target || target.workspaceId !== input.workspaceId || (target.platform !== "instagram" && target.platform !== "facebook") || target.status !== "queued" || options.kind === "story" || options.storyOf) {
     throw new StoryLockedError();
   }
   const [post] = await db.select().from(schema.socialPosts)

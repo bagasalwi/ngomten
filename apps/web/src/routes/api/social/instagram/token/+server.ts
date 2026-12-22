@@ -1,5 +1,5 @@
 import { json } from "@sveltejs/kit";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { db, schema } from "@ngomten/database";
 import { MetaGraphError, MetaNetworkError } from "@ngomten/publishing";
 import type { RequestHandler } from "./$types";
@@ -13,7 +13,7 @@ import { connectMetaAccount, lookupMetaToken, MetaConnectError } from "$lib/serv
 /**
  * Instagram through Meta's official API: { token } lists the Instagram accounts the token reaches;
  * { token, igUserId } connects one, and its Facebook Page when the token may post there (`facebook`:
- * the state, and the account when connected). Answers never contain a token. Off unless SOCIAL_META_TOKEN=1.
+ * the state, and the Page's account if there is one). Answers never contain a token. Off unless SOCIAL_META_TOKEN=1.
  */
 export const POST: RequestHandler = async ({ locals, request, url, getClientAddress }) => {
   if (process.env.SOCIAL_META_TOKEN !== "1") return json({ error: "Not found" }, { status: 404 });
@@ -32,9 +32,9 @@ export const POST: RequestHandler = async ({ locals, request, url, getClientAddr
     if (!igUserId) return json(await lookupMetaToken(token));
     const connected = await connectMetaAccount(workspace.id, token, igUserId);
     const [account] = await db.select(SOCIAL_ACCOUNT_PUBLIC_FIELDS).from(schema.socialAccounts).where(eq(schema.socialAccounts.id, connected.id)).limit(1);
-    const [page] = connected.facebook === "connected"
-      ? await db.select(SOCIAL_ACCOUNT_PUBLIC_FIELDS).from(schema.socialAccounts).where(and(eq(schema.socialAccounts.workspaceId, workspace.id), eq(schema.socialAccounts.platform, "facebook"))).limit(1)
-      : [];
+    // The Page as it is now: just connected, left as it was, or let go with the old account.
+    const [page] = await db.select(SOCIAL_ACCOUNT_PUBLIC_FIELDS).from(schema.socialAccounts)
+      .where(and(eq(schema.socialAccounts.workspaceId, workspace.id), eq(schema.socialAccounts.platform, "facebook"), ne(schema.socialAccounts.status, "disconnected"))).limit(1);
     return json({ state: "connected", account, facebook: { state: connected.facebook, account: page ?? null } });
   } catch (err) {
     if (err instanceof MetaConnectError) return json({ message: err.message }, { status: 400 });

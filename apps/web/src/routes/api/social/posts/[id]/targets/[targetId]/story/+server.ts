@@ -5,7 +5,7 @@ import { requireWorkspace } from "$lib/server/workspace";
 import { PostInputError } from "$lib/server/social-posts";
 import { StoryLockedError, updateTargetStory } from "$lib/server/social-story";
 
-/** Ubah Story: { shareToStory: boolean, story?: StorySettings } for a scheduled Instagram post's target. */
+/** Ubah Story: { shareToStory: boolean, story?: StorySettings } for a scheduled Instagram or Facebook post's target. */
 export const PATCH: RequestHandler = async ({ locals, params, request, url }) => {
   const { workspace } = requireWorkspace(locals);
   if (!isSameOrigin(request, url)) return json({ error: "Invalid origin" }, { status: 403 });

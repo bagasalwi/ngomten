@@ -5,7 +5,7 @@ import { probeFile } from "./media-probe";
 import { contentEngine } from "@ngomten/content-engine";
 import { JobType } from "@ngomten/shared";
 import { validateSocialMedia, type MediaFacts, type SocialKind } from "@ngomten/shared/src/social-limits";
-import type { SocialPlatform, TargetStatus } from "@ngomten/publishing/src/rules";
+import { SOCIAL_PLATFORM_NAME, type SocialPlatform, type TargetStatus } from "@ngomten/publishing/src/rules";
 import { outputDownload } from "./render-downloads";
 import { encryptSecret, jsonObject, META_COPY, socialService } from "@ngomten/publishing";
 import { SOCIAL_LIMITS } from "@ngomten/shared/src/social-limits";
@@ -17,7 +17,15 @@ import { outputInWorkspace } from "./workspace";
  * Social posts: what a member asked to publish, and one publication (target) per platform account.
  * The media is checked here, on the server, before anything is queued.
  */
-export const JOB_FOR: Record<SocialPlatform, string> = { instagram: JobType.PUBLICATION_INSTAGRAM, tiktok: JobType.PUBLICATION_TIKTOK };
+export const JOB_FOR: Record<SocialPlatform, string> = { instagram: JobType.PUBLICATION_INSTAGRAM, facebook: JobType.PUBLICATION_FACEBOOK, tiktok: JobType.PUBLICATION_TIKTOK };
+
+/** A target's stored options, built here field by field: nothing else a client sends is kept. */
+export const targetOptions = {
+  /** Facebook: the shared kind and its own Story after the post (a Page is always a token account). */
+  facebook: (input: Record<string, unknown>, kind: SocialKind, files: MediaFacts[]) => ({ kind, ...storyTargetOptions(input, { kind, connection: "meta_token", file: files[0] as StoredMedia | undefined }) }),
+};
+
+export const newTargetId = (platform: SocialPlatform) => `pub_${platform.slice(0, 2)}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
 /** The chosen Instagram track, checked (ids are Instagram's numbers); null when none. */
 export function readMusic(input: unknown): Record<string, unknown> | null {
@@ -83,7 +91,7 @@ export async function publishSelection(outputId: string, workspaceId: string): P
 export interface TargetInput { platform: SocialPlatform; options?: Record<string, unknown> }
 export interface PostInput {
   caption: string;
-  /** Instagram post kind; TikTok is always a video. */
+  /** Instagram's and Facebook's post kind; TikTok is always a video. */
   instagramKind?: SocialKind;
   outputId?: string;
   uploads?: Array<{ storageKey: string; mimeType: string }>;
@@ -120,7 +128,7 @@ export async function createPost(workspaceId: string, userId: string, input: Pos
     .where(and(eq(schema.socialAccounts.workspaceId, workspaceId), inArray(schema.socialAccounts.platform, platforms)));
   for (const platform of platforms) {
     const account = accounts.find((row) => row.platform === platform);
-    const name = platform === "instagram" ? "Instagram" : "TikTok";
+    const name = SOCIAL_PLATFORM_NAME[platform];
     if (!account || !account.secretData) throw new PostInputError(`Akun ${name} belum dihubungkan.`);
     if (account.status === "needs_login") throw new PostInputError(`Akun ${name} perlu login ulang di halaman Akun publikasi.`);
   }
@@ -174,6 +182,7 @@ export async function createPost(workspaceId: string, userId: string, input: Pos
     // settings say (Buat post's Story step; checked against the account and the media here).
     Object.assign(igOptions, storyTargetOptions(igInput, { kind, connection: viaMeta ? "meta_token" : "session", file: media.files[0] }));
     if (igInput.shareToFacebook === true) {
+      if (platforms.includes("facebook")) throw new PostInputError("Facebook sudah dicentang sebagai tujuan; matikan Bagikan juga ke Facebook supaya tidak tayang dua kali.");
       if (kind === "story") throw new PostInputError("Story tidak bisa dibagikan ke Facebook dari sini.");
       igOptions.shareToFacebook = true;
       const destination = typeof igInput.fbDestinationId === "string" ? igInput.fbDestinationId.trim() : "";
@@ -198,9 +207,9 @@ export async function createPost(workspaceId: string, userId: string, input: Pos
   const runAt = input.scheduledAt && input.scheduledAt > now ? input.scheduledAt : now;
   const targets = platforms.map((platform) => {
     const account = accounts.find((row) => row.platform === platform)!;
-    const options = platform === "instagram" ? { kind, ...igOptions } : { ...(input.targets.find((target) => target.platform === platform)?.options || {}), caption: ttCaption === caption ? undefined : ttCaption };
+    const options = platform === "instagram" ? { kind, ...igOptions } : platform === "facebook" ? targetOptions.facebook(input.targets.find((target) => target.platform === platform)?.options || {}, kind, media.files) : { ...(input.targets.find((target) => target.platform === platform)?.options || {}), caption: ttCaption === caption ? undefined : ttCaption };
     return {
-      id: `pub_${platform.slice(0, 2)}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      id: newTargetId(platform),
       workspaceId, postId, contentId: media.contentId, outputId: media.outputId, socialAccountId: account.id, platform,
       status: "queued" as TargetStatus, attempts: 0, scheduledAt: input.scheduledAt ?? null, options, createdAt: now, updatedAt: now,
     };
