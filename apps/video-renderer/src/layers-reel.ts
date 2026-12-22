@@ -3,7 +3,7 @@ import type { Browser } from "playwright";
 import { applyFfmpegResourceLimits } from "../../../packages/media-processing/src/quality";
 import {
   isExtraBinding, layersReelCard, layersReelCardWindow, layersReelEffects, layersReelFilter, layersReelVideoBox, musicLayoutMaskHtml, normalizeLayerDoc, renderLayersHtml,
-  resolveEditorialAsset, type BrandRenderAssets, type LayerDoc,
+  resolveEditorialAsset, videoCutInputArgs, type BrandRenderAssets, type LayerDoc, type VideoTrimRange,
 } from "@ngomten/template-engine";
 import { RENDER_ASSET_ORIGIN, renderAssetUrl, routeRenderAssets } from "../../image-renderer/src/asset-route";
 
@@ -109,20 +109,20 @@ export async function captureLayersReel(
   }
 }
 
-export function layersReelFfmpegArgs(input: string, isVideo: boolean, capture: LayersReelCapture, output: string, config: Record<string, any>, duration: number, crf: number, preset: string): string[] {
+export function layersReelFfmpegArgs(input: string, isVideo: boolean, capture: LayersReelCapture, output: string, config: Record<string, any>, duration: number, crf: number, preset: string, cut?: VideoTrimRange | null): string[] {
   const card = capture.card ?? null;
   const { graph, mask, glassMask, cardGlassMask } = layersReelFilter(capture.doc, { x: config.mediaFocusX, y: config.mediaFocusY }, card);
   // The card's pictures follow the masks, in the order layersReelFilter counts its inputs.
   const extra = card ? [...(cardGlassMask && card.glassMask ? [card.glassMask] : []), card.over] : [];
-  return overlayReelFfmpegArgs({ input, isVideo, under: capture.under, over: capture.over, mask: mask ? capture.mask : undefined, glassMask: glassMask ? capture.glassMask : undefined, extra, graph, output, duration, crf, preset });
+  return overlayReelFfmpegArgs({ input, isVideo, under: capture.under, over: capture.over, mask: mask ? capture.mask : undefined, glassMask: glassMask ? capture.glassMask : undefined, extra, graph, output, duration, crf, preset, cut });
 }
 
-/** ffmpeg arguments for a reel drawn as under layer + video in a box + over layer (+ the box's mask). */
-export function overlayReelFfmpegArgs(o: { input: string; isVideo: boolean; under: string; over: string; mask?: string; glassMask?: string; extra?: string[]; graph: string; output: string; duration: number; crf: number; preset: string }): string[] {
+/** ffmpeg arguments for a reel drawn as under layer + video in a box + over layer (+ the box's mask). `cut`: Potong video. */
+export function overlayReelFfmpegArgs(o: { input: string; isVideo: boolean; under: string; over: string; mask?: string; glassMask?: string; extra?: string[]; graph: string; output: string; duration: number; crf: number; preset: string; cut?: VideoTrimRange | null }): string[] {
   const { input, isVideo, graph, output, duration, crf, preset } = o;
   const mask = Boolean(o.mask);
   const d = String(Math.round(duration * 1000) / 1000);
-  const args = ["-y", ...(isVideo ? [] : ["-loop", "1", "-framerate", "30", "-t", d]), "-i", input, "-i", o.under, "-i", o.over];
+  const args = ["-y", ...(isVideo ? videoCutInputArgs(o.cut) : ["-loop", "1", "-framerate", "30", "-t", d]), "-i", input, "-i", o.under, "-i", o.over];
   if (mask) args.push("-i", o.mask!);
   // The glass mask comes after the box mask (layersReelFilter counts its input the same way).
   if (o.glassMask) args.push("-i", o.glassMask);

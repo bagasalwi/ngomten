@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import {
   LYRICS_CJK_FALLBACK, LOOPED_INPUTS, assFilter, lyricsFont, measureFromTable, musicLayoutAssDocument, musicLayoutInputs, musicLayoutKind, musicLayoutLayers, musicLayoutMaskHtml,
   musicLayoutMeasureRequests, musicLayoutMediaBox, musicLayoutOverflow, musicLayoutOverlayFonts, musicLayoutVideoFilter, renderMusicLayoutHtml, resolveMusicLayout, validateMusicLayout,
-  vinylLabelBox, type BrandRenderAssets, type MusicLayoutAssets, type MusicLayoutConfig, type MusicLayoutInput, type MusicTextMeasure,
+  videoCutInputArgs, vinylLabelBox, type BrandRenderAssets, type MusicLayoutAssets, type MusicLayoutConfig, type MusicLayoutInput, type MusicTextMeasure, type VideoTrimRange,
 } from "@ngomten/template-engine";
 import { getLibassFontsDir } from "./libass-fonts";
 
@@ -116,10 +116,11 @@ export async function writeMusicLayoutAss(config: MusicLayoutConfig, duration: n
   return assFilter(assPath, await getLibassFontsDir());
 }
 
-export function musicLayoutFfmpegArgs(input: string, isVideo: boolean, files: MusicLayoutCapture["files"], output: string, config: MusicLayoutConfig, duration: number, crf: number, preset: string, lyricsFilter?: string): string[] {
+/** `cut`: Potong video; `config` then has its times in the reel's own seconds (cutConfig). */
+export function musicLayoutFfmpegArgs(input: string, isVideo: boolean, files: MusicLayoutCapture["files"], output: string, config: MusicLayoutConfig, duration: number, crf: number, preset: string, lyricsFilter?: string, cut?: VideoTrimRange | null): string[] {
   const c = resolveMusicLayout(config);
   const extras = musicLayoutInputs(c);
-  const args = ["-y", ...(isVideo ? [] : ["-loop", "1", "-framerate", "30"]), "-i", input, "-i", files.under, "-i", files.over];
+  const args = ["-y", ...(isVideo ? videoCutInputArgs(cut) : ["-loop", "1", "-framerate", "30"]), "-i", input, "-i", files.under, "-i", files.over];
   for (const name of extras) {
     const file = files[name];
     if (!file) throw new Error(`Lapisan ${name} untuk layout ${musicLayoutKind(c)} belum dibuat.`);
@@ -134,7 +135,7 @@ export function musicLayoutFfmpegArgs(input: string, isVideo: boolean, files: Mu
 }
 
 /** Lyrics ASS + ffmpeg arguments for one render (the layers must already be captured). */
-export async function prepareMusicLayoutRender(opts: { input: string; isVideo: boolean; capture: MusicLayoutCapture; output: string; tmpDir: string; config: MusicLayoutConfig; duration: number; crf: number; preset: string }): Promise<string[]> {
+export async function prepareMusicLayoutRender(opts: { input: string; isVideo: boolean; capture: MusicLayoutCapture; output: string; tmpDir: string; config: MusicLayoutConfig; duration: number; crf: number; preset: string; cut?: VideoTrimRange | null }): Promise<string[]> {
   const lyricsFilter = await writeMusicLayoutAss(opts.config, opts.duration, path.join(opts.tmpDir, "lyrics.ass"), opts.capture.measure);
-  return musicLayoutFfmpegArgs(opts.input, opts.isVideo, opts.capture.files, opts.output, opts.config, opts.duration, opts.crf, opts.preset, lyricsFilter);
+  return musicLayoutFfmpegArgs(opts.input, opts.isVideo, opts.capture.files, opts.output, opts.config, opts.duration, opts.crf, opts.preset, lyricsFilter, opts.cut);
 }

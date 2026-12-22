@@ -5,7 +5,7 @@
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
   import {
-    brandRenderAssets, comparePlayback, compareState, reelsDesignDuration, reelsDesignKind, reelsDesignOverflow, reelsUnitAnimations, renderReelsDesignHtml, resolveReelsDesign,
+    brandRenderAssets, comparePlayback, compareState, cutConfig, reelKeptRange, reelsDesignDuration, reelsDesignKind, reelsDesignOverflow, reelsUnitAnimations, renderReelsDesignHtml, resolveReelsDesign,
     unitOpacity, validateReelsDesign, type ReelsDesignPart, type ReelsMediaInfo, type ReelsUnitAnimation,
   } from "@ngomten/template-engine";
   import { previewMuted } from "$lib/preview-sound";
@@ -18,6 +18,8 @@
   import CentreGuide from "./CentreGuide.svelte";
   import { axisNote, sayOnce } from "$lib/canvas-note";
   import ScaledPreview from "./ScaledPreview.svelte";
+  import VideoTimeline from "./VideoTimeline.svelte";
+  import { reelClock, sourceClock } from "$lib/kept-playback";
   import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
   import SelectionFrame from "./SelectionFrame.svelte";
   import SelectionBar from "./SelectionBar.svelte";
@@ -59,7 +61,10 @@
   $: kind = reelsDesignKind(base);
   $: isVideoA = isVideoAsset(asset);
   $: isVideoB = isVideoAsset(secondary);
-  $: infoA = { duration: isVideoA ? Math.min(measuredA || asset?.duration || 180, 180) : base.mediaDuration, isVideo: isVideoA } as ReelsMediaInfo;
+  // `time` is the reel's own second (Bergantian runs past A). Potong video: A plays its kept part, [range.start, range.end) of the source.
+  $: sourceDuration = isVideoA ? measuredA || Number(asset?.duration) || 180 : base.mediaDuration;
+  $: range = isVideoA ? reelKeptRange(base, sourceDuration) : { start: 0, end: sourceDuration, duration: sourceDuration, trimmed: false };
+  $: infoA = { duration: range.duration, isVideo: isVideoA } as ReelsMediaInfo;
   $: infoB = kind === "compare" && secondary ? { duration: isVideoB ? measuredB || secondary?.duration || 180 : base.mediaDuration, isVideo: isVideoB } as ReelsMediaInfo : null;
   $: duration = reelsDesignDuration(base, infoA, infoB);
   $: playback = kind === "compare" ? comparePlayback(base, infoA, infoB) : null;
@@ -76,7 +81,7 @@
   // The frames keep their documents (liveDocument); the attributes only carry the first ones.
   let srcdocs: { under: string; over: string } | null | undefined;
   $: if (srcdocs === undefined) srcdocs = docs;
-  $: animations = validationIssue ? [] : reelsUnitAnimations(c, duration);
+  $: animations = validationIssue ? [] : reelsUnitAnimations(cutConfig(c, range), duration);
   $: applyOpacities(animations, time, overVersion);
   $: clips = reelsClips(c);
   $: state = playback ? compareState(c, playback, time, infoB) : null;
@@ -153,11 +158,11 @@
     if (playback) {
       const s = compareState(c, playback, at, infoB);
       return {
-        a: { time: s.a, active: playback.sequence ? at < playback.switchAt : at < infoA.duration },
+        a: { time: sourceClock(s.a, range), active: playback.sequence ? at < playback.switchAt : at < infoA.duration },
         b: { time: s.b, active: playback.sequence ? at >= playback.switchAt && s.b < (infoB?.duration ?? 0) : at < (infoB?.duration ?? 0) },
       };
     }
-    return { a: { time: Math.min(at, infoA.duration), active: at < infoA.duration } };
+    return { a: { time: sourceClock(at, range), active: at < infoA.duration } };
   }
   function syncMedia(at: number, play: boolean) {
     const targets = mediaAt(at);
@@ -174,6 +179,9 @@
     time = Math.max(0, Math.min(next, duration));
     syncMedia(time, playing);
   }
+  // A new cut: the clips move to where the reel now is.
+  let cutAt = "";
+  $: if (`${range.start}|${range.end}` !== cutAt) { cutAt = `${range.start}|${range.end}`; seek(time); }
   function toggle() {
     if (!asset) return;
     playing = !playing;
@@ -281,7 +289,7 @@
         const clock = Object.entries(targets).find(([id, target]) => target.active && videos[id] && !videos[id]!.paused);
         if (clock) {
           const [id] = clock;
-          time = id === "b" && playback?.sequence ? playback.switchAt + videos.b!.currentTime : videos[id]!.currentTime;
+          time = id === "b" && playback?.sequence ? playback.switchAt + videos.b!.currentTime : id === "a" ? reelClock(videos.a!.currentTime, range) : videos[id]!.currentTime;
         } else time += (now - last) / 1000;
         if (time >= duration) { time = 0; }
         syncMedia(time, true);
@@ -353,6 +361,9 @@
   </div>
 </ScaledPreview>
 <PlaybackBar {playing} {time} {duration} disabled={!asset} sound={isVideoA || isVideoB} onToggle={toggle} onSeek={seek} />
+{#if isVideoA && measuredA}
+  <VideoTimeline {asset} {sourceDuration} {range} time={sourceClock(time, range)} {playing} onseek={(at) => seek(reelClock(at, range))} ontrim={(cut) => dispatch("change", { ...config, ...cut })} />
+{/if}
 {#if playback?.sequence}<p class="text-muted-foreground text-xs mb-0">Bergantian: media A diputar dulu ({playback.switchAt.toFixed(1)} dtk), lalu media B.</p>{/if}
 {#if selected && selSpec}
   <SelectionBar label={selSpec.label} value={displaySize(selSpec, selValue)} atMin={selValue <= selSpec.min} atMax={selValue >= selSpec.max}

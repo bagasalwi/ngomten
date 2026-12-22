@@ -4,19 +4,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import {
   assFilter, buildAssDocument, effectiveLyricLines, musicLyricsAssOptions, musicLyricsAssStyle, musicLyricsOverflow,
-  musicLyricsVideoFilter, renderMusicLyricsHtml, validateMusicLyrics, type MusicLyricsAssets, type MusicLyricsConfig,
+  musicLyricsVideoFilter, renderMusicLyricsHtml, validateMusicLyrics, videoCutInputArgs, type MusicLyricsAssets, type MusicLyricsConfig, type VideoTrimRange,
 } from "@ngomten/template-engine";
 import { getLibassFontsDir } from "./libass-fonts";
-import { runRenderProcess } from "./process";
-
-/** Clip length: the probed video stream (≤ 180 s), or the configured photo duration. */
-export async function musicLyricsDuration(input: string, isVideo: boolean, config: MusicLyricsConfig): Promise<number> {
-  if (!isVideo) return config.mediaDuration;
-  const probe = JSON.parse(await runRenderProcess("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration:format=duration", "-of", "json", input], { timeoutMs: 30_000 }));
-  const duration = Number(probe.streams?.[0]?.duration || probe.format?.duration);
-  if (!Number.isFinite(duration) || duration <= 0) throw new Error("Durasi media tidak dapat dibaca.");
-  return Math.min(duration, 180);
-}
 
 /**
  * Transparent PNG with the logo and song card, captured from the same HTML as the live preview.
@@ -55,8 +45,9 @@ export async function writeMusicLyricsAss(config: MusicLyricsConfig, duration: n
   return assFilter(assPath, await getLibassFontsDir());
 }
 
-export function musicLyricsFfmpegArgs(input: string, isVideo: boolean, overlay: string, output: string, config: MusicLyricsConfig, duration: number, crf: number, preset: string, lyricsFilter?: string): string[] {
-  const args = ["-y", ...(isVideo ? [] : ["-loop", "1", "-framerate", "30"]), "-i", input, "-i", overlay];
+/** `cut`: Potong video; `config` then has its times in the reel's own seconds (cutConfig). */
+export function musicLyricsFfmpegArgs(input: string, isVideo: boolean, overlay: string, output: string, config: MusicLyricsConfig, duration: number, crf: number, preset: string, lyricsFilter?: string, cut?: VideoTrimRange | null): string[] {
+  const args = ["-y", ...(isVideo ? videoCutInputArgs(cut) : ["-loop", "1", "-framerate", "30"]), "-i", input, "-i", overlay];
   if (!isVideo) args.push("-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100");
   args.push("-filter_complex", musicLyricsVideoFilter(config, duration, lyricsFilter), "-map", "[out]", "-map", isVideo ? "0:a?" : "2:a",
     "-t", String(duration), "-c:v", "libx264", "-preset", preset, "-crf", String(crf), "-pix_fmt", "yuv420p", "-r", "30",
@@ -65,7 +56,7 @@ export function musicLyricsFfmpegArgs(input: string, isVideo: boolean, overlay: 
 }
 
 /** Lyrics ASS + ffmpeg arguments for one render (the overlay PNG must already exist). */
-export async function prepareMusicLyricsRender(opts: { input: string; isVideo: boolean; overlay: string; output: string; tmpDir: string; config: MusicLyricsConfig; duration: number; crf: number; preset: string }): Promise<string[]> {
+export async function prepareMusicLyricsRender(opts: { input: string; isVideo: boolean; overlay: string; output: string; tmpDir: string; config: MusicLyricsConfig; duration: number; crf: number; preset: string; cut?: VideoTrimRange | null }): Promise<string[]> {
   const lyricsFilter = await writeMusicLyricsAss(opts.config, opts.duration, path.join(opts.tmpDir, "lyrics.ass"));
-  return musicLyricsFfmpegArgs(opts.input, opts.isVideo, opts.overlay, opts.output, opts.config, opts.duration, opts.crf, opts.preset, lyricsFilter);
+  return musicLyricsFfmpegArgs(opts.input, opts.isVideo, opts.overlay, opts.output, opts.config, opts.duration, opts.crf, opts.preset, lyricsFilter, opts.cut);
 }

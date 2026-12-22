@@ -19,7 +19,8 @@
   import TweetCardFields from "./TweetCardFields.svelte";
   import ReelsCardPreview from "./ReelsCardPreview.svelte";
   import ReelsTimeline from "./ReelsTimeline.svelte";
-  import { videoTrimRange } from "@ngomten/template-engine";
+  import { NO_MEDIA_CUT, pickMediaCut, reelKeptRange, videoTrimRange } from "@ngomten/template-engine";
+  import { videoPeaks } from "$lib/video-peaks";
   import { reelsPreviewSeek, reelsPreviewTime } from "$lib/card-reels-edit";
   import { MUSIC_LYRICS_DEFAULTS, isMusicLyrics, validateMusicLyrics, resolveMusicLyrics } from "@ngomten/template-engine";
   import MusicLyricsPanel from "./MusicLyricsPanel.svelte";
@@ -424,6 +425,9 @@
       ...Object.keys(output?.config || {}).filter(isExtraBinding)];
     config = { ...config, ...Object.fromEntries(keys.filter((key) => output?.config?.[key] !== undefined).map((key) => [key, output.config[key]])) };
   }
+  // Potong video stays with the reel, whatever its template: without this a reopened editor would
+  // show the whole video and lose the cut on its next save.
+  config = { ...config, ...pickMediaCut(output?.config) };
   let cardPreviewIssue = "";
   // Auto subtitles: resolved lines (edited copy or transcript) and the row being edited.
   let subtitleLines: any[] = [];
@@ -435,6 +439,12 @@
   let addedAssets: any[] = [];
   // Main media can be uploaded right here (video or image), like Media B.
   let mediaInput: HTMLInputElement;
+  /** Another main media: the cut (Potong video) belonged to the old one's seconds. */
+  function useMainMedia(assetId: string) {
+    const other = assetId !== currentAsset?.id;
+    config = { ...config, mediaAssetId: assetId, ...(other && Object.keys(pickMediaCut(config)).length ? NO_MEDIA_CUT : {}) };
+    triggerAutoSave();
+  }
   let mediaUploading = false;
   let mediaMessage = "";
   async function uploadMainMedia(event: Event) {
@@ -448,8 +458,7 @@
     try {
       const body = await uploadContentAsset(content.id, file, { accept: "video", failure: "Media gagal diunggah." });
       addedAssets = [...addedAssets.filter((a) => a.id !== body.asset.id), body.asset];
-      config.mediaAssetId = body.asset.id;
-      triggerAutoSave();
+      useMainMedia(body.asset.id);
       mediaMessage = body.reused ? "File ini sudah ada di konten, dipakai sebagai media." : "Media terunggah dan dipakai.";
     } catch (error) {
       mediaMessage = error instanceof Error ? error.message : "Media gagal diunggah.";
@@ -668,9 +677,10 @@
   $: isClassicWhite = config.layoutStyle === "classic-white";
   // Classic White and the four news reels: drawn by the news overlay, with the general Logo, Badge and Footer controls.
   $: isNewsFamily = !layersReel && !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle) && !isReelsDesign(config.layoutStyle) && !isCleanReel(config.layoutStyle);
-  // --- Potong video in Classic White (12 Nov 2026): the kept part of the source video. The preview
-  // plays only that part, the timeline under it drags its ends, the render cuts the same seconds.
-  $: classicRange = isClassicWhite && isVideo && classicDuration > 0 ? videoTrimRange(config, classicDuration) : null;
+  // --- Potong video in Classic White and the news reels, whose video plays right here: the preview
+  // plays only the kept part, the timeline under it drags its ends, the render cuts the same seconds.
+  // (The other designs do the same in their own previews: VideoTimeline.)
+  $: classicRange = isNewsFamily && isVideo && classicDuration > 0 ? videoTrimRange(config, classicDuration) : null;
   function onClassicTime() {
     if (!videoEl) return;
     // Playback stays inside the kept part (and loops there, as the whole video does).
@@ -683,23 +693,23 @@
   }
   // A new cut while paused: the playhead moves into it.
   $: if (videoEl && classicRange?.trimmed && videoEl.paused && videoEl.readyState >= 1 && (videoEl.currentTime < classicRange.start - 0.05 || videoEl.currentTime > classicRange.end + 0.05)) seekClassic(classicRange.start);
+  // The kept part for what sits outside the previews (the cover's frame picker); null while the whole video is used.
+  $: keptRange = (() => {
+    const cut = isVideo ? reelKeptRange(config, Number(currentAsset?.duration) || 0) : null;
+    return cut?.trimmed ? cut : null;
+  })();
   // The trim panel's "Mulai di sini", "Akhiri di sini" and "Lihat" read and move this playhead.
-  $: if (isClassicWhite) reelsPreviewTime.set(classicTime);
-  $: if (isClassicWhite && $reelsPreviewSeek !== null) { seekClassic($reelsPreviewSeek); reelsPreviewSeek.set(null); }
+  $: if (isNewsFamily) reelsPreviewTime.set(classicTime);
+  $: if (isNewsFamily && $reelsPreviewSeek !== null) { seekClassic($reelsPreviewSeek); reelsPreviewSeek.set(null); }
   // The video's audio wave for the timeline, fetched once per video.
   let classicPeaks: number[] | null = null, classicPeaksStep = 0.05, classicPeaksFor = "";
-  $: if (isClassicWhite && isVideo && currentAsset?.id && content?.id && classicPeaksFor !== currentAsset.id) loadClassicPeaks(currentAsset.id);
+  $: if (isNewsFamily && isVideo && currentAsset?.id && content?.id && classicPeaksFor !== currentAsset.id) loadClassicPeaks(currentAsset.id);
   async function loadClassicPeaks(assetId: string) {
     classicPeaksFor = assetId;
     classicPeaks = null;
-    try {
-      const res = await fetch(`/api/content/${encodeURIComponent(content.id)}/assets/${encodeURIComponent(assetId)}/waveform`);
-      if (!res.ok) return;
-      const body = await res.json();
-      if (classicPeaksFor !== assetId) return;
-      classicPeaks = Array.isArray(body?.peaks) ? body.peaks : null;
-      classicPeaksStep = Number(body?.step) > 0 ? Number(body.step) : 0.05;
-    } catch { /* no wave: the row is drawn plain */ }
+    const found = await videoPeaks(content.id, assetId);
+    if (classicPeaksFor !== assetId || !found) return;
+    ({ peaks: classicPeaks, step: classicPeaksStep } = found);
   }
   $: if (!isClassicWhite && Object.keys(cwLive).length) cwLive = {};
   $: cwMedia = classicWhiteMediaBox(cw);
@@ -784,6 +794,8 @@
       config = { ...config, ...REELS_CARD_DEFAULTS, ...stored,
         headline: config.headline, category: config.category, subtitle: config.subtitle, source: config.source,
         mediaAssetId: config.mediaAssetId, watermark: config.watermark,
+        // The cut stays with the video; Reels Card reads the first 180 seconds of it only.
+        ...((config.mediaTrimEnd ?? 0) <= 180 && (config.mediaTrimStart ?? 0) < 179 ? pickMediaCut(config) : {}),
       };
       triggerAutoSave();
       return;
@@ -1522,7 +1534,7 @@
           {:else}
             <div class="asset-choices">
               {#each sourceAssets as a}
-                <button type="button" class="choice" aria-pressed={currentAsset?.id === a.id} on:click={() => { config.mediaAssetId = a.id; triggerAutoSave(); }}>
+                <button type="button" class="choice" aria-pressed={currentAsset?.id === a.id} on:click={() => useMainMedia(a.id)}>
                   <Icon name={a.type === 'video' ? 'film' : 'image'} size={18} />
                   <span class="min-w-0 flex-1"><strong>{a.originalFilename || a.id}</strong><small>{a.type === 'video' ? 'Video' : 'Gambar'}{a.width ? ` · ${a.width}×${a.height}` : ''}{a.duration ? ` · ${Math.round(a.duration)} dtk` : ''}</small></span>
                 </button>
@@ -1545,12 +1557,12 @@
           {/if}
         </section>
 
-        <!-- Potong video (Classic White): the part of the source video the reel uses. -->
-        {#if isClassicWhite && isVideo && currentAsset}
-          <ReelsTrimControls card={false} value={config} duration={classicDuration || Number(currentAsset?.duration) || 0} on:change={e => { config = e.detail; triggerAutoSave(); }} />
+        <!-- Potong video: the part of the source video the reel uses (Reels Card has the block with its own fields above). -->
+        {#if isVideo && currentAsset && !isReelsCard(config.layoutStyle)}
+          <ReelsTrimControls card={false} capped={!isNewsFamily && !isPopCultureReel(config.layoutStyle)} playhead={!isPopCultureReel(config.layoutStyle)} value={config} duration={(isNewsFamily ? classicDuration : 0) || Number(currentAsset?.duration) || 0} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {/if}
 
-        <CoverPicker value={config.cover} videoSrc={isVideo && currentAsset ? playableVideoSrc(currentAsset) : ""} duration={currentAsset?.duration || 0} contentId={content?.id || ""}
+        <CoverPicker value={config.cover} videoSrc={isVideo && currentAsset ? playableVideoSrc(currentAsset) : ""} duration={currentAsset?.duration || 0} range={keptRange} contentId={content?.id || ""}
           imageAssets={coverImageAssets} renderedCover={renderedCoverAsset}
           coverTemplates={coverTemplates} sourceAsset={currentAsset ? { id: currentAsset.id, type: currentAsset.type } : null} contentTitle={content?.title || ""}
           on:change={(event) => { config.cover = event.detail; triggerAutoSave(); }} />
@@ -1591,13 +1603,13 @@
                   {#if elementTask === "kartu" && layersReelCard(layersReelDoc).length}
                     <!-- Waktu kartu: the floating card's own time, with the fields Reels Card uses. -->
                     {@const untilEnd = config.layerCardDuration == null}
-                    {@const videoLength = Number(currentAsset?.duration) || 0}
+                    {@const videoLength = isVideo ? reelKeptRange(config, Number(currentAsset?.duration) || 0).end : Number(currentAsset?.duration) || 0}
                     <div class="grid gap-3 border-t pt-3" data-testid="card-time">
                       <span class="ins-title">Waktu kartu</span>
                       <TimeWindowFields start={Number(config.layerCardStart) || 0} duration={untilEnd ? null : Number(config.layerCardDuration) || 5} fallback={5} checkboxClass={ui.checkbox}
                         onchange={(next) => { config.layerCardStart = next.start; config.layerCardDuration = next.duration; triggerAutoSave(); }} />
                       {#if videoLength && (Number(config.layerCardStart) || 0) >= videoLength}
-                        <p role="alert" class="text-destructive mb-0 text-xs">Mulai kartu melewati akhir video ({Math.round(videoLength)} detik), jadi kartu tidak akan tampil.</p>
+                        <p role="alert" class="text-destructive mb-0 text-xs">Mulai kartu melewati akhir video (detik {Math.round(videoLength)}), jadi kartu tidak akan tampil.</p>
                       {:else}
                         <p class={ui.hint}>Di luar waktu ini kartu tidak tampil di video. Saat preview dijeda, kartu tetap terlihat pudar supaya bisa diklik.</p>
                       {/if}
@@ -1898,7 +1910,8 @@
             design: config.layoutStyle,
             headline: config.headline, category: config.category, summary: config.showSubtitle ? config.subtitle : "", source: config.source,
             imageUrl: currentAsset && !isVideo ? `/api/storage/${currentAsset.storageKey}` : undefined,
-            videoUrl: currentAsset && isVideo ? `/api/storage/${currentAsset.storageKey}` : undefined,
+            // The design's own document plays the video: a media fragment shows it from the cut.
+            videoUrl: currentAsset && isVideo ? `/api/storage/${currentAsset.storageKey}${keptRange ? `#t=${keptRange.start},${keptRange.end}` : ""}` : undefined,
             secondaryImageUrl: sourceAssets.find(a => a.id === config.secondaryImage) ? `/api/storage/${sourceAssets.find(a => a.id === config.secondaryImage).storageKey}` : undefined,
             cropX: config.cropX, cropY: config.cropY, secondaryCropX: config.secondaryCropX, secondaryCropY: config.secondaryCropY,
             style: { ...config, ...(config.editorialStyle || {}) },

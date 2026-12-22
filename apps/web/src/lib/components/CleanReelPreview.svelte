@@ -1,7 +1,7 @@
 <script lang="ts">
   import PlaybackBar from "./PlaybackBar.svelte";
   import { untrack } from "svelte";
-  import { brandEditorialInput, cleanReelFrame, cleanReelVideoBox, linkEmbeddedFonts, renderCleanReelHtml, resolveCleanReel, validateCleanReel } from "@ngomten/template-engine";
+  import { brandEditorialInput, cleanReelFrame, cleanReelVideoBox, linkEmbeddedFonts, reelKeptRange, renderCleanReelHtml, resolveCleanReel, validateCleanReel } from "@ngomten/template-engine";
   import { liveDocument, withLiveBody } from "$lib/live-document";
   import { previewTasks, withPreviewTasks } from "$lib/preview-tasks";
   import { playableVideoSrc } from "$lib/playable-video";
@@ -11,6 +11,8 @@
   import { cleanReelMovePatch, cleanReelTop } from "$lib/clean-reel-edit";
   import { nudgeStep } from "$lib/element-edit";
   import { pressStart, pressTravel, type Pressed } from "$lib/press-drag";
+  import { keptJump } from "$lib/kept-playback";
+  import VideoTimeline from "./VideoTimeline.svelte";
   import ScaledPreview from "./ScaledPreview.svelte";
   import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
 
@@ -27,7 +29,7 @@
     asset?: any;
     showSafeZone?: boolean;
     onvalidation?: (issue: string) => void;
-    onchange?: (patch: Record<string, number>) => void;
+    onchange?: (patch: Record<string, number | null>) => void;
   } = $props();
 
   // The box's position while it is dragged; the design is drawn with it, the editor gets it on release.
@@ -85,14 +87,24 @@
   const isVideo = $derived(asset?.type === "video" || String(asset?.mimeType || "").startsWith("video/"));
   let video: HTMLVideoElement | undefined = $state();
   let time = $state(0), playing = $state(false), measured = $state(0), mediaIssue = $state("");
-  const duration = $derived(isVideo ? Math.min(measured || asset?.duration || 180, 180) : Number(config.mediaDuration) || 10);
+  // Seconds are the video's own; Potong video keeps [range.start, range.end) and playback loops there.
+  const sourceDuration = $derived(measured || Number(asset?.duration) || 180);
+  const range = $derived(reelKeptRange(saved, sourceDuration));
   const issue = $derived(validateCleanReel(config) || mediaIssue || (!asset ? "Pilih media utama sebelum render." : ""));
   $effect(() => { onvalidation?.(issue); });
   $effect(() => { if (video) video.muted = $previewMuted; });
   const mediaStyle = $derived(`left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px;border-radius:${box.radius}px`);
   const fitStyle = $derived(`object-fit:${box.fit};object-position:${box.fx}% ${box.fy}%`);
   function toggle() { if (!video) return; if (video.paused) void video.play(); else video.pause(); }
-  function seek(value: number) { if (video) video.currentTime = value; time = value; }
+  function seek(value: number) { time = Math.max(range.start, Math.min(value, range.end)); if (video) video.currentTime = time; }
+  function onTime() {
+    if (!video) return;
+    const to = keptJump(video.currentTime, range, sourceDuration);
+    if (to !== null && playing) seek(to);
+    else time = video.currentTime;
+  }
+  // A new cut while paused: the playhead moves into it.
+  $effect(() => { if (video && !playing && (time < range.start - 0.05 || time > range.end + 0.05)) seek(range.start); });
 </script>
 
 <ScaledPreview baseWidth={360} ratio={`${frame.width} / ${frame.height}`} fitPanel={true} class="canva-preview-canvas preview-host preview-host--light">
@@ -102,7 +114,7 @@
         {#if isVideo}
           <!-- svelte-ignore a11y_media_has_caption -->
           <video bind:this={video} src={playableVideoSrc(asset)} playsinline loop style={fitStyle}
-            onloadedmetadata={() => { measured = video?.duration || 0; }} ontimeupdate={() => (time = video?.currentTime || 0)}
+            onloadedmetadata={() => { measured = video?.duration || 0; }} ontimeupdate={onTime}
             onplay={() => (playing = true)} onpause={() => (playing = false)} onerror={() => (mediaIssue = "Media gagal dimuat.")}></video>
         {:else}
           <img src={`/api/storage/${asset.storageKey}`} alt="Media reels" style={fitStyle} onerror={() => (mediaIssue = "Media gagal dimuat.")} />
@@ -121,7 +133,10 @@
   </div>
 </ScaledPreview>
 {#if isVideo}
-  <PlaybackBar {playing} {time} {duration} onToggle={toggle} onSeek={seek} />
+  <PlaybackBar {playing} {time} min={range.start} duration={range.end} shownTime={Math.max(0, time - range.start)} shownDuration={range.duration} onToggle={toggle} onSeek={seek} />
+  {#if onchange && measured}
+    <VideoTimeline {asset} {sourceDuration} {range} {time} {playing} onseek={seek} ontrim={onchange} />
+  {/if}
 {/if}
 {#if issue}<p role="alert" class="text-destructive mb-0 text-sm">{issue}</p>{/if}
 

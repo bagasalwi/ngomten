@@ -1,0 +1,146 @@
+import { expect, test } from "bun:test";
+import { createRequire } from "node:module";
+import { mkdir, mkdtemp, rm, unlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { resolve } from "node:path";
+import { parseByteRange } from "../apps/web/src/lib/http-range";
+import { makeLayer } from "../packages/template-engine/src";
+import { MOKULTUR } from "./helpers/mokultur-brand";
+const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
+
+/**
+ * Potong video in the real editor, one design after another (tahap 3d): the timeline has the Video
+ * row with the kept part, the preview starts and loops inside it, dragging the end saves the cut,
+ * and opening the editor again still has it. VIDEO_CUT_SHOTS=<dir> keeps a screenshot per design.
+ */
+const doc = { version: 1, format: "9:16", background: "#000000", layers: [
+  makeLayer("video", { x: 0, y: 0, w: 1080, h: 1920 }, "v"),
+  makeLayer("glass", { group: "Kartu", x: 56, y: 1020, w: 968, h: 460, blur: 40 }, "g"),
+  makeLayer("text", { group: "Kartu", bind: "title", x: 112, y: 1166, w: 856, h: 218 }, "t"),
+] };
+const lyrics = { status: "ready", lines: [{ start: 1, end: 3, text: "Baris satu" }, { start: 3, end: 5, text: "Baris dua" }] };
+const quoteTiming = { start: 3, end: 5, words: [{ start: 3, end: 3.5, text: "Satu" }, { start: 3.5, end: 4.5, text: "dua" }] };
+const DESIGNS: Array<{ name: string; templateId: string; config: Record<string, unknown> }> = [
+  { name: "classic-white", templateId: "tmpl_classic_white_reels", config: { layoutStyle: "classic-white" } },
+  { name: "headline-top", templateId: "tmpl_news_headline_top", config: { layoutStyle: "headline-top" } },
+  { name: "highlight-reels", templateId: "tmpl_highlight_reels", config: { layoutStyle: "highlight-reels" } },
+  { name: "kutipan-reels", templateId: "tmpl_kutipan_reels", config: { layoutStyle: "kutipan-reels", source: "© Uji" } },
+  { name: "layers-reel", templateId: "tmpl_layers_reel", config: { layoutStyle: "layers-reel", layerDoc: doc, layerCardStart: 3, layerCardDuration: 2 } },
+  { name: "reels-quote", templateId: "tmpl_reels_quote", config: { layoutStyle: "reels-quote", quoteText: "Satu dua", quoteReveal: true, quoteTiming } },
+  { name: "reels-facts", templateId: "tmpl_reels_facts", config: { layoutStyle: "reels-facts", facts: [{ title: "Fakta satu", body: "Isi", source: "Uji", seconds: null }, { title: "Fakta dua", body: "Isi", source: "Uji", seconds: null }] } },
+  { name: "reels-compare", templateId: "tmpl_reels_compare", config: { layoutStyle: "reels-compare", secondaryAssetId: "fixture-b", playbackMode: "together" } },
+  { name: "song-lyrics", templateId: "tmpl_song_lyrics", config: { layoutStyle: "song-lyrics", songTitle: "Lagu", creditLine: "Musik: Uji", lyrics } },
+  { name: "music-now-playing", templateId: "tmpl_music_now_playing", config: { layoutStyle: "music-now-playing", songTitle: "Lagu", creditLine: "Musik: Uji", lyrics } },
+];
+const CUT = { mediaTrimStart: 2, mediaTrimEnd: 5 };
+const PORT = 3141;
+
+test("every design cuts its video in the editor and keeps the cut", async () => {
+  const root = resolve("apps/web"), dir = await mkdtemp(resolve(tmpdir(), "video-cut-browser-"));
+  const video = resolve(dir, "fixture.mp4");
+  const encoder = Bun.spawn(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=8", "-f", "lavfi", "-i", "sine=frequency=440:duration=8", "-c:v", "libx264", "-preset", "ultrafast", "-g", "15", "-pix_fmt", "yuv420p", "-c:a", "aac", video], { stdout: "ignore", stderr: "inherit" });
+  expect(await encoder.exited).toBe(0);
+  const files = ["html", "ts", "vite.ts", "nav.ts", "stores.ts", "env.ts", "state.ts"].map((ext) => resolve(root, `video-cut-validation.${ext}`));
+  // SvelteKit's own modules, as far as the editor reads them.
+  await writeFile(files[3], "const none = async () => {}; export const goto = none, invalidate = none, invalidateAll = none, replaceState = () => {}, pushState = () => {}, beforeNavigate = () => {}, afterNavigate = () => {};");
+  await writeFile(files[4], 'import { readable } from "svelte/store"; export const page = readable({ data: {}, url: new URL("http://localhost/"), params: {} }), navigating = readable(null), updated = readable(false);');
+  await writeFile(files[5], 'export const dev = false, browser = true, building = false, version = "test";');
+  await writeFile(files[6], 'export const page = { data: {}, url: new URL("http://localhost/"), params: {}, state: {} }, navigating = {}, updated = { current: false };');
+  await writeFile(files[2], `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; import tailwindcss from "@tailwindcss/vite"; export default defineConfig({publicDir:"static",plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:{"$lib": ${JSON.stringify(resolve(root, "src/lib"))},"$app/navigation":${JSON.stringify(files[3])},"$app/stores":${JSON.stringify(files[4])},"$app/environment":${JSON.stringify(files[5])},"$app/state":${JSON.stringify(files[6])}}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
+  await writeFile(files[0], '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="app"></div><script type="module" src="/video-cut-validation.ts"></script></body></html>');
+  await writeFile(files[1], `
+    import { mount } from 'svelte';
+    import { writable } from 'svelte/store';
+    import CanvaEditor from './src/lib/components/CanvaEditor.svelte';
+    import './src/app.css';
+    const designs = ${JSON.stringify(DESIGNS)};
+    const params = new URLSearchParams(location.search), design = designs.find((d) => d.name === params.get('design'))!;
+    if (params.has('dark')) document.documentElement.classList.add('dark');
+    const saved = JSON.parse(localStorage.getItem('cut-' + design.name) || 'null');
+    const config = saved || { headline: 'Judul uji', category: 'UJI', source: 'Uji', mediaAssetId: 'fixture', ...design.config, ...${JSON.stringify(CUT)} };
+    mount(CanvaEditor, { target: document.getElementById('app')!, props: {
+      content: { id: 'fixture', title: 'Uji potong' }, output: { id: 'fixture-output', type: 'video', templateId: design.templateId, config },
+      assets: [{ id: 'fixture', contentId: 'fixture', storageKey: 'cut-fixture.mp4', type: 'video', width: 640, height: 360, duration: 8, originalFilename: 'uji.mp4' },
+        ...(design.name === 'reels-compare' ? [{ id: 'fixture-b', contentId: 'fixture', storageKey: 'cut-fixture.mp4?b', type: 'video', width: 640, height: 360, duration: 8, originalFilename: 'b.mp4' }] : [])],
+      templates: designs.map((d) => ({ id: d.templateId, name: d.name, defaultConfig: {} })), captions: [],
+      onSave: async (config: any) => { localStorage.setItem('cut-' + design.name, JSON.stringify(config)); }, onRender: async () => {},
+    }, context: new Map([[Symbol.for('ngomten.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
+  `);
+  const server = Bun.spawn([process.execPath, "x", "vite", "--config", "video-cut-validation.vite.ts"], { cwd: root, stdout: "ignore", stderr: "ignore" });
+  const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
+  const errors: string[] = [];
+  const shots = process.env.VIDEO_CUT_SHOTS;
+  if (shots) await mkdir(shots, { recursive: true });
+  try {
+    const base = `http://127.0.0.1:${PORT}/video-cut-validation.html`;
+    for (let attempt = 0; attempt < 80; attempt++) { try { if ((await fetch(base)).ok) break; } catch {} await Bun.sleep(500); }
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    const bytes = Buffer.from(await Bun.file(video).arrayBuffer());
+    await context.route("**/api/**", (route: any) => {
+      const url = route.request().url();
+      if (url.includes("waveform")) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ step: 0.05, peaks: Array.from({ length: 160 }, (_, i) => (i % 10) / 10) }) });
+      if (!url.includes("cut-fixture.mp4")) return route.fulfill({ contentType: "application/json", body: "{}" });
+      const range = parseByteRange(route.request().headers().range || null, bytes.length);
+      if (!range || range === "unsatisfiable") return route.fulfill({ status: 200, contentType: "video/mp4", body: bytes, headers: { "Accept-Ranges": "bytes" } });
+      return route.fulfill({ status: 206, contentType: "video/mp4", body: bytes.subarray(range.start, range.end + 1), headers: { "Accept-Ranges": "bytes", "Content-Range": `bytes ${range.start}-${range.end}/${bytes.length}` } });
+    });
+    for (const design of DESIGNS) {
+      const page = await context.newPage();
+      page.on("pageerror", (error: Error) => errors.push(`${design.name}: ${error.message}`));
+      const where = (label: string) => ({ design: design.name, label });
+      // The player whose clock the preview shows: the one with sound to offer (backdrops are muted copies on autoplay).
+      const clock = () => page.evaluate(() => [...document.querySelectorAll<HTMLVideoElement>("video")].filter((v) => !v.autoplay && !v.closest(".cover-picker") && !v.getAttribute("aria-hidden")).map((v) => v.currentTime)[0]);
+      const saved = () => page.evaluate((name: string) => JSON.parse(localStorage.getItem(`cut-${name}`) || "null"), design.name);
+      const open = async () => {
+        await page.goto(`${base}?design=${design.name}`);
+        await page.getByTestId("timeline-video").waitFor({ state: "visible", timeout: 30_000 }).catch(async (error: Error) => { throw new Error(`${design.name}: ${error.message}\n${errors.join("\n")}\n${(await page.locator("body").innerText()).slice(0, 800)}`); });
+        await page.waitForTimeout(400);
+      };
+      await open();
+      expect({ ...where("kept part"), text: await page.getByTestId("timeline-video").innerText() }).toEqual({ ...where("kept part"), text: "Video · 0:03,0" });
+      expect({ ...where("wave"), n: await page.getByTestId("timeline-wave").count() }).toEqual({ ...where("wave"), n: 1 });
+      // The preview waits at the cut, and the clock counts the reel, not the source.
+      const start = await clock();
+      expect({ ...where("start"), ok: start >= 1.95 && start <= 2.1, start }).toMatchObject({ ...where("start"), ok: true });
+      expect({ ...where("clock"), text: await page.locator(".playback-bar__time").innerText() }).toEqual({ ...where("clock"), text: "0:00,0 / 0:03,0" });
+      // It loops inside the kept part.
+      await page.getByRole("button", { name: "Putar Video" }).first().click();
+      const seen: number[] = [];
+      for (let i = 0; i < 20; i++) { await page.waitForTimeout(220); seen.push(await clock()); }
+      expect({ ...where("loop"), inside: seen.every((t) => t >= 1.9 && t <= 5.35), looped: seen.some((t, i) => i > 0 && t < seen[i - 1] - 1), seen: seen.map((t) => Math.round(t * 10) / 10) }).toMatchObject({ ...where("loop"), inside: true, looped: true });
+      await page.getByRole("button", { name: "Pause" }).first().click();
+      if (shots) await page.screenshot({ path: resolve(shots, `${design.name}.png`) });
+      // Drag the end one second to the left: 5 → 4, saved.
+      const end = (await page.getByTestId("timeline-video-end").boundingBox())!, box = (await page.getByTestId("timeline-video").boundingBox())!;
+      const perSecond = box.width / 3, x = end.x + end.width / 2, y = end.y + end.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - perSecond / 2, y, { steps: 4 });
+      await page.mouse.move(x - perSecond, y, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForFunction((name: string) => JSON.parse(localStorage.getItem(`cut-${name}`) || "null")?.mediaTrimEnd === 4, design.name, { timeout: 8_000 }).catch(async () => { throw new Error(`${design.name}: end not saved: ${JSON.stringify({ end: (await saved())?.mediaTrimEnd })}`); });
+      // The panel says the same, and a new visit still has the cut after another change is saved.
+      await open();
+      expect({ ...where("after reload"), text: await page.getByTestId("timeline-video").innerText() }).toEqual({ ...where("after reload"), text: "Video · 0:02,0" });
+      expect({ ...where("panel"), text: await page.getByTestId("trim-result").textContent() }).toEqual({ ...where("panel"), text: "Hasil 2,0 dtk" });
+      await page.evaluate(() => (document.querySelector('[data-testid="trim-start"]') as HTMLInputElement).dispatchEvent(new Event("focus")));
+      await page.locator('[data-testid="trim-start"]').evaluate((el: HTMLInputElement) => { el.value = "2.5"; el.dispatchEvent(new Event("change", { bubbles: true })); });
+      await page.waitForFunction((name: string) => { const c = JSON.parse(localStorage.getItem(`cut-${name}`) || "null"); return c?.mediaTrimStart === 2.5 && c?.mediaTrimEnd === 4; }, design.name, { timeout: 8_000 });
+      if (shots) for (const [name, width, height, dark] of [["phone", 375, 800, false], ["tablet-dark", 768, 1000, true]] as const) {
+        await page.setViewportSize({ width, height });
+        await page.goto(`${base}?design=${design.name}${dark ? "&dark" : ""}`);
+        await page.getByTestId("reels-timeline").waitFor({ state: "visible" });
+        await page.waitForTimeout(500);
+        expect({ ...where(`${name} overflow`), ok: await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth) }).toEqual({ ...where(`${name} overflow`), ok: true });
+        await page.screenshot({ path: resolve(shots, `${design.name}-${name}.png`) });
+      }
+      await page.close();
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+    server.kill();
+    await Promise.all(files.map((file) => unlink(file).catch(() => {})));
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 420_000);

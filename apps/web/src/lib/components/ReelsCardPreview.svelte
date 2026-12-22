@@ -20,6 +20,7 @@
   import SelectionFrame from "./SelectionFrame.svelte";
   import SelectionBar from "./SelectionBar.svelte";
   import ReelsTimeline from "./ReelsTimeline.svelte";
+  import { videoPeaks } from "$lib/video-peaks";
   import { applyClipTiming, applyTimedLineTiming, reelsTimelineClips, timedLineClips, timedLineIndex, type ClipTiming, removeClip } from "$lib/reels-timeline";
   import type { TimedLine } from "@ngomten/shared";
   import type { SubtitleBlock } from "$lib/subtitles";
@@ -114,14 +115,9 @@
   async function loadPeaks(assetId: string) {
     peaksFor = assetId;
     peaks = null;
-    try {
-      const res = await fetch(`/api/content/${encodeURIComponent(contentId)}/assets/${encodeURIComponent(assetId)}/waveform`);
-      if (!res.ok) return;
-      const body = await res.json();
-      if (peaksFor !== assetId) return;
-      peaks = Array.isArray(body?.peaks) ? body.peaks : null;
-      peaksStep = Number(body?.step) > 0 ? Number(body.step) : 0.05;
-    } catch { /* no wave: the row is drawn plain */ }
+    const found = await videoPeaks(contentId, assetId);
+    if (peaksFor !== assetId || !found) return;
+    ({ peaks, step: peaksStep } = found);
   }
 
   // Dragging: live values while a pointer is down, committed to config on release.

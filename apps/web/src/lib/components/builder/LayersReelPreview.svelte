@@ -1,11 +1,12 @@
 <script lang="ts">
   import PlaybackBar from "../PlaybackBar.svelte";
   import LayerCanvas from "./LayerCanvas.svelte";
-  import ReelsTimeline from "../ReelsTimeline.svelte";
+  import VideoTimeline from "../VideoTimeline.svelte";
+  import { keptJump } from "$lib/kept-playback";
   import { requestPartTask } from "$lib/editor-tasks";
   import { applyLayerCardTiming, layerCardClips } from "$lib/reels-timeline";
   import { untrack } from "svelte";
-  import { brandEditorialInput, isExtraBinding, layersReelCard, layersReelCardWindow, layersReelEffects, layersReelVideoBox, linkEmbeddedFonts, normalizeLayerDoc, renderLayersHtml, resolveEditorialAsset, type LayerDoc } from "@ngomten/template-engine";
+  import { brandEditorialInput, isExtraBinding, layersReelCard, layersReelCardWindow, layersReelEffects, layersReelVideoBox, linkEmbeddedFonts, normalizeLayerDoc, reelKeptRange, renderLayersHtml, resolveEditorialAsset, type LayerDoc } from "@ngomten/template-engine";
   import { liveDocument, withLiveBody } from "$lib/live-document";
   import { previewTasks, withPreviewTasks } from "$lib/preview-tasks";
   import { playableVideoSrc } from "$lib/playable-video";
@@ -58,12 +59,13 @@
   const isVideo = $derived(asset?.type === "video" || String(asset?.mimeType || "").startsWith("video/"));
   let video: HTMLVideoElement | undefined = $state();
   let time = $state(0), playing = $state(false), measured = $state(0), mediaIssue = $state("");
-  let timelineHost: HTMLDivElement | undefined = $state();
-  const duration = $derived(isVideo ? Math.min(measured || asset?.duration || 180, 180) : Number(config.mediaDuration) || 10);
+  // Seconds are the video's own (Waktu kartu too); Potong video keeps [range.start, range.end) and playback loops there.
+  const sourceDuration = $derived(isVideo ? measured || Number(asset?.duration) || 180 : Number(config.mediaDuration) || 10);
+  const range = $derived(isVideo ? reelKeptRange(config, sourceDuration) : { start: 0, end: sourceDuration, duration: sourceDuration, trimmed: false });
   // Waktu kartu: outside its time the floating card is gone while the video plays, as in the render;
   // while paused it stays, faint, so it can still be clicked and edited.
   const card = $derived(doc ? layersReelCard(doc) : []);
-  const cardWindow = $derived(card.length ? layersReelCardWindow(config, duration) : null);
+  const cardWindow = $derived(card.length ? layersReelCardWindow(config, range.end) : null);
   const cardOut = $derived(Boolean(cardWindow && !(time >= cardWindow.start && time < cardWindow.end)));
   const cardGone = $derived(cardOut && playing);
   const imageUrl = (ref: unknown) => { const found = resolveEditorialAsset(typeof ref === "string" ? ref : undefined, assets); return found ? `/api/storage/${found.storageKey}` : undefined; };
@@ -87,7 +89,16 @@
   const mediaStyle = $derived(box ? `left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px;border-radius:${box.radius}px` : "");
   const fitStyle = $derived(`object-fit:${box?.fit ?? "cover"};object-position:${fx}% ${fy}%`);
   function toggle() { if (!video) return; if (video.paused) void video.play(); else video.pause(); }
-  function seek(value: number) { if (video) video.currentTime = value; time = value; }
+  function seek(value: number) { time = Math.max(range.start, Math.min(value, range.end)); if (video) video.currentTime = time; }
+  function onTime() {
+    if (!video) return;
+    const to = keptJump(video.currentTime, range, sourceDuration);
+    if (to !== null && playing) seek(to);
+    else time = video.currentTime;
+    followWall();
+  }
+  // A new cut while paused: the playhead moves into it.
+  $effect(() => { if (video && !playing && (time < range.start - 0.05 || time > range.end + 0.05)) seek(range.start); });
 </script>
 
 <ScaledPreview baseWidth={360} ratio="9 / 16" fitPanel={true} class="canva-preview-canvas preview-host preview-host--light">
@@ -106,7 +117,7 @@
           {#if isVideo}
             <!-- svelte-ignore a11y_media_has_caption -->
             <video bind:this={video} src={playableVideoSrc(asset)} playsinline loop style={fitStyle}
-              onloadedmetadata={() => { measured = video?.duration || 0; }} ontimeupdate={() => { time = video?.currentTime || 0; followWall(); }} onseeked={followWall}
+              onloadedmetadata={() => { measured = video?.duration || 0; }} ontimeupdate={onTime} onseeked={followWall}
               onplay={() => { playing = true; followWall(); }} onpause={() => { playing = false; followWall(); }} onerror={() => (mediaIssue = "Media gagal dimuat.")}></video>
           {:else}
             <img src={`/api/storage/${asset.storageKey}`} alt="Media reels" style={fitStyle} onerror={() => (mediaIssue = "Media gagal dimuat.")} />
@@ -125,13 +136,11 @@
   </div>
 </ScaledPreview>
 {#if isVideo && doc}
-  <PlaybackBar {playing} {time} {duration} onToggle={toggle} onSeek={seek} />
-  {#if card.length && duration > 0}
-    <!-- The timeline: the floating card as a clip (Waktu kartu); moving or trimming it writes the same two seconds the panel edits. -->
-    <div bind:this={timelineHost} class="contents">
-      <ReelsTimeline clips={layerCardClips(config, duration, true)} sourceDuration={duration} range={null} {time} selected={null} {playing}
-        on:seek={(e) => seek(e.detail)} on:timing={(e) => onchange?.(applyLayerCardTiming({}, e.detail.timing))} on:select={() => requestPartTask(timelineHost, "card")} />
-    </div>
+  <PlaybackBar {playing} {time} min={range.start} duration={range.end} shownTime={Math.max(0, time - range.start)} shownDuration={range.duration} onToggle={toggle} onSeek={seek} />
+  {#if measured}
+    <!-- The timeline: the floating card as a clip (Waktu kartu; moving or trimming it writes the same two seconds the panel edits) and the video's kept part. -->
+    <VideoTimeline {asset} clips={layerCardClips(config, range.end, card.length > 0)} {sourceDuration} {range} {time} {playing}
+      onseek={seek} ontrim={(cut) => onchange?.(cut)} ontiming={(change) => onchange?.(applyLayerCardTiming({}, change.timing))} onselect={(_, from) => requestPartTask(from, "card")} />
   {/if}
 {/if}
 {#if issue}<p role="alert" class="text-destructive mb-0 text-sm">{issue}</p>{/if}

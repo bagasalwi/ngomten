@@ -1,17 +1,7 @@
 import { applyFfmpegResourceLimits } from "../../../packages/media-processing/src/quality";
 import type { Browser } from "playwright";
 import type { StorageProvider } from "@ngomten/storage";
-import { highlightOverflow, highlightVideoFilter, renderHighlightHtml, validateHighlight, type BrandRenderAssets, type HighlightAssets, type HighlightConfig } from "@ngomten/template-engine";
-import { runRenderProcess } from "./process";
-
-/** Clip length: the probed video stream (≤ 180 s), or the configured photo duration. */
-export async function highlightDuration(input: string, isVideo: boolean, config: HighlightConfig): Promise<number> {
-  if (!isVideo) return config.mediaDuration;
-  const probe = JSON.parse(await runRenderProcess("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration:format=duration", "-of", "json", input], { timeoutMs: 30_000 }));
-  const duration = Number(probe.streams?.[0]?.duration || probe.format?.duration);
-  if (!Number.isFinite(duration) || duration <= 0) throw new Error("Durasi media tidak dapat dibaca.");
-  return Math.min(duration, 180);
-}
+import { highlightOverflow, highlightVideoFilter, renderHighlightHtml, validateHighlight, videoCutInputArgs, type BrandRenderAssets, type HighlightAssets, type HighlightConfig, type VideoTrimRange } from "@ngomten/template-engine";
 
 /**
  * Transparent PNG with logos, headline boxes and the label, captured from the preview's HTML.
@@ -50,8 +40,9 @@ export async function captureHighlight(browser: Browser, config: HighlightConfig
   }
 }
 
-export function highlightFfmpegArgs(input: string, isVideo: boolean, overlay: string, output: string, config: HighlightConfig, duration: number, crf: number, preset: string): string[] {
-  const args = ["-y", ...(isVideo ? [] : ["-loop", "1", "-framerate", "30"]), "-i", input, "-i", overlay];
+/** `cut`: Potong video, the kept part of the video (`duration` is its length). */
+export function highlightFfmpegArgs(input: string, isVideo: boolean, overlay: string, output: string, config: HighlightConfig, duration: number, crf: number, preset: string, cut?: VideoTrimRange | null): string[] {
+  const args = ["-y", ...(isVideo ? videoCutInputArgs(cut) : ["-loop", "1", "-framerate", "30"]), "-i", input, "-i", overlay];
   if (!isVideo) args.push("-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100");
   args.push("-filter_complex", highlightVideoFilter(config, duration), "-map", "[out]", "-map", isVideo ? "0:a?" : "2:a",
     "-t", String(duration), "-c:v", "libx264", "-preset", preset, "-crf", String(crf), "-pix_fmt", "yuv420p", "-r", "30",

@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Browser } from "playwright";
-import { cleanReelFilter, cleanReelFrame, cleanReelVideoBox, musicLayoutMaskHtml, renderCleanReelHtml, type BrandRenderAssets, type CleanReelMedia } from "@ngomten/template-engine";
+import { cleanReelFilter, cleanReelFrame, cleanReelVideoBox, musicLayoutMaskHtml, renderCleanReelHtml, type BrandRenderAssets, type CleanReelMedia, type VideoTrimRange } from "@ngomten/template-engine";
 import { overlayReelFfmpegArgs } from "./layers-reel";
 
 /**
@@ -40,7 +40,7 @@ export async function captureCleanReel(browser: Browser, config: Record<string, 
   }
 }
 
-export function cleanReelFfmpegArgs(input: string, isVideo: boolean, capture: CleanReelCapture, output: string, config: Record<string, any>, duration: number, crf: number, preset: string, media?: CleanReelMedia | null): string[] {
+export function cleanReelFfmpegArgs(input: string, isVideo: boolean, capture: CleanReelCapture, output: string, config: Record<string, any>, duration: number, crf: number, preset: string, media?: CleanReelMedia | null, cut?: VideoTrimRange | null): string[] {
   const { graph, mask } = cleanReelFilter(config, media);
-  return overlayReelFfmpegArgs({ input, isVideo, under: capture.under, over: capture.over, mask: mask ? capture.mask : undefined, graph, output, duration, crf, preset });
+  return overlayReelFfmpegArgs({ input, isVideo, under: capture.under, over: capture.over, mask: mask ? capture.mask : undefined, graph, output, duration, crf, preset, cut });
 }

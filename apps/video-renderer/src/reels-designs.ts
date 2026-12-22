@@ -3,20 +3,24 @@ import type { Browser, Page } from "playwright";
 import path from "node:path";
 import {
   musicLayoutMaskHtml, reelsClips, reelsDesignFonts, reelsDesignInputs, reelsDesignKind, reelsDesignOverflow, reelsDesignVideoFilter, reelsUnitAnimations, renderReelsDesignHtml,
-  resolveReelsDesign, validateReelsDesign, type BrandRenderAssets, type ReelsBox, type ReelsDesignAssets, type ReelsDesignConfig, type ReelsDesignPlan, type ReelsMediaInfo,
+  reelKeptRange, resolveReelsDesign, validateReelsDesign, videoCutInputArgs, type BrandRenderAssets, type ReelsBox, type ReelsDesignAssets, type ReelsDesignConfig, type ReelsDesignPlan, type ReelsMediaInfo, type VideoTrimRange,
 } from "@ngomten/template-engine";
 import { lyricFontDataUris } from "./music-layouts";
 import { runRenderProcess } from "./process";
 
-/** Clip length (≤ 180 s, or the photo duration) and whether it carries sound. */
-export async function probeReelsMedia(input: string, isVideo: boolean, photoSeconds: number): Promise<ReelsMediaInfo> {
+/**
+ * Clip length (≤ 180 s, or the photo duration) and whether it carries sound. With `config`, the
+ * length is the kept part's (Potong video) and `cut` says where that part sits in the video.
+ */
+export async function probeReelsMedia(input: string, isVideo: boolean, photoSeconds: number, config?: Record<string, unknown>): Promise<ReelsMediaInfo & { cut?: VideoTrimRange }> {
   if (!isVideo) return { duration: photoSeconds, isVideo: false, hasAudio: false };
   const probe = JSON.parse(await runRenderProcess("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,duration:format=duration", "-of", "json", input], { timeoutMs: 30_000 }));
   const streams = (probe.streams || []) as Array<{ codec_type?: string; duration?: string }>;
   const video = streams.find((stream) => stream.codec_type === "video");
   const duration = Number(video?.duration || probe.format?.duration);
   if (!video || !Number.isFinite(duration) || duration <= 0) throw new Error("Durasi media tidak dapat dibaca.");
-  return { duration: Math.min(duration, 180), isVideo: true, hasAudio: streams.some((stream) => stream.codec_type === "audio") };
+  const cut = reelKeptRange(config, duration);
+  return { duration: cut.duration, cut, isVideo: true, hasAudio: streams.some((stream) => stream.codec_type === "audio") };
 }
 
 async function settle(page: Page, families: string[]) {
@@ -107,6 +111,8 @@ export interface ReelsDesignSources {
   input: string;
   /** Compare's media B. */
   secondary?: string | null;
+  /** Potong video: the kept part of the main clip (its length is the plan's). */
+  cut?: VideoTrimRange | null;
 }
 
 export function reelsDesignFfmpegArgs(sources: ReelsDesignSources, capture: ReelsDesignCapture, output: string, config: ReelsDesignConfig, plan: ReelsDesignPlan, crf: number, preset: string): string[] {
@@ -114,7 +120,7 @@ export function reelsDesignFfmpegArgs(sources: ReelsDesignSources, capture: Reel
   const extras = reelsDesignInputs(c, capture.files.units.length);
   const d = String(Math.round(plan.duration * 1000) / 1000);
   const loop = ["-loop", "1", "-framerate", "30"];
-  const args = ["-y", ...(plan.a.isVideo ? [] : loop), "-i", sources.input, "-i", capture.files.under, "-i", capture.files.over];
+  const args = ["-y", ...(plan.a.isVideo ? videoCutInputArgs(sources.cut) : loop), "-i", sources.input, "-i", capture.files.under, "-i", capture.files.over];
   for (const name of extras) {
     if (name === "secondary") {
       if (!sources.secondary || !plan.b) throw new Error("Pilih media B sebelum render.");

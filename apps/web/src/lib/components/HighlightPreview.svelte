@@ -4,7 +4,7 @@
   import { requestInlineEditAt, requestTaskAt } from "$lib/preview-tasks";
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
-  import { brandRenderAssets, renderHighlightHtml, resolveHighlight, highlightOverflow, validateHighlight, highlightFrameHeight, highlightHeadlineLeft, HIGHLIGHT_FIELDS } from "@ngomten/template-engine";
+  import { brandRenderAssets, reelKeptRange, renderHighlightHtml, resolveHighlight, highlightOverflow, validateHighlight, highlightFrameHeight, highlightHeadlineLeft, HIGHLIGHT_FIELDS } from "@ngomten/template-engine";
   import { highlightSelection, type HighlightPart } from "$lib/highlight-selection";
   import { previewMuted } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
@@ -12,6 +12,8 @@
   import { SNAP, clampRound as clamp, displaySize, sizeClamp, union, type Box, type SizeSpec } from "$lib/element-edit";
   import { onCentreLine, pressStart, pressTravel, type Pressed } from "$lib/press-drag";
   import CentreGuide from "./CentreGuide.svelte";
+  import { keptJump } from "$lib/kept-playback";
+  import VideoTimeline from "./VideoTimeline.svelte";
   import ScaledPreview from "./ScaledPreview.svelte";
   import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
   import SelectionFrame from "./SelectionFrame.svelte";
@@ -28,8 +30,11 @@
   let previousAsset = "";
   $: c = resolveHighlight(config);
   $: isVideo = asset?.type === 'video' || asset?.mimeType?.startsWith('video/');
-  $: duration = isVideo ? Math.min(measuredDuration || asset?.duration || 180, 180) : c.mediaDuration;
-  $: validationIssue = validateHighlight(c, duration);
+  // Seconds are the video's own; Potong video keeps [range.start, range.end) and playback loops there.
+  $: sourceDuration = isVideo ? measuredDuration || Number(asset?.duration) || 180 : c.mediaDuration;
+  $: range = isVideo ? reelKeptRange(c, sourceDuration) : { start: 0, end: sourceDuration, duration: sourceDuration, trimmed: false };
+  $: if (isVideo && video && !playing && (time < range.start - 0.05 || time > range.end + 0.05)) seek(range.start);
+  $: validationIssue = validateHighlight(c, range.duration);
   // The workspace brand gives the logo row and the social footer.
   const workspaceBrand = useWorkspaceBrand();
   $: html = validationIssue ? "" : renderHighlightHtml(c, brandRenderAssets($workspaceBrand));
@@ -79,8 +84,13 @@
     } catch { layoutIssue = 'Logo atau font gagal dimuat. Periksa logo partner.'; }
   }
   function seek(next: number) {
-    time = Math.max(0, Math.min(next, duration));
+    time = Math.max(range.start, Math.min(next, range.end));
     if (video) video.currentTime = time;
+  }
+  function onTime() {
+    const to = keptJump(video.currentTime, range, sourceDuration);
+    if (to !== null && playing) seek(to);
+    else time = video.currentTime;
   }
   async function toggle() {
     if (!video) return;
@@ -250,7 +260,7 @@
           {#if isVideo}
             <!-- svelte-ignore a11y_media_has_caption -->
             <video bind:this={video} src={playableVideoSrc(asset)} playsinline loop style={mediaStyle}
-              on:loadedmetadata={() => { measuredDuration = video.duration; seek(0); }} on:timeupdate={() => time = video.currentTime} on:seeked={() => time = video.currentTime}
+              on:loadedmetadata={() => { measuredDuration = video.duration; seek(range.start); }} on:timeupdate={onTime} on:seeked={() => time = video.currentTime}
               on:play={() => playing = true} on:pause={() => playing = false} on:error={() => mediaIssue = 'Media gagal dimuat.'}></video>
           {:else}<img src="/api/storage/{asset.storageKey}" alt="Media highlight" style={mediaStyle} on:error={() => mediaIssue = 'Media gagal dimuat.'} />{/if}
         {:else}<div class="hl-empty">Pilih video untuk highlight</div>{/if}
@@ -281,7 +291,8 @@
     </div>
   </ScaledPreview>
   {#if isVideo}
-    <PlaybackBar {playing} {time} {duration} disabled={!asset} onToggle={toggle} onSeek={seek} />
+    <PlaybackBar {playing} {time} min={range.start} duration={range.end} shownTime={Math.max(0, time - range.start)} shownDuration={range.duration} disabled={!asset} onToggle={toggle} onSeek={seek} />
+    {#if measuredDuration}<VideoTimeline {asset} {sourceDuration} {range} {time} {playing} onseek={seek} ontrim={(cut) => dispatch('change', { ...config, ...cut })} />{/if}
   {/if}
   {#if selected && selSpec}
     <SelectionBar label={selSpec.label} value={displaySize(selSpec, selValue)} atMin={selValue <= selSpec.min} atMax={selValue >= selSpec.max}

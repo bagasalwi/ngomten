@@ -19,7 +19,9 @@ describe("cover config", () => {
     expect(validateCoverConfig({ mode: "poster" })).toContain("tidak dikenal");
     expect(validateCoverConfig({ mode: "frame" })).toContain("detik");
     expect(validateCoverConfig({ mode: "frame", timeSeconds: -1 })).toContain("detik");
-    expect(validateCoverConfig({ mode: "frame", timeSeconds: 181 })).toContain("detik");
+    // The seconds are the source video's: a reel may be cut from late in a long one.
+    expect(validateCoverConfig({ mode: "frame", timeSeconds: 262 })).toBeNull();
+    expect(validateCoverConfig({ mode: "frame", timeSeconds: 4 * 3600 + 1 })).toContain("detik");
     expect(validateCoverConfig({ mode: "frame", timeSeconds: Number.NaN })).toContain("detik");
     expect(validateCoverConfig({ mode: "upload" })).toContain("gambar");
     expect(validateCoverConfig({ mode: "upload", assetId: "../../etc/passwd" })).toContain("gambar");
@@ -27,7 +29,7 @@ describe("cover config", () => {
 
   test("resolves to automatic when missing or invalid, and keeps only relevant fields", () => {
     expect(resolveCoverConfig(undefined)).toEqual({ mode: "auto" });
-    expect(resolveCoverConfig({ mode: "frame", timeSeconds: 999 })).toEqual({ mode: "auto" });
+    expect(resolveCoverConfig({ mode: "frame", timeSeconds: 99_999 })).toEqual({ mode: "auto" });
     expect(resolveCoverConfig({ mode: "frame", timeSeconds: 3, assetId: "x" })).toEqual({ mode: "frame", timeSeconds: 3 });
   });
 
@@ -36,6 +38,15 @@ describe("cover config", () => {
     expect(coverFrameSeconds({ mode: "frame", timeSeconds: 4 }, 20)).toBe(4);
     expect(coverFrameSeconds({ mode: "frame", timeSeconds: 30 }, 10)).toBeCloseTo(10 - 1 / 30);
     expect(coverFrameSeconds({ mode: "frame", timeSeconds: 30 }, null)).toBe(30);
+  });
+
+  test("a cut video: the frame picked in the source video is the one in the reel", () => {
+    // Kept part 5–15: second 8 of the video is second 3 of the reel.
+    expect(coverFrameSeconds({ mode: "frame", timeSeconds: 8 }, 10, 5)).toBe(3);
+    // Picked in a part cut later: the nearest end of what is left.
+    expect(coverFrameSeconds({ mode: "frame", timeSeconds: 2 }, 10, 5)).toBe(0);
+    expect(coverFrameSeconds({ mode: "frame", timeSeconds: 20 }, 10, 5)).toBeCloseTo(10 - 1 / 30);
+    expect(coverFrameSeconds({ mode: "auto" }, 10, 5)).toBe(0);
   });
 });
 
@@ -59,7 +70,7 @@ describe("cover ffmpeg args", () => {
 
 describe("createRenderCover", () => {
   const output = { id: "out_1", contentId: "cnt_1", config: {} as Record<string, any> };
-  async function setup(config: Record<string, any>, asset?: any, run?: RenderCoverDeps["run"]) {
+  async function setup(config: Record<string, any>, asset?: any, run?: RenderCoverDeps["run"], sourceStartSeconds?: number) {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "cover-test-"));
     const calls: string[][] = [];
     const inserted: any[] = [];
@@ -72,7 +83,7 @@ describe("createRenderCover", () => {
       findAsset: async () => asset,
       insertAsset: async (row) => { inserted.push(row); },
     };
-    const result = await createRenderCover({ output: { ...output, config }, renderId: "rnd_1", version: 2, videoPath: "/tmp/final.mp4", durationSeconds: 10, tmpDir, filenameBase: "Judul" }, deps);
+    const result = await createRenderCover({ output: { ...output, config }, renderId: "rnd_1", version: 2, videoPath: "/tmp/final.mp4", durationSeconds: 10, sourceStartSeconds, tmpDir, filenameBase: "Judul" }, deps);
     await fs.rm(tmpDir, { recursive: true, force: true });
     return { result, calls, inserted, stored };
   }
@@ -83,6 +94,11 @@ describe("createRenderCover", () => {
     expect(calls[0].slice(0, 3)).toEqual(["-y", "-ss", "4.000"]);
     expect(stored).toEqual(["content/cnt_1/outputs/out_1/video/cover-v2.jpg"]);
     expect(inserted[0]).toMatchObject({ id: result.assetId, contentId: "cnt_1", outputId: "out_1", renderId: "rnd_1", role: "cover", type: "image", mimeType: "image/jpeg", width: 1080, height: 1920, originalFilename: "Judul-cover.jpg", metadata: { cover: { mode: "frame", timeSeconds: 4 } } });
+  });
+
+  test("a cut video's cover is read from the reel at the picked frame's place in it", async () => {
+    const { calls } = await setup({ cover: { mode: "frame", timeSeconds: 8 } }, undefined, undefined, 5);
+    expect(calls[0].slice(0, 3)).toEqual(["-y", "-ss", "3.000"]);
   });
 
   test("an upload from another content falls back to the first frame", async () => {
@@ -123,7 +139,7 @@ describe("cover designs (Desain)", () => {
     expect(validateCoverConfig(design)).toBeNull();
     expect(validateCoverConfig({ mode: "design" })).toContain("desain");
     expect(validateCoverConfig({ ...design, templateId: "../x" })).toContain("desain");
-    expect(validateCoverConfig({ ...design, timeSeconds: 999 })).toContain("detik");
+    expect(validateCoverConfig({ ...design, timeSeconds: 99_999 })).toContain("detik");
     expect(validateCoverConfig({ ...design, title: "x".repeat(301) })).toContain("300");
     expect(resolveCoverConfig({ ...design, extra: 1 })).toEqual(design as any);
     expect(resolveCoverConfig({ mode: "design", templateId: "tmpl_bincang_reels_kenapa" })).toEqual({ mode: "design", templateId: "tmpl_bincang_reels_kenapa", title: "", badge: "", subtitle: "" });

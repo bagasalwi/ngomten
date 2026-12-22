@@ -18,6 +18,8 @@
   export let videoSrc = "";
   /** Known source duration in seconds (from the asset), refined once the preview loads. */
   export let duration = 0;
+  /** Potong video: the kept part of the source video (seconds); frames are picked inside it. */
+  export let range: { start: number; end: number } | null = null;
   export let contentId = "";
   /** Image assets of this content that can serve as an uploaded cover. */
   export let imageAssets: Array<{ id: string; storageKey: string; originalFilename?: string | null }> = [];
@@ -40,8 +42,9 @@
 
   $: cover = resolveCoverConfig(value);
   $: hasVideo = Boolean(videoSrc);
-  $: maxSeconds = Math.min(Math.max(previewDuration || duration || 0, 0), MAX_COVER_SECONDS);
-  $: frameTime = cover.mode === "frame" ? Math.min(cover.timeSeconds || 0, maxSeconds || MAX_COVER_SECONDS) : 0;
+  $: minSeconds = range?.start ?? 0;
+  $: maxSeconds = range ? range.end : Math.min(Math.max(previewDuration || duration || 0, 0), MAX_COVER_SECONDS);
+  $: frameTime = cover.mode === "frame" ? Math.max(minSeconds, Math.min(cover.timeSeconds || 0, maxSeconds || MAX_COVER_SECONDS)) : 0;
   /** An image uploaded in this session, shown until page data includes it. */
   let uploaded: { id: string; storageKey: string; originalFilename?: string | null } | null = null;
   $: coverAsset = cover.mode === "upload" ? (imageAssets.find((asset) => asset.id === cover.assetId) || (uploaded?.id === cover.assetId ? uploaded : null)) : null;
@@ -67,7 +70,7 @@
     if (mode === cover.mode && !pendingUploadMode) return;
     uploadError = "";
     pendingUploadMode = false;
-    if (mode === "frame") dispatch("change", { mode, timeSeconds: Number(previewTime.toFixed(2)) });
+    if (mode === "frame") dispatch("change", { mode, timeSeconds: Number(Math.max(minSeconds, previewTime).toFixed(2)) });
     else if (mode === "upload") {
       const assetId = coverAsset?.id || imageAssets[0]?.id;
       // Without an image yet, wait for the upload before saving the mode.
@@ -77,7 +80,7 @@
       dispatch("change", {
         mode, templateId: coverTemplates[0]?.id, title: contentTitle.slice(0, 120), badge: "", subtitle: "",
         ...(sourceAsset ? { assetId: sourceAsset.id } : imageAssets[0] ? { assetId: imageAssets[0].id } : {}),
-        ...(sourceAsset?.type === "video" ? { timeSeconds: Number(previewTime.toFixed(2)) } : {}),
+        ...(sourceAsset?.type === "video" ? { timeSeconds: Number(Math.max(minSeconds, previewTime).toFixed(2)) } : {}),
       });
     } else dispatch("change", { mode: "auto" });
   }
@@ -93,7 +96,9 @@
   $: designStyle = (() => { try { return cover.mode === "design" && cover.templateId ? reelsCoverStyle(cover.templateId, cover.rubrik) : null; } catch { return null; } })();
   $: designOnVideo = cover.mode === "design" && Boolean(sourceAsset && sourceAsset.type === "video" && cover.assetId === sourceAsset.id && videoSrc);
   $: designImage = cover.mode === "design" && !designOnVideo ? imageAssets.find((asset) => asset.id === cover.assetId) : undefined;
-  $: designTime = cover.mode === "design" ? Math.min(cover.timeSeconds || 0, maxSeconds || MAX_COVER_SECONDS) : 0;
+  // The photo comes straight from the source video: any second of it, cut or not.
+  $: designMax = Math.max(previewDuration || duration || 0, 0);
+  $: designTime = cover.mode === "design" ? Math.min(cover.timeSeconds || 0, designMax || MAX_COVER_SECONDS) : 0;
   /** The preview's photo: a still of the source video at the chosen time, or the image. */
   let designFrameUrl = "";
   let designVideo: HTMLVideoElement | null = null;
@@ -223,7 +228,7 @@
         {#if designOnVideo}
           <label class="ins-label">
             <span class="ins-label-row"><span>Waktu frame</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{formatTime(designTime)}</span></span>
-            <input type="range" class="{ui.range}" aria-label="Waktu frame foto cover" min="0" max={maxSeconds || 1} step="0.1" value={designTime} disabled={!maxSeconds}
+            <input type="range" class="{ui.range}" aria-label="Waktu frame foto cover" min="0" max={designMax || 1} step="0.1" value={designTime} disabled={!designMax}
               on:input={(event) => { if (designVideo) designVideo.currentTime = event.currentTarget.valueAsNumber; }}
               on:change={(event) => setDesign({ timeSeconds: Number(event.currentTarget.valueAsNumber.toFixed(2)) })} />
           </label>
@@ -234,9 +239,9 @@
       {:else if activeMode === "frame"}
         <label class="ins-label">
           <span class="ins-label-row"><span>Waktu frame</span><span class={badgeVariants({ variant: "secondary", class: "tabular-nums" })}>{formatTime(previewEl ? previewTime : frameTime)}</span></span>
-          <input type="range" class="{ui.range}" aria-label="Waktu frame cover" min="0" max={maxSeconds || 1} step="0.1" value={frameTime} disabled={!maxSeconds} on:input={scrub} on:change={commitFrame} />
+          <input type="range" class="{ui.range}" aria-label="Waktu frame cover" min={minSeconds} max={maxSeconds || 1} step="0.1" value={frameTime} disabled={!maxSeconds} on:input={scrub} on:change={commitFrame} />
         </label>
-        <p class="text-muted-foreground text-xs">Pratinjau dari video sumber. Cover diambil dari video hasil render pada detik yang sama.</p>
+        <p class="text-muted-foreground text-xs">Pratinjau dari video sumber. Cover diambil dari video hasil render, di gambar yang sama.</p>
       {:else if showUpload}
         <label class={buttonVariants({ variant: "outline", class: "cover-picker__upload" })}>
           <Icon name="image" size={15} />{isUploading ? "Mengunggah…" : coverAsset ? "Ganti gambar" : "Unggah gambar"}
