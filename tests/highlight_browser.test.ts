@@ -6,6 +6,7 @@ import { writeFile, unlink, mkdir, mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { installTaskReveal, openTask } from "./helpers/studio-tasks";
+import { viteAliases } from "./helpers/vite-aliases";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
 const PORT = 3016;
@@ -26,7 +27,7 @@ test("Mokultur Highlight editor: choose template, headline boxes per line, AI la
   const htmlPath = resolve(root, "highlight-validation.html");
   const scriptPath = resolve(root, "highlight-validation.ts");
   const vitePath = resolve(root, "highlight-validation.vite.ts");
-  await writeFile(vitePath, `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; import tailwindcss from "@tailwindcss/vite"; export default defineConfig({publicDir:"static",plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:{"$lib": ${JSON.stringify(resolve(root, "src/lib"))}}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
+  await writeFile(vitePath, `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; import tailwindcss from "@tailwindcss/vite"; export default defineConfig({publicDir:"static",plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:${JSON.stringify(viteAliases(root))}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
   await writeFile(htmlPath, '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="app"></div><script type="module" src="/highlight-validation.ts"></script></body></html>');
   await writeFile(scriptPath, `
     import { mount } from 'svelte';

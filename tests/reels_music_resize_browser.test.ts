@@ -4,6 +4,7 @@ import { writeFile, unlink, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { MOKULTUR } from "./helpers/mokultur-brand";
 import { installTaskReveal, openTask } from "./helpers/studio-tasks";
+import { viteAliases } from "./helpers/vite-aliases";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
 /**
@@ -25,7 +26,7 @@ type Kind = keyof typeof CONFIGS;
 async function withEditor(kind: Kind, body: (page: any, stored: () => Promise<Record<string, any>>) => Promise<void>) {
   const { templateId, name, config } = CONFIGS[kind];
   const files = [`resize-${kind}.html`, `resize-${kind}.ts`, `resize-${kind}.vite.ts`].map((file) => resolve(root, file));
-  await writeFile(files[2], `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; import tailwindcss from "@tailwindcss/vite"; export default defineConfig({publicDir:"static",plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:{"$lib": ${JSON.stringify(resolve(root, "src/lib"))}}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
+  await writeFile(files[2], `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; import tailwindcss from "@tailwindcss/vite"; export default defineConfig({publicDir:"static",plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:${JSON.stringify(viteAliases(root))}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
   await writeFile(files[0], `<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="app"></div><script type="module" src="/resize-${kind}.ts"></script></body></html>`);
   await writeFile(files[1], `
     import { mount } from 'svelte';

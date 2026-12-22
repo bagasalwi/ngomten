@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { parseByteRange } from "../apps/web/src/lib/http-range";
 import { makeLayer } from "../packages/template-engine/src";
 import { MOKULTUR } from "./helpers/mokultur-brand";
+import { viteAliases } from "./helpers/vite-aliases";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
 /**
@@ -43,13 +44,8 @@ test("every design cuts its video in the editor and keeps the cut", async () => 
   expect(await encoder.exited).toBe(0);
   const song = resolve(dir, "song.mp3");
   expect(await Bun.spawn(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=300:duration=5", song]).exited).toBe(0);
-  const files = ["html", "ts", "vite.ts", "nav.ts", "stores.ts", "env.ts", "state.ts"].map((ext) => resolve(root, `video-cut-validation.${ext}`));
-  // SvelteKit's own modules, as far as the editor reads them.
-  await writeFile(files[3], "const none = async () => {}; export const goto = none, invalidate = none, invalidateAll = none, replaceState = () => {}, pushState = () => {}, beforeNavigate = () => {}, afterNavigate = () => {};");
-  await writeFile(files[4], 'import { readable } from "svelte/store"; export const page = readable({ data: {}, url: new URL("http://localhost/"), params: {} }), navigating = readable(null), updated = readable(false);');
-  await writeFile(files[5], 'export const dev = false, browser = true, building = false, version = "test";');
-  await writeFile(files[6], 'export const page = { data: {}, url: new URL("http://localhost/"), params: {}, state: {} }, navigating = {}, updated = { current: false };');
-  await writeFile(files[2], `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; import tailwindcss from "@tailwindcss/vite"; export default defineConfig({publicDir:"static",plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:{"$lib": ${JSON.stringify(resolve(root, "src/lib"))},"$app/navigation":${JSON.stringify(files[3])},"$app/stores":${JSON.stringify(files[4])},"$app/environment":${JSON.stringify(files[5])},"$app/state":${JSON.stringify(files[6])}}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
+  const files = ["html", "ts", "vite.ts"].map((ext) => resolve(root, `video-cut-validation.${ext}`));
+  await writeFile(files[2], `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; import tailwindcss from "@tailwindcss/vite"; export default defineConfig({publicDir:"static",plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:${JSON.stringify(viteAliases(root))}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
   await writeFile(files[0], '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="app"></div><script type="module" src="/video-cut-validation.ts"></script></body></html>');
   await writeFile(files[1], `
     import { mount } from 'svelte';

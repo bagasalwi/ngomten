@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { MOKULTUR } from "./helpers/mokultur-brand";
 import { installTaskReveal, openTask } from "./helpers/studio-tasks";
+import { viteAliases } from "./helpers/vite-aliases";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
 const PORT = 3012;
@@ -21,7 +22,7 @@ test("Mokultur Music editor: auto lyrics search, panel edits, credit guard and a
   const htmlPath = resolve(root, "music-validation.html");
   const scriptPath = resolve(root, "music-validation.ts");
   const vitePath = resolve(root, "music-validation.vite.ts");
-  await writeFile(vitePath, `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; import tailwindcss from "@tailwindcss/vite"; export default defineConfig({publicDir:"static",plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:{"$lib": ${JSON.stringify(resolve(root, "src/lib"))}}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
+  await writeFile(vitePath, `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; import tailwindcss from "@tailwindcss/vite"; export default defineConfig({publicDir:"static",plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:${JSON.stringify(viteAliases(root))}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
   await writeFile(htmlPath, '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="app"></div><script type="module" src="/music-validation.ts"></script></body></html>');
   await writeFile(scriptPath, `
     import { mount } from 'svelte';
