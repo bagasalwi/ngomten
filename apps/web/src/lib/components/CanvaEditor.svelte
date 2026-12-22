@@ -22,6 +22,9 @@
   import { keptRange as keptRangeOf, mediaPieces, NO_MEDIA_CUT, pickMediaCut, piecesPatch, reelKeptRange } from "@ngomten/template-engine";
   import { videoPeaks } from "$lib/video-peaks";
   import JoinVideosDialog from "./JoinVideosDialog.svelte";
+  import ReelAudioControls from "./ReelAudioControls.svelte";
+  import { previewSound } from "$lib/preview-sound";
+  import { resolveReelAudio, reelAudioUntouched } from "@ngomten/template-engine/src/reel-audio";
   import { frameClock, inKept, intoKept, keptPlayer, reelClock, sourceClock } from "$lib/kept-playback";
   import { reelsPreviewSeek, reelsPreviewTime } from "$lib/card-reels-edit";
   import { MUSIC_LYRICS_DEFAULTS, isMusicLyrics, validateMusicLyrics, resolveMusicLyrics } from "@ngomten/template-engine";
@@ -93,7 +96,7 @@
   import { get } from "svelte/store";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import type { OutputRenderState } from "$lib/workflow";
-  import { previewMuted } from "$lib/preview-sound";
+  import { previewGain, previewMuted, setPreviewSound } from "$lib/preview-sound";
   import { isRenderedRole } from "$lib/asset-roles";
   import CoverPicker from "./CoverPicker.svelte";
   import SubtitleControls from "./SubtitleControls.svelte";
@@ -429,7 +432,7 @@
   }
   // Potong video stays with the reel, whatever its template: without this a reopened editor would
   // show the whole video and lose the cut on its next save.
-  config = { ...config, ...pickMediaCut(output?.config) };
+  config = { ...config, ...pickMediaCut(output?.config), ...(output?.config?.audio ? { audio: output.config.audio } : {}) };
   let cardPreviewIssue = "";
   // Auto subtitles: resolved lines (edited copy or transcript) and the row being edited.
   let subtitleLines: any[] = [];
@@ -680,7 +683,7 @@
   let isPlaying = false;
   let videoEl: HTMLVideoElement | null = null;
   // Preview sound follows this device; the rendered file always keeps its audio.
-  $: if (videoEl) videoEl.muted = $previewMuted;
+  $: setPreviewSound(videoEl, $previewMuted, $previewGain);
   let classicTime = 0;
   let classicDuration = 0;
   // A small H.264 preview copy can finish loading metadata before hydration attaches on:loadedmetadata.
@@ -731,6 +734,22 @@
     if (classicPeaksFor !== assetId || !found) return;
     ({ peaks: classicPeaks, step: classicPeaksStep } = found);
   }
+  // Audio: the playback bar plays the reel's sound; the video's loudness lets the music step back.
+  $: songs = allAssets.filter((a) => a.type === "audio");
+  $: reelAudio = resolveReelAudio(config.audio);
+  $: song = reelAudio.music ? songs.find((a) => a.id === reelAudio.music?.assetId) : null;
+  let soundPeaks: { asset: string; peaks: import("$lib/video-peaks").VideoPeaks | null } = { asset: "", peaks: null };
+  $: if (reelAudio.music?.duck && isVideo && currentAsset?.id && content?.id && soundPeaks.asset !== currentAsset.id) loadSoundPeaks(currentAsset.id);
+  async function loadSoundPeaks(asset: string) {
+    soundPeaks = { asset, peaks: null };
+    const peaks = await videoPeaks(content.id, asset);
+    if (soundPeaks.asset === asset) soundPeaks = { asset, peaks };
+  }
+  $: previewSound.set(reelAudioUntouched(reelAudio) ? null : {
+    audio: reelAudio, peaks: soundPeaks.asset === currentAsset?.id ? soundPeaks.peaks : null,
+    music: song ? { src: `/api/storage/${song.storageKey}`, name: song.originalFilename || "Musik", seconds: Number(song.duration) || 0 } : null,
+  });
+  onDestroy(() => previewSound.set(null));
   $: if (!isClassicWhite && Object.keys(cwLive).length) cwLive = {};
   $: cwMedia = classicWhiteMediaBox(cw);
   // The frame being edited (9:16, or 4:5 for a feed video): the footer hangs from its bottom.
@@ -1826,9 +1845,13 @@
         {/if}
 
         <!-- Music Lyrics shows lyrics as its own timed text; auto subtitles are for every other layout. -->
+        {#if currentAsset}
+          <ReelAudioControls value={config.audio} contentId={content?.id || ""} {songs} hasVideo={isVideo} onasset={(asset) => (addedAssets = [...addedAssets.filter((a) => a.id !== asset.id), asset])}
+            onchange={(audio) => { config = { ...config, audio }; triggerAutoSave(); }} />
+        {/if}
         {#if !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle)}
           <SubtitleControls value={config.subtitles} contentId={content.id} assetId={currentAsset?.id ?? null} {isVideo} bind:lines={subtitleLines}
-            time={isReelsCard(config.layoutStyle) || isClassicWhite ? $reelsPreviewTime : null} onSeek={isReelsCard(config.layoutStyle) || isClassicWhite ? (seconds) => reelsPreviewSeek.set(seconds) : null}
+            time={isPopCultureReel(config.layoutStyle) ? null : $reelsPreviewTime} onSeek={!isPopCultureReel(config.layoutStyle) ? (seconds) => reelsPreviewSeek.set(seconds) : null}
             on:change={e => { config.subtitles = e.detail; triggerAutoSave(); }} on:focusline={e => (pinnedSubtitle = e.detail)} />
         {/if}
 

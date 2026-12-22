@@ -8,7 +8,7 @@
     brandRenderAssets, comparePlayback, compareState, cutConfig, reelKeptRange, reelsDesignDuration, reelsDesignKind, reelsDesignOverflow, reelsUnitAnimations, renderReelsDesignHtml, resolveReelsDesign,
     unitOpacity, validateReelsDesign, type ReelsDesignPart, type ReelsMediaInfo, type ReelsUnitAnimation,
   } from "@ngomten/template-engine";
-  import { previewMuted } from "$lib/preview-sound";
+  import { previewGain, previewMuted, setPreviewSound } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { imagesReady, liveDocument } from "$lib/live-document";
   import { cornerResizeStart, cornerResizeValue, displaySize, nudgeStep, sizeKeyDirection, union, type Box, type CornerResize } from "$lib/element-edit";
@@ -90,9 +90,9 @@
   const mediaSrc = (item: any) => item?.type === "video" ? playableVideoSrc(item) : item ? `/api/storage/${item.storageKey}` : "";
   $: mediaKey = `${asset?.id || ""}|${secondary?.id || ""}`;
   $: if (mediaKey !== previousMedia) { previousMedia = mediaKey; time = 0; playing = false; measuredA = 0; measuredB = 0; mediaIssue = ""; }
-  $: if (videos.a) videos.a.muted = $previewMuted;
+  $: setPreviewSound(videos.a, $previewMuted, $previewGain);
   // Bersamaan: the sound is A's. Bergantian: B's sound plays in its turn.
-  $: if (videos.b) videos.b.muted = $previewMuted || !playback?.sequence;
+  $: setPreviewSound(videos.b, $previewMuted || !playback?.sequence, $previewGain);
 
   function applyOpacities(list: ReelsUnitAnimation[], at: number, _version: number) {
     const doc = frames.over?.contentDocument;

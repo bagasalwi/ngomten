@@ -218,7 +218,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
         .orderBy(desc(schema.mediaAssets.createdAt));
 
       // Prioritize video assets, then images
-      targetAsset = contentAssets.find((a) => a.type === "video") || contentAssets[0] || null;
+      targetAsset = contentAssets.find((a) => a.type === "video") || contentAssets.find((a) => a.type !== "audio") || null;
     }
 
     if (targetAsset) {

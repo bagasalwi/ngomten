@@ -47,7 +47,7 @@ async function busyContents(contentIds: string[]): Promise<Set<string>> {
   const rendering = await db.select({ contentId: schema.contentOutputs.contentId }).from(schema.contentOutputs)
     .where(and(inArray(schema.contentOutputs.contentId, contentIds), eq(schema.contentOutputs.status, "rendering")));
   const jobs = await db.select({ payload: schema.jobs.payload, type: schema.jobs.type }).from(schema.jobs)
-    .where(and(inArray(schema.jobs.status, ["pending", "running"]), inArray(schema.jobs.type, [JobType.CONTENT_PROCESS, JobType.CONTENT_REGENERATE, JobType.MEDIA_SLIM, JobType.MEDIA_TRANSCRIBE, JobType.MEDIA_FRAMES])));
+    .where(and(inArray(schema.jobs.status, ["pending", "running"]), inArray(schema.jobs.type, [JobType.CONTENT_PROCESS, JobType.CONTENT_REGENERATE, JobType.MEDIA_SLIM, JobType.MEDIA_JOIN, JobType.MEDIA_TRANSCRIBE, JobType.MEDIA_FRAMES])));
   const busy = new Set(rendering.map((row) => row.contentId));
   for (const job of jobs) { const id = (job.payload as any)?.contentId; if (typeof id === "string") busy.add(id); }
   return busy;
@@ -74,7 +74,8 @@ export async function purgeContentFiles(contentIds: string[], workspaceId: strin
       const record: PurgeRecord = {
         // A second Hapus file keeps the first one's list (the outputs are drafts by then).
         outputs: [...new Set([...(previous?.outputs || []), ...outputs.filter((output) => output.status === "rendered" || output.activeRenderId).map((output) => output.id)])],
-        lost: sources.filter((asset) => !refetchFrom(content, asset)).map((asset) => asset.id),
+        // A reel's uploaded music goes for good too.
+        lost: assets.filter((asset) => asset.role === "music" || (asset.role === "source" && !refetchFrom(content, asset))).map((asset) => asset.id),
       };
 
       // Files first: a failure here leaves the record as it was.

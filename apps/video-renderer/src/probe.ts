@@ -2,6 +2,17 @@ import { runRenderProcess } from "./process";
 
 export interface ProbedVideo { duration: number; width: number; height: number; hasAudio: boolean }
 
+/** The length of a sound file (seconds), or null when it holds no sound. */
+export async function probeAudioFile(file: string): Promise<{ duration: number } | null> {
+  try {
+    const probe = JSON.parse(await runRenderProcess("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_type,duration:format=duration", "-of", "json", file], { timeoutMs: 30_000 }));
+    const duration = Number(probe.streams?.[0]?.duration || probe.format?.duration);
+    return probe.streams?.[0]?.codec_type === "audio" && Number.isFinite(duration) && duration > 0 ? { duration } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The first video stream of a file (duration, size, sound), or null when the file has none. */
 export async function probeVideoFile(file: string): Promise<ProbedVideo | null> {
   try {

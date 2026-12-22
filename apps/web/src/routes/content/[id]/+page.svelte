@@ -1082,11 +1082,11 @@
           {#each assets as asset (asset.id)}
             <li class="min-w-0 overflow-hidden rounded-lg border">
               <div class="bg-muted text-muted-foreground grid aspect-video place-items-center overflow-hidden">
-                {#if asset.type === "image"}<img src="/api/storage/{asset.storageKey}" alt={asset.originalFilename || "Media"} loading="lazy" class="size-full object-cover" />{:else}<Icon name="film" size={24} />{/if}
+                {#if asset.type === "image"}<img src="/api/storage/{asset.storageKey}" alt={asset.originalFilename || "Media"} loading="lazy" class="size-full object-cover" />{:else}<Icon name={asset.type === "audio" ? "music" : "film"} size={24} />{/if}
               </div>
               <div class="grid gap-0.5 px-2.5 py-2">
                 <strong class="truncate text-xs font-medium" title={asset.originalFilename || asset.id}>{asset.originalFilename || asset.id}</strong>
-                <span class="text-muted-foreground text-xs">{asset.role === "render" ? "Hasil render" : asset.role === "cover" ? "Cover" : asset.role === "frame" ? "Frame video" : "Sumber"} · {asset.width && asset.height ? `${asset.width}×${asset.height}` : asset.type}</span>
+                <span class="text-muted-foreground text-xs">{asset.role === "render" ? "Hasil render" : asset.role === "cover" ? "Cover" : asset.role === "frame" ? "Frame video" : asset.role === "music" ? "Musik" : "Sumber"} · {asset.width && asset.height ? `${asset.width}×${asset.height}` : asset.type === "audio" ? "audio" : asset.type}</span>
               </div>
             </li>
           {/each}

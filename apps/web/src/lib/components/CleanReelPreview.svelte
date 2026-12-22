@@ -5,7 +5,7 @@
   import { liveDocument, withLiveBody } from "$lib/live-document";
   import { previewTasks, withPreviewTasks } from "$lib/preview-tasks";
   import { playableVideoSrc } from "$lib/playable-video";
-  import { previewMuted } from "$lib/preview-sound";
+  import { previewGain, previewMuted, setPreviewSound } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { axisNote, sayOnce } from "$lib/canvas-note";
   import { cleanReelMovePatch, cleanReelTop } from "$lib/clean-reel-edit";
@@ -92,7 +92,7 @@
   const range = $derived(reelKeptRange(saved, sourceDuration));
   const issue = $derived(validateCleanReel(config) || mediaIssue || (!asset ? "Pilih media utama sebelum render." : ""));
   $effect(() => { onvalidation?.(issue); });
-  $effect(() => { if (video) video.muted = $previewMuted; });
+  $effect(() => setPreviewSound(video, $previewMuted, $previewGain));
   const mediaStyle = $derived(`left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px;border-radius:${box.radius}px`);
   const fitStyle = $derived(`object-fit:${box.fit};object-position:${box.fx}% ${box.fy}%`);
   function toggle() { if (!video) return; if (video.paused) void video.play(); else video.pause(); }

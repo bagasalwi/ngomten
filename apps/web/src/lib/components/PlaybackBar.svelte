@@ -2,7 +2,10 @@
   import type { Snippet } from "svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { playbackLabel } from "$lib/playback-time";
-  import { previewMuted } from "$lib/preview-sound";
+  import { onDestroy } from "svelte";
+  import { musicGainAt, musicSecond, sourceGainAt, DUCK_PEAK } from "@ngomten/template-engine/src/reel-audio";
+  import { reelsPreviewTime } from "$lib/card-reels-edit";
+  import { previewGain, previewMuted, previewSound } from "$lib/preview-sound";
   import Icon from "./Icon.svelte";
 
   /**
@@ -10,6 +13,8 @@
    * slider and the clock ("0:04,2 / 0:31,0"). One component, so every design plays, scrubs and
    * reads the same; the keyboard shortcuts (editor-keys.ts) find the play button by its label and
    * the slider by its class. A design's own buttons ("Lihat kartu", "Awal video") go in as children.
+   * Being the one part every design shares, it also plays the reel's sound (Audio task): the music
+   * beside the video, and the video's volume and fades (previewGain) at the reel's second.
    */
   let {
     playing, time, duration, min = 0, shownTime, shownDuration, disabled = false, seekDisabled = false, sound = true,
@@ -42,14 +47,33 @@
     children?: Snippet;
   } = $props();
 
+  let song: HTMLAudioElement | undefined = $state();
+  // The bar's own seconds are the reel's in every design.
+  const at = $derived(shownTime ?? time), length = $derived(shownDuration ?? duration);
+  $effect(() => {
+    const now = $previewSound;
+    previewGain.set(now ? sourceGainAt(now.audio, at, length) : 1);
+    if (!song || !now?.music || !now.audio.music) return;
+    const second = musicSecond(now.audio.music, at, now.music.seconds);
+    const loud = (now.peaks?.peaks[Math.floor($reelsPreviewTime / now.peaks.step)] ?? 0) > DUCK_PEAK;
+    song.muted = $previewMuted;
+    song.volume = Math.min(1, musicGainAt(now.audio, at, length, loud));
+    if (second === null || !playing) { if (!song.paused) song.pause(); }
+    // The browser may refuse sound before the first click; playing again after one works.
+    else if (song.paused) void song.play().catch(() => undefined);
+    if (second !== null && Math.abs(song.currentTime - second) > (playing ? 0.35 : 0.05)) song.currentTime = second;
+  });
+  onDestroy(() => { song?.pause(); previewGain.set(1); });
+
   const clock = $derived(playbackLabel(shownTime ?? time, shownDuration ?? duration));
 </script>
 
 <div class={["playback-bar", klass]}>
+  {#if $previewSound?.music}<audio bind:this={song} src={$previewSound.music.src} preload="auto" data-testid="reel-music"></audio>{/if}
   <button type="button" aria-label={playing ? "Pause" : "Putar Video"} title={playing ? "Jeda" : "Putar video"} class={buttonVariants({ variant: "outline", size: "sm", class: "reels-play-toggle" })} onclick={onToggle} {disabled}>
     <Icon name={playing ? "pause" : "play"} size={14} />
   </button>
-  {#if sound}
+  {#if sound || $previewSound?.music}
     <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted}
       title={$previewMuted ? "Suara mati: klik untuk menyalakan" : "Suara nyala: klik untuk mematikan"} onclick={() => previewMuted.update((muted) => !muted)}>
       <Icon name={$previewMuted ? "volume-off" : "volume"} size={14} />

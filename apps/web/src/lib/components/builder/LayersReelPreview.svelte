@@ -10,7 +10,7 @@
   import { liveDocument, withLiveBody } from "$lib/live-document";
   import { previewTasks, withPreviewTasks } from "$lib/preview-tasks";
   import { playableVideoSrc } from "$lib/playable-video";
-  import { previewMuted } from "$lib/preview-sound";
+  import { previewGain, previewMuted, setPreviewSound } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import ScaledPreview from "../ScaledPreview.svelte";
   import SafeZoneOverlay from "../editor/SafeZoneOverlay.svelte";
@@ -83,7 +83,7 @@
 
   const issue = $derived(!doc ? "Template buatan untuk reels ini tidak ditemukan. Pilih template lagi." : doc.format !== "9:16" ? "Template buatan untuk reels harus berukuran 9:16." : mediaIssue || (!asset ? "Pilih media utama sebelum render." : ""));
   $effect(() => { onvalidation?.(issue); });
-  $effect(() => { if (video) video.muted = $previewMuted; });
+  $effect(() => setPreviewSound(video, $previewMuted, $previewGain));
   const fx = $derived(Number(config.mediaFocusX ?? box?.fx ?? 50));
   const fy = $derived(Number(config.mediaFocusY ?? box?.fy ?? 50));
   const mediaStyle = $derived(box ? `left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px;border-radius:${box.radius}px` : "");

@@ -196,10 +196,11 @@ async function upload<T>(original: File, destination: Destination, options: { tr
 }
 
 /**
- * A media file into a content's assets (role "source"): images, and with accept "video" videos too.
+ * A media file into a content's assets (role "source"): images, and with accept "video" videos too;
+ * with accept "audio" only sound (role "music").
  * Answers { asset, reused } as POST /api/content/[id]/assets does.
  */
-export async function uploadContentAsset(contentId: string, file: File, options: { accept?: "video"; failure?: string; limits?: (file: File) => string | null } = {}): Promise<{ asset: any; reused: boolean }> {
+export async function uploadContentAsset(contentId: string, file: File, options: { accept?: "video" | "audio"; failure?: string; limits?: (file: File) => string | null } = {}): Promise<{ asset: any; reused: boolean }> {
   const failure = options.failure || (options.accept === "video" ? "Media gagal diunggah." : "Gagal mengunggah gambar.");
   const body = await upload<{ asset: any; reused: boolean }>(file, {
     url: `/api/content/${encodeURIComponent(contentId)}/assets`,

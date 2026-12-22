@@ -41,6 +41,8 @@ test("every design cuts its video in the editor and keeps the cut", async () => 
   const video = resolve(dir, "fixture.mp4");
   const encoder = Bun.spawn(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=8", "-f", "lavfi", "-i", "sine=frequency=440:duration=8", "-c:v", "libx264", "-preset", "ultrafast", "-g", "15", "-pix_fmt", "yuv420p", "-c:a", "aac", video], { stdout: "ignore", stderr: "inherit" });
   expect(await encoder.exited).toBe(0);
+  const song = resolve(dir, "song.mp3");
+  expect(await Bun.spawn(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=300:duration=5", song]).exited).toBe(0);
   const files = ["html", "ts", "vite.ts", "nav.ts", "stores.ts", "env.ts", "state.ts"].map((ext) => resolve(root, `video-cut-validation.${ext}`));
   // SvelteKit's own modules, as far as the editor reads them.
   await writeFile(files[3], "const none = async () => {}; export const goto = none, invalidate = none, invalidateAll = none, replaceState = () => {}, pushState = () => {}, beforeNavigate = () => {}, afterNavigate = () => {};");
@@ -62,6 +64,7 @@ test("every design cuts its video in the editor and keeps the cut", async () => 
     mount(CanvaEditor, { target: document.getElementById('app')!, props: {
       content: { id: 'fixture', title: 'Uji potong' }, output: { id: 'fixture-output', type: 'video', templateId: design.templateId, config },
       assets: [{ id: 'fixture', contentId: 'fixture', storageKey: 'cut-fixture.mp4', type: 'video', width: 640, height: 360, duration: 8, originalFilename: 'uji.mp4' },
+        { id: 'song', contentId: 'fixture', storageKey: 'song-fixture.mp3', type: 'audio', role: 'music', duration: 5, originalFilename: 'Lagu tema.mp3' },
         ...(design.name === 'reels-compare' ? [{ id: 'fixture-b', contentId: 'fixture', storageKey: 'cut-fixture.mp4?b', type: 'video', width: 640, height: 360, duration: 8, originalFilename: 'b.mp4' }] : [])],
       templates: designs.map((d) => ({ id: d.templateId, name: d.name, defaultConfig: {} })), captions: [],
       onSave: async (config: any) => { localStorage.setItem('cut-' + design.name, JSON.stringify(config)); }, onRender: async () => {},
@@ -77,6 +80,7 @@ test("every design cuts its video in the editor and keeps the cut", async () => 
     for (let attempt = 0; attempt < 80; attempt++) { try { if ((await fetch(base)).ok) break; } catch {} await Bun.sleep(500); }
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     const bytes = Buffer.from(await Bun.file(video).arrayBuffer());
+    const songBytes = Buffer.from(await Bun.file(song).arrayBuffer());
     const joined: string[] = [];
     let asked = 0;
     await context.route("**/api/**", (route: any) => {
@@ -85,6 +89,11 @@ test("every design cuts its video in the editor and keeps the cut", async () => 
       if (url.includes("/assets/join")) {
         if (route.request().method() === "POST") { joined.push(...JSON.parse(route.request().postData() || "{}").assetIds); return route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ status: "pending", jobId: "job_1" }) }); }
         return route.fulfill({ contentType: "application/json", body: JSON.stringify(++asked < 2 ? { status: "pending" } : { status: "completed", asset: { id: "ast_join", contentId: "fixture", storageKey: "cut-fixture.mp4?joined", type: "video", width: 640, height: 360, duration: 8, originalFilename: "Gabungan 2 video.mp4", metadata: { joined: [{ assetId: "fixture", start: 0 }, { assetId: "fixture", start: 6 }] } } }) });
+      }
+      if (url.includes("song-fixture.mp3")) {
+        const part = parseByteRange(route.request().headers().range || null, songBytes.length);
+        if (!part || part === "unsatisfiable") return route.fulfill({ status: 200, contentType: "audio/mpeg", body: songBytes, headers: { "Accept-Ranges": "bytes" } });
+        return route.fulfill({ status: 206, contentType: "audio/mpeg", body: songBytes.subarray(part.start, part.end + 1), headers: { "Accept-Ranges": "bytes", "Content-Range": `bytes ${part.start}-${part.end}/${songBytes.length}` } });
       }
       if (!url.includes("cut-fixture.mp4")) return route.fulfill({ contentType: "application/json", body: "{}" });
       const range = parseByteRange(route.request().headers().range || null, bytes.length);
@@ -197,6 +206,42 @@ test("every design cuts its video in the editor and keeps the cut", async () => 
     expect(joined).toEqual(["fixture", "fixture"]);
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem("cut-classic-white")!).mediaPieces)).toEqual([{ start: 2, end: 5 }, { start: 6, end: 8 }]);
     expect(await page.getByTestId("timeline-video").count()).toBe(2);
+
+    // Audio: half volume, music from its second 1, quieter where the video sounds; all of it saved.
+    await page.addInitScript(() => localStorage.removeItem("cut-reels-card"));
+    await page.goto(`${base}?design=reels-card`);
+    await page.getByTestId("timeline-video").first().waitFor({ state: "visible" });
+    await page.locator(".studio-rail").getByRole("button", { name: "Audio" }).first().click();
+    await page.getByTestId("audio-volume").evaluate((el: HTMLInputElement) => { el.value = "50"; el.dispatchEvent(new Event("input", { bubbles: true })); });
+    await page.getByRole("button", { name: /Lagu tema/ }).first().click();
+    await page.getByTestId("music-start").evaluate((el: HTMLInputElement) => { el.value = "1"; el.dispatchEvent(new Event("change", { bubbles: true })); });
+    await page.waitForFunction(() => { const a = JSON.parse(localStorage.getItem("cut-reels-card") || "null")?.audio; return a?.volume === 50 && a?.music?.start === 1; }, undefined, { timeout: 8_000 });
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("cut-reels-card")!).audio)).toEqual({ volume: 50, muted: false, fadeIn: 0, fadeOut: 0, music: { assetId: "song", volume: 30, start: 1, loop: true, duck: true, fadeIn: 0.5, fadeOut: 1.5 } });
+    expect(await page.getByTestId("timeline-music").innerText()).toBe("Lagu tema.mp3");
+    if (shots) {
+      await page.screenshot({ path: resolve(shots, "audio.png") });
+      await page.setViewportSize({ width: 375, height: 800 });
+      await page.waitForTimeout(300);
+      await page.locator(".studio-bottombar").getByRole("button", { name: "Semua" }).click();
+      await page.locator(".studio-all").getByRole("button", { name: "Audio" }).first().click();
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: resolve(shots, "audio-phone.png") });
+      await page.setViewportSize({ width: 1440, height: 1000 });
+    }
+    await page.getByRole("button", { name: "Putar Video" }).first().click();
+    await page.waitForTimeout(1300);
+    const heard = await page.evaluate(() => {
+      const music = document.querySelector<HTMLAudioElement>('[data-testid="reel-music"]')!, film = [...document.querySelectorAll<HTMLVideoElement>("video")].find((v) => !v.paused)!;
+      return { playing: !music.paused, music: music.volume, film: film.volume, apart: Math.abs(music.currentTime - 1 - (film.currentTime - 2)) };
+    });
+    expect(heard).toMatchObject({ playing: true, film: 0.5 });
+    // The fixture's wave is loud nearly everywhere: 30% times the step back.
+    expect(heard.music).toBeGreaterThan(0.05);
+    expect(heard.music).toBeLessThanOrEqual(0.3);
+    expect(heard.apart).toBeLessThan(0.6);
+    await page.getByRole("button", { name: "Pause" }).first().click();
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => document.querySelector<HTMLAudioElement>('[data-testid="reel-music"]')!.paused)).toBe(true);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

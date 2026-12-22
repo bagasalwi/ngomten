@@ -388,7 +388,7 @@
           {#each data.trashed as entry (entry.id)}
             <li class="flex flex-wrap items-center gap-3 px-4 py-3">
               <span class="bg-muted text-muted-foreground grid size-11 shrink-0 place-items-center overflow-hidden rounded-md border">
-                {#if entry.type === "image"}<img src="/api/storage/{entry.storageKey}" alt="" loading="lazy" class="size-full object-cover" />{:else}<Icon name={entry.type === "video" ? "film" : "assets"} size={18} />{/if}
+                {#if entry.type === "image"}<img src="/api/storage/{entry.storageKey}" alt="" loading="lazy" class="size-full object-cover" />{:else}<Icon name={entry.type === "video" ? "film" : entry.type === "audio" ? "music" : "assets"} size={18} />{/if}
               </span>
               <div class="grid min-w-0 flex-1 basis-48 gap-0.5">
                 <strong class="truncate text-sm font-medium" title={entry.name}>{entry.name}</strong>

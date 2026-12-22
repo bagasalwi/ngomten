@@ -186,7 +186,7 @@ Status (15 November 2026):
 | 3a | Di semua timeline: format waktu "0:07,3", zoom − / + (¼× sampai 8×, juga Ctrl + scroll), snap ke posisi putar, Delete menghapus klip sisipan, tombol lipat jadi satu baris (di ponsel terlipat sendiri bila barisnya lebih dari tiga) | Selesai |
 | 3b | Desain builder dengan kartu melayang mendapat timeline: klip Kartu yang digeser atau dipotong menulis Waktu kartu | Selesai |
 | 3c | Satu model Mulai–Selesai di panel (kartu dan logo Reels Card, tiap sisipan gambar, Waktu kartu desain builder): isian Durasi diganti Selesai, sama dengan klip di timeline | Selesai |
-| 3d | Potong video dan baris Video di desain yang belum punya (Highlight, Kutipan + Gambar, desain builder, Reels berita / kutipan / fakta, Musik). Sekarang hanya Reels Card dan Classic White yang memotong video saat render | Belum; perlu perubahan render per desain, paling tepat digabung dengan tahap 6 |
+| 3d | Potong video dan baris Video di semua desain Reels (Highlight, Kutipan + Gambar, desain builder, Reels berita / kutipan / fakta / Compare, Musik), di render dan di pratinjau; potongan tidak lagi hilang saat editor dibuka ulang, dan frame cover diambil dari detik yang benar | Selesai (22 Desember 2026) |
 
 ### Tahap 4. Kanvas bebas untuk desain builder di editor konten (B)
 
@@ -243,10 +243,23 @@ disusun berurutan dalam satu Reels.
   kartu, cover) sekarang menganggap satu video sumber. Tahap ini dimulai dengan uji kecil yang
   boleh dibuang, untuk memastikan pratinjau dan render tetap sama.
 
+Status (22 Desember 2026; rancangan rinci di `docs/superpowers/plans/2026-12-22-editor-clips-audio.md`):
+
+| Bagian | Isi | Status |
+|---|---|---|
+| 6a | Belah di posisi putar (gunting di timeline, S, atau "Belah di sini"), buang bagian (Delete), tarik ujungnya, ubah urutannya di panel; pratinjau mengikuti bagian-bagiannya, render menyambungnya tanpa file perantara. Subtitle, lirik, kartu, dan sisipan tetap menempel di gambarnya: detiknya selalu detik video sumber | Selesai |
+| 6b | Gabung video: beberapa video satu konten menjadi satu video sumber baru (2 sampai 8 video, 15 menit), dibuat worker | Selesai |
+| Belum | Video proxy ringan dan strip thumbnail di baris Video; WebCodecs untuk sambungan yang lebih mulus di pratinjau (lompatannya sekarang jeda sekejap) | Belum, bila terasa perlu |
+
 ### Tahap 7. Audio (B) · audit 27
 
 Baris Audio di timeline: volume atau bisukan video sumber, fade masuk dan keluar, musik latar dari
 file yang diunggah, dan volume musik turun otomatis saat ada suara bicara.
+
+Status (22 Desember 2026): selesai. Tugas Audio di semua desain Reels: volume 0–200%, bisukan, fade
+masuk dan keluar untuk suara video; satu musik latar (MP3, M4A, WAV, OGG, FLAC sampai 40 MB) dengan
+volume, detik mulai, ulangi, fade, dan mengecil saat video bersuara. Terdengar di pratinjau, tampil
+sebagai baris Musik di timeline. Belum: beberapa lagu dalam satu reels.
 
 ### Tahap 8. Halaman photo seperti Canva (S) · audit 23, 33
 

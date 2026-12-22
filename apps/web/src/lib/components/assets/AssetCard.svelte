@@ -24,7 +24,7 @@
   } = $props();
 
   let broken = $state(false);
-  const facts = $derived([file.isStored ? formatBytes(file.sizeBytes) : "", file.type === "video" ? formatSeconds(file.duration) : "", formatDay(file.createdAt)].filter(Boolean).join(" · "));
+  const facts = $derived([file.isStored ? formatBytes(file.sizeBytes) : "", file.type === "video" || file.type === "audio" ? formatSeconds(file.duration) : "", formatDay(file.createdAt)].filter(Boolean).join(" · "));
 </script>
 
 <article class={cn("bg-card group/asset relative flex flex-col overflow-hidden rounded-xl border transition-shadow", selected && "border-foreground/80 shadow-sm", !file.isStored && "opacity-60")} data-asset={file.id}>
@@ -33,7 +33,7 @@
       <img src={file.thumbnailUrl} alt="" loading="lazy" decoding="async" class="size-full object-cover" onerror={() => (broken = true)} />
       {#if file.type === "video"}<span class="bg-background/85 text-foreground absolute right-2 bottom-2 grid size-7 place-items-center rounded-full backdrop-blur"><Icon name="play" size={13} /></span>{/if}
     {:else}
-      <Icon name={file.type === "video" ? "film" : file.type === "image" ? "image" : "assets"} size={28} />
+      <Icon name={file.type === "video" ? "film" : file.type === "image" ? "image" : file.type === "audio" ? "music" : "assets"} size={28} />
     {/if}
     {#if !file.isStored}<Badge variant="outline" class="bg-background/90 text-destructive border-destructive/40 absolute right-2 bottom-2 backdrop-blur">File hilang</Badge>{/if}
   </button>

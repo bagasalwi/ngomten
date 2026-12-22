@@ -7,7 +7,7 @@
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
   import { brandRenderAssets, renderReelsCardHtml, resolveReelsCard, reelsCardRange, reelsCardShown, reelsCardOverflow, reelsInserts, reelsInsertShown, reelsLogoShown, validateReelsCard, cardLeft, REELS_INSERT_FADE, REELS_INSERT_SLIDE, type ReelsInsert } from "@ngomten/template-engine";
-  import { previewMuted } from "$lib/preview-sound";
+  import { previewGain, previewMuted, setPreviewSound } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { imagesReady, liveDocument } from "$lib/live-document";
   import { cornerResizeStart, cornerResizeValue, displaySize, sizeKeyDirection, type CornerResize, type SizeSpec } from "$lib/element-edit";
@@ -76,7 +76,7 @@
   $: if (iframe && insertShown) setInsertVisibility();
   $: if ((asset?.id || '') !== previousAsset) { previousAsset = asset?.id || ''; time = 0; playing = false; measuredDuration = 0; mediaIssue = ''; }
   // Preview sound follows this device; the rendered file always keeps its audio.
-  $: if (video) video.muted = $previewMuted;
+  $: setPreviewSound(video, $previewMuted, $previewGain);
   // The Sisipan gambar panel: "Lihat" shows an insert's first second; a new insert starts at the playhead.
   $: if ($reelsPreviewSeek !== null) { seek($reelsPreviewSeek); reelsPreviewSeek.set(null); }
   $: reelsPreviewTime.set(time);

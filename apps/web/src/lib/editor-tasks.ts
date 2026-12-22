@@ -6,7 +6,7 @@
  * positions, fonts). The rail lists only the tasks the open editor marks, in this order; untagged
  * sections stay under "Lainnya".
  */
-export type EditorTaskId = "media" | "judul" | "baris" | "ekspor" | "kategori" | "teks" | "lirik" | "sumber" | "kartu" | "tataletak" | "warna" | "logo" | "footer" | "subtitle" | "cover" | "sisipan";
+export type EditorTaskId = "media" | "judul" | "baris" | "ekspor" | "kategori" | "teks" | "lirik" | "sumber" | "kartu" | "tataletak" | "warna" | "logo" | "footer" | "subtitle" | "cover" | "sisipan" | "audio";
 
 /** Rail groups, in order (shadcn sidebar groups). */
 export const EDITOR_TASK_GROUPS = ["Konten", "Media", "Brand"] as const;
@@ -24,6 +24,7 @@ export const EDITOR_TASKS: ReadonlyArray<{ id: EditorTaskId; label: string; hint
   { id: "media", label: "Gambar / Video", hint: "Ganti, ukuran & posisi", icon: "image", group: "Media" },
   { id: "sisipan", label: "Sisipan gambar", hint: "Foto muncul di detik tertentu", icon: "carousel", group: "Media" },
   { id: "subtitle", label: "Subtitle", hint: "Teks ucapan otomatis", icon: "message", group: "Media" },
+  { id: "audio", label: "Audio", hint: "Volume, fade & musik latar", icon: "volume", group: "Media" },
   { id: "cover", label: "Cover", hint: "Gambar sampul reels", icon: "camera", group: "Media" },
   { id: "kartu", label: "Kartu", hint: "Waktu, latar & ukuran", icon: "card", group: "Brand" },
   // Builder designs: move, scale and restyle each part of this content's own copy of the design.
@@ -66,6 +67,7 @@ const PART_TASKS: Record<string, EditorTaskId> = {
   logo: "logo",
   footer: "footer",
   insert: "sisipan",
+  music: "audio",
 };
 /** A Reels Card insert selects as "insert:<id>" (card-reels-edit.ts); a subtitle or lyric line on the timeline as "subtitle:<n>" / "lyric:<n>". */
 export const taskForPart = (id: string, label = ""): EditorTaskId | undefined =>

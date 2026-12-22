@@ -5,7 +5,7 @@
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, createEventDispatcher } from "svelte";
   import { brandRenderAssets, reelKeptRange, renderMusicLyricsHtml, resolveMusicLyrics, musicLyricsOverflow, validateMusicLyrics, musicCardLeft, effectiveLyricLines, musicLyricsBlockHtml } from "@ngomten/template-engine";
-  import { previewMuted } from "$lib/preview-sound";
+  import { previewGain, previewMuted, setPreviewSound } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { musicPlayhead, musicSeek } from "$lib/music-playhead";
   import ReelsTimeline from "./ReelsTimeline.svelte";
@@ -86,7 +86,7 @@
     requestPartTask(stage, part);
   }
   // Preview sound follows this device; the rendered file always keeps its audio.
-  $: if (video) video.muted = $previewMuted;
+  $: setPreviewSound(video, $previewMuted, $previewGain);
 
   // Dragging: live values while a pointer is down, committed to config on release.
   type DragKind = "card" | "logo" | "media" | "lyrics";

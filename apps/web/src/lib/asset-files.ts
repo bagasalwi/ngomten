@@ -44,7 +44,7 @@ export function fromLibraryAsset(asset: any): AssetFile {
   };
 }
 
-export const roleLabel = (role: string) => (role === "render" ? "Hasil render" : role === "cover" ? "Cover" : role === "source" ? "Sumber" : role === "library" ? "Pustaka" : role === "frame" ? "Frame video" : role);
+export const roleLabel = (role: string) => (role === "render" ? "Hasil render" : role === "cover" ? "Cover" : role === "source" ? "Sumber" : role === "library" ? "Pustaka" : role === "frame" ? "Frame video" : role === "music" ? "Musik" : role);
 export const typeLabel = (type: string) => (type === "image" ? "Gambar" : type === "video" ? "Video" : type === "audio" ? "Audio" : type);
 
 export function formatBytes(bytes: number): string {

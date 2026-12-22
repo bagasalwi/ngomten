@@ -6,7 +6,7 @@
   import { onMount, createEventDispatcher } from "svelte";
   import { brandRenderAssets, reelKeptRange, renderHighlightHtml, resolveHighlight, highlightOverflow, validateHighlight, highlightFrameHeight, highlightHeadlineLeft, HIGHLIGHT_FIELDS } from "@ngomten/template-engine";
   import { highlightSelection, type HighlightPart } from "$lib/highlight-selection";
-  import { previewMuted } from "$lib/preview-sound";
+  import { previewGain, previewMuted, setPreviewSound } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { imagesReady, liveDocument } from "$lib/live-document";
   import { SNAP, clampRound as clamp, displaySize, sizeClamp, union, type Box, type SizeSpec } from "$lib/element-edit";
@@ -45,7 +45,7 @@
   $: dispatch('validation', issue);
   $: if ((asset?.id || '') !== previousAsset) { previousAsset = asset?.id || ''; time = 0; playing = false; measuredDuration = 0; mediaIssue = ''; }
   // Preview sound follows this device; the rendered file always keeps its audio.
-  $: if (video) video.muted = $previewMuted;
+  $: setPreviewSound(video, $previewMuted, $previewGain);
   $: frameH = live.frameHeight ?? highlightFrameHeight(c);
 
   // Dragging: live values while a pointer is down, committed to config on release.

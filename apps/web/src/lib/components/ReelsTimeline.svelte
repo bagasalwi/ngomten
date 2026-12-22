@@ -3,13 +3,16 @@
   import { clockLabel } from "$lib/playback-time";
   import { TIMELINE_ZOOM_STEPS, clipRow, moveClip, snapCandidates, snapTime, stepTimelineZoom, tickLabel, timelineRows, timelineScale, timelineStartsFolded, timelineTicks, trimEnd, trimStart, type ClipTiming, type TimelineClip } from "$lib/reels-timeline";
   import { dropPiece, mediaPieces, splitPiece, trimPieceEdge, type MediaPiece, type PiecesConfig, type PiecesPatch } from "@ngomten/template-engine/src/media-pieces";
+  import { requestPartTask } from "$lib/editor-tasks";
+  import { previewSound } from "$lib/preview-sound";
   import Icon from "./Icon.svelte";
 
   /**
    * The timeline under a reel's preview, as a video editor draws it: a ruler of seconds with the
    * playhead, then one row per layer (the card, the logo, each Sisipan gambar, every subtitle line
    * on one row, every lyric line on one row) and, for a video, the Video row with the kept part
-   * (Potong video), or its pieces numbered in play order (Belah klip), and the audio wave. A clip's body drags its start, its edges trim it (snapping to
+   * (Potong video), or its pieces numbered in play order (Belah klip), and the audio wave;
+   * last, the reel's music (Audio), which runs under all of it. A clip's body drags its start, its edges trim it (snapping to
    * whole seconds, the other clips and the video's ends), a tap selects it; the ruler scrubs. The
    * strip fits the video when it can and scrolls when the video is long; − and + (or Ctrl + scroll)
    * zoom it, keeping the playhead in place. Edges and clips also snap to the playhead. Delete on a
@@ -52,7 +55,8 @@
   }
   // Phones and short screens: many rows would push the preview away, so the strip starts as one summary row.
   let folded = false;
-  $: rowCount = timelineRows(clips).length + (range ? 1 : 0);
+  $: song = range ? $previewSound?.music ?? null : null;
+  $: rowCount = timelineRows(clips).length + (range ? 1 : 0) + (song ? 1 : 0);
   onMount(() => {
     folded = timelineStartsFolded(rowCount, { width: window.innerWidth, height: window.innerHeight });
     // Ctrl (⌘) + scroll zooms; a pinch sends many events, so steps are spaced.
@@ -232,6 +236,7 @@
     {#each folded ? [] : rows as row (row.row)}<span class="rc-tl__name" title={row.clips.length === 1 ? row.clips[0].label : `${row.clips.length} baris`}>{ROW_NAMES[row.kind]}{row.clips.length > 1 && row.kind !== "insert" ? ` ${row.clips.length}` : ""}</span>{/each}
     {#if !rows.length && !range}<span class="rc-tl__name">—</span>{/if}
     {#if range && !folded}<span class="rc-tl__name">Video</span>{/if}
+    {#if song && !folded}<span class="rc-tl__name">Musik</span>{/if}
   </div>
   <div class="rc-tl__tools" role="group" aria-label="Alat timeline">
     {#if cut && range}
@@ -292,6 +297,13 @@
             </button>
           {/each}
         </div>
+        {#if song && range}
+          {@const left = Math.round(range.start * pxPerSec)}
+          <div class="rc-tl__track" data-kind="music">
+            <button type="button" class="rc-tl__clip rc-tl__clip--music" data-testid="timeline-music" style="left:{left}px;width:{Math.max(14, Math.round(range.end * pxPerSec) - left)}px" aria-label="Musik {song.name}. Buka Audio." title="{song.name}: diputar sepanjang reels"
+              on:click={(e) => requestPartTask(e.currentTarget, "music")}><Icon name="music" size={12} /><span class="rc-tl__label">{song.name}</span></button>
+          </div>
+        {/if}
         {#each gaps as gap (gap.left)}<div class="rc-tl__cut" style="left:{gap.left}px;width:{gap.right - gap.left}px" aria-hidden="true"></div>{/each}
       {/if}
       <div class="rc-tl__playhead" style="left:{playheadLeft}px" aria-hidden="true"></div>
@@ -325,6 +337,7 @@
   /* Translucent, so the wave behind shows through the kept part too. */
   .rc-tl__clip--video { cursor: default; background: color-mix(in oklab, var(--primary) 22%, transparent); border-color: color-mix(in oklab, var(--primary) 45%, var(--border)); }
   .rc-tl__clip--video .rc-tl__label { text-shadow: 0 0 3px var(--card), 0 0 3px var(--card); }
+  .rc-tl__clip--music { cursor: pointer; font-weight: 500; background: color-mix(in oklab, var(--foreground) 7%, var(--card)); }
   .rc-tl__handle--video { width: .7rem; cursor: ew-resize; }
   .rc-tl__handle--video::before { height: 70%; opacity: .8; }
   /* The audio wave behind the Video row's clip, over the whole video. */

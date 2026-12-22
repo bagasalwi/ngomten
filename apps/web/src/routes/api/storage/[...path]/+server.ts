@@ -14,6 +14,8 @@ const CONTENT_TYPES: Record<string, string> = {
   ".mp4": "video/mp4",
   ".webm": "video/webm",
   ".svg": "image/svg+xml",
+  // Musik latar of a reel (config.audio.music), played by the editor's preview.
+  ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".aac": "audio/aac", ".wav": "audio/wav", ".ogg": "audio/ogg", ".flac": "audio/flac",
 };
 
 export const GET: RequestHandler = async ({ params, request, locals }) => {

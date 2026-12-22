@@ -1,5 +1,5 @@
 import { isCleanReel, upgradeTemplateKeys, validateCleanReel } from "@ngomten/template-engine";
-import { isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, isHighlight, validateHighlight, isReelsDesign, validateReelsDesign, isClassicWhiteReels, validateClassicWhiteLayout } from "@ngomten/template-engine";
+import { isReelsCard, validateReelAudio, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, isHighlight, validateHighlight, isReelsDesign, validateReelsDesign, isClassicWhiteReels, validateClassicWhiteLayout } from "@ngomten/template-engine";
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
@@ -74,6 +74,10 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
     return json({ error: "Template ini tidak aktif di workspace ini." }, { status: 400 });
   }
 
+  if (body.config?.audio !== undefined) {
+    const issue = validateReelAudio(body.config.audio);
+    if (issue) return json({ error: issue }, { status: 400 });
+  }
   if (isReelsCard(body.templateId) || isReelsCard(body.config?.layoutStyle)) {
     const issue = validateReelsCard(body.config || {});
     if (issue) return json({ error: issue }, { status: 400 });

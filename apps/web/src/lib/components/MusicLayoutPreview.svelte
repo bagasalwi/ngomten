@@ -8,7 +8,7 @@
     brandRenderAssets, creditsOpacity, effectiveLyricLines, musicLayoutKind, musicLayoutLayers, musicLayoutLyricsHtml, musicLayoutOverflow, nowPlayingElapsedHtml,
     nowPlayingPlayer, nowPlayingProgress, reelKeptRange, renderMusicLayoutHtml, resolveMusicLayout, validateMusicLayout, vinylAngle, vinylLabelBox, type MusicLayoutPart, type MusicTextMeasure,
   } from "@ngomten/template-engine";
-  import { previewMuted } from "$lib/preview-sound";
+  import { previewGain, previewMuted, setPreviewSound } from "$lib/preview-sound";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { musicPlayhead, musicSeek } from "$lib/music-playhead";
   import ReelsTimeline from "./ReelsTimeline.svelte";
@@ -120,7 +120,7 @@
     seek(Math.max(0, (rawLines[index]?.start ?? 0) + (Number(base.lyricsOffsetSeconds) || 0)));
     requestPartTask(stage, part);
   }
-  $: if (video) video.muted = $previewMuted;
+  $: setPreviewSound(video, $previewMuted, $previewGain);
 
   // ------------------------------------------------------------------ parts and boxes
   $: parts = musicLayoutParts(kind);
