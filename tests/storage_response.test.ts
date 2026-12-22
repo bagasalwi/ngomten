@@ -37,3 +37,10 @@ test("full responses stream bytes and preserve download disposition", async () =
   expect(response.headers.get("Content-Disposition")).toBe("attachment; filename=image.png");
   expect(await response.text()).toBe("abcd");
 });
+
+test("a reel's music is served in ranges too, so the preview can start it mid-song", async () => {
+  const storage = { getSize: async () => 1000, getStream: async () => ({ body: new Blob(["abcd"]).stream(), size: 4 }) };
+  const response = await storageResponse(storage, "song.mp3", "audio/mpeg", "bytes=10-13");
+  expect(response.status).toBe(206);
+  expect(response.headers.get("Content-Range")).toBe("bytes 10-13/1000");
+});

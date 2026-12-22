@@ -28,7 +28,8 @@ export async function storageResponse(
   const localFile = storage instanceof LocalStorageProvider && bunFile
     ? bunFile(storage.getAbsoluteFilePath(key)) : undefined;
   const length = localFile?.size ?? await storage.getSize(key);
-  const range = contentType.startsWith("video/") ? parseByteRange(rangeHeader, length) : null;
+  // Video and sound play from any point (the editor seeks into a reel's music): both are served in ranges.
+  const range = /^(video|audio)\//.test(contentType) ? parseByteRange(rangeHeader, length) : null;
   if (range === "unsatisfiable") return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${length}` } });
   const body = localFile
     ? range ? localFile.slice(range.start, range.end + 1) : localFile
