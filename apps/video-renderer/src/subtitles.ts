@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { shiftTimedLines, type TimedLine } from "@ngomten/shared";
-import { assFilter, buildAssDocument, SUBTITLE_STYLE_DEFAULTS, type TimedTextStyle } from "@ngomten/template-engine";
+import { assFilter, buildAssDocument, linesInReel, SUBTITLE_STYLE_DEFAULTS, type TimedTextStyle, type VideoTrimRange } from "@ngomten/template-engine";
 import { getLibassFontsDir } from "./libass-fonts";
 
 /**
@@ -65,10 +65,11 @@ export function sanitizeSubtitleStyle(input: unknown): Partial<TimedTextStyle> {
 }
 
 /**
- * Map source-timeline lines onto the rendered output. The renderer currently starts every
- * layout at source time 0 (no trim), so `sourceStartSeconds` is 0; a future trim passes its start.
+ * Map source-timeline lines onto the rendered output: shifted by the global offset and by where the
+ * kept part starts, or laid over the pieces it plays in (`pieces`: Belah klip).
  */
-export function subtitleLinesForOutput(lines: TimedLine[], offsetSeconds = 0, sourceStartSeconds = 0): TimedLine[] {
+export function subtitleLinesForOutput(lines: TimedLine[], offsetSeconds = 0, sourceStartSeconds = 0, pieces?: VideoTrimRange | null): TimedLine[] {
+  if (pieces?.pieces) return linesInReel(lines, finite(offsetSeconds), pieces);
   const shift = finite(offsetSeconds) - finite(sourceStartSeconds);
   return shift ? shiftTimedLines(lines, shift).filter(line => line.end > line.start) : lines;
 }
@@ -97,6 +98,8 @@ export interface ApplySubtitlesContext {
   assetId?: string | null;
   /** Where the rendered video starts in the source (Potong video, Reels Card): lines shift by it. */
   sourceStartSeconds?: number;
+  /** The kept range when the video plays in pieces. */
+  kept?: VideoTrimRange | null;
   loadTranscriptLines?: (contentId: string, assetId?: string | null) => Promise<TimedLine[] | null>;
 }
 
@@ -117,7 +120,7 @@ export async function applySubtitles(args: string[], config: Record<string, any>
   if (!subtitles?.enabled) return args;
   let lines = sanitizeSubtitleLines(subtitles.lines);
   if (!lines.length) lines = sanitizeSubtitleLines(await (ctx.loadTranscriptLines ?? loadReadySpeechLines)(ctx.contentId, ctx.assetId));
-  lines = subtitleLinesForOutput(lines, subtitles.offsetSeconds, ctx.sourceStartSeconds ?? 0);
+  lines = subtitleLinesForOutput(lines, subtitles.offsetSeconds, ctx.sourceStartSeconds ?? 0, ctx.kept);
   if (!lines.length) {
     console.warn(`[subtitles] Subtitle aktif tetapi belum ada baris untuk konten ${ctx.contentId}; render tanpa subtitle.`);
     return args;

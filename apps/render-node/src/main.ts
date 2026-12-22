@@ -140,7 +140,7 @@ const FILTERS = new Set([
   "overlay", "scale", "crop", "pad", "color", "format", "setsar", "setdar", "setpts", "asetpts", "settb", "fps", "select", "aselect",
   "null", "anull", "copy", "acopy", "nullsrc", "anullsrc", "fade", "afade", "alphamerge", "alphaextract", "tpad", "apad", "boxblur",
   "gblur", "avgblur", "aformat", "aresample", "rotate", "colorchannelmixer", "trim", "atrim", "concat", "split", "asplit", "eq",
-  "hflip", "vflip", "transpose", "loop", "aloop", "volume", "amix", "adelay", "premultiply", "unpremultiply", "geq", "hue",
+  "hflip", "vflip", "transpose", "loop", "aloop", "volume", "amix", "adelay", "sidechaincompress", "alimiter", "anullsink", "premultiply", "unpremultiply", "geq", "hue",
   "drawbox", "ass", "subtitles",
   // GPU filters (bench commands; stage 6 of docs/windows-desktop.md). libplacebo is left out: it can read shader files.
   "hwupload", "hwdownload", "hwmap", "scale_vulkan", "overlay_vulkan", "gblur_vulkan", "avgblur_vulkan", "vpp_amf",

@@ -14,13 +14,19 @@ import { runRenderProcess } from "./process";
  */
 export async function probeReelsMedia(input: string, isVideo: boolean, photoSeconds: number, config?: Record<string, unknown>): Promise<ReelsMediaInfo & { cut?: VideoTrimRange }> {
   if (!isVideo) return { duration: photoSeconds, isVideo: false, hasAudio: false };
+  const { duration, hasAudio } = await probeSourceVideo(input);
+  const cut = reelKeptRange(config, duration);
+  return { duration: cut.duration, cut, isVideo: true, hasAudio };
+}
+
+/** A video file's own length and whether it carries sound. */
+export async function probeSourceVideo(input: string): Promise<{ duration: number; hasAudio: boolean }> {
   const probe = JSON.parse(await runRenderProcess("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,duration:format=duration", "-of", "json", input], { timeoutMs: 30_000 }));
   const streams = (probe.streams || []) as Array<{ codec_type?: string; duration?: string }>;
   const video = streams.find((stream) => stream.codec_type === "video");
   const duration = Number(video?.duration || probe.format?.duration);
   if (!video || !Number.isFinite(duration) || duration <= 0) throw new Error("Durasi media tidak dapat dibaca.");
-  const cut = reelKeptRange(config, duration);
-  return { duration: cut.duration, cut, isVideo: true, hasAudio: streams.some((stream) => stream.codec_type === "audio") };
+  return { duration, hasAudio: streams.some((stream) => stream.codec_type === "audio") };
 }
 
 async function settle(page: Page, families: string[]) {

@@ -9,6 +9,7 @@ export const REELS_SAFE_CARD_BOTTOM = REELS_CAPTION_ZONE + 16;
 import { brandCategory, brandLogos, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets, type WorkspaceBrand } from "./brand";
 import { blurBackdropFilter } from "./blur-backdrop";
 import { dropUnsafeColors } from "./css-safety";
+import { keptRange, type MediaPiece } from "./media-pieces";
 import { BADGE_PATH, TWEET_BADGE_COLORS, TWEET_THEMES, X_LOGO_PATH, formatTweetText, safeTweetAvatar, tweetIcon, tweetThemeOf, tweetVerifiedOf } from "./tweet-parts";
 export const REELS_CARD_ID = "tmpl_reels_card";
 export const REELS_CARD_SLUG = "reels-card";
@@ -157,10 +158,15 @@ export const REELS_TRIM_MIN = 0.5;
  * The part of the source video the reel uses (Potong video), in the video's seconds: from
  * mediaTrimStart to mediaTrimEnd (or the video's end), never shorter than REELS_TRIM_MIN and never
  * past the video. `sourceDuration` is the video's length when known (a still uses mediaDuration).
+ * In pieces (Belah klip): their outer bounds, the length they play, and the pieces.
  */
-export function reelsCardRange(config: ReelsCardConfig, sourceDuration: number): { start: number; end: number; duration: number } {
+export function reelsCardRange(config: ReelsCardConfig, sourceDuration: number): { start: number; end: number; duration: number; pieces?: MediaPiece[] } {
   const c = mergeReelsCard(config);
   const total = Number.isFinite(sourceDuration) && sourceDuration > 0 ? sourceDuration : 0;
+  if (total && Array.isArray(c.mediaPieces) && c.mediaPieces.length) {
+    const kept = keptRange(c, total);
+    return { start: kept.start, end: kept.end, duration: kept.duration, ...(kept.pieces ? { pieces: kept.pieces } : {}) };
+  }
   const start = Math.max(0, Math.min(Number(c.mediaTrimStart) || 0, Math.max(0, total - REELS_TRIM_MIN)));
   const end = Math.max(start + REELS_TRIM_MIN, Math.min(total, c.mediaTrimEnd === null || c.mediaTrimEnd === undefined ? total : Number(c.mediaTrimEnd)));
   return { start, end: total ? Math.min(total, end) : end, duration: Math.max(0, (total ? Math.min(total, end) : end) - start) };

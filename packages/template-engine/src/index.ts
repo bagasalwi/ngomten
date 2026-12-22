@@ -24,6 +24,8 @@ export * from "./cinema-images";
 import { CINEMA_IMAGES, NOTES_IMAGES } from "./cinema-images";
 export * from "./reels-card";
 export * from "./video-trim";
+export * from "./media-pieces";
+export * from "./reel-audio";
 export * from "./timed-text";
 export * from "./music-lyrics";
 export * from "./lyrics-fonts";

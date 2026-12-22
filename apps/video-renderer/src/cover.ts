@@ -44,8 +44,8 @@ export interface RenderCoverInput {
   /** The rendered MP4 on disk. */
   videoPath: string;
   durationSeconds?: number | null;
-  /** Potong video: the source second the render starts at (picked frames are in the source's seconds). */
-  sourceStartSeconds?: number;
+  /** A cut video: the reel's second at a second of the source (picked frames are in the source's seconds). */
+  inReel?: (seconds: number) => number;
   tmpDir: string;
   /** Download name without extension, e.g. the sanitised content title. */
   filenameBase: string;
@@ -87,7 +87,7 @@ export async function createRenderCover(input: RenderCoverInput, deps: RenderCov
   }
 
   if (cover.mode === "auto" || cover.mode === "frame") {
-    const seconds = coverFrameSeconds(cover, input.durationSeconds, input.sourceStartSeconds);
+    const seconds = coverFrameSeconds(cover, input.durationSeconds, input.inReel);
     await deps.run("ffmpeg", coverFrameArgs(input.videoPath, seconds, outPath)).catch((error) => { if (seconds === 0) throw error; });
     if (!(await hasFile(outPath)) && seconds > 0) await deps.run("ffmpeg", coverFrameArgs(input.videoPath, 0, outPath));
   }
@@ -133,7 +133,7 @@ async function designCover(cover: OutputCoverConfig, input: RenderCoverInput, de
     const source = await localFile(asset, deps, input.tmpDir, "cover-design-source");
     await deps.run("ffmpeg", coverPhotoArgs(source, asset.type === "video" ? cover.timeSeconds || 0 : null, photoPath));
   } else {
-    await deps.run("ffmpeg", coverPhotoArgs(input.videoPath, coverFrameSeconds({ mode: "frame", timeSeconds: cover.timeSeconds || 0 }, input.durationSeconds, input.sourceStartSeconds), photoPath));
+    await deps.run("ffmpeg", coverPhotoArgs(input.videoPath, coverFrameSeconds({ mode: "frame", timeSeconds: cover.timeSeconds || 0 }, input.durationSeconds, input.inReel), photoPath));
   }
   if (!(await hasFile(photoPath))) return false;
   const pngPath = path.join(input.tmpDir, "cover-design.png");

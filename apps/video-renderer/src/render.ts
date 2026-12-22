@@ -1,5 +1,7 @@
 import { captureReelsCard, reelsCardFfmpegArgs } from "./reels-card";
-import { cutConfig, reelsCardRange, videoTrimInputArgs, videoTrimOutputArgs, videoTrimRange, type VideoTrimRange } from "@ngomten/template-engine";
+import { cutConfig, keptRange, reelAudioUntouched, reelSecond, reelsCardRange, resolveReelAudio, videoCutInputArgs, videoTrimOutputArgs, videoTrimRange, type VideoTrimRange } from "@ngomten/template-engine";
+import { withPieces } from "./pieces";
+import { withReelAudio } from "./audio";
 import { isReelsCard, resolveReelsCard, validateReelsCard, isMusicLyrics, resolveMusicLyrics, validateMusicLyrics } from "@ngomten/template-engine";
 import { captureMusicLyrics, prepareMusicLyricsRender } from "./music-lyrics";
 import { isMusicLayout, resolveMusicLayout, validateMusicLayout } from "@ngomten/template-engine";
@@ -7,7 +9,7 @@ import { captureMusicLayout, prepareMusicLayoutRender, type MusicLayoutCapture }
 import { isHighlight, resolveHighlight, validateHighlight } from "@ngomten/template-engine";
 import { captureHighlight, highlightFfmpegArgs } from "./highlight";
 import { isReelsDesign, reelsDesignDuration, reelsDesignKind, resolveReelsDesign, validateReelsDesign, type ReelsDesignPlan } from "@ngomten/template-engine";
-import { captureReelsDesign, probeReelsMedia, reelsDesignFfmpegArgs, type ReelsDesignCapture } from "./reels-designs";
+import { captureReelsDesign, probeReelsMedia, probeSourceVideo, reelsDesignFfmpegArgs, type ReelsDesignCapture } from "./reels-designs";
 import { isLayersReel } from "@ngomten/template-engine";
 import { blurBackdropFilter } from "@ngomten/template-engine";
 import { captureLayersReel, layersReelDoc, layersReelFfmpegArgs, type LayersReelCapture } from "./layers-reel";
@@ -177,15 +179,18 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
   // Potong video: where the kept part starts in the source video (set when the media is probed), and
   // the kept part itself for the designs whose ffmpeg builders take it.
   let reelsSourceStart = 0;
-  let cut: VideoTrimRange | null = null;
+  const kept: { cut: VideoTrimRange | null; hasAudio: boolean } = { cut: null, hasAudio: false };
+  // Suara (config.audio): volume, fades and music, added to the finished command below.
+  const sound = resolveReelAudio(rawConfig.audio);
   /** The main media's kept part (≤ 180 s): sets the reel's length, and moves the design's times into it. */
   const useKeptMedia = async (photoSeconds: number) => {
     const media = await probeReelsMedia(tmpMediaInput!, isVideoMedia, photoSeconds, config);
     mediaDuration = media.duration;
+    kept.hasAudio = Boolean(media.hasAudio);
     if (media.cut?.trimmed) {
-      cut = media.cut;
-      reelsSourceStart = cut.start;
-      config = cutConfig(config, cut);
+      kept.cut = media.cut;
+      reelsSourceStart = media.cut.start;
+      config = cutConfig(config, media.cut);
     }
     return media;
   };
@@ -234,10 +239,9 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       if (!tmpMediaInput || targetAsset?.role === "render") throw new Error("Pilih media utama sebelum render.");
       if (isVideoMedia) {
         // Probe actual stream duration, including clips shorter than three seconds.
-        const probe = JSON.parse(await runRenderProcess("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration:format=duration", "-of", "json", tmpMediaInput!], { timeoutMs: 30_000 }));
-        const duration = Number(probe.streams?.[0]?.duration || probe.format?.duration);
-        if (!Number.isFinite(duration) || duration <= 0) throw new Error("Durasi media tidak dapat dibaca.");
-        mediaDuration = Math.min(duration, 180);
+        const probe = await probeSourceVideo(tmpMediaInput!);
+        kept.hasAudio = probe.hasAudio;
+        mediaDuration = Math.min(probe.duration, 180);
       } else mediaDuration = config.mediaDuration;
       const issue = validateReelsCard(config, mediaDuration);
       if (issue) throw new Error(issue);
@@ -246,6 +250,11 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
         const range = reelsCardRange(config, mediaDuration);
         reelsSourceStart = range.start;
         mediaDuration = range.duration;
+        // In pieces (Belah klip) its seconds are mapped here; a plain cut stays with the card's own filter.
+        if (range.pieces) {
+          kept.cut = { ...range, trimmed: true };
+          config = cutConfig(config, kept.cut);
+        }
       }
     }
     if (isMusicLyrics(layoutStyle)) {
@@ -399,33 +408,35 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       let args: string[] = ["-y"];
 
       if (isReelsCard(layoutStyle)) {
-        args = reelsCardFfmpegArgs(tmpMediaInput!, isVideoMedia, tmpOverlayPng, tmpCardPng, tmpOut, config, mediaDuration, exportCrf, exportPreset, reelsInsertPngs);
+        args = reelsCardFfmpegArgs(tmpMediaInput!, isVideoMedia, tmpOverlayPng, tmpCardPng, tmpOut, config, mediaDuration, exportCrf, exportPreset, reelsInsertPngs, kept.cut);
       } else if (isMusicLyrics(layoutStyle)) {
-        args = await prepareMusicLyricsRender({ input: tmpMediaInput!, isVideo: isVideoMedia, overlay: tmpOverlayPng, output: tmpOut, tmpDir, config, duration: mediaDuration, crf: exportCrf, preset: exportPreset, cut });
+        args = await prepareMusicLyricsRender({ input: tmpMediaInput!, isVideo: isVideoMedia, overlay: tmpOverlayPng, output: tmpOut, tmpDir, config, duration: mediaDuration, crf: exportCrf, preset: exportPreset, cut: kept.cut });
       } else if (isMusicLayout(layoutStyle)) {
-        args = await prepareMusicLayoutRender({ input: tmpMediaInput!, isVideo: isVideoMedia, capture: layoutCapture!, output: tmpOut, tmpDir, config, duration: mediaDuration, crf: exportCrf, preset: exportPreset, cut });
+        args = await prepareMusicLayoutRender({ input: tmpMediaInput!, isVideo: isVideoMedia, capture: layoutCapture!, output: tmpOut, tmpDir, config, duration: mediaDuration, crf: exportCrf, preset: exportPreset, cut: kept.cut });
       } else if (isHighlight(layoutStyle)) {
-        args = highlightFfmpegArgs(tmpMediaInput!, isVideoMedia, tmpOverlayPng, tmpOut, config, mediaDuration, exportCrf, exportPreset, cut);
+        args = highlightFfmpegArgs(tmpMediaInput!, isVideoMedia, tmpOverlayPng, tmpOut, config, mediaDuration, exportCrf, exportPreset, kept.cut);
       } else if (isLayersReel(layoutStyle)) {
-        args = layersReelFfmpegArgs(tmpMediaInput!, isVideoMedia, layersCapture!, tmpOut, config, mediaDuration, exportCrf, exportPreset, cut);
+        args = layersReelFfmpegArgs(tmpMediaInput!, isVideoMedia, layersCapture!, tmpOut, config, mediaDuration, exportCrf, exportPreset, kept.cut);
       } else if (isCleanReel(layoutStyle)) {
-        args = cleanReelFfmpegArgs(tmpMediaInput!, isVideoMedia, cleanCapture!, tmpOut, config, mediaDuration, exportCrf, exportPreset, { width: targetAsset?.width, height: targetAsset?.height }, cut);
+        args = cleanReelFfmpegArgs(tmpMediaInput!, isVideoMedia, cleanCapture!, tmpOut, config, mediaDuration, exportCrf, exportPreset, { width: targetAsset?.width, height: targetAsset?.height }, kept.cut);
       } else if (isReelsDesign(layoutStyle)) {
-        args = reelsDesignFfmpegArgs({ input: tmpMediaInput!, secondary: reelsSecondaryInput, cut }, reelsCapture!, tmpOut, config, reelsPlan!, exportCrf, exportPreset);
+        args = reelsDesignFfmpegArgs({ input: tmpMediaInput!, secondary: reelsSecondaryInput, cut: kept.cut }, reelsCapture!, tmpOut, config, reelsPlan!, exportCrf, exportPreset);
       } else if (tmpMediaInput) {
         if (isVideoMedia) {
           // Potong video (Classic White and the news layouts): the kept part of the source video.
           // An untrimmed video adds no option, so its command stays what it always was.
           let trim = videoTrimRange(null, 0);
-          if (Number(rawConfig.mediaTrimStart) > 0 || typeof rawConfig.mediaTrimEnd === "number") {
-            const trimProbe = JSON.parse(await runRenderProcess("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration:format=duration", "-of", "json", tmpMediaInput!], { timeoutMs: 30_000 }));
-            const sourceDuration = Number(trimProbe.streams?.[0]?.duration || trimProbe.format?.duration);
-            trim = videoTrimRange(rawConfig, Number.isFinite(sourceDuration) ? sourceDuration : 0);
+          const cutting = Number(rawConfig.mediaTrimStart) > 0 || typeof rawConfig.mediaTrimEnd === "number" || Array.isArray(rawConfig.mediaPieces);
+          if (cutting || !reelAudioUntouched(sound)) {
+            const probe = await probeSourceVideo(tmpMediaInput);
+            kept.hasAudio = probe.hasAudio;
+            trim = keptRange(rawConfig, probe.duration);
+            mediaDuration = trim.duration;
             // Subtitle times are the source video's: they shift with the cut, like Reels Card's.
-            if (trim.trimmed) { reelsSourceStart = trim.start; mediaDuration = trim.duration; }
+            if (trim.trimmed) { reelsSourceStart = trim.start; kept.cut = trim; }
           }
           // Input 0: Video
-          args.push(...videoTrimInputArgs(trim), "-i", tmpMediaInput);
+          args.push(...videoCutInputArgs(trim), "-i", tmpMediaInput);
           // Input 1: Transparent Overlay
           args.push("-i", tmpOverlayPng);
 
@@ -581,13 +592,28 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       }
 
       // Music Lyrics burns its own lyrics as ASS; auto subtitles apply to every other layout.
-      if (!isMusicLyrics(layoutStyle) && !isMusicLayout(layoutStyle)) args = await applySubtitles(args, rawConfig, { tmpDir, width, height, contentId: output.contentId, assetId: targetAsset?.id, sourceStartSeconds: reelsSourceStart });
+      if (!isMusicLyrics(layoutStyle) && !isMusicLayout(layoutStyle)) args = await applySubtitles(args, rawConfig, { tmpDir, width, height, contentId: output.contentId, assetId: targetAsset?.id, sourceStartSeconds: reelsSourceStart, kept: kept.cut });
+      // Belah klip: the pieces joined in front of the design's graph.
+      if (kept.cut?.pieces && tmpMediaInput) args = withPieces(args, { input: tmpMediaInput, pieces: kept.cut.pieces, hasAudio: kept.hasAudio });
+      let musicPath: string | null = null;
+      if (!reelAudioUntouched(sound)) {
+        if (sound.music) {
+          const music = ownedAssets.find((asset) => asset.id === sound.music!.assetId && asset.type === "audio");
+          if (!music || !(await storage.exists(music.storageKey))) throw new Error("Musik tidak ditemukan di konten ini. Pilih ulang musiknya di Audio.");
+          if (storage instanceof LocalStorageProvider) musicPath = storage.getAbsoluteFilePath(music.storageKey);
+          else {
+            musicPath = path.join(tmpDir, `input-music${path.extname(music.storageKey) || ".mp3"}`);
+            await copyStoredMediaToFile(storage, music.storageKey, musicPath);
+          }
+        }
+        args = withReelAudio(args, { audio: sound, duration: mediaDuration, hasAudio: kept.hasAudio, musicPath });
+      }
       const encodeArgs = isReelsCard(layoutStyle) || isMusicLyrics(layoutStyle) || isMusicLayout(layoutStyle) || isHighlight(layoutStyle) || isReelsDesign(layoutStyle) || isLayersReel(layoutStyle) || isCleanReel(layoutStyle) ? args : applyFfmpegResourceLimits(args);
       const totalSeconds = encodedSeconds(encodeArgs, mediaDuration);
       // A render node (the Ngomten render app) may encode it with the very same command; else here.
       const byNode = await encodeOnRenderNode(encodeArgs, {
         tmpDir, output: tmpOut, renderId, outputId, duration: totalSeconds, fontsDir: await getLibassFontsDir(),
-        externals: [tmpMediaInput ? { path: tmpMediaInput, as: "media" } : null, reelsSecondaryInput ? { path: reelsSecondaryInput, as: "secondary" } : null].filter((item): item is { path: string; as: string } => Boolean(item)),
+        externals: [tmpMediaInput ? { path: tmpMediaInput, as: "media" } : null, reelsSecondaryInput ? { path: reelsSecondaryInput, as: "secondary" } : null, musicPath ? { path: musicPath, as: "music" } : null].filter((item): item is { path: string; as: string } => Boolean(item)),
       });
       if (!byNode) await runRenderProcess("ffmpeg", encodeArgs, { onProgress: renderProgressReporter(renderId, totalSeconds), signal: cancel.signal });
     }
@@ -616,7 +642,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     });
     // Cover JPEG for the video (config.cover); a cover problem never fails the render.
     await defaultCoverDeps(storage)
-      .then((deps) => createRenderCover({ output, renderId, version, videoPath: tmpOut, durationSeconds: mediaDuration, sourceStartSeconds: reelsSourceStart, tmpDir, filenameBase: safeTitle }, deps))
+      .then((deps) => createRenderCover({ output, renderId, version, videoPath: tmpOut, durationSeconds: mediaDuration, inReel: (seconds) => (kept.cut?.pieces ? reelSecond(seconds, kept.cut) : seconds - reelsSourceStart), tmpDir, filenameBase: safeTitle }, deps))
       .catch((coverError) => console.warn(`[render] Cover for ${outputId} skipped:`, coverError?.message || coverError));
 
     // Update render status

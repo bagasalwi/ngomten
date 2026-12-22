@@ -41,12 +41,13 @@ describe("cover config", () => {
   });
 
   test("a cut video: the frame picked in the source video is the one in the reel", () => {
+    const from5 = (seconds: number) => Math.max(0, seconds - 5);
     // Kept part 5–15: second 8 of the video is second 3 of the reel.
-    expect(coverFrameSeconds({ mode: "frame", timeSeconds: 8 }, 10, 5)).toBe(3);
+    expect(coverFrameSeconds({ mode: "frame", timeSeconds: 8 }, 10, from5)).toBe(3);
     // Picked in a part cut later: the nearest end of what is left.
-    expect(coverFrameSeconds({ mode: "frame", timeSeconds: 2 }, 10, 5)).toBe(0);
-    expect(coverFrameSeconds({ mode: "frame", timeSeconds: 20 }, 10, 5)).toBeCloseTo(10 - 1 / 30);
-    expect(coverFrameSeconds({ mode: "auto" }, 10, 5)).toBe(0);
+    expect(coverFrameSeconds({ mode: "frame", timeSeconds: 2 }, 10, from5)).toBe(0);
+    expect(coverFrameSeconds({ mode: "frame", timeSeconds: 20 }, 10, from5)).toBeCloseTo(10 - 1 / 30);
+    expect(coverFrameSeconds({ mode: "auto" }, 10, from5)).toBe(0);
   });
 });
 
@@ -70,7 +71,7 @@ describe("cover ffmpeg args", () => {
 
 describe("createRenderCover", () => {
   const output = { id: "out_1", contentId: "cnt_1", config: {} as Record<string, any> };
-  async function setup(config: Record<string, any>, asset?: any, run?: RenderCoverDeps["run"], sourceStartSeconds?: number) {
+  async function setup(config: Record<string, any>, asset?: any, run?: RenderCoverDeps["run"], inReel?: (seconds: number) => number) {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "cover-test-"));
     const calls: string[][] = [];
     const inserted: any[] = [];
@@ -83,7 +84,7 @@ describe("createRenderCover", () => {
       findAsset: async () => asset,
       insertAsset: async (row) => { inserted.push(row); },
     };
-    const result = await createRenderCover({ output: { ...output, config }, renderId: "rnd_1", version: 2, videoPath: "/tmp/final.mp4", durationSeconds: 10, sourceStartSeconds, tmpDir, filenameBase: "Judul" }, deps);
+    const result = await createRenderCover({ output: { ...output, config }, renderId: "rnd_1", version: 2, videoPath: "/tmp/final.mp4", durationSeconds: 10, inReel, tmpDir, filenameBase: "Judul" }, deps);
     await fs.rm(tmpDir, { recursive: true, force: true });
     return { result, calls, inserted, stored };
   }
@@ -97,7 +98,7 @@ describe("createRenderCover", () => {
   });
 
   test("a cut video's cover is read from the reel at the picked frame's place in it", async () => {
-    const { calls } = await setup({ cover: { mode: "frame", timeSeconds: 8 } }, undefined, undefined, 5);
+    const { calls } = await setup({ cover: { mode: "frame", timeSeconds: 8 } }, undefined, undefined, (seconds) => seconds - 5);
     expect(calls[0].slice(0, 3)).toEqual(["-y", "-ss", "3.000"]);
   });
 

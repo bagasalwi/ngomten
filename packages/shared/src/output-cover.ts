@@ -75,11 +75,11 @@ export function resolveCoverConfig(input: unknown): OutputCoverConfig {
 
 /**
  * Frame time inside a rendered video of `durationSeconds`; auto is the first frame. A cut video
- * (Potong video) starts at `sourceStartSeconds` of the source the frame was picked in.
+ * (Potong video, Belah klip) says with `inReel` where the source second it was picked at plays.
  */
-export function coverFrameSeconds(cover: OutputCoverConfig, durationSeconds?: number | null, sourceStartSeconds = 0): number {
+export function coverFrameSeconds(cover: OutputCoverConfig, durationSeconds?: number | null, inReel: (seconds: number) => number = (seconds) => seconds): number {
   if (cover.mode !== "frame") return 0;
-  const time = Math.max(0, (cover.timeSeconds || 0) - sourceStartSeconds);
+  const time = Math.max(0, inReel(cover.timeSeconds || 0));
   // Seeking to the very end yields no frame; stay one frame (at 30 fps) before it.
   if (durationSeconds && Number.isFinite(durationSeconds) && durationSeconds > 0) return Math.min(time, Math.max(0, durationSeconds - 1 / 30));
   return time;

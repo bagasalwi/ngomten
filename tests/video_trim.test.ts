@@ -71,13 +71,14 @@ describe("potong video di semua reels: bagian yang dipakai", () => {
   });
 
   test("the cut survives a reload and a template switch: its two keys are picked as saved", () => {
-    expect([...MEDIA_CUT_KEYS]).toEqual(["mediaTrimStart", "mediaTrimEnd"]);
+    expect([...MEDIA_CUT_KEYS]).toEqual(["mediaTrimStart", "mediaTrimEnd", "mediaPieces"]);
+    expect(pickMediaCut({ mediaPieces: [{ start: 0, end: 4 }, { start: 6, end: 9 }], mediaTrimEnd: 9 })).toEqual({ mediaTrimEnd: 9, mediaPieces: [{ start: 0, end: 4 }, { start: 6, end: 9 }] });
     expect(pickMediaCut({ headline: "x", mediaTrimStart: 11, mediaTrimEnd: null })).toEqual({ mediaTrimStart: 11, mediaTrimEnd: null });
     expect(pickMediaCut({ headline: "x" })).toEqual({});
     expect(pickMediaCut(undefined)).toEqual({});
     // Bad values are left out, never saved again.
-    expect(pickMediaCut({ mediaTrimStart: "4", mediaTrimEnd: Number.NaN })).toEqual({});
-    expect(NO_MEDIA_CUT).toEqual({ mediaTrimStart: 0, mediaTrimEnd: null });
+    expect(pickMediaCut({ mediaTrimStart: "4", mediaTrimEnd: Number.NaN, mediaPieces: null })).toEqual({});
+    expect(NO_MEDIA_CUT).toEqual({ mediaTrimStart: 0, mediaTrimEnd: null, mediaPieces: null });
   });
 
   test("the input is read only over the kept part, so a clip that must stop at the cut stops there", () => {
