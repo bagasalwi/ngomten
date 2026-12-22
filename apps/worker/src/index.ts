@@ -1097,6 +1097,12 @@ export class JobWorker {
         else console.log(`[JobWorker] Slim ${payload.assetId}: ${result ? result.status : "not a source video"}.`);
         break;
       }
+      case JobType.MEDIA_JOIN: {
+        const [{ joinVideos }, { defaultJoinDeps }] = await Promise.all([import("@ngomten/video-renderer/src/join-videos"), import("./join-videos")]);
+        const { assetId, created } = await joinVideos(payload as any, defaultJoinDeps(storage));
+        console.log(`[JobWorker] Joined video ${assetId} ${created ? "made" : "already present"}.`);
+        break;
+      }
       case JobType.LYRICS_RESOLVE: {
         await runLyricsResolveJob(payload as any);
         break;

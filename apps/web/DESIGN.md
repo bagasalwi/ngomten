@@ -985,6 +985,12 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   facts). What sits under a preview must be a real box: `display: contents` has no height, so
   `ScaledPreview` does not make room for it and it falls below the screen.
 - **Another main media drops the cut** (its seconds were the old video's); another template keeps it.
+- **Gabung video** (`JoinVideosDialog`, under the media in Gambar / Video while a video is the main
+  media): the content's videos in a chosen order become one new source video, made by the worker
+  (`media.join`). The dialog lists the order with lengths and the total, offers every video of the
+  content and an upload, and says that the first video sets the frame. It may be closed while the
+  worker runs; the result is put in the reel with a toast, and a cut of the first video goes on with
+  the rest after it.
 - **Belah klip** (`config.mediaPieces`, every reel): the scissors in the timeline's tools, S, or
   "Belah di sini" in Potong video makes two pieces at the playhead. On the Video row each piece is a
   clip with its number in play order and its length; a tapped piece can be dropped (the bin in the

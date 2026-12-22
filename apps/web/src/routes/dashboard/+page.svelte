@@ -28,7 +28,7 @@
   const jobLabel: Record<string, string> = {
     "content.process": "Proses konten", "media.download": "Unduh media", "media.normalize": "Normalisasi media",
     "video.render": "Render video", "carousel.render": "Render carousel", "caption.generate": "Buat caption",
-    "metadata.resolve": "Cari metadata", "weekly-releases.create": "Rilis minggu ini", "media.slim": "Perkecil video",
+    "metadata.resolve": "Cari metadata", "weekly-releases.create": "Rilis minggu ini", "media.slim": "Perkecil video", "media.join": "Gabung video",
   };
   const jobStatusLabel: Record<string, string> = { pending: "Menunggu", locked: "Diambil", running: "Berjalan", completed: "Selesai", failed: "Gagal" };
   const jobStatusColor: Record<string, string> = { pending: "secondary", locked: "secondary", running: "blue", completed: "green", failed: "red" };

@@ -88,6 +88,8 @@ export const JobType = {
   MEDIA_IMPORT: "media.import",
   /** "Perkecil ke 720p": an old source video replaced by a lighter copy (Aset → Video sumber besar). */
   MEDIA_SLIM: "media.slim",
+  /** Several source videos of a content joined into one (Gabung video). */
+  MEDIA_JOIN: "media.join",
   /** Buat ulang: a content whose files were removed (Hapus file) fetched again from its link and rendered again. */
   CONTENT_REGENERATE: "content.regenerate",
   SOURCE_MONITOR_POLL: "source-monitor.poll",

@@ -19,8 +19,9 @@
   import TweetCardFields from "./TweetCardFields.svelte";
   import ReelsCardPreview from "./ReelsCardPreview.svelte";
   import ReelsTimeline from "./ReelsTimeline.svelte";
-  import { keptRange as keptRangeOf, NO_MEDIA_CUT, pickMediaCut, reelKeptRange } from "@ngomten/template-engine";
+  import { keptRange as keptRangeOf, mediaPieces, NO_MEDIA_CUT, pickMediaCut, piecesPatch, reelKeptRange } from "@ngomten/template-engine";
   import { videoPeaks } from "$lib/video-peaks";
+  import JoinVideosDialog from "./JoinVideosDialog.svelte";
   import { frameClock, inKept, intoKept, keptPlayer, reelClock, sourceClock } from "$lib/kept-playback";
   import { reelsPreviewSeek, reelsPreviewTime } from "$lib/card-reels-edit";
   import { MUSIC_LYRICS_DEFAULTS, isMusicLyrics, validateMusicLyrics, resolveMusicLyrics } from "@ngomten/template-engine";
@@ -447,6 +448,18 @@
     triggerAutoSave();
   }
   let mediaUploading = false;
+  let joinOpen = false;
+  $: sourceVideos = sourceAssets.filter((a) => a.type === "video");
+  /** Gabung video is done: the reel uses the new video. Its first seconds are the first video's, so when that was the reel's own its cut goes on, with the rest after it. */
+  function useJoinedVideo(asset: any, order: string[]) {
+    addedAssets = [...addedAssets.filter((a) => a.id !== asset.id), asset];
+    const second = Number(asset.metadata?.joined?.[1]?.start) || 0, total = Number(asset.duration) || 0;
+    const cut = order[0] === currentAsset?.id && second && total && (Number(config.mediaTrimStart) > 0 || config.mediaTrimEnd != null || config.mediaPieces?.length)
+      ? piecesPatch([...mediaPieces(config, second), { start: second, end: total }], total) : NO_MEDIA_CUT;
+    config = { ...config, mediaAssetId: asset.id, ...cut };
+    triggerAutoSave();
+    toast.success("Video gabungan dipakai di reels ini.", config.subtitles?.enabled && !config.subtitles?.lines?.length ? { description: "Subtitle otomatis perlu dibuat ulang untuk video ini." } : undefined);
+  }
   let mediaMessage = "";
   async function uploadMainMedia(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
@@ -492,7 +505,7 @@
   }
   $: allAssets = [...(assets || []), ...addedAssets.filter((added) => !(assets || []).some((a) => a.id === added.id))];
   // Video frames (role "frame") are cover candidates, not media for the reel itself.
-  $: sourceAssets = allAssets.filter((a) => !isRenderedRole(a.role) && a.role !== "frame");
+  $: sourceAssets = allAssets.filter((a) => !isRenderedRole(a.role) && a.role !== "frame" && a.type !== "audio");
   // Compare's media B may also be a video frame.
   $: secondaryChoices = allAssets.filter((a) => !isRenderedRole(a.role));
   $: secondaryAsset = isReelsCompare(config.layoutStyle) ? secondaryChoices.find((a) => a.id === config.secondaryAssetId) || null : null;
@@ -1534,6 +1547,7 @@
           <button type="button" class={buttonVariants({ variant: "outline", class: "justify-self-start" })} disabled={mediaUploading} on:click={() => mediaInput?.click()}>
             <Icon name={mediaUploading ? "loader" : "upload"} size={15} class={mediaUploading ? "is-spinning" : ""} />{mediaUploading ? "Mengunggah…" : "Unggah video atau gambar"}
           </button>
+          {#if isVideo}<button type="button" class={buttonVariants({ variant: "outline", class: "justify-self-start" })} aria-haspopup="dialog" on:click={() => (joinOpen = true)}><Icon name="film" size={15} />Gabung video</button>{/if}
           <input bind:this={mediaInput} type="file" class="sr-only" tabindex="-1" aria-hidden="true" accept="video/mp4,video/quicktime,video/webm,image/png,image/jpeg,image/webp" on:change={uploadMainMedia} />
           {#if mediaMessage}<p class="text-muted-foreground text-xs" role="status">{mediaMessage}</p>{/if}
           {#if sourceAssets.length === 0}
@@ -2459,6 +2473,8 @@
   </svelte:fragment>
 </StudioShell>
 
+<JoinVideosDialog bind:open={joinOpen} contentId={content?.id || ""} videos={sourceVideos} mainId={currentAsset?.id ?? null}
+  onasset={(asset) => (addedAssets = [...addedAssets.filter((a) => a.id !== asset.id), asset])} onjoined={useJoinedVideo} />
 <ImagePicker
   bind:open={insetPickerOpen}
   title="Foto inset"

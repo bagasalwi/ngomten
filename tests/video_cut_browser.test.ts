@@ -77,9 +77,15 @@ test("every design cuts its video in the editor and keeps the cut", async () => 
     for (let attempt = 0; attempt < 80; attempt++) { try { if ((await fetch(base)).ok) break; } catch {} await Bun.sleep(500); }
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     const bytes = Buffer.from(await Bun.file(video).arrayBuffer());
+    const joined: string[] = [];
+    let asked = 0;
     await context.route("**/api/**", (route: any) => {
       const url = route.request().url();
       if (url.includes("waveform")) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ step: 0.05, peaks: Array.from({ length: 160 }, (_, i) => (i % 10) / 10) }) });
+      if (url.includes("/assets/join")) {
+        if (route.request().method() === "POST") { joined.push(...JSON.parse(route.request().postData() || "{}").assetIds); return route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ status: "pending", jobId: "job_1" }) }); }
+        return route.fulfill({ contentType: "application/json", body: JSON.stringify(++asked < 2 ? { status: "pending" } : { status: "completed", asset: { id: "ast_join", contentId: "fixture", storageKey: "cut-fixture.mp4?joined", type: "video", width: 640, height: 360, duration: 8, originalFilename: "Gabungan 2 video.mp4", metadata: { joined: [{ assetId: "fixture", start: 0 }, { assetId: "fixture", start: 6 }] } } }) });
+      }
       if (!url.includes("cut-fixture.mp4")) return route.fulfill({ contentType: "application/json", body: "{}" });
       const range = parseByteRange(route.request().headers().range || null, bytes.length);
       if (!range || range === "unsatisfiable") return route.fulfill({ status: 200, contentType: "video/mp4", body: bytes, headers: { "Accept-Ranges": "bytes" } });
@@ -103,7 +109,7 @@ test("every design cuts its video in the editor and keeps the cut", async () => 
       // The preview waits at the cut, and the clock counts the reel, not the source.
       const start = await clock();
       expect({ ...where("start"), ok: start >= 1.95 && start <= 2.1, start }).toMatchObject({ ...where("start"), ok: true });
-      expect({ ...where("clock"), text: await page.locator(".playback-bar__time").innerText() }).toEqual({ ...where("clock"), text: "0:00,0 / 0:03,0" });
+      expect({ ...where("clock"), text: (await page.locator(".playback-bar__time").innerText()).split("·")[0].trim() }).toEqual({ ...where("clock"), text: "0:00,0 / 0:03,0" });
       // It loops inside the kept part.
       await page.getByRole("button", { name: "Putar Video" }).first().click();
       const seen: number[] = [];
@@ -164,6 +170,33 @@ test("every design cuts its video in the editor and keeps the cut", async () => 
       }
       await page.close();
     }
+    // Gabung video, from a reel cut to 2–5 of its video: the new video goes on after that cut.
+    const page = await context.newPage();
+    page.on("pageerror", (error: Error) => errors.push(`gabung: ${error.message}`));
+    await page.addInitScript(() => localStorage.removeItem("cut-classic-white"));
+    await page.goto(`${base}?design=classic-white`);
+    await page.getByTestId("timeline-video").first().waitFor({ state: "visible" });
+    await page.locator(".studio-rail").getByRole("button", { name: "Gambar" }).first().click();
+    await page.getByRole("button", { name: "Gabung video" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.waitFor();
+    expect(await dialog.getByRole("button", { name: "Gabungkan" }).isDisabled()).toBe(true);
+    await dialog.getByRole("button", { name: "uji.mp4" }).last().click();
+    expect(await dialog.getByTestId("join-total").innerText()).toBe("Total 0:16,0");
+    if (shots) {
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: resolve(shots, "join.png") });
+      await page.setViewportSize({ width: 375, height: 760 });
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: resolve(shots, "join-phone.png") });
+      await page.setViewportSize({ width: 1440, height: 1000 });
+    }
+    await dialog.getByRole("button", { name: "Gabungkan" }).click();
+    await dialog.waitFor({ state: "hidden", timeout: 10_000 });
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("cut-classic-white") || "null")?.mediaAssetId === "ast_join", undefined, { timeout: 8_000 });
+    expect(joined).toEqual(["fixture", "fixture"]);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("cut-classic-white")!).mediaPieces)).toEqual([{ start: 2, end: 5 }, { start: 6, end: 8 }]);
+    expect(await page.getByTestId("timeline-video").count()).toBe(2);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
