@@ -1,12 +1,15 @@
 import type { ServicePublishResult } from "./service";
 
-export type SocialPlatform = "instagram" | "tiktok";
+/** "facebook" is the Page linked to a workspace's Instagram account (Meta token only). */
+export type SocialPlatform = "instagram" | "facebook" | "tiktok";
 export type AccountStatus = "active" | "needs_login" | "restricted" | "disconnected";
 export type TargetStatus = "queued" | "processing" | "published" | "failed" | "needs_action" | "cancelled";
 
 export const TARGET_STATUSES: TargetStatus[] = ["queued", "processing", "published", "failed", "needs_action", "cancelled"];
-export const SOCIAL_PLATFORMS: SocialPlatform[] = ["instagram", "tiktok"];
-/** Automatic attempts of one target (TikTok retryable errors only; Instagram is never retried). */
+export const SOCIAL_PLATFORMS: SocialPlatform[] = ["instagram", "facebook", "tiktok"];
+/** The platform names people read. */
+export const SOCIAL_PLATFORM_NAME: Record<SocialPlatform, string> = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
+/** Automatic attempts of one target (TikTok retryable errors; Instagram and Facebook only when nothing was sent). */
 export const MAX_TARGET_ATTEMPTS = 3;
 
 export interface Decision {

@@ -89,6 +89,8 @@ describe("events", () => {
     expect(publicationEvent({ ...base, platform: "tiktok", ok: false, error: "Video terlalu pendek." }).message.body).toBe("Post gagal di TikTok @mokultur. Video terlalu pendek.");
     expect(publicationEvent({ ...base, ok: false, needsCheck: true, error: "Cek profil." }).message.body).toStartWith("Post perlu dicek di Instagram");
     expect(publicationEvent({ ...base, contentTitle: null, story: true, ok: true }).message).toMatchObject({ title: "Story Instagram", body: "Story tayang di Instagram @mokultur." });
+    // A Facebook Page has a name, not a username.
+    expect(publicationEvent({ ...base, platform: "facebook", username: "Ngobrolin Kultur", ok: true }).message.body).toBe("Post tayang di Facebook Ngobrolin Kultur.");
     const account = accountNeedsLoginEvent({ id: "sa_1", workspaceId: "ws_a", platform: "instagram", username: "@mokultur" });
     expect(account).toMatchObject({ type: "account", userIds: [], workspaceAdmins: true, message: { title: "Akun perlu login ulang", url: "/publishing", tag: "account-sa_1" } });
     expect(account.message.body).toStartWith("Instagram @mokultur: sesinya berakhir.");

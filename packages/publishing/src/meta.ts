@@ -129,7 +129,24 @@ export async function inspectMetaToken(token: string, deps: MetaDeps = {}): Prom
   return { expiresAt, scopes, missingScopes, accounts, pagesWithoutInstagram, scopesKnown: scopes.length > 0 };
 }
 
-/** When one token stops working; null when it does not expire or Meta would not say. */
+/** What a stored or found Page token may do and when it ends; null when Meta would not say. */
+export async function inspectPageToken(token: string, deps: MetaDeps = {}): Promise<{ expiresAt: Date | null; scopes: string[]; allows: (scope: string, pageId: string) => boolean } | null> {
+  try {
+    const { data } = await metaGraph(token, deps).get<{ data?: { expires_at?: number; scopes?: string[]; granular_scopes?: Array<{ scope?: string; target_ids?: string[] }> } }>("/debug_token", { input_token: token });
+    const scopes = Array.isArray(data?.scopes) ? data!.scopes.map(String) : [];
+    return {
+      expiresAt: expiryFrom(data?.expires_at), scopes,
+      // A permission can be given for some Pages only: then it names them.
+      allows: (scope, pageId) => {
+        const targets = data?.granular_scopes?.find((item) => item.scope === scope)?.target_ids;
+        return scopes.includes(scope) && (!targets?.length || targets.map(String).includes(pageId));
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** When a token ends: a date, null when it does not expire, undefined when Meta would not say. */
 export async function metaTokenExpiry(token: string, deps: MetaDeps = {}): Promise<Date | null | undefined> {
   try {

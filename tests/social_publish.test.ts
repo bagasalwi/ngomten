@@ -258,7 +258,7 @@ describe("Meta token accounts", () => {
   }
   type Opts = { quota?: { used: number; limit: number }; oldest24h?: Date | null; link?: (key: string) => string };
   function metaHarness(b: TargetBundle, reply: MetaPublishResult | Error, opts: Opts = {}) {
-    const log: any = { targets: [], accounts: [], enqueued: [], service: [], meta: [], stories: [], storyUnsupported: [], prepared: [], cleaned: 0, settled: 0 };
+    const log: any = { targets: [], accounts: [], enqueued: [], service: [], meta: [], page: [], quota: 0, stories: [], storyUnsupported: [], prepared: [], cleaned: 0, settled: 0 };
     const repo: SocialRepo = {
       load: async () => b,
       updateTarget: async (_id, values) => { log.targets.push(values); },
@@ -282,12 +282,93 @@ describe("Meta token accounts", () => {
     const service = { post: async (path: string, body: any) => { log.service.push({ path, body }); return { outcome: "published" } as any; }, get: async () => ({}) as any, delete: async () => ({}) as any };
     const meta = {
       publish: async (secret: any, input: any) => { log.meta.push({ secret, input }); if (reply instanceof Error) throw reply; return reply; },
-      quota: async () => opts.quota ?? { used: 0, limit: 100 },
+      publishPage: async (secret: any, input: any) => { log.page.push({ secret, input }); if (reply instanceof Error) throw reply; return reply; },
+      quota: async () => { log.quota++; return opts.quota ?? { used: 0, limit: 100 }; },
       link: opts.link ?? ((key: string) => `https://x.example/api/social/media/T/${key.split("/").pop()}`),
     };
     return { log, deps: { repo, service: service as any, now: () => NOW, env, meta: meta as any } };
   }
   const published: MetaPublishResult = { outcome: "published", result: { id: "M1", code: "ABC", url: "https://www.instagram.com/p/ABC/" } };
+
+  describe("Facebook targets", () => {
+    const files = [{ storageKey: "renders/x/slide-01.png", mimeType: "image/png", width: 1080, height: 1440 }];
+    const reel = [{ storageKey: "content/c/r.mp4", mimeType: "video/mp4", width: 1080, height: 1920, duration: 42, fps: 30 }];
+    function pageBundle(options: Record<string, any> = { kind: "photo" }, media: any[] = files, account: Partial<TargetBundle["account"]> = {}): TargetBundle {
+      return {
+        target: { id: "pub_f", workspaceId: "ws_a", postId: "sp_1", platform: "facebook", status: "queued", attempts: 0, options, socialAccountId: "sa_f" },
+        post: { id: "sp_1", workspaceId: "ws_a", caption: "Halo", media: { files: media } },
+        account: { id: "sa_f", workspaceId: "ws_a", platform: "facebook", username: "Mokultur", status: "active", updatedAt: NOW, connection: "meta_token",
+          secretData: encryptSecret({ method: "meta_token", pageAccessToken: "EAAsecret", pageId: "P", igUserId: "178", graphVersion: "v26.0" }, env), ...account },
+      };
+    }
+    const live: MetaPublishResult = { outcome: "published", result: { id: "V1", url: "https://www.facebook.com/reel/V1/" } };
+
+    test("goes to the Page: never the social service, Instagram's API or Instagram's quota", async () => {
+      const { log, deps } = metaHarness(pageBundle(), live, { quota: { used: 100, limit: 100 } });
+      expect(await publishTarget({ publicationId: "pub_f", workspaceId: "ws_a" }, deps)).toBe("published");
+      expect([log.service.length, log.meta.length, log.quota]).toEqual([0, 0, 0]);
+      expect(log.page[0].secret).toMatchObject({ pageId: "P" });
+      // Facebook shows 3:4 as it is: no strips at the sides.
+      expect(log.prepared[0].o).toMatchObject({ padTo45: false });
+      expect(log.targets.at(-1)).toMatchObject({ status: "published", postUrl: "https://www.facebook.com/reel/V1/", externalPostId: "V1" });
+      expect(log.cleaned).toBe(1);
+    });
+
+    test("a Reels carries its length and size (Reels or normal video), then its own Story", async () => {
+      const { log, deps } = metaHarness(pageBundle({ kind: "reels", shareToStory: true }, reel), live);
+      await publishTarget({ publicationId: "pub_f" }, deps);
+      expect(log.page[0].input).toEqual({ kind: "reels", caption: "Halo", media: [{ url: "https://x.example/api/social/media/T/r.mp4", type: "video", duration: 42, width: 1080, height: 1920, fps: 30 }] });
+      expect(log.stories).toEqual([{ id: "V1", mode: "same" }]);
+    });
+
+    test("its Story sends its own file without a caption, and queues no further Story", async () => {
+      const { log, deps } = metaHarness(pageBundle({ kind: "story", storyOf: "pub_f0", storyFile: "content/c/r.mp4", storyMediaType: "video" }, reel), live);
+      await publishTarget({ publicationId: "pub_f" }, deps);
+      expect(log.page[0].input).toMatchObject({ kind: "story", caption: "" });
+      expect(log.stories).toEqual([]);
+    });
+
+    test("an ended token holds the post on the Facebook account only", async () => {
+      const { log, deps } = metaHarness(pageBundle(), { outcome: "account", accountStatus: "needs_login", message: "Token berakhir" });
+      expect(await publishTarget({ publicationId: "pub_f" }, deps)).toBe("needs_action");
+      expect(log.targets.at(-1)).toMatchObject({ status: "needs_action", responseMetadata: { held: "account" } });
+      expect(log.accounts).toContainEqual({ status: "needs_login", statusMessage: "Token berakhir" });
+    });
+
+    test("an account that is not a token account is held, never sent another way", async () => {
+      const { log, deps } = metaHarness(pageBundle({ kind: "photo" }, files, { connection: null, secretData: encryptSecret({ platform: "tiktok", account: {} }, env) }), live);
+      expect(await publishTarget({ publicationId: "pub_f" }, deps)).toBe("wait:account");
+      expect([log.service.length, log.page.length]).toEqual([0, 0]);
+    });
+
+    test("a crash after sending names Facebook and waits for a person", async () => {
+      const { log, deps } = metaHarness(pageBundle(), new Error("boom"));
+      expect(await publishTarget({ publicationId: "pub_f" }, deps)).toBe("needs_action");
+      expect(log.targets.at(-1).error).toContain("Facebook");
+    });
+
+    test("the Story card points to the Page", () => {
+      expect(storyPlan({ kind: "photo", story: { content: "card" } }, files[0], "same", "Mokultur", "facebook")).toMatchObject({ source: "card", sticker: false, hint: "Lihat post lengkapnya di Halaman Mokultur" });
+      expect(storyPlan({ kind: "photo", shareToStory: true }, files[0], "same", "Mokultur", "facebook").hint).toBe("Lihat post lengkapnya di Halaman Mokultur");
+    });
+
+    test("retries only what was surely not posted", () => {
+      expect(decide("facebook", { outcome: "retry", message: "x" } as any, 1, NOW).target).toBe("queued");
+      expect(decide("facebook", { outcome: "uncertain" } as any, 1).target).toBe("needs_action");
+    });
+
+    test("what Facebook accepts", () => {
+      const jpg = { mimeType: "image/jpeg", bytes: 1_000_000, width: 1080, height: 1440 };
+      const mp4 = { mimeType: "video/mp4", bytes: 20_000_000, width: 1080, height: 1920, duration: 45, fps: 30 };
+      expect(validateSocialMedia("facebook", "photo", [jpg], "")).toEqual([]);
+      expect(validateSocialMedia("facebook", "reels", [{ ...mp4, duration: 300 }], "")).toEqual([]);
+      expect(validateSocialMedia("facebook", "carousel", [jpg, jpg], "")).toEqual([]);
+      expect(validateSocialMedia("facebook", "carousel", [jpg, mp4], "")).toEqual(["Facebook: carousel berisi video belum bisa dikirim. Pakai foto semua."]);
+      expect(validateSocialMedia("facebook", "story", [{ ...mp4, duration: 75 }], "")[0]).toContain("Facebook: durasi maksimal");
+      expect(validateSocialMedia("facebook", "photo", [mp4], "")[0]).toContain("video tidak bisa dipakai");
+      expect(validateSocialMedia("facebook", "photo", [], "")).toEqual(["Pilih media untuk diunggah."]);
+    });
+  });
 
   test("token account goes to Meta, not the social service", async () => {
     const { log, deps } = metaHarness(tokenBundle(), published);
