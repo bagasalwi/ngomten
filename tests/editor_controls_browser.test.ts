@@ -33,6 +33,7 @@ const PHOTOS: Record<string, { templateId: string; style: Record<string, unknown
   classic: { templateId: "tmpl_classic_white_images", style: { logoVisible: false, logoVariant: "ngobrolin" }, editorialStyle: { headline: { fontFamily: "barlow-condensed", fontSize: 70, color: "#112233" } } },
   single: { templateId: "tmpl_single_image", style: {} },
   quote: { templateId: "tmpl_quote_card", style: {} },
+  tweet: { templateId: "tmpl_tweet_card", style: {}, editorialStyle: { headline: { fontSize: 44, color: "#000000" } } },
 };
 const PORT = 3143, NAME = "editor-controls-validation";
 
@@ -42,11 +43,18 @@ test("sizes, logo, footer, moments and saved styles work the same in the editors
   const write = async (ext: string, body: string) => { const file = resolve(root, `${NAME}.${ext}`); files.push(file); await writeFile(file, body); };
   await write("vite.ts", `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; import tailwindcss from "@tailwindcss/vite"; export default defineConfig({publicDir:"static",plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:${JSON.stringify(viteAliases(root))}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
   await write("html", `<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="app"></div><script type="module" src="/${NAME}.ts"></script></body></html>`);
+  // As the content page holds it: deep reactive data, bound to the editor.
+  await write("svelte", `<script lang="ts">
+    import CarouselEditor from './src/lib/components/CarouselEditor.svelte';
+    let { initial, ...rest }: any = $props();
+    let data = $state(initial);
+  </script>
+  <CarouselEditor bind:data output={data.outputs[0]} {...rest} />`);
   await write("ts", `
     import { mount } from 'svelte';
     import { writable } from 'svelte/store';
     import CanvaEditor from './src/lib/components/CanvaEditor.svelte';
-    import CarouselEditor from './src/lib/components/CarouselEditor.svelte';
+    import PhotoPage from './${NAME}.svelte';
     import './src/app.css';
     const params = new URLSearchParams(location.search), reels = ${JSON.stringify(REELS)}, photos = ${JSON.stringify(PHOTOS)};
     if (params.has('dark')) document.documentElement.classList.add('dark');
@@ -67,7 +75,7 @@ test("sizes, logo, footer, moments and saved styles work the same in the editors
       const output = { id: 'carousel', type: 'carousel', templateId: design.templateId, name: 'Carousel', status: 'draft', config: { imageMode: 'carousel', editorialStyle: design.editorialStyle || {} } };
       const data = { content: { id: 'fixture', title: 'Uji kontrol' }, outputs: [output], captions: [], metadata: [], assets: [{ id: 'image', role: 'source', type: 'image', storageKey: 'fixture.svg', originalFilename: 'fixture.svg' }],
         slides: [{ id: 'slide-1', outputId: 'carousel', position: 1, templateSlideType: 'cover', content: { title: 'Cerita di balik layar', badge: 'FILM', subtitle: 'Dari naskah', image: 'image' }, styleOverrides: design.style }] };
-      mount(CarouselEditor, { target, context, props: { data, output, templates: Object.values(photos).map((d: any) => ({ id: d.templateId, type: 'carousel', isActive: true, name: d.templateId })), onSaveOutputConfig: async () => {}, onSaveTemplateDefault: async () => {} } as any });
+      mount(PhotoPage, { target, context, props: { initial: data, templates: Object.values(photos).map((d: any) => ({ id: d.templateId, type: 'carousel', isActive: true, name: d.templateId })), onSaveOutputConfig: async () => {}, onSaveTemplateDefault: async () => {} } as any });
     }
   `);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", `${NAME}.vite.ts`], { cwd: root, stdout: "ignore", stderr: "ignore" });
@@ -170,6 +178,10 @@ test("sizes, logo, footer, moments and saved styles work the same in the editors
     await openTask(page, "Footer");
     await page.getByRole("combobox", { name: "Isi footer" }).selectOption("text");
     await until("card footer starts as the brand's handle", async () => { const c = await reel("reels-card"); return [c?.logoType, c?.footerType, c?.watermark, c?.logoWidth]; }, ["custom", "text", MOKULTUR.instagram, 333]);
+    // A text footer's size is its letters'; the box it stands in keeps its own field.
+    await page.getByLabel("Ukuran footer, angka").fill("200");
+    await page.keyboard.press("Enter");
+    await until("footer text size", async () => { const c = await reel("reels-card"); return [c?.footerSize, c?.footerWidth ?? 330]; }, [36, 330]);
     await shot("card-footer");
     await openTask(page, "Kartu");
     const cardStart = page.getByLabel("Mulai", { exact: true }).filter({ visible: true });
@@ -217,7 +229,20 @@ test("sizes, logo, footer, moments and saved styles work the same in the editors
     await until("chip", async () => [page_style?.headline?.color, page_style?.headline?.fontFamily], ["#F1FF32", "barlow-condensed"]);
     await page.getByRole("button", { name: "Judul besar", exact: true }).click();
     await until("photo title", async () => [page_style?.headline?.fontSize, page_style?.headline?.color], [88, "#000000"]);
+    // Every change is stored, also after the page's nested styles were (they are reactive data then).
+    await page.getByRole("group", { name: "Warna judul" }).getByRole("button", { name: "Putih" }).click();
+    await until("a later chip", async () => page_style?.headline?.color, "#FFFFFF");
+    await page.getByLabel("Ukuran maksimum, angka").fill("52");
+    await page.keyboard.press("Enter");
+    await until("a typed size", async () => page_style?.headline?.fontSize, 52);
     await shot("photo-title");
+    // The Tweet card's text colour is its theme's: no colour chips and no saved styles that would do nothing.
+    await open("photo=tweet");
+    await openTask(page, "Judul");
+    await shot("photo-tweet");
+    await page.getByLabel(/^Ukuran .*angka$/).filter({ visible: true }).first().waitFor();
+    expect(await page.getByRole("group", { name: "Warna judul" }).filter({ visible: true }).count()).toBe(0);
+    expect(await page.getByText("Gaya tersimpan", { exact: true }).filter({ visible: true }).count()).toBe(0);
     for (const name of ["single", "quote"]) {
       await open(`photo=${name}`);
       await openTask(page, "Logo");

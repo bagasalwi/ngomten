@@ -53,6 +53,8 @@
     if (l.w === b.w || Math.abs((l.w / l.h) / (b.w / b.h) - 1) > .03) return doc;
     return patchLayers(doc, pageId, [l.id], { x: Math.round(l.x + (l.w - b.w) / 2), w: b.w, h: b.h, radius: b.radius });
   };
+  /** ↑ and ↓ move a small element by a whole pixel at least: one percent of it would be rounded away. */
+  const percentStep = (l: Layer) => Math.max(1, Math.ceil(100 / Math.max(1, isMedia(l) ? baseBox(l).h : baseBox(l).w)));
   const percent = (l: Layer) => Math.round(isMedia(l) ? (l.h / baseBox(l).h) * 100 : (l.w / baseBox(l).w) * 100);
   /** How far Tinggi can go: 150%, or less where what is below the picture would leave the frame. */
   const tallest = (l: Layer) => {
@@ -100,10 +102,10 @@
             <SizeField label="Kiri / kanan" name="Kiri / kanan {l.name}" value={l.x} min={-Math.round(l.w / 2)} max={Math.round(size.width - l.w / 2)} step={2} onchange={(next) => move(l, "x", next)} />
             {#if isMedia(l)}
               {@const most = tallest(l)}
-              <SizeField label="Tinggi" name="Tinggi {l.name}" value={Math.min(most, Math.max(50, percent(l)))} min={50} max={most} unit="%" onchange={(next) => stretch(l, next)} />
+              <SizeField label="Tinggi" name="Tinggi {l.name}" value={percent(l)} min={50} max={most} step={percentStep(l)} unit="%" onchange={(next) => stretch(l, next)} />
               <p class={ui.hint}>Bertambah ke bawah, lebarnya tetap. Teks dan kartu di bawahnya ikut turun.{most < 150 ? ` Batasnya ${most}%: lebih dari itu, isi di bawahnya keluar dari bingkai. Naikkan kartunya dulu kalau perlu lebih tinggi.` : ""}</p>
             {:else if l.type !== "text"}
-              <SizeField label="Ukuran" name="Ukuran {l.name}" value={Math.min(150, Math.max(50, percent(l)))} min={50} max={150} unit="%" onchange={(next) => resize(l, next)} />
+              <SizeField label="Ukuran" name="Ukuran {l.name}" value={percent(l)} min={50} max={150} step={percentStep(l)} unit="%" onchange={(next) => resize(l, next)} />
             {/if}
             {#if withContent(l)}
               <label class="ins-check"><input type="checkbox" class={ui.checkbox} checked={!alone[l.id]} onchange={(e) => (alone = { ...alone, [l.id]: !e.currentTarget.checked })} />Geser dan ubah ukuran beserta isinya</label>
@@ -166,7 +168,7 @@
           {/if}
 
           {#if l.type === "glass" || l.type === "image" || l.type === "video"}
-            <SizeField label="Sudut" value={Math.min(200, l.radius)} min={0} max={200} step={2} onchange={(next) => patch(l, { radius: next })} />
+            <SizeField label="Sudut" value={l.radius} min={0} max={200} step={2} onchange={(next) => patch(l, { radius: next })} />
           {/if}
           {#if l.type !== "video"}
             <label class="ins-check"><input type="checkbox" class={ui.checkbox} checked={!l.hidden} onchange={(e) => patch(l, { hidden: !e.currentTarget.checked })} />Tampilkan elemen ini</label>

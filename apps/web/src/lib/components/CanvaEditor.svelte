@@ -1669,7 +1669,7 @@
                   <option value="slow">Kualitas lebih tinggi (paling lama)</option>
                 </select>
               </label>
-              <SizeField label="Detail gambar" value={44 - Number(config.exportQuality.crf)} min={16} max={28} unit="" hint="Geser ke kanan untuk detail lebih tajam. File menjadi lebih besar." onchange={(next) => { config.exportQuality.crf = 44 - next; triggerAutoSave(); }} />
+              <SizeField label="Detail gambar" value={44 - Number(config.exportQuality.crf)} min={16} max={28} unit="" hint="{exportDetailLabel(config.exportQuality.crf)}. Geser ke kanan untuk detail lebih tajam. File menjadi lebih besar." onchange={(next) => { config.exportQuality.crf = 44 - next; triggerAutoSave(); }} />
             </div>
           </details>
         {/if}

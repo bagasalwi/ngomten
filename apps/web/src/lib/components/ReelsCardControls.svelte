@@ -3,7 +3,7 @@
   import DesignField from "./DesignField.svelte";
   import FooterField from "./editor/FooterField.svelte";
   import LogoField from "./editor/LogoField.svelte";
-  import { FOOTER_CHOICES_ALL, LOGO_CHOICES_ALL, designPart, isBrandField } from "$lib/brand-parts";
+  import { FOOTER_CHOICES_ALL, LOGO_CHOICES_ALL, designPart, footerIsText, isBrandField } from "$lib/brand-parts";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import CategoryThemePicker from "./CategoryThemePicker.svelte";
   import { CATEGORY_THEMES, type CategoryTheme } from "$lib/category-themes";
@@ -14,14 +14,16 @@
   export let value: Record<string, any>;
   export let section: "style" | "media" | "timing" | "logo-timing" = "style";
   const dispatch = createEventDispatcher();
+  const workspaceBrand = useWorkspaceBrand();
   $: config = resolveReelsCard(value);
   // Horizontal media offset lives with size and position in the editor's "Bingkai video" section.
   // The logo and the footer have the shared blocks; their finer settings stay in the groups below.
-  $: fields = REELS_CARD_FIELDS.filter(f => f.key !== "mediaOffsetX" && !isBrandField(f) && (section === "media" ? f.group === "Media" : f.group !== "Media"));
+  // The Tweet card draws no footer.
+  $: footerAsText = footerIsText(config.footerType, $workspaceBrand);
+  $: fields = REELS_CARD_FIELDS.filter(f => f.key !== "mediaOffsetX" && !isBrandField(f, footerAsText) && !(f.group === "Footer" && config.cardStyle === "tweet") && (section === "media" ? f.group === "Media" : f.group !== "Media"));
   $: logo = designPart("logo", REELS_CARD_FIELDS, config)!;
-  $: footer = designPart("footer", REELS_CARD_FIELDS, config)!;
+  $: footer = designPart("footer", REELS_CARD_FIELDS, config, footerAsText)!;
   // A text footer without a text draws nothing on the card: it starts as the brand's own handle.
-  const workspaceBrand = useWorkspaceBrand();
   const footerPatch = (footerType: string) => ({ footerType, ...(footerType === "text" && !String(config.watermark || "").trim() ? { watermark: $workspaceBrand.instagram } : {}) });
   $: groups = [...new Set(fields.map(f => f.group))];
   function update(key: string, next: unknown) { dispatch("change", { ...value, [key]: next }); }
@@ -64,10 +66,10 @@
       </div>
     {/if}
   {:else}
-    {#if section === "style"}
+    {#if section === "style" && config.cardStyle !== "tweet"}
       <div data-task="footer" on:focusin={() => reelsCardSelection.set("card")}>
         <FooterField choices={FOOTER_CHOICES_ALL} choice={config.footerType} onchoice={(footerType) => patch(footerPatch(footerType))} text={config.watermark || ""} placeholder={$workspaceBrand.instagram} ontext={(watermark) => patch({ watermark })}
-          url={config.customFooterUrl || ""} onurl={(customFooterUrl) => patch({ customFooterUrl })} size={footer.size} onsize={(footerWidth) => patch({ footerWidth })}
+          url={config.customFooterUrl || ""} onurl={(customFooterUrl) => patch({ customFooterUrl })} size={footer.size} onsize={(next) => patch({ [footer.sizeKey!]: next })}
           position={config.footerAlign} onposition={(footerAlign) => patch({ footerAlign })} />
       </div>
     {/if}

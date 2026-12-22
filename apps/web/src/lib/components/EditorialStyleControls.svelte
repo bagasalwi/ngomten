@@ -37,6 +37,8 @@
   export let showHeadline = true;
   /** False where the title field itself has "Ukuran pas otomatis" and the size slider: one control for one value. */
   export let showHeadlineSize = true;
+  /** Off where the design draws the title in a colour of its own (Tweet: its theme). */
+  export let showHeadlineColor = true;
   /** The second text's font and weight too (designs that draw them from the style: clean, Stiker kit). */
   export let summaryFont = false;
   /** A design's own starting values per text (clean, Stiker kit), shown until a person changes one. */
@@ -107,7 +109,7 @@
           </select>
         </label>
       </div>
-      <div class="col-span-6"><HexColorControl label={showHeadlineSize ? "Warna judul" : "Warna judul lain"} value={headline.color} on:change={e => setStyle('headline','color',e.detail)} /></div>
+      {#if showHeadlineColor}<div class="col-span-6"><HexColorControl label={showHeadlineSize ? "Warna judul" : "Warna judul lain"} value={headline.color} on:change={e => setStyle('headline','color',e.detail)} /></div>{/if}
       {#if adaptiveHeadline}
         <div class="col-span-12">
           <SizeField label="Ukuran judul maksimum" value={headline.fontSize} min={36} max={90} step={2} hint="Gambar mengecil lebih dulu. Judul hanya diperkecil otomatis jika ruang masih tidak cukup." onchange={(next) => setStyle("headline", "fontSize", next)} />

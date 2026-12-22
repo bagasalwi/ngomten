@@ -6,18 +6,20 @@
   import { taskForGroup } from "$lib/editor-tasks";
   import DesignField from "./DesignField.svelte";
   import DesignBrandFields from "./editor/DesignBrandFields.svelte";
-  import { isBrandField } from "$lib/brand-parts";
+  import { footerIsText, isBrandField } from "$lib/brand-parts";
+  import { useWorkspaceBrand } from "$lib/workspace-brand";
   import LyricsFontPicker from "./LyricsFontPicker.svelte";
   import Icon from "./Icon.svelte";
   /** Design fields of a music layout. "media": the clip's frame and background; "style": everything else. */
   export let value: Record<string, any>;
   export let section: "media" | "style" = "style";
   const dispatch = createEventDispatcher();
+  const workspaceBrand = useWorkspaceBrand();
   const MEDIA_GROUPS = ["Sampul", "Video", "Piringan", "Latar", "Media"];
   $: config = resolveMusicLayout(value);
   $: kind = musicLayoutKind(config);
   // The anime label is chosen in the text panel (MusicLayoutPanel).
-  $: fields = MUSIC_LAYOUT_FIELDS[kind].filter((f) => f.key !== "themeType" && !isBrandField(f) && (section === "media") === MEDIA_GROUPS.includes(f.group));
+  $: fields = MUSIC_LAYOUT_FIELDS[kind].filter((f) => f.key !== "themeType" && !isBrandField(f, footerIsText(config.footerType, $workspaceBrand)) && (section === "media") === MEDIA_GROUPS.includes(f.group));
   // Lyrics first in Media & Gaya: it is what editors tune most.
   $: groups = [...new Set(fields.map((f) => f.group))].sort((a, b) => (a === "Lirik" ? -1 : b === "Lirik" ? 1 : 0));
   $: sampleLine = (config.lyrics?.lines || []).find((line: any) => line?.text?.trim()) || { text: "夜に駆ける", romanized: "Yoru ni kakeru" };

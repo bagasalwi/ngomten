@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { designPart } from "$lib/brand-parts";
+  import { designPart, footerIsText } from "$lib/brand-parts";
+  import { useWorkspaceBrand } from "$lib/workspace-brand";
   import type { DesignFieldSpec } from "$lib/components/DesignField.svelte";
   import FooterField from "./FooterField.svelte";
   import LogoField from "./LogoField.svelte";
@@ -19,8 +20,9 @@
     /** Focus went into a block: the preview selects that element. */
     onpart?: (group: "Logo" | "Footer") => void;
   } = $props();
+  const workspaceBrand = useWorkspaceBrand();
   const logo = $derived(designPart("logo", fields, config));
-  const footer = $derived(designPart("footer", fields, config));
+  const footer = $derived(designPart("footer", fields, config, footerIsText(config.footerType, $workspaceBrand)));
 </script>
 
 {#if logo}

@@ -8,15 +8,17 @@
   import { taskForGroup } from "$lib/editor-tasks";
   import DesignField from "./DesignField.svelte";
   import DesignBrandFields from "./editor/DesignBrandFields.svelte";
-  import { isBrandField } from "$lib/brand-parts";
+  import { footerIsText, isBrandField } from "$lib/brand-parts";
+  import { useWorkspaceBrand } from "$lib/workspace-brand";
   import LyricsFontPicker from "./LyricsFontPicker.svelte";
   import Icon from "./Icon.svelte";
   export let value: Record<string, any>;
   /** "media": video framing + media fields; "style": lyrics look and song card design. */
   export let section: "media" | "style" = "style";
   const dispatch = createEventDispatcher();
+  const workspaceBrand = useWorkspaceBrand();
   $: config = resolveMusicLyrics(value);
-  $: fields = MUSIC_LYRICS_FIELDS.filter(f => !isBrandField(f) && (section === "media" ? f.group === "Media" : f.group !== "Media"));
+  $: fields = MUSIC_LYRICS_FIELDS.filter(f => !isBrandField(f, footerIsText(config.footerType, $workspaceBrand)) && (section === "media" ? f.group === "Media" : f.group !== "Media"));
   // Lyrics first: it is what editors tune most.
   $: groups = [...new Set(fields.map(f => f.group))].sort((a, b) => (a === "Lirik" ? -1 : b === "Lirik" ? 1 : 0));
   const mediaFitOptions = [

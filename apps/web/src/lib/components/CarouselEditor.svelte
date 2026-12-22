@@ -349,12 +349,12 @@
   }
 
   // The size, colour chips and saved styles every title field of a page shows. Bincang draws its own
-  // colours and spacing, so it has the size alone.
+  // colours and spacing, and the Tweet card's colours are its theme's: those two have the size alone.
   $: titleLook = titleSize ? {
     size: titleSize,
     onSize: (fontSize: number) => setNkTitle({ fontSize }),
     onAuto: (autoFit: boolean) => setNkTitle({ autoFit }),
-    ...(plainTitle ? { colors: TITLE_COLORS, color: String(plainTitle.color || ""), onColor: (color: string) => setNkTitle({ color }) } : {}),
+    ...(plainTitle && !isTweetCard ? { colors: TITLE_COLORS, color: String(plainTitle.color || ""), onColor: (color: string) => setNkTitle({ color }) } : {}),
   } : {};
   $: titleStyleLook = { headlineSize: Number(plainTitle?.fontSize), headlineColor: String(plainTitle?.color || ""), headlineLineHeight: Number(plainTitle?.lineHeight), headlineLetterSpacing: Number(plainTitle?.letterSpacing) };
   const useTitleStyle = (look: TextLook) => setNkTitle({ fontSize: look.headlineSize, lineHeight: look.headlineLineHeight, letterSpacing: look.headlineLetterSpacing, ...(look.headlineColor ? { color: look.headlineColor } : {}) });
@@ -728,7 +728,8 @@
     const slideId = currentSlide.id;
     trackPage(slideId, { styleOverrides });
     data = { ...data, slides: (data.slides || []).map((slide: any) => slide.id === slideId ? { ...slide, styleOverrides } : slide) };
-    const patch = structuredClone(styleOverrides);
+    // JSON, not structuredClone: nested parts of the page data are reactive proxies, which it refuses.
+    const patch = clone(styleOverrides);
     const revision = ++slideSaveRevision;
     slideSaveStatus = "saving";
     slideContentSave = queued(async () => {
@@ -1823,7 +1824,7 @@
               <TextStylesField look={titleStyleLook} range={PHOTO_TITLE_RANGE} ownColor onuse={useTitleStyle} />
             {/snippet}
             {#snippet titleAdvanced()}
-              <EditorialStyleControls headlineOnly showDecorations={true} adaptiveHeadline={false} showHeadlineSize={!titleSize}
+              <EditorialStyleControls headlineOnly showDecorations={true} adaptiveHeadline={false} showHeadlineSize={!titleSize} showHeadlineColor={!isTweetCard}
                 showEmphasis={ownLookCustom || output?.templateId === "tmpl_news_poster_images" || isSingleImage || (currentEditorialControls as any)?.headline?.emphasisBackgroundEnabled}
                 baseStyles={ownLookDefaults || {}}
                 value={pageControls} on:change={(event) => handleUpdateSlideStyle(event.detail)} />
@@ -1833,7 +1834,7 @@
                 onField={(key, value) => updateSlideField(key, value)} onApply={applyTweet} />
               <TitleField id="slide-field-2" label="Teks tweet" value={currentSlide.content.title || ""} onChange={(next) => updateSlideField("title", next)}
                 maxLength={1000} rows={5} emphasis="huruf tebal" hint="Enter untuk baris baru. @akun, #tagar, dan link otomatis biru seperti di X."
-                advanced={titleAdvanced} {...titleLook} styles={plainTitle && titleSize ? titleStyles : undefined} />
+                advanced={titleAdvanced} {...titleLook} />
             {:else if currentSlide.templateSlideType === "cover"}
               {#if !cleanFields || cleanFields.badge}
               <label for="slide-field-1" class="ins-label" data-task="kategori">{coverFields?.badge || (isComposition ? "Kategori berita" : "Kategori")}

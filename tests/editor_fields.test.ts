@@ -87,3 +87,11 @@ describe("one list of title styles for every editor", () => {
     expect(normalizeTextStyles({ styles: [{ name: "Besar", ...photo }] })[0]).toMatchObject(photo);
   });
 });
+
+test("a dot between thousands is not a decimal point where the field has no decimals", () => {
+  expect(parseNumber("1.080", 0)).toBe(1080);
+  expect(parseNumber("1.080 px", 0)).toBe(1080);
+  expect(parseNumber("1.5", 0)).toBe(1.5);
+  expect(parseNumber("1.125", 2)).toBe(1.125);
+  expect(parseNumber("1.080")).toBe(1.08);
+});

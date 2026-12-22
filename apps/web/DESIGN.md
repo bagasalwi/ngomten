@@ -826,7 +826,10 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   (a select), the file under "Unggah logo sendiri" (`BrandUpload`), **Ukuran logo**, **Posisi logo**
   (`.seg` Kiri · Tengah · Kanan). Footer: **Isi footer**, "Teks footer" or the file, **Ukuran
   footer**, **Posisi footer**. Sizes are in percent and 100% is the design's own size, whatever it
-  stores (a scale or px). "Tanpa logo" / "Tanpa footer" is the only way to hide one, and it hides
+  stores (a scale or px); the bar under the preview says the same percent. A footer drawn as text (an
+  own text, or the handles of a brand without a footer image: `footerIsText`) is sized by its letters,
+  and where a design draws those at one size the block has no size and "Lebar" stays under Opsi
+  lanjutan. "Tanpa logo" / "Tanpa footer" is the only way to hide one, and it hides
   the size and the side with it; a page hidden with the older `logoVisible: false` reads as "Tanpa
   logo", and picking a logo shows it again. A part the design does not read is not passed, so it is
   not shown. Reel designs with a field list go through `DesignBrandFields`; the finer settings
@@ -1077,8 +1080,8 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   photo's or builder text's colour alone. Each style is an outline chip (pressed
   when the title looks like it) with a small ghost × next to it; "Simpan gaya ini" opens a
   one-line form for the name ("Nama yang sudah ada akan diperbarui"). Removing shows a notice
-  with Urungkan (undo over confirm). Not for Bincang and the Tweet card on Reels, which draw
-  their own title colours and spacing. Saved in `app_settings` (`text_styles:<workspaceId>`), no migration.
+  with Urungkan (undo over confirm). Not for Bincang and the Tweet card (photo and Reels),
+  which draw their own title colours; they have no colour chips either. Saved in `app_settings` (`text_styles:<workspaceId>`), no migration.
 - **Preset sisipan** (Sisipan gambar, above "Posisi cepat"; `$lib/insert-presets`): Penuh, Kartu
   tengah, Pojok kanan atas, Stiker kiri bawah. One click sets the width, the place, the corner
   radius and the shadow, clear of the logo row (260 px) and of the caption zone; the picture, its

@@ -7,14 +7,16 @@
   import { HIGHLIGHT_FIELDS, resolveHighlight, type HighlightField } from "@ngomten/template-engine";
   import DesignField from "./DesignField.svelte";
   import DesignBrandFields from "./editor/DesignBrandFields.svelte";
-  import { isBrandField } from "$lib/brand-parts";
+  import { footerIsText, isBrandField } from "$lib/brand-parts";
+  import { useWorkspaceBrand } from "$lib/workspace-brand";
   import Icon from "./Icon.svelte";
   export let value: Record<string, any>;
   /** "media": video frame and canvas; "style": logos (with the partner upload), headline, label, footer. */
   export let section: "media" | "style" = "style";
   const dispatch = createEventDispatcher();
+  const workspaceBrand = useWorkspaceBrand();
   $: config = resolveHighlight(value);
-  $: fields = HIGHLIGHT_FIELDS.filter(f => !isBrandField(f) && (section === "media" ? f.group === "Video" : f.group !== "Video"));
+  $: fields = HIGHLIGHT_FIELDS.filter(f => !isBrandField(f, footerIsText(config.footerType, $workspaceBrand)) && (section === "media" ? f.group === "Video" : f.group !== "Video"));
   $: groups = [...new Set(fields.map(f => f.group))];
   const groupTitles: Record<string, string> = { Logo: "Logo", Judul: "Judul & kotak", Label: "Label artis/lagu", Footer: "Footer", Video: "Bingkai video" };
   let uploading = false;

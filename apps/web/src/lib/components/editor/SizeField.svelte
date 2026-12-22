@@ -50,7 +50,7 @@
     if (next !== value) onchange(next);
   }
   function settle() {
-    const typed = draft === null ? null : parseNumber(draft);
+    const typed = draft === null ? null : parseNumber(draft, decimals);
     // Only a number that differs from the one shown is a change: focusing and leaving writes nothing.
     const changed = typed !== null && numberText(typed, decimals, signed) !== shown;
     draft = null;
@@ -61,7 +61,7 @@
     else if (event.key === "Escape" && draft !== null) { event.preventDefault(); event.stopPropagation(); draft = null; }
     else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       event.preventDefault();
-      const from = (draft === null ? null : parseNumber(draft)) ?? value * factor;
+      const from = (draft === null ? null : parseNumber(draft, decimals)) ?? value * factor;
       draft = null;
       put(from + (event.key === "ArrowUp" ? nudge : -nudge));
     }

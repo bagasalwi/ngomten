@@ -5,7 +5,11 @@ import { writable, type Writable } from "svelte/store";
  * Classic White). Geometry is in export pixels; previews convert with 1080 / stage width.
  */
 export type Box = { left: number; top: number; width: number; height: number };
-export type SizeSpec = { key: string; label: string; min: number; max: number; step: number; unit: "px" | "%" | "×" };
+export type SizeSpec = {
+  key: string; label: string; min: number; max: number; step: number; unit: "px" | "%" | "×";
+  /** The design's own size: the size is then shown in percent of it, as the panel's "Ukuran logo" is. */
+  base?: number;
+};
 
 /** Snap to the canvas centre line when within this many export pixels. */
 export const SNAP = 14;
@@ -21,7 +25,7 @@ export const clampRound = (v: number, min: number, max: number) => Math.round(Ma
 export const roundTo = (value: number, step: number) => Math.round(value / step) * step;
 export const sizeClamp = (s: SizeSpec, v: number) => Number(Math.min(s.max, Math.max(s.min, roundTo(v, s.step))).toFixed(2));
 export const displaySize = (s: SizeSpec | null, v: number) =>
-  !s ? "" : s.unit === "×" ? `${v.toFixed(2)}×` : s.unit === "%" ? `${Math.round(v * 100)}%` : `${Math.round(v)} px`;
+  !s ? "" : s.base ? `${Math.round((v / s.base) * 100)}%` : s.unit === "×" ? `${v.toFixed(2)}×` : s.unit === "%" ? `${Math.round(v * 100)}%` : `${Math.round(v)} px`;
 
 export function union(rects: Array<{ left: number; top: number; right: number; bottom: number }>): Box | null {
   if (!rects.length) return null;

@@ -56,10 +56,18 @@ export function photoLogoPatch(logo: PhotoLogo, choice: string): Record<string, 
 // --- Reel designs that list their fields (REELS_CARD_FIELDS, HIGHLIGHT_FIELDS, MUSIC_*, REELS_DESIGN_FIELDS) ---
 
 type BrandField = DesignFieldSpec & { default?: unknown };
-const SIZE_KEYS = { logo: ["logoWidth", "logoHeight"], footer: ["footerWidth", "footerHeight"] };
+/**
+ * The footer is letters, not a picture: an own text, or the handles of a brand without a footer
+ * image. Its size is then the size of the letters (`footerSize`, where the design has one); the
+ * width is only the box they stand in, and stays with the design's finer settings.
+ */
+export const footerIsText = (footerType: string, brand: { socialFooterUrl?: string }) =>
+  footerType === "text" || (footerType === "official-socials" && !brand.socialFooterUrl);
+const LOGO_SIZE = ["logoWidth", "logoHeight"];
+const footerSizeKeys = (asText: boolean) => [asText ? "footerSize" : "footerWidth", "footerHeight"];
 /** Fields the logo and footer blocks show; the design's own list of fields leaves them out. */
-export const isBrandField = (field: { key: string }) =>
-  ["logoType", "footerType", "footerAlign", ...SIZE_KEYS.logo, ...SIZE_KEYS.footer].includes(field.key);
+export const isBrandField = (field: { key: string }, footerAsText = false) =>
+  ["logoType", "footerType", "footerAlign", ...LOGO_SIZE, ...footerSizeKeys(footerAsText)].includes(field.key);
 
 const percentOf = (field: BrandField | undefined, value: unknown): PartSize | undefined => {
   const own = Number(field?.default);
@@ -69,11 +77,12 @@ const percentOf = (field: BrandField | undefined, value: unknown): PartSize | un
 export interface DesignPart { choiceKey: string; choices: PartChoice[]; sizeKey?: string; size?: PartSize; alignKey?: string }
 
 /** The logo or the footer of a reel design, read from its own list of fields; null when it has none. */
-export function designPart(part: "logo" | "footer", fields: BrandField[], config: Record<string, any>): DesignPart | null {
+export function designPart(part: "logo" | "footer", fields: BrandField[], config: Record<string, any>, footerAsText = false): DesignPart | null {
   const choice = fields.find((field) => field.key === `${part}Type`);
   if (!choice) return null;
   const words = part === "logo" ? LOGO_WORDS : FOOTER_WORDS;
-  const size = fields.find((field) => SIZE_KEYS[part].includes(field.key));
+  const keys = part === "logo" ? LOGO_SIZE : footerSizeKeys(footerAsText);
+  const size = fields.find((field) => keys.includes(field.key));
   const align = fields.find((field) => field.key === `${part}Align`);
   return {
     choiceKey: choice.key,

@@ -34,7 +34,7 @@ const field = (fields: Array<{ key: string; min?: number; max?: number }>, key: 
 /** −/+ steps (multiples of the field steps): 10 px for widths, 2 px for lyric text, 5% for the video. */
 const SPECS = (fields: typeof REELS_CARD_FIELDS | typeof MUSIC_LYRICS_FIELDS): Record<CardReelsPart, SizeSpec> => ({
   card: { key: "cardWidth", label: "Kartu", ...field(fields, "cardWidth"), step: 10, unit: "px" },
-  logo: { key: "logoWidth", label: "Logo", ...field(fields, "logoWidth"), step: 10, unit: "px" },
+  logo: { key: "logoWidth", label: "Logo", ...field(fields, "logoWidth"), step: 10, unit: "px", base: Number((fields as ReadonlyArray<{ key: string; default?: unknown }>).find((f) => f.key === "logoWidth")?.default) || undefined },
   media: { key: "mediaScale", label: "Video", ...MEDIA_SCALE_RANGE, step: 0.05, unit: "%" },
   lyrics: { key: "lyricsFontSize", label: "Lirik", ...(fields === MUSIC_LYRICS_FIELDS ? field(fields, "lyricsFontSize") : { min: 28, max: 120 }), step: 2, unit: "px" },
 });

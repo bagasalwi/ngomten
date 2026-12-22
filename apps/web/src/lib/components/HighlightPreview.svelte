@@ -177,7 +177,7 @@
   const field = (key: string) => HIGHLIGHT_FIELDS.find((f: any) => f.key === key) as any;
   const spec = (key: string, label: string, step: number, unit: SizeSpec["unit"]): SizeSpec => ({ key, label, min: field(key)?.min ?? 1, max: field(key)?.max ?? 999, step, unit });
   const SIZES: Record<HighlightPart, SizeSpec> = {
-    logo: spec("logoHeight", "Logo", 4, "px"),
+    logo: { ...spec("logoHeight", "Logo", 4, "px"), base: Number(field("logoHeight")?.default) || undefined },
     headline: spec("headlineSize", "Judul", 2, "px"),
     label: spec("labelSize", "Label", 2, "px"),
     media: spec("mediaScale", "Video", 0.05, "×"),
