@@ -17,6 +17,8 @@ export interface MetaDeps {
   sleep?: (ms: number) => Promise<void>;
   now?: () => Date;
   env?: Env;
+  /** How long one call may take (30 s; longer where Meta downloads a file before it answers). */
+  callTimeoutMs?: number;
 }
 
 export class MetaGraphError extends Error {
@@ -41,7 +43,7 @@ export function cleanMetaToken(raw: string): string {
 export const metaGraphVersion = (env: Env = process.env) => (env.META_GRAPH_API_VERSION || "").trim() || META_GRAPH_DEFAULT_VERSION;
 
 /** A copy of a Graph answer with the token and every access_token field replaced by "***". */
-function masked(value: unknown, token: string): unknown {
+export function masked(value: unknown, token: string): unknown {
   if (typeof value === "string") return token && value.includes(token) ? value.split(token).join("***") : value;
   if (Array.isArray(value)) return value.map((item) => masked(item, token));
   if (value && typeof value === "object") {
@@ -53,9 +55,10 @@ function masked(value: unknown, token: string): unknown {
 export function metaGraph(token: string, deps: MetaDeps = {}) {
   const doFetch = deps.fetch ?? fetch;
   const base = `https://graph.facebook.com/${metaGraphVersion(deps.env ?? process.env)}`;
+  const timeoutMs = deps.callTimeoutMs ?? CALL_TIMEOUT_MS;
   async function call<T>(method: "GET" | "POST", path: string, params: Record<string, string> = {}): Promise<T> {
     const url = new URL(`${base}${path.startsWith("/") ? path : `/${path}`}`);
-    let init: RequestInit = { method, signal: AbortSignal.timeout(CALL_TIMEOUT_MS) };
+    let init: RequestInit = { method, signal: AbortSignal.timeout(timeoutMs) };
     if (method === "GET") {
       for (const [key, value] of Object.entries({ ...params, access_token: token })) url.searchParams.set(key, value);
     } else {
