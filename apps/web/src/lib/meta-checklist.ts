@@ -10,9 +10,11 @@ export type TokenLookup = {
   problem: string | null;
   pagesWithoutInstagram: string[];
   scopesKnown: boolean;
+  /** The token may post to the Facebook Page too (pages_manage_posts). */
+  facebookReady?: boolean;
 };
 
-export type TokenCheckId = "read" | "pages" | "instagram" | "scopes" | "expiry";
+export type TokenCheckId = "read" | "pages" | "instagram" | "scopes" | "facebook" | "expiry";
 export interface TokenCheck {
   id: TokenCheckId;
   state: "ok" | "fail" | "warn" | "waiting";
@@ -64,6 +66,13 @@ export function tokenChecklist(answer: { lookup: TokenLookup } | { error: string
   if (!lookup.scopesKnown) checks.push({ id: "scopes", state: "warn", text: "Izin belum bisa dibaca; dicek lagi saat menghubungkan." });
   else if (lookup.missingScopes.length) checks.push({ id: "scopes", state: "fail", text: `Izin yang belum dicentang: ${lookup.missingScopes.join(", ")}`, fix: "token" });
   else checks.push({ id: "scopes", state: "ok", text: "Izin publikasi lengkap" });
+
+  // Facebook is a bonus: without it Instagram still connects.
+  if (lookup.scopesKnown && lookup.facebookReady !== undefined) {
+    checks.push(lookup.facebookReady
+      ? { id: "facebook", state: "ok", text: "Bisa memposting ke Halaman Facebook juga" }
+      : { id: "facebook", state: "warn", text: "Belum bisa memposting ke Halaman Facebook. Centang juga pages_manage_posts kalau mau sekalian ke Facebook." });
+  }
 
   // No expiry and no scopes: Meta's token debugger could not be read, so the expiry is unknown.
   if (lookup.shortLived) checks.push({ id: "expiry", state: "warn", text: `Token ini berakhir dalam ${timeLeft(lookup.expiresAt, now)}. Di langkah berikutnya kita buat jadi jangka panjang.`, fix: "perpanjang" });

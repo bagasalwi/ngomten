@@ -166,7 +166,8 @@ export async function deliverPushEvent(event: PushEvent, deps: DeliverDeps): Pro
 
 const PLATFORM_LABEL: Record<string, string> = { instagram: "Instagram", tiktok: "TikTok", facebook: "Facebook" };
 const platformLabel = (platform: string) => PLATFORM_LABEL[platform] || platform;
-const handle = (username?: string | null) => (username ? ` @${username.replace(/^@/, "")}` : "");
+/** " @username", or a Facebook Page's plain name. */
+const handle = (username: string | null | undefined, platform: string) => (!username ? "" : platform === "facebook" ? ` ${username}` : ` @${username.replace(/^@/, "")}`);
 /** A content's name for a notification: its title, unless that is still the bare link. */
 const contentName = (title?: string | null) => (title && !/^https?:\/\/\S+$/.test(title.trim()) ? title : "Konten baru");
 
@@ -209,7 +210,7 @@ export function publicationEvent(input: {
   /** The platform did not answer: it may be online already (Publikasi: "Perlu dicek"). */
   needsCheck?: boolean;
 }): PushEvent {
-  const where = `${platformLabel(input.platform)}${handle(input.username)}`;
+  const where = `${platformLabel(input.platform)}${handle(input.username, input.platform)}`;
   const what = input.story ? "Story" : "Post";
   const reason = clip(input.error || "Buka Publikasi untuk melihat alasannya.", 120);
   return {
@@ -230,7 +231,7 @@ export function accountNeedsLoginEvent(account: { id: string; workspaceId: strin
     type: "account", workspaceId: account.workspaceId, userIds: [], workspaceAdmins: true,
     message: {
       title: "Akun perlu login ulang",
-      body: `${platformLabel(account.platform)}${handle(account.username)}: sesinya berakhir. Hubungkan lagi di Akun publikasi supaya post bisa tayang.`,
+      body: `${platformLabel(account.platform)}${handle(account.username, account.platform)}: sesinya berakhir. Hubungkan lagi di Akun publikasi supaya post bisa tayang.`,
       url: "/publishing",
       tag: `account-${account.id}`,
     },

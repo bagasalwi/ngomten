@@ -1,7 +1,7 @@
 ---
 name: Ngomten
 description: Editorial content workbench on shadcn-svelte (Tailwind v4), paper-and-ink theme from the public page. Calm chrome, posts as the loudest thing on screen.
-updated: 2026-12-22 (Cahaya and Arcade complete: 29 templates, "Isi khusus halaman ini" (FamilyFields) for scores, rows and arrangements, Maskot with a pose per page, six mascot pictures, its name and the one-colour logo on Brand → Identitas, a dark or light theme for a Cahaya cover. Before: Two template families: Cahaya, dark or light, and Arcade. Before: One form for sizes, logo, footer, moments and saved title styles in every editor: SizeField, LogoField, FooterField, TimeField, TextStylesField; "+30 menit / +1 jam / +2 jam" beside a schedule field. Then: the logo side shown is the one drawn, Selesai never before Mulai, Reels Card cuts within 3 minutes. Before: Audio in the Reels editor: the video's volume, mute and fades, and uploaded music that steps back under speech, heard in the preview and shown as a Musik row. Before: Gabung video, several videos of a content joined into one. Before: Belah klip: the video split at the playhead, pieces numbered on the Video row, dropped with Delete and ordered in the panel. Before: Potong video in every reel: the Video row with the kept part and its wave under each design's preview, VideoTimeline, the cut kept on reopening and on a template switch, the cover's frame picked inside it. Before: Publishing review fixes: the Story preview laid out at 1080 × 1920 and scaled, a readable Story label pill on every palette, StepBar labels by the bar's own width, a picked render that cannot be used says why on Konten. Before: Ubah Story in Publikasi while a post is scheduled. Before: Buat post as a six-step wizard, PostWizard replacing PostComposer: picture cards with Sudah diposting, a Story step, Cek & kirim with Ubah per row. Before: Story setelah tayang: what goes to Story, its label, line, background and logo chosen in StoryEditor with a live StoryPreview drawn by the worker's own template. Before: Siapkan publikasi: a guided connect at /publishing/mulai, seven steps with a shared StepBar, Persiapan ticks with how-tos, the Graph API Explorer steps drawn as pictures, a pasted token checked into a plain-sentence checklist, Perpanjang only for a short-lived token, TikTok through the same TiktokConnect as Akun publikasi. Before: Token Meta: Instagram can be connected with a Meta token (official API) as a fourth way in the connect dialog, a short-lived token warned in amber and one without publish permission not connectable; token accounts show how they are connected, the token's expiry and the API quota on their card; the composer hides what the token cannot do with one muted line. Before: Apa isi kontennya?: a link without usable media (an X post that cannot be opened, a video that cannot be downloaded) makes nothing and asks for the video or photo and a Referensi on the content page; no stand-in photo or made-up text. Before: Self-hosting: Status sistem at /status for App Admins, a server pill and Atur AI on the dashboard, Topik konten on Brand → Identitas and in the setup wizard, no landing page at /. Before: Hapus file and Buat ulang on Konten: a content's files removed with its record kept, fetched again from the link and rendered again. Before: Penyimpanan in Pengaturan: a bucket (Cloudflare R2, Amazon S3, MinIO) tried before it is saved, turned on for new files, old files moved in the background and then removed from the server. Before: Masuk di aplikasi: a one-time QR code on /aplikasi signs the Android app in. Before: Aplikasi Android: /aplikasi for every member, the APK from the server's downloads folder behind sign-in, install steps and a QR code to open the page on the phone. Before: Akun & keamanan: Akun page, forced password change on /amankan-akun, Lupa password and password links by email, two-step verification with recovery codes, sign-in history, Keluar by POST. Before: Paper and ink: the app takes the public page's colours, a cream sidebar, warm page, white cards and warm near-black, with a neutral --canvas for the editor and builder stages. Before: Siapkan workspace in six steps: Isi dari website, category and watermark, Versi latar gelap for logos (also on Brand), Desain and Caption steps, a browser draft to pick up later, Undang tim on the done card. Before: Default kit on new images: "Pakai juga untuk gambar dan carousel baru" in Siapkan workspace and the brand kit form, colours and fonts in the plain designs, each design keeping its light or dark. Before: Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
+updated: 2026-12-22 (Cahaya and Arcade complete: 29 templates, "Isi khusus halaman ini" (FamilyFields) for scores, rows and arrangements, Maskot with a pose per page, six mascot pictures, its name and the one-colour logo on Brand → Identitas, a dark or light theme for a Cahaya cover. Before: Two template families: Cahaya, dark or light, and Arcade. Before: Facebook beside Instagram: a third account card with Aktifkan, a ticked Facebook target sharing kind, caption and Story in Buat post, Kirim ke Facebook / Kirim ke Instagram on Publikasi. Before: One form for sizes, logo, footer, moments and saved title styles in every editor: SizeField, LogoField, FooterField, TimeField, TextStylesField; "+30 menit / +1 jam / +2 jam" beside a schedule field. Then: the logo side shown is the one drawn, Selesai never before Mulai, Reels Card cuts within 3 minutes. Before: Audio in the Reels editor: the video's volume, mute and fades, and uploaded music that steps back under speech, heard in the preview and shown as a Musik row. Before: Gabung video, several videos of a content joined into one. Before: Belah klip: the video split at the playhead, pieces numbered on the Video row, dropped with Delete and ordered in the panel. Before: Potong video in every reel: the Video row with the kept part and its wave under each design's preview, VideoTimeline, the cut kept on reopening and on a template switch, the cover's frame picked inside it. Before: Publishing review fixes: the Story preview laid out at 1080 × 1920 and scaled, a readable Story label pill on every palette, StepBar labels by the bar's own width, a picked render that cannot be used says why on Konten. Before: Ubah Story in Publikasi while a post is scheduled. Before: Buat post as a six-step wizard, PostWizard replacing PostComposer: picture cards with Sudah diposting, a Story step, Cek & kirim with Ubah per row. Before: Story setelah tayang: what goes to Story, its label, line, background and logo chosen in StoryEditor with a live StoryPreview drawn by the worker's own template. Before: Siapkan publikasi: a guided connect at /publishing/mulai, seven steps with a shared StepBar, Persiapan ticks with how-tos, the Graph API Explorer steps drawn as pictures, a pasted token checked into a plain-sentence checklist, Perpanjang only for a short-lived token, TikTok through the same TiktokConnect as Akun publikasi. Before: Token Meta: Instagram can be connected with a Meta token (official API) as a fourth way in the connect dialog, a short-lived token warned in amber and one without publish permission not connectable; token accounts show how they are connected, the token's expiry and the API quota on their card; the composer hides what the token cannot do with one muted line. Before: Apa isi kontennya?: a link without usable media (an X post that cannot be opened, a video that cannot be downloaded) makes nothing and asks for the video or photo and a Referensi on the content page; no stand-in photo or made-up text. Before: Self-hosting: Status sistem at /status for App Admins, a server pill and Atur AI on the dashboard, Topik konten on Brand → Identitas and in the setup wizard, no landing page at /. Before: Hapus file and Buat ulang on Konten: a content's files removed with its record kept, fetched again from the link and rendered again. Before: Penyimpanan in Pengaturan: a bucket (Cloudflare R2, Amazon S3, MinIO) tried before it is saved, turned on for new files, old files moved in the background and then removed from the server. Before: Masuk di aplikasi: a one-time QR code on /aplikasi signs the Android app in. Before: Aplikasi Android: /aplikasi for every member, the APK from the server's downloads folder behind sign-in, install steps and a QR code to open the page on the phone. Before: Akun & keamanan: Akun page, forced password change on /amankan-akun, Lupa password and password links by email, two-step verification with recovery codes, sign-in history, Keluar by POST. Before: Paper and ink: the app takes the public page's colours, a cream sidebar, warm page, white cards and warm near-black, with a neutral --canvas for the editor and builder stages. Before: Siapkan workspace in six steps: Isi dari website, category and watermark, Versi latar gelap for logos (also on Brand), Desain and Caption steps, a browser draft to pick up later, Undang tim on the done card. Before: Default kit on new images: "Pakai juga untuk gambar dan carousel baru" in Siapkan workspace and the brand kit form, colours and fonts in the plain designs, each design keeping its light or dark. Before: Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -394,7 +394,8 @@ admins; other members see "Minta admin workspace menghubungkan akun."
   outlined in `--primary`), not screenshots: Ngomten can't sign in to Meta and Meta's pages move.
 - **Checklist** (`$lib/meta-checklist`): a pasted token is checked on paste (and with Periksa) and
   answered as one plain sentence per check — Token terbaca, Halaman Facebook ditemukan, Akun
-  Instagram, Izin publikasi, masa berlaku — with a round mark (emerald ✓, red ✗, amber !, muted
+  Instagram, Izin publikasi, posting ke Halaman (only ever amber: Instagram connects without it),
+  masa berlaku — with a round mark (emerald ✓, red ✗, amber !, muted
   clock for "Diperiksa setelah langkah di atas beres."). A failed check names what is wrong and
   offers the step that fixes it (**Ulangi langkah Token** / **Buka Persiapan**). The footer's main
   button follows the checklist: **Hubungkan**, **Lanjut ke Perpanjang**, or none until fixed.
@@ -1728,7 +1729,7 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   pribadi"); never logged, `Cache-Control: no-store`.
 - Explain roles in the UI with short role cards (icon, name, count, one sentence), not jargon.
 
-## 12. Publishing (Instagram, TikTok)
+## 12. Publishing (Instagram, Facebook, TikTok)
 
 - **Akun publikasi** (`/publishing`, admin): one card per platform (icon, status badge, username,
   last publish, proxy host). Show the unofficial-API risk once as an amber alert. Connecting
@@ -1749,6 +1750,19 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   it: the token ending within 7 days, and Meta's "Story lewat API hanya untuk akun Instagram
   Business…" once a Story was refused. The unofficial-path alert shows only while a connected
   account (or the next one) uses a session.
+- **Facebook** (since 22 Dec 2026, only with the token way on): the Page linked to the Instagram
+  account is a platform of its own, never a tick inside Instagram. Its name is the Page's name,
+  without "@" ("Halaman X" on the target card, "Facebook X" in summaries and confirms).
+  - **Akun publikasi**: a third card between Instagram and TikTok (three columns from `xl`). Not
+    connected: **Aktifkan** when Instagram already has a token, else **Hubungkan lewat token** (opens
+    the Instagram dialog). Reconnecting Instagram with a token reconnects the Page.
+  - **Buat post**: a Facebook card beside Instagram, **ticked by default** when connected; the
+    section under the cards is headed "Instagram dan Facebook" and holds the shared Jenis post, then
+    "Kolaborator Instagram". The caption tab, the Story step and the summary name both.
+  - **Publikasi**: its own row per post. A post that is out on one platform only gets outline
+    `sm` buttons under its rows for the others it can still go to, **Kirim ke Facebook** and **Kirim
+    ke Instagram**, each behind a confirm that names the account and says it goes live now and what
+    is left out. TikTok has none (it needs its own choices: Buat post).
 - **Story setelah tayang** (since 21 Dec 2026): `StoryEditor` + `StoryPreview`
   (`$lib/components/publish/`), in Buat post's Story step and Publikasi's Ubah Story dialog. A
   `Switch` row "Bagikan juga ke Story setelah post tayang"; when on, **Isi Story** as two radio
@@ -1790,14 +1804,15 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
     (its render files are gone) says why in red above the media, under either source (a workspace
     with no usable render opens on Unggah file), never a click that does nothing.
   - **Tujuan**: the account cards to tick (a card that needs a login links to Siapkan publikasi),
-    then one bordered section per ticked platform: Instagram's Jenis post and Kolaborator, then
-    music and Facebook folded under **Pilihan lain** (`<details>`); TikTok's privacy, comments,
+    then one bordered section for Instagram and Facebook together (Jenis post, Instagram's
+    Kolaborator, and for a session account music and, without a connected Page, Instagram's own
+    Facebook share folded under **Pilihan lain**, `<details>`) and one for TikTok; TikTok's privacy, comments,
     duet and stitch under Pilihan lain. Problems found for the chosen kind are listed under them in
     a red box.
   - **Caption**: one fixed-height textarea (`[field-sizing:fixed]`), the Instagram / TikTok tabs
     when TikTok is ticked, counts and limits as one muted line.
   - **Story**: `StoryEditor` + `StoryPreview` (below). Skipped in the bar, with one line saying why
-    when opened, when Instagram is not ticked or the kind is Story.
+    when opened, when neither Instagram nor Facebook is ticked or the kind is Story.
   - **Waktu**: Sekarang / Jadwalkan as two radio cards, the date and time field under Jadwalkan with
     **+30 menit · +1 jam · +2 jam** beside it (`ScheduleShortcuts`: that long from the moment of the
     click, in the app's zone; also beside "Ubah jadwal" in Publikasi).
@@ -1807,8 +1822,8 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   - Leaving Buat post with choices made or files uploaded asks first (`beforeNavigate` and
     `beforeunload`); picking another output does not.
 - **What a connection can't do** (token accounts in `PostWizard`): the controls are not rendered
-  (Musik, Bagikan juga ke Facebook and its Page picker) and one muted `text-xs` line says so where
-  they were ("Lewat token Meta: musik Instagram dan bagikan ke Facebook tidak tersedia."). Never
+  (Musik, and Instagram's own Facebook share, which the Facebook target replaces) and one muted
+  `text-xs` line says so where they were ("Lewat token Meta: musik Instagram tidak tersedia."). Never
   disabled controls with nothing to explain them. A refused feature (Story on a Creator account)
   hides its kind button and checkbox and shows the reason once in amber.
 - The wizard is one component, `PostWizard`: the page passes its Konten body (Dari konten / Unggah
@@ -1857,14 +1872,14 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
 - **Held for an account:** posts that waited while an account's session had ended keep "Perlu
   dihubungkan ulang". The account card shows an amber box with the count and **Coba lagi semua**,
   and a reconnect offers the same in its toast; those targets retry without the "cek profil" step.
-- **Bagikan juga ke Story** (Buat post's Story step, Instagram feed): after the feed post is
+- **Bagikan juga ke Story** (Buat post's Story step, Instagram and Facebook feed): after the feed post is
   online a second target posts the Story chosen there. The switch starts as the workspace's
   default says (off until an admin saves one with **Jadikan bawaan untuk post berikutnya**, admins
   only, saved after the post is sent). In Publikasi that target reads "Story post baru".
-- **Ubah Story** (Publikasi, since 21 Dec 2026): under every queued Instagram feed target of a post
+- **Ubah Story** (Publikasi, since 21 Dec 2026): under every queued Instagram or Facebook feed target of a post
   scheduled more than a minute ahead, one muted `text-xs` line, "Story setelah tayang · Kartu
   "POST BARU", latar buram" with an underlined **Ubah Story**, or "Tanpa Story" with **Atur
-  Story**. It is a line under the Instagram row, never a row of its own (the Story target exists
+  Story**. It is a line under that platform's row, never a row of its own (the Story target exists
   only once the post is live). The button opens `StoryEditDialog` (`sm:max-w-3xl`: `StoryEditor`
   beside a 15rem `StoryPreview`, the preview first on phones; no "Jadikan bawaan"), **Simpan**
   saves; too late gives the server's "Post ini sudah diproses; Story tidak bisa diubah lagi." as a
@@ -1872,7 +1887,7 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   without a button.
 - Instagram feed photos keep 3:4 (1080×1440). When Instagram refuses one, it goes up once more on
   a 4:5 canvas with side bars in the picture's edge colour, and the row says so.
-- **Tujuan Facebook** (under "Bagikan juga ke Facebook"): a select of "Otomatis: Facebook yang
+- **Tujuan Facebook** (session accounts without a connected Page, under "Bagikan juga ke Facebook"): a select of "Otomatis: Facebook yang
   terhubung ke Instagram" and the Pages saved on the Instagram account (`metadata.facebookPages`,
   max 10); "Kelola Page tersimpan" (`<details>`) lists them with Hapus and adds one (Nama Page, ID,
   Page/Akun pribadi, "Simpan Page"). The composer starts from the destination the last post used,

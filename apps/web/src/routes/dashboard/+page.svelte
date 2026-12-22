@@ -32,7 +32,7 @@
   };
   const jobStatusLabel: Record<string, string> = { pending: "Menunggu", locked: "Diambil", running: "Berjalan", completed: "Selesai", failed: "Gagal" };
   const jobStatusColor: Record<string, string> = { pending: "secondary", locked: "secondary", running: "blue", completed: "green", failed: "red" };
-  const platformName: Record<string, string> = { instagram: "Instagram", tiktok: "TikTok" };
+  const platformName: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
 
   function relativeTime(value: string | Date) {
     const minutes = Math.round((Date.now() - new Date(value).getTime()) / 60000);

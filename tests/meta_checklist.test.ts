@@ -64,6 +64,18 @@ describe("tokenChecklist", () => {
   });
 });
 
+describe("posting to the Facebook Page", () => {
+  test("said when the token can, and how to add it when it can't; it never blocks connecting", () => {
+    const can = tokenChecklist({ lookup: lookup({ facebookReady: true }) }, NOW);
+    expect(can.find((check) => check.id === "facebook")).toMatchObject({ state: "ok", text: "Bisa memposting ke Halaman Facebook juga" });
+    const cannot = tokenChecklist({ lookup: lookup({ facebookReady: false }) }, NOW);
+    expect(cannot.find((check) => check.id === "facebook")).toMatchObject({ state: "warn", text: "Belum bisa memposting ke Halaman Facebook. Centang juga pages_manage_posts kalau mau sekalian ke Facebook." });
+    expect(tokenNext(cannot)).toBe("connect");
+    // Permissions that couldn't be read say nothing about Facebook.
+    expect(tokenChecklist({ lookup: lookup({ scopesKnown: false, facebookReady: false }) }, NOW).some((check) => check.id === "facebook")).toBe(false);
+  });
+});
+
 // Final review: when Meta's token debugger could not be read, the expiry is unknown, yet the
 // checklist said the token never expires.
 describe("an unreadable expiry", () => {

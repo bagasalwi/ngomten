@@ -5,19 +5,28 @@ import { probeFile } from "./media-probe";
 import { contentEngine } from "@ngomten/content-engine";
 import { JobType } from "@ngomten/shared";
 import { validateSocialMedia, type MediaFacts, type SocialKind } from "@ngomten/shared/src/social-limits";
-import type { SocialPlatform, TargetStatus } from "@ngomten/publishing/src/rules";
+import { SOCIAL_PLATFORM_NAME, type SocialPlatform, type TargetStatus } from "@ngomten/publishing/src/rules";
 import { outputDownload } from "./render-downloads";
 import { encryptSecret, jsonObject, META_COPY, socialService } from "@ngomten/publishing";
 import { SOCIAL_LIMITS } from "@ngomten/shared/src/social-limits";
 import { storyTargetOptions } from "@ngomten/shared/src/story-settings";
 import { connectionOf, readSecret, saveFacebookPages, type InstagramSecret } from "./social-accounts";
+import { RESEND_PLATFORMS, resendRefusal } from "./resend-rules";
 import { outputInWorkspace } from "./workspace";
 
 /**
  * Social posts: what a member asked to publish, and one publication (target) per platform account.
  * The media is checked here, on the server, before anything is queued.
  */
-export const JOB_FOR: Record<SocialPlatform, string> = { instagram: JobType.PUBLICATION_INSTAGRAM, tiktok: JobType.PUBLICATION_TIKTOK };
+export const JOB_FOR: Record<SocialPlatform, string> = { instagram: JobType.PUBLICATION_INSTAGRAM, facebook: JobType.PUBLICATION_FACEBOOK, tiktok: JobType.PUBLICATION_TIKTOK };
+
+/** A target's stored options, built here field by field: nothing else a client sends is kept. */
+export const targetOptions = {
+  /** Facebook: the shared kind and its own Story after the post (a Page is always a token account). */
+  facebook: (input: Record<string, unknown>, kind: SocialKind, files: MediaFacts[]) => ({ kind, ...storyTargetOptions(input, { kind, connection: "meta_token", file: files[0] as StoredMedia | undefined }) }),
+};
+
+export const newTargetId = (platform: SocialPlatform) => `pub_${platform.slice(0, 2)}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
 /** The chosen Instagram track, checked (ids are Instagram's numbers); null when none. */
 export function readMusic(input: unknown): Record<string, unknown> | null {
@@ -83,7 +92,7 @@ export async function publishSelection(outputId: string, workspaceId: string): P
 export interface TargetInput { platform: SocialPlatform; options?: Record<string, unknown> }
 export interface PostInput {
   caption: string;
-  /** Instagram post kind; TikTok is always a video. */
+  /** Instagram's and Facebook's post kind; TikTok is always a video. */
   instagramKind?: SocialKind;
   outputId?: string;
   uploads?: Array<{ storageKey: string; mimeType: string }>;
@@ -120,7 +129,7 @@ export async function createPost(workspaceId: string, userId: string, input: Pos
     .where(and(eq(schema.socialAccounts.workspaceId, workspaceId), inArray(schema.socialAccounts.platform, platforms)));
   for (const platform of platforms) {
     const account = accounts.find((row) => row.platform === platform);
-    const name = platform === "instagram" ? "Instagram" : "TikTok";
+    const name = SOCIAL_PLATFORM_NAME[platform];
     if (!account || !account.secretData) throw new PostInputError(`Akun ${name} belum dihubungkan.`);
     if (account.status === "needs_login") throw new PostInputError(`Akun ${name} perlu login ulang di halaman Akun publikasi.`);
   }
@@ -174,6 +183,7 @@ export async function createPost(workspaceId: string, userId: string, input: Pos
     // settings say (Buat post's Story step; checked against the account and the media here).
     Object.assign(igOptions, storyTargetOptions(igInput, { kind, connection: viaMeta ? "meta_token" : "session", file: media.files[0] }));
     if (igInput.shareToFacebook === true) {
+      if (platforms.includes("facebook")) throw new PostInputError("Facebook sudah dicentang sebagai tujuan; matikan Bagikan juga ke Facebook supaya tidak tayang dua kali.");
       if (kind === "story") throw new PostInputError("Story tidak bisa dibagikan ke Facebook dari sini.");
       igOptions.shareToFacebook = true;
       const destination = typeof igInput.fbDestinationId === "string" ? igInput.fbDestinationId.trim() : "";
@@ -198,9 +208,9 @@ export async function createPost(workspaceId: string, userId: string, input: Pos
   const runAt = input.scheduledAt && input.scheduledAt > now ? input.scheduledAt : now;
   const targets = platforms.map((platform) => {
     const account = accounts.find((row) => row.platform === platform)!;
-    const options = platform === "instagram" ? { kind, ...igOptions } : { ...(input.targets.find((target) => target.platform === platform)?.options || {}), caption: ttCaption === caption ? undefined : ttCaption };
+    const options = platform === "instagram" ? { kind, ...igOptions } : platform === "facebook" ? targetOptions.facebook(input.targets.find((target) => target.platform === platform)?.options || {}, kind, media.files) : { ...(input.targets.find((target) => target.platform === platform)?.options || {}), caption: ttCaption === caption ? undefined : ttCaption };
     return {
-      id: `pub_${platform.slice(0, 2)}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      id: newTargetId(platform),
       workspaceId, postId, contentId: media.contentId, outputId: media.outputId, socialAccountId: account.id, platform,
       status: "queued" as TargetStatus, attempts: 0, scheduledAt: input.scheduledAt ?? null, options, createdAt: now, updatedAt: now,
     };
@@ -229,7 +239,7 @@ export async function listPosts(workspaceId: string, limit = 30, postId?: string
     id: schema.publications.id, postId: schema.publications.postId, platform: schema.publications.platform, status: schema.publications.status,
     attempts: schema.publications.attempts, postUrl: schema.publications.postUrl, error: schema.publications.error, options: schema.publications.options,
     publishedAt: schema.publications.publishedAt, scheduledAt: schema.publications.scheduledAt, updatedAt: schema.publications.updatedAt,
-    outputId: schema.publications.outputId, settings: schema.publications.settings,
+    outputId: schema.publications.outputId, settings: schema.publications.settings, responseMetadata: schema.publications.responseMetadata,
   }).from(schema.publications).where(inArray(schema.publications.postId, posts.map((post) => post.id)));
   return posts.map((post) => ({
     id: post.id, caption: post.caption, scheduledAt: post.scheduledAt, createdAt: post.createdAt, sourceOutputId: post.sourceOutputId,
@@ -238,7 +248,9 @@ export async function listPosts(workspaceId: string, limit = 30, postId?: string
     files: (jsonObject(post.media).files || []).map((file: StoredMedia) => ({ storageKey: file.storageKey, mimeType: file.mimeType, width: file.width, height: file.height, duration: file.duration, bytes: file.bytes })),
     // "Tandai sudah diposting": posted by hand, recorded here (no account; Hapus tanda instead of Coba lagi).
     manual: jsonObject(post.media).manual === true,
-    targets: targets.filter((target) => target.postId === post.id).map(({ settings, ...target }) => ({ ...target, options: jsonObject(target.options), manual: jsonObject(settings).manual === true })),
+    // Where this post can still be sent (whether an account is connected there is the page's to know).
+    sendTo: RESEND_PLATFORMS.filter((platform) => resendRefusal(platform, post.media, targets.filter((target) => target.postId === post.id)) === null),
+    targets: targets.filter((target) => target.postId === post.id).map(({ settings, responseMetadata: _notes, ...target }) => ({ ...target, options: jsonObject(target.options), manual: jsonObject(settings).manual === true })),
   }));
 }
 
@@ -258,7 +270,8 @@ export async function targetInWorkspace(targetId: string, postId: string, worksp
 }
 
 export async function requeueTarget(target: { id: string; platform: string; workspaceId: string | null }) {
-  await db.update(schema.publications).set({ status: "queued", error: null, updatedAt: new Date() }).where(eq(schema.publications.id, target.id));
+  // The last attempt's notes go too: "held for its account" must not outlive the hold (it skips the profile check).
+  await db.update(schema.publications).set({ status: "queued", error: null, responseMetadata: null, updatedAt: new Date() }).where(eq(schema.publications.id, target.id));
   await contentEngine.enqueueJob(JOB_FOR[target.platform as SocialPlatform] as any, { publicationId: target.id, workspaceId: target.workspaceId }, new Date());
 }
 
@@ -288,10 +301,7 @@ export async function heldCounts(workspaceId: string) {
 /** Queue every held target of an account again (it is active again; nothing of them was posted). */
 export async function retryHeldTargets(accountId: string, workspaceId: string) {
   const targets = await heldTargets(accountId, workspaceId);
-  for (const target of targets) {
-    await db.update(schema.publications).set({ responseMetadata: null }).where(eq(schema.publications.id, target.id));
-    await requeueTarget(target);
-  }
+  for (const target of targets) await requeueTarget(target);
   return targets.length;
 }
 

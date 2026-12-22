@@ -17,6 +17,8 @@ export interface MetaDeps {
   sleep?: (ms: number) => Promise<void>;
   now?: () => Date;
   env?: Env;
+  /** How long one call may take (30 s; longer where Meta downloads a file before it answers). */
+  callTimeoutMs?: number;
 }
 
 export class MetaGraphError extends Error {
@@ -41,7 +43,7 @@ export function cleanMetaToken(raw: string): string {
 export const metaGraphVersion = (env: Env = process.env) => (env.META_GRAPH_API_VERSION || "").trim() || META_GRAPH_DEFAULT_VERSION;
 
 /** A copy of a Graph answer with the token and every access_token field replaced by "***". */
-function masked(value: unknown, token: string): unknown {
+export function masked(value: unknown, token: string): unknown {
   if (typeof value === "string") return token && value.includes(token) ? value.split(token).join("***") : value;
   if (Array.isArray(value)) return value.map((item) => masked(item, token));
   if (value && typeof value === "object") {
@@ -53,9 +55,10 @@ function masked(value: unknown, token: string): unknown {
 export function metaGraph(token: string, deps: MetaDeps = {}) {
   const doFetch = deps.fetch ?? fetch;
   const base = `https://graph.facebook.com/${metaGraphVersion(deps.env ?? process.env)}`;
+  const timeoutMs = deps.callTimeoutMs ?? CALL_TIMEOUT_MS;
   async function call<T>(method: "GET" | "POST", path: string, params: Record<string, string> = {}): Promise<T> {
     const url = new URL(`${base}${path.startsWith("/") ? path : `/${path}`}`);
-    let init: RequestInit = { method, signal: AbortSignal.timeout(CALL_TIMEOUT_MS) };
+    let init: RequestInit = { method, signal: AbortSignal.timeout(timeoutMs) };
     if (method === "GET") {
       for (const [key, value] of Object.entries({ ...params, access_token: token })) url.searchParams.set(key, value);
     } else {
@@ -126,7 +129,24 @@ export async function inspectMetaToken(token: string, deps: MetaDeps = {}): Prom
   return { expiresAt, scopes, missingScopes, accounts, pagesWithoutInstagram, scopesKnown: scopes.length > 0 };
 }
 
-/** When one token stops working; null when it does not expire or Meta would not say. */
+/** What a stored or found Page token may do and when it ends; null when Meta would not say. */
+export async function inspectPageToken(token: string, deps: MetaDeps = {}): Promise<{ expiresAt: Date | null; scopes: string[]; allows: (scope: string, pageId: string) => boolean } | null> {
+  try {
+    const { data } = await metaGraph(token, deps).get<{ data?: { expires_at?: number; scopes?: string[]; granular_scopes?: Array<{ scope?: string; target_ids?: string[] }> } }>("/debug_token", { input_token: token });
+    const scopes = Array.isArray(data?.scopes) ? data!.scopes.map(String) : [];
+    return {
+      expiresAt: expiryFrom(data?.expires_at), scopes,
+      // A permission can be given for some Pages only: then it names them.
+      allows: (scope, pageId) => {
+        const targets = data?.granular_scopes?.find((item) => item.scope === scope)?.target_ids;
+        return scopes.includes(scope) && (!targets?.length || targets.map(String).includes(pageId));
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** When a token ends: a date, null when it does not expire, undefined when Meta would not say. */
 export async function metaTokenExpiry(token: string, deps: MetaDeps = {}): Promise<Date | null | undefined> {
   try {

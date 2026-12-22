@@ -3,11 +3,13 @@
  * 1440 × 1800 for the feed and 1080 × 1920 for Story (Meta's sizes; a 12-megapixel photo would
  * pass its 8 MB limit), and feed/carousel pictures taller than 4:5 widened to 4:5 (the API refuses
  * taller ones, while the designs render 3:4 at 1080 × 1440). The added strip on each side takes the
- * average colour of that side's outermost pixel column; nothing is cropped.
+ * average colour of that side's outermost pixel column; nothing is cropped. A Facebook Page takes any
+ * shape: its feed pictures keep theirs, at most 2048 px on the long side.
  */
 const MIN_FEED_ASPECT = 0.8;
 const FEED_MAX = { width: 1440, height: 1800 };
 const STORY_MAX = { width: 1080, height: 1920 };
+export const PAGE_MAX = { width: 2048, height: 2048 };
 
 async function run(cmd: string[]): Promise<Uint8Array> {
   const proc = Bun.spawn(cmd, { stdout: "pipe", stderr: "pipe" });
@@ -39,10 +41,10 @@ async function columnColour(file: string, x: string): Promise<string> {
   return `0x${sum.map((total) => Math.round(total / pixels).toString(16).padStart(2, "0")).join("")}`;
 }
 
-export async function prepareMetaJpeg(inputPath: string, outputPath: string, opts: { padTo45: boolean }): Promise<{ width: number; height: number; padded: number }> {
+export async function prepareMetaJpeg(inputPath: string, outputPath: string, opts: { padTo45: boolean; max?: { width: number; height: number } }): Promise<{ width: number; height: number; padded: number }> {
   const shown = await size(inputPath);
   const tall = opts.padTo45 && shown.width / shown.height < MIN_FEED_ASPECT - 0.001;
-  const max = opts.padTo45 ? FEED_MAX : STORY_MAX;
+  const max = opts.max ?? (opts.padTo45 ? FEED_MAX : STORY_MAX);
   // The padded canvas (not the picture) is what has to fit for a tall feed picture.
   const scale = Math.min(1, max.width / (tall ? shown.height * MIN_FEED_ASPECT : shown.width), max.height / shown.height);
   const width = scale < 1 ? even(shown.width * scale) : shown.width;

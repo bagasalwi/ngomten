@@ -6,6 +6,10 @@
  * limits; Meta's Content Publishing specs are the reference (read 2026-10-20):
  *   IG-REF https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media
  *   IG-CP  https://developers.facebook.com/docs/instagram-platform/content-publishing
+ * Facebook Page (posted through Meta's API only), read 2026-12-22:
+ *   FB-RP  https://developers.facebook.com/docs/video-api/guides/reels-publishing
+ *   FB-PH  https://developers.facebook.com/docs/graph-api/reference/page/photos/
+ *   FB-ST  https://developers.facebook.com/docs/page-stories-api
  * TikTok: TikTok for Developers, Content Posting API (pages "Last updated" Aug 2026):
  *   TT-MT  https://developers.tiktok.com/doc/content-posting-api-media-transfer-guide
  *   TT-DP  https://developers.tiktok.com/doc/content-posting-api-reference-direct-post
@@ -49,7 +53,25 @@ const IG_VIDEO: MediaRule = {
   maxBytes: 300 * MB, minSeconds: 3, maxSeconds: 15 * 60, minAspect: 0.01, maxAspect: 10, minFps: 23, maxFps: 60,
 };
 
+// FB-PH: "Files can not exceed 10MB"; any shape. PNG and WebP are converted to JPEG like Instagram's.
+const FB_IMAGE: MediaRule = { mime: ["image/jpeg", "image/png", "image/webp"], maxBytes: 10 * MB };
+// FB-RP: Reels are 3–90 s; a longer video goes out as a normal video, for which the current pages
+// give no limit. 1 GB and 20 minutes are what Meta's older docs gave for videos sent by address.
+const FB_VIDEO: MediaRule = { mime: ["video/mp4", "video/quicktime"], maxBytes: 1024 * MB, minSeconds: 3, maxSeconds: 20 * 60 };
+
 export const SOCIAL_LIMITS = {
+  facebook: {
+    carousel: { minItems: 2, maxItems: 20 },
+    kinds: {
+      photo: { image: FB_IMAGE },
+      // Several photos in one post (/feed attached_media); the docs describe photos only.
+      carousel: { image: FB_IMAGE },
+      video: { video: FB_VIDEO },
+      reels: { video: FB_VIDEO },
+      // FB-ST: "A video story can not exceed 60 seconds."
+      story: { image: FB_IMAGE, video: { ...FB_VIDEO, maxSeconds: 60 } },
+    } as Record<SocialKind, { image?: MediaRule; video?: MediaRule }>,
+  },
   instagram: {
     // IG-REF: "Maximum 2200 characters, 30 hashtags, and 20 @ tags."
     caption: { maxLength: 2200, maxHashtags: 30, maxMentions: 20 },
@@ -141,7 +163,7 @@ export const INSTAGRAM_CAROUSELS_PAUSED: boolean = true;
 export const INSTAGRAM_CAROUSEL_PAUSED = "Carousel Instagram sementara dimatikan: setiap carousel yang dikirim dari Ngomten membuat Instagram mengeluarkan sesi akun. Unggah carousel langsung dari aplikasi Instagram; foto, Reels, video dan Story tetap bisa.";
 
 /** `connection` "meta_token": the account posts through Meta's API, where carousels work. */
-export function validateSocialMedia(platform: "instagram" | "tiktok", kind: SocialKind, files: MediaFacts[], caption: string, opts: { connection?: string | null } = {}): string[] {
+export function validateSocialMedia(platform: "instagram" | "facebook" | "tiktok", kind: SocialKind, files: MediaFacts[], caption: string, opts: { connection?: string | null } = {}): string[] {
   const problems: string[] = [];
   if (!files.length) return ["Pilih media untuk diunggah."];
   if (platform === "tiktok") {
@@ -152,20 +174,24 @@ export function validateSocialMedia(platform: "instagram" | "tiktok", kind: Soci
     if (caption.length > limits.caption.maxLength) problems.push(`TikTok: caption maksimal ${limits.caption.maxLength} karakter.`);
     return problems;
   }
-  if (kind === "carousel" && INSTAGRAM_CAROUSELS_PAUSED && opts.connection !== "meta_token") return [INSTAGRAM_CAROUSEL_PAUSED];
-  const limits = SOCIAL_LIMITS.instagram;
-  const rules = limits.kinds[kind];
-  if (!rules) return [`Instagram: jenis post ${kind} tidak dikenal.`];
+  if (platform === "instagram" && kind === "carousel" && INSTAGRAM_CAROUSELS_PAUSED && opts.connection !== "meta_token") return [INSTAGRAM_CAROUSEL_PAUSED];
+  const name = platform === "facebook" ? "Facebook" : "Instagram";
+  if (platform === "facebook" && kind === "carousel" && files.some(isVideo)) return ["Facebook: carousel berisi video belum bisa dikirim. Pakai foto semua."];
+  const { carousel, kinds } = SOCIAL_LIMITS[platform];
+  const rules = kinds[kind];
+  if (!rules) return [`${name}: jenis post ${kind} tidak dikenal.`];
   if (kind === "carousel") {
-    if (files.length < limits.carousel.minItems || files.length > limits.carousel.maxItems) problems.push(`Instagram: carousel berisi ${limits.carousel.minItems}–${limits.carousel.maxItems} media.`);
-  } else if (files.length !== 1) problems.push("Instagram: pilih satu media untuk jenis post ini.");
+    if (files.length < carousel.minItems || files.length > carousel.maxItems) problems.push(`${name}: carousel berisi ${carousel.minItems}–${carousel.maxItems} media.`);
+  } else if (files.length !== 1) problems.push(`${name}: pilih satu media untuk jenis post ini.`);
   files.forEach((file, index) => {
     const rule = isVideo(file) ? rules.video : rules.image;
-    const label = files.length > 1 ? `Instagram, media ${index + 1}` : "Instagram";
+    const label = files.length > 1 ? `${name}, media ${index + 1}` : name;
     if (!rule) problems.push(`${label}: ${isVideo(file) ? "video" : "foto"} tidak bisa dipakai untuk jenis post ini.`);
     else problems.push(...checkFile(file, rule, label));
   });
-  if (kind !== "story") {
+  // Facebook documents no caption limit; the composer stops at 2200 characters anyway.
+  if (platform === "instagram" && kind !== "story") {
+    const limits = SOCIAL_LIMITS.instagram;
     if (caption.length > limits.caption.maxLength) problems.push(`Instagram: caption maksimal ${limits.caption.maxLength} karakter.`);
     const hashtags = caption.match(/#[\p{L}\p{N}_]+/gu)?.length ?? 0;
     if (hashtags > limits.caption.maxHashtags) problems.push(`Instagram: maksimal ${limits.caption.maxHashtags} hashtag (sekarang ${hashtags}).`);
@@ -176,7 +202,7 @@ export function validateSocialMedia(platform: "instagram" | "tiktok", kind: Soci
 }
 
 /** Notes that do not block a post (shown as hints). */
-export function socialMediaWarnings(platform: "instagram" | "tiktok", files: MediaFacts[]): string[] {
+export function socialMediaWarnings(platform: "instagram" | "facebook" | "tiktok", files: MediaFacts[]): string[] {
   if (platform === "tiktok" && files[0]?.duration && files[0].duration > SOCIAL_LIMITS.tiktok.safeSeconds) {
     return ["TikTok: video lebih dari 3 menit hanya diterima akun yang punya akses video panjang."];
   }

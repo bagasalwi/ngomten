@@ -19,7 +19,7 @@
   import LoginWindow from "$lib/components/LoginWindow.svelte";
   import TiktokConnect from "$lib/components/publish/TiktokConnect.svelte";
 
-  type Account = { id: string; platform: "instagram" | "tiktok"; displayName: string; username: string | null; proxyHint: string | null; status: string; statusMessage: string | null; lastPublishedAt: string | null; lastUsedAt: string | null; credentialExpiresAt?: string | Date | null; metadata?: Record<string, any> | null };
+  type Account = { id: string; platform: "instagram" | "facebook" | "tiktok"; displayName: string; username: string | null; proxyHint: string | null; status: string; statusMessage: string | null; lastPublishedAt: string | null; lastUsedAt: string | null; credentialExpiresAt?: string | Date | null; metadata?: Record<string, any> | null };
   let { data }: { data: { accounts: Account[]; enabled: boolean; tiktokEnabled: boolean; tiktokWindow: boolean; instagramWindow: boolean; held: Record<string, number>; primaryActionAfterRender: "download" | "publish"; metaToken: boolean; metaQuota: { used: number; limit: number } | null } } = $props();
 
   // Setelah render: the editor's main button once a render is ready (Download by default).
@@ -57,10 +57,15 @@
     needs_login: { tone: "warning", label: "Perlu login ulang" },
     restricted: { tone: "danger", label: "Dibatasi sementara" },
   };
-  const PLATFORMS = [
+  // Facebook Pages are posted to through Meta's API only: the card needs that way to be on.
+  const PLATFORMS = untrack(() => ([
     { id: "instagram", name: "Instagram", icon: "instagram", body: "Foto, carousel, video, reels, dan story." },
+    { id: "facebook", name: "Facebook", icon: "facebook", body: "Halaman Facebook: foto, carousel foto, video, reels, dan story." },
     { id: "tiktok", name: "TikTok", icon: "tiktok", body: "Video dengan caption, privasi, dan label AI." },
-  ] as const;
+  ] as const).filter((platform) => platform.id !== "facebook" || data.metaToken));
+  const platformName = (id: string) => PLATFORMS.find((platform) => platform.id === id)?.name || id;
+  /** "@username", or a Facebook Page's name. */
+  const nameOf = (account: Account) => (account.platform === "facebook" ? account.displayName : `@${account.username}`);
   const timeZone = $derived(String($page.data?.timeZone || DEFAULT_TIME_ZONE));
   const when = (value: string | null) => (value ? new Date(value).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone }) : "Belum pernah");
   const viaToken = (account: Account | null) => account?.metadata?.connection === "meta_token";
@@ -124,9 +129,11 @@
   /** Follows a login answer: connected, a code to ask for, still working (poll), or failed. */
   async function follow(body: any) {
     if (body.state === "connected") {
-      accounts = [...accounts.filter((a) => a.platform !== "instagram"), body.account];
+      const page = byPlatform("facebook");
+      accounts = [...accounts.filter((a) => a.platform !== "instagram" && !(body.facebookDropped && a.platform === "facebook")), body.account];
       igOpen = false;
       password = "";
+      if (body.facebookDropped && page) toast.info(`Halaman Facebook ${page.displayName} diputus karena akun Instagram-nya diganti.`, { duration: 15000 });
       toast.success(`Instagram @${body.account.username} terhubung ke ${workspaceName}.`);
       offerHeld(body.account);
       return;
@@ -174,7 +181,7 @@
   }
 
   // --- Token Meta: paste a token, pick the Instagram account it reaches, connect ---
-  type TokenLookup = { accounts: Array<{ igUserId: string; username: string; pageName: string }>; missingScopes: string[]; expiresAt: string | null; shortLived: boolean; problem: string | null };
+  type TokenLookup = { accounts: Array<{ igUserId: string; username: string; pageName: string }>; missingScopes: string[]; scopesKnown?: boolean; facebookReady?: boolean; expiresAt: string | null; shortLived: boolean; problem: string | null };
   let igToken = $state("");
   let tokenLookup = $state<TokenLookup | null>(null);
   let tokenChoice = $state("");
@@ -196,7 +203,7 @@
     if (current?.username && current.username.toLowerCase() !== choice.username.toLowerCase()) {
       const ok = await confirmAction({
         title: `Ganti @${current.username} dengan @${choice.username} di ${workspaceName}?`,
-        description: "Post yang menunggu ke akun ini akan dikirim ke akun baru. Post yang sudah tayang tidak terpengaruh.",
+        description: "Post yang menunggu ke akun ini, juga ke Halaman Facebook-nya, akan dikirim ke akun baru. Post yang sudah tayang tidak terpengaruh.",
         confirmLabel: "Ganti akun",
       });
       if (!ok) return;
@@ -205,12 +212,28 @@
     try {
       const { ok, body } = await call("/api/social/instagram/token", { method: "POST", body: JSON.stringify({ token: igToken, igUserId: choice.igUserId }) });
       if (!ok || body.state !== "connected") { formError = body.message || "Akun belum terhubung. Coba lagi."; return; }
-      accounts = [...accounts.filter((a) => a.platform !== "instagram"), body.account];
+      const pageAccount: Account | null = body.facebook?.account ?? null;
+      accounts = [...accounts.filter((a) => a.platform !== "instagram" && a.platform !== "facebook"), body.account, ...(pageAccount ? [pageAccount] : [])];
       resetToken();
       igOpen = false;
-      toast.success(`Instagram @${body.account.username} terhubung ke ${workspaceName} lewat token Meta.`);
+      const withPage = body.facebook?.state === "connected" && pageAccount ? ` dan Halaman Facebook ${pageAccount.displayName}` : "";
+      toast.success(`Instagram @${body.account.username}${withPage} terhubung ke ${workspaceName} lewat token Meta.`);
       offerHeld(body.account);
+      if (withPage && pageAccount) offerHeld(pageAccount);
     } finally { busy = false; }
+  }
+
+  // --- Facebook: the Page of the Instagram account already connected with a token ---
+  let activating = $state(false);
+  async function activateFacebook() {
+    activating = true;
+    try {
+      const { ok, body } = await call("/api/social/facebook/connect", { method: "POST" });
+      if (!ok || body.state !== "connected") { toast.error(body.message || "Halaman Facebook belum bisa diaktifkan.", { duration: 10_000 }); return; }
+      accounts = [...accounts.filter((a) => a.platform !== "facebook"), body.account];
+      toast.success(`Halaman Facebook ${body.account.displayName} terhubung ke ${workspaceName}.`);
+      offerHeld(body.account);
+    } finally { activating = false; }
   }
 
   function closeInstagram(open: boolean) {
@@ -239,8 +262,8 @@
 
   async function disconnect(account: Account) {
     const ok = await confirmAction({
-      title: `Putuskan ${account.platform === "instagram" ? "Instagram" : "TikTok"} @${account.username}?`,
-      description: "Session, password, dan proxy yang tersimpan dihapus. Post yang masih menunggu ke akun ini dibatalkan; post yang sudah tayang tidak terpengaruh.",
+      title: `Putuskan ${platformName(account.platform)} ${nameOf(account)}?`,
+      description: `${account.platform === "facebook" ? "Token Halaman yang tersimpan dihapus; akun Instagram tidak ikut diputus." : "Session, password, dan proxy yang tersimpan dihapus."} Post yang masih menunggu ke akun ini dibatalkan; post yang sudah tayang tidak terpengaruh.`,
       confirmLabel: "Putuskan", destructive: true,
     });
     if (!ok) return;
@@ -281,7 +304,7 @@
 <svelte:head><title>Akun publikasi · Ngomten</title></svelte:head>
 
 <div data-slot="page" class="grid gap-6">
-  <PageHeader title="Akun publikasi" description={`Hubungkan satu akun Instagram dan satu akun TikTok ke ${workspaceName}. Anggota bisa mempublikasikan hasil render ke akun ini dari halaman Publikasi.`}>
+  <PageHeader title="Akun publikasi" description={`Hubungkan ${data.metaToken ? "satu akun Instagram, Halaman Facebook-nya," : "satu akun Instagram"} dan satu akun TikTok ke ${workspaceName}. Anggota bisa mempublikasikan hasil render ke akun ini dari halaman Publikasi.`}>
     {#snippet actions()}
       <Button variant="outline" href="/publishing/mulai"><Icon name="sparkles" />Panduan</Button>
       <Button variant="outline" href="/posts"><Icon name="send" />Publikasi</Button>
@@ -311,17 +334,18 @@
     </Alert.Root>
   {/if}
 
-  <section class="grid gap-4 md:grid-cols-2" aria-label="Akun">
+  <section class={cn("grid gap-4 md:grid-cols-2", PLATFORMS.length > 2 && "xl:grid-cols-3")} aria-label="Akun">
     {#each PLATFORMS as platform (platform.id)}
       {@const account = byPlatform(platform.id)}
       {@const status = account ? STATUS[account.status] || STATUS.active : null}
-      {@const available = platform.id === "instagram" || data.tiktokEnabled}
+      {@const available = platform.id !== "tiktok" || data.tiktokEnabled}
+      {@const tokenInstagram = platform.id === "facebook" && viaToken(byPlatform("instagram")) && byPlatform("instagram")?.status === "active"}
       <Card.Root role="region" aria-labelledby={`acc-${platform.id}`}>
         <Card.Header class="flex flex-row items-start gap-3">
           <span class="bg-muted grid size-10 shrink-0 place-items-center rounded-lg"><Icon name={platform.icon} size={20} /></span>
           <span class="grid min-w-0 flex-1 gap-1">
             <Card.Title id={`acc-${platform.id}`} class="flex flex-wrap items-center gap-2">{platform.name}{#if status}<StatusBadge tone={status.tone} label={status.label} />{/if}</Card.Title>
-            <Card.Description>{account ? `@${account.username}` : platform.body}</Card.Description>
+            <Card.Description>{account ? nameOf(account) : platform.body}</Card.Description>
           </span>
         </Card.Header>
         <Card.Content class="grid gap-2 text-sm">
@@ -336,7 +360,7 @@
               {/if}
               <dt>Terakhir tayang</dt><dd class="text-foreground">{when(account.lastPublishedAt)}</dd>
               {#if token}
-                {#if data.metaQuota}<dt>Kuota API 24 jam</dt><dd class="text-foreground tabular-nums">{data.metaQuota.used}/{data.metaQuota.limit} post</dd>{/if}
+                {#if data.metaQuota && platform.id === "instagram"}<dt>Kuota API 24 jam</dt><dd class="text-foreground tabular-nums">{data.metaQuota.used}/{data.metaQuota.limit} post</dd>{/if}
               {:else}
                 <dt>Proxy</dt><dd class="text-foreground font-mono text-xs">{account.proxyHint || "Tidak dipakai"}</dd>
               {/if}
@@ -351,6 +375,8 @@
             {/if}
           {:else if !available}
             <p class="text-muted-foreground">Segera hadir.</p>
+          {:else if platform.id === "facebook"}
+            <p class="text-muted-foreground">{tokenInstagram ? "Belum aktif. Halaman ini bisa memakai token Instagram yang sudah tersimpan." : "Ikut terhubung saat Instagram dihubungkan dengan token Meta."}</p>
           {:else}
             <p class="text-muted-foreground">Belum terhubung.</p>
           {/if}
@@ -359,6 +385,12 @@
           {#if platform.id === "instagram"}
             <Button size="sm" variant={account?.status === "active" ? "outline" : "default"} disabled={!data.enabled} onclick={openInstagram}>
               <Icon name={account ? "refresh" : "plus"} size={15} />{account ? (account.status === "active" ? "Hubungkan ulang" : "Login ulang") : "Hubungkan Instagram"}
+            </Button>
+          {:else if platform.id === "facebook" && !account && tokenInstagram}
+            <Button size="sm" disabled={!data.enabled || activating} onclick={() => void activateFacebook()} data-testid="facebook-activate"><Icon name="plus" size={15} />{activating ? "Mengaktifkan…" : "Aktifkan"}</Button>
+          {:else if platform.id === "facebook"}
+            <Button size="sm" variant={account?.status === "active" ? "outline" : "default"} disabled={!data.enabled} onclick={openInstagram}>
+              <Icon name={account ? "refresh" : "plus"} size={15} />{account ? "Hubungkan ulang" : "Hubungkan lewat token"}
             </Button>
           {:else}
             <Button size="sm" variant={account?.status === "active" ? "outline" : "default"} disabled={!data.enabled || !data.tiktokEnabled} onclick={openTiktok}>
@@ -422,7 +454,7 @@
           <Textarea id="ig-token" bind:value={igToken} autocomplete="off" spellcheck={false} rows={3} maxlength={4000} placeholder="EAA…" class="font-mono text-xs break-all" oninput={() => { tokenLookup = null; tokenChoice = ""; }} />
           <p class="text-muted-foreground text-xs">Token hanya dipakai di server untuk mencari Halaman dan akun Instagram-nya; yang disimpan (terenkripsi) adalah token Halaman yang Anda pilih. Token tidak pernah ditampilkan lagi.</p>
         </div>
-        <details class="text-muted-foreground text-xs"><summary class="cursor-pointer">Cara membuat token</summary><ol class="mt-2 list-decimal ps-5"><li>Akun Instagram harus profesional (Business atau Creator) dan terhubung ke sebuah Halaman Facebook.</li><li>Buka Graph API Explorer di developers.facebook.com, pilih aplikasi Anda, lalu "Get User Access Token".</li><li>Centang izin <code>instagram_basic</code>, <code>instagram_content_publish</code>, <code>pages_show_list</code>, <code>pages_read_engagement</code>.</li><li>Tukar menjadi token jangka panjang (Access Token Debugger → Extend) supaya token Halaman tidak kedaluwarsa.</li><li>Story lewat API hanya untuk akun Business.</li></ol></details>
+        <details class="text-muted-foreground text-xs"><summary class="cursor-pointer">Cara membuat token</summary><ol class="mt-2 list-decimal ps-5"><li>Akun Instagram harus profesional (Business atau Creator) dan terhubung ke sebuah Halaman Facebook.</li><li>Buka Graph API Explorer di developers.facebook.com, pilih aplikasi Anda, lalu "Get User Access Token".</li><li>Centang izin <code>instagram_basic</code>, <code>instagram_content_publish</code>, <code>pages_show_list</code>, <code>pages_read_engagement</code>. Untuk Facebook juga <code>pages_manage_posts</code>.</li><li>Tukar menjadi token jangka panjang (Access Token Debugger → Extend) supaya token Halaman tidak kedaluwarsa.</li><li>Story lewat API hanya untuk akun Business.</li></ol></details>
         {#if tokenLookup}
           {#if tokenLookup.accounts.length}
             <fieldset class="grid gap-2">
@@ -439,6 +471,9 @@
           {/if}
           {#if tokenLookup.missingScopes.length}
             <p class="text-amber-700 dark:text-amber-400 text-xs">Izin yang belum ada: {tokenLookup.missingScopes.join(", ")}.{tokenLookup.missingScopes.includes("instagram_content_publish") ? " Tanpa instagram_content_publish akun tidak bisa dihubungkan." : ""}</p>
+          {/if}
+          {#if tokenLookup.accounts.length && tokenLookup.scopesKnown && tokenLookup.facebookReady !== undefined}
+            <p class={cn("text-xs", tokenLookup.facebookReady ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400")}>{tokenLookup.facebookReady ? "Halaman Facebook-nya ikut terhubung." : "Token ini belum bisa memposting ke Halaman Facebook (izin pages_manage_posts belum ada). Instagram tetap bisa dihubungkan."}</p>
           {/if}
           {#if tokenLookup.shortLived}
             <p class="text-amber-700 dark:text-amber-400 text-xs">Token ini berakhir kurang dari sehari lagi, dan token Halaman dari token ini ikut berakhir. Tukar dulu ke token jangka panjang (langkah 4 di atas).</p>

@@ -82,8 +82,9 @@ export interface StorySticker { x: number; y: number; width: number; height: num
  * card (session accounts); a Story posted with a Meta token has no sticker, so it points to the
  * profile instead.
  */
-export function shareStoryHint(opts: { tappable: boolean; username?: string | null }): string {
+export function shareStoryHint(opts: { tappable: boolean; username?: string | null; /** A Facebook Page's name: its Story points to the Page. */ page?: string | null }): string {
   if (opts.tappable) return "Ketuk untuk lihat post";
+  if (opts.page) return `Lihat post lengkapnya di Halaman ${opts.page.trim()}`;
   const username = String(opts.username || "").replace(/^@+/, "").trim();
   return username ? `Lihat post lengkapnya di profil @${username}` : "Lihat post lengkapnya di profil";
 }

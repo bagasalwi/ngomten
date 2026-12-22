@@ -16,7 +16,7 @@ export interface WorkerLane {
 export const MEDIA_LANE_TYPES: string[] = [JobType.MEDIA_TRANSCRIBE, JobType.MEDIA_IMPORT, JobType.MEDIA_SLIM, JobType.MEDIA_JOIN, JobType.CONTENT_REGENERATE];
 
 /** Social publishing: uploads can take minutes and must never wait behind (or hold up) a render. */
-export const SOCIAL_LANE_TYPES: string[] = [JobType.PUBLICATION_INSTAGRAM, JobType.PUBLICATION_TIKTOK];
+export const SOCIAL_LANE_TYPES: string[] = [JobType.PUBLICATION_INSTAGRAM, JobType.PUBLICATION_FACEBOOK, JobType.PUBLICATION_TIKTOK];
 
 /**
  * Video renders (2 minutes on average, up to 8): their own lane, so a link import, a carousel

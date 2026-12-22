@@ -19,7 +19,7 @@
   import { cn } from "$lib/utils.js";
   import { DEFAULT_TIME_ZONE } from "@ngomten/shared/src/timezone";
 
-  type Account = { id: string; platform: "instagram" | "tiktok"; username: string | null; proxyHint?: string | null; status: string; credentialExpiresAt?: string | Date | null; metadata?: Record<string, any> | null };
+  type Account = { id: string; platform: "instagram" | "facebook" | "tiktok"; username: string | null; proxyHint?: string | null; status: string; credentialExpiresAt?: string | Date | null; metadata?: Record<string, any> | null };
   let { data }: { data: { isAdmin: boolean; accounts: Account[]; enabled: boolean; metaToken: boolean; tiktokEnabled: boolean; tiktokWindow: boolean; instagramWindow: boolean } } = $props();
 
   /**
@@ -39,7 +39,7 @@
   type StepId = (typeof STEPS)[number]["id"];
   const index = (id: StepId) => STEPS.findIndex((item) => item.id === id);
 
-  const PERMISSIONS = ["instagram_basic", "instagram_content_publish", "pages_show_list", "pages_read_engagement", "business_management"];
+  const PERMISSIONS = ["instagram_basic", "instagram_content_publish", "pages_show_list", "pages_read_engagement", "pages_manage_posts", "business_management"];
   const GUIDE: Array<{ art: GuideStep; title: string; text: string }> = [
     { art: "explorer", title: "Buka Graph API Explorer", text: "Masuk dengan akun Facebook yang mengelola Halaman Anda." },
     { art: "app", title: "Pilih aplikasi Meta Anda", text: "Di kanan atas, kolom \"Meta App\"." },
@@ -111,7 +111,7 @@
     if (current?.username && current.username.toLowerCase() !== choice.username.toLowerCase()) {
       const ok = await confirmAction({
         title: `Ganti @${current.username}?`,
-        description: `Akun Instagram workspace ini akan diganti menjadi @${choice.username}. Post yang menunggu di akun lama tidak ikut pindah.`,
+        description: `Akun Instagram workspace ini akan diganti menjadi @${choice.username}. Post yang menunggu ke akun lama, juga ke Halaman Facebook-nya, akan dikirim ke akun baru.`,
         confirmLabel: "Ganti akun",
       });
       if (!ok) return;
@@ -121,12 +121,13 @@
       const response = await fetch("/api/social/instagram/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: target.token.trim(), igUserId: choice.igUserId }) });
       const body = await response.json().catch(() => ({}));
       if (!response.ok || body.state !== "connected") { toast.error(body.message || "Akun belum bisa dihubungkan."); return; }
-      accounts = [...accounts.filter((account) => account.platform !== "instagram"), body.account];
+      const pageAccount: Account | null = body.facebook?.account ?? null;
+      accounts = [...accounts.filter((account) => account.platform !== "instagram" && account.platform !== "facebook"), body.account, ...(pageAccount ? [pageAccount] : [])];
       instagramDone = true;
       // The token is not needed any more: it leaves the page.
       first = { token: "", busy: false, answer: null, choice: "" };
       long = { token: "", busy: false, answer: null, choice: "" };
-      toast.success(`Instagram @${choice.username} terhubung ke ${workspaceName}.`);
+      toast.success(`Instagram @${choice.username}${body.facebook?.state === "connected" ? " dan Halaman Facebook-nya" : ""} terhubung ke ${workspaceName}.`);
       go(nextAfter(index("perpanjang")));
     } finally { connecting = false; }
   }
@@ -170,6 +171,7 @@
 
   const connectedText = (account: Account | null) => {
     if (!account) return "Belum terhubung";
+    if (account.platform === "facebook") return `${account.username} · ${account.status === "needs_login" ? "perlu dihubungkan ulang" : "lewat token Meta (API resmi)"}`;
     if (account.status === "needs_login") return `@${account.username} · perlu dihubungkan ulang`;
     return `@${account.username} · ${account.metadata?.connection === "meta_token" ? "lewat token Meta (API resmi)" : "lewat sesi login"}`;
   };
@@ -225,7 +227,7 @@
     <h1 class="font-serif text-4xl leading-[1.05] font-normal tracking-tight text-balance md:text-5xl">
       {#if current.id === "selesai"}Publikasi <em class="font-semibold">siap.</em>{:else}Siapkan <em class="font-semibold">publikasi.</em>{/if}
     </h1>
-    <p class="text-muted-foreground max-w-2xl text-base">Hubungkan Instagram dan TikTok sekali, lalu post langsung dari Ngomten.</p>
+    <p class="text-muted-foreground max-w-2xl text-base">Hubungkan Instagram{data.metaToken ? ", Facebook," : ""} dan TikTok sekali, lalu post langsung dari Ngomten.</p>
   </header>
 
   {#if !data.isAdmin}
@@ -256,7 +258,7 @@
             </label>
           </div>
           {#if wantInstagram && data.metaToken}
-            <p class="text-muted-foreground text-sm">Instagram dihubungkan lewat API resmi Meta dengan token: tidak ada login di server, dan akun aman dari blokir login.</p>
+            <p class="text-muted-foreground text-sm">Instagram dihubungkan lewat API resmi Meta dengan token: tidak ada login di server, dan akun aman dari blokir login. Halaman Facebook-nya ikut terhubung.</p>
           {/if}
 
         {:else if current.id === "persiapan"}
@@ -362,6 +364,7 @@
 
         {:else if current.id === "selesai"}
           {@const ig = byPlatform("instagram")}
+          {@const fb = byPlatform("facebook")}
           {@const tt = byPlatform("tiktok")}
           <dl class="divide-y rounded-lg border" data-testid="publish-summary">
             <div class="grid gap-1 p-3 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:items-center">
@@ -372,6 +375,13 @@
             {#if ig && ig.metadata?.connection === "meta_token"}
               <div class="grid gap-1 p-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
                 <dt class="text-muted-foreground text-sm">Token berlaku</dt><dd class="text-sm">{expiryText(ig)}</dd>
+              </div>
+            {/if}
+            {#if data.metaToken && (fb || ig?.metadata?.connection === "meta_token")}
+              <div class="grid gap-1 p-3 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:items-center">
+                <dt class="flex items-center gap-2 text-sm font-medium"><Icon name="facebook" size={16} />Facebook</dt>
+                <dd class="text-sm">{connectedText(fb)}</dd>
+                <dd><Button variant="ghost" size="sm" href="/publishing">Atur</Button></dd>
               </div>
             {/if}
             {#if data.tiktokEnabled}

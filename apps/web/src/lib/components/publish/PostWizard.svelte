@@ -15,6 +15,7 @@
   import { cn } from "$lib/utils.js";
   import { flattenForTiktok, INSTAGRAM_CAROUSEL_PAUSED, SOCIAL_LIMITS, socialMediaWarnings, validateSocialMedia, type MediaFacts, type SocialKind } from "@ngomten/shared/src/social-limits";
   import { META_COPY } from "@ngomten/publishing/src/meta";
+  import { SOCIAL_PLATFORM_NAME } from "@ngomten/publishing/src/rules";
   import StepBar from "$lib/components/StepBar.svelte";
   import ScheduleShortcuts from "./ScheduleShortcuts.svelte";
   import { scheduleIn } from "$lib/schedule-time";
@@ -23,7 +24,8 @@
   import { storyVideoReason } from "$lib/story-frame";
   import { BUILTIN_STORY_DEFAULTS, defaultStoryContent, readStorySettings, storySummary, storyVideoFits, type StoryDefaults, type StorySettings } from "@ngomten/shared/src/story-settings";
 
-  type Account = { id: string; platform: "instagram" | "tiktok"; username: string | null; status: string; metadata?: Record<string, any> | null };
+  type Platform = "instagram" | "facebook" | "tiktok";
+  type Account = { id: string; platform: Platform; username: string | null; displayName?: string | null; status: string; metadata?: Record<string, any> | null };
   type FacebookPage = { id: string; name: string; type: "PAGE" | "USER" };
   type Track = { id: string; audioAssetId: string; audioClusterId: string; title: string; artist: string; durationMs: number; highlightMs: number; musicCanonicalId?: string | null; coverUrl?: string | null; previewUrl?: string | null; explicit?: boolean };
   type Facts = MediaFacts & { storageKey: string; name?: string };
@@ -80,33 +82,46 @@
 
   const igAccount = $derived(accounts.find((a) => a.platform === "instagram" && a.status !== "disconnected") || null);
   const ttAccount = $derived(accounts.find((a) => a.platform === "tiktok" && a.status !== "disconnected") || null);
+  // The Facebook Page linked to the Instagram account (Meta token only): its own target, ticked when connected.
+  const fbAccount = $derived(accounts.find((a) => a.platform === "facebook" && a.status !== "disconnected") || null);
+  const pageName = $derived(fbAccount?.displayName || fbAccount?.username || null);
   const isAdmin = $derived($page.data?.workspaceRole === "admin");
-  // Connected with a Meta token: Meta's API (no music, no Facebook share; carousels work; Story only for Business).
+  // Connected with a Meta token: Meta's API (no music; Facebook is its own target; carousels work; Story only for Business).
   const viaMeta = $derived(igAccount?.metadata?.connection === "meta_token");
   const storyRefused = $derived(viaMeta && igAccount?.metadata?.storyUnsupported === true);
 
   // --- targets and options ---
   let toInstagram = $state(true);
+  let toFacebook = $state(true);
   let toTiktok = $state(false);
   const igReady = $derived(Boolean(igAccount && igAccount.status !== "needs_login"));
+  const fbReady = $derived(Boolean(fbAccount && fbAccount.status !== "needs_login"));
   const ttReady = $derived(Boolean(ttAccount && ttAccount.status !== "needs_login"));
   $effect.pre(() => { if (!igReady) toInstagram = false; });
+  $effect.pre(() => { if (!fbReady) toFacebook = false; });
   $effect.pre(() => { if (!ttReady) toTiktok = false; });
+  /** Instagram and Facebook share the post kind, the caption and the Story step. */
+  const toFeed = $derived(toInstagram || toFacebook);
+  /** The Facebook card: once a Page is connected, or can be (Instagram through a Meta token). */
+  const showFacebook = $derived(Boolean(fbAccount) || viaMeta);
+  const feedName = $derived(toInstagram && toFacebook ? "Instagram dan Facebook" : toFacebook ? "Facebook" : "Instagram");
+  // Instagram refused Stories for this account (not a Business account): only Facebook can still have one.
+  const storyBlocked = $derived(storyRefused && !toFacebook);
 
   const KINDS: Array<{ id: SocialKind; label: string }> = [
     { id: "photo", label: "Foto" }, { id: "carousel", label: "Carousel" }, { id: "reels", label: "Reels" }, { id: "video", label: "Video feed" }, { id: "story", label: "Story" },
   ];
   let kindChoice = $state<SocialKind | "">("");
   const autoKind = $derived<SocialKind>(files.length > 1 ? "carousel" : files[0]?.mimeType.startsWith("video/") ? "reels" : "photo");
-  const igKind = $derived<SocialKind>(kindChoice && !(storyRefused && kindChoice === "story") ? kindChoice : autoKind);
-  const kinds = $derived(storyRefused ? KINDS.filter((kind) => kind.id !== "story") : KINDS);
+  const igKind = $derived<SocialKind>(kindChoice && !(storyRefused && toInstagram && kindChoice === "story") ? kindChoice : autoKind);
+  const kinds = $derived(storyRefused && toInstagram ? KINDS.filter((kind) => kind.id !== "story") : KINDS);
 
   let collaboratorsText = $state("");
   let shareToFacebook = $state(false);
   // Facebook destinations saved on the Instagram account; the composer starts from the last one used.
   let fbPages = $state<FacebookPage[]>(untrack(() => savedPages(accounts.find((a) => a.platform === "instagram")?.metadata)));
   let fbChoice = $state(untrack(() => { const last = String(accounts.find((a) => a.platform === "instagram")?.metadata?.facebookLast || ""); return fbPages.some((page) => page.id === last) ? last : ""; }));
-  if (untrack(() => fbChoice)) shareToFacebook = true;
+  if (untrack(() => fbChoice && !fbAccount)) shareToFacebook = true;
   let fbNewName = $state("");
   let fbNewId = $state("");
   let fbNewType = $state<"PAGE" | "USER">("PAGE");
@@ -135,6 +150,8 @@
   async function removePage(id: string) {
     if (await storePages(fbPages.filter((page) => page.id !== id)) && fbChoice === id) fbChoice = "";
   }
+  /** Instagram's own share (session accounts), only while no Page is connected as a target. */
+  const sharesFromInstagram = $derived(shareToFacebook && !viaMeta && !fbAccount);
   const fbPage = $derived(fbPages.find((page) => page.id === fbChoice) || null);
 
   // "Musik": an Instagram track over a feed photo or carousel (Instagram plays 30 seconds of it).
@@ -172,10 +189,10 @@
   const igExtrasProblem = $derived(!toInstagram ? "" : collaborators.length > SOCIAL_LIMITS.instagram.maxCollaborators ? `Maksimal ${SOCIAL_LIMITS.instagram.maxCollaborators} kolaborator.` : "");
 
   // --- Story after the post (StoryEditor): starts as the workspace's default says, off without one ---
-  const connection = $derived(viaMeta ? ("meta_token" as const) : ("session" as const));
+  const connection = $derived(viaMeta || !toInstagram ? ("meta_token" as const) : ("session" as const));
   const videoFits = $derived(storyVideoFits(igKind, files[0]));
   const defaults = untrack(() => storyDefaults) ?? BUILTIN_STORY_DEFAULTS;
-  let storyEnabled = $state(untrack(() => defaults.enabled && !storyRefused));
+  let storyEnabled = $state(untrack(() => defaults.enabled && !(storyRefused && !fbReady)));
   let storySettings = $state<StorySettings>(untrack(() => readStorySettings({}, { connection, videoFits, defaults })));
   // Until the person picks what goes to Story, it follows the account and the media (same video when it fits).
   let storyContentPicked = false;
@@ -193,7 +210,20 @@
   });
   /** Admins: save these Story choices as the workspace's default once the post is sent. */
   let makeDefault = $state<boolean | undefined>(untrack(() => ($page.data?.workspaceRole === "admin" ? false : undefined)));
-  const storyOn = $derived(toInstagram && igKind !== "story" && storyEnabled && !storyRefused);
+  const storyOn = $derived(toFeed && igKind !== "story" && storyEnabled && !storyBlocked);
+  const storyOnInstagram = $derived(storyOn && toInstagram && !storyRefused);
+  // Whose Story the editor and the preview draw: Instagram's, or the Page's when it is the only one.
+  const storyUsername = $derived(toInstagram && !storyRefused ? igAccount?.username || null : null);
+  const storyPage = $derived(toFacebook && !storyUsername ? pageName : null);
+  // A Page's Story has no post sticker: with an Instagram session it shows something else there.
+  const fbStorySummary = $derived(storySummary(readStorySettings(storySettings, { connection: "meta_token", videoFits })));
+  const storyWhere = $derived.by(() => {
+    const own = storySummary(storySettings);
+    if (!toFacebook) return `${own}, setelah post tayang`;
+    if (!storyOnInstagram) return `${fbStorySummary}, setelah post tayang di Facebook`;
+    if (own === fbStorySummary) return `${own}, setelah post tayang di Instagram dan Facebook`;
+    return `Instagram: ${own} · Facebook: ${fbStorySummary}, setelah post tayang`;
+  });
 
   let ttPrivate = $state(false);
   let ttComment = $state(true);
@@ -227,6 +257,7 @@
 
   // --- checks (the server checks again) ---
   const igProblems = $derived(toInstagram ? validateSocialMedia("instagram", igKind, files, caption, { connection: viaMeta ? "meta_token" : null }) : []);
+  const fbProblems = $derived(toFacebook ? validateSocialMedia("facebook", igKind, files, caption) : []);
   const ttProblems = $derived(toTiktok ? validateSocialMedia("tiktok", "video", files, ttCaption) : []);
   const warnings = $derived(toTiktok ? socialMediaWarnings("tiktok", files) : []);
   // The input shows the app's time zone (APP_TIMEZONE, WIB by default), whatever the browser's is.
@@ -234,7 +265,7 @@
   const zoneLabel = $derived(($page.data as { timeZoneLabel?: string }).timeZoneLabel || "WIB");
   const scheduledInstant = (local: string) => fromWallTime(Date.parse(`${local.slice(0, 16)}:00Z`), zone);
   const scheduleProblem = $derived(when === "later" && (!scheduleLocal || scheduledInstant(scheduleLocal).getTime() < Date.now() + 60_000) ? "Pilih waktu jadwal minimal 1 menit dari sekarang." : "");
-  const canSubmit = $derived((toInstagram || toTiktok) && files.length > 0 && !igProblems.length && !ttProblems.length && !scheduleProblem && !igExtrasProblem && !busy);
+  const canSubmit = $derived((toFeed || toTiktok) && files.length > 0 && !igProblems.length && !fbProblems.length && !ttProblems.length && !scheduleProblem && !igExtrasProblem && !busy);
 
   let submitting = $state(false);
   let created = $state(false);
@@ -249,11 +280,12 @@
     try {
       const targets = [
         ...(toInstagram ? [{ platform: "instagram", options: igKind === "story" ? {} : {
-          collaborators, shareToFacebook: shareToFacebook && !viaMeta, shareToStory: storyOn,
-          ...(storyOn ? { story: $state.snapshot(storySettings) } : {}),
-          ...(shareToFacebook && fbPage && !viaMeta ? { fbDestinationId: fbPage.id, fbDestinationType: fbPage.type } : {}),
+          collaborators, shareToFacebook: sharesFromInstagram, shareToStory: storyOnInstagram,
+          ...(storyOnInstagram ? { story: $state.snapshot(storySettings) } : {}),
+          ...(sharesFromInstagram && fbPage ? { fbDestinationId: fbPage.id, fbDestinationType: fbPage.type } : {}),
           ...(music && musicAllowed && !viaMeta ? { music: { audioAssetId: music.audioAssetId, audioClusterId: music.audioClusterId, title: music.title, artist: music.artist, musicCanonicalId: music.musicCanonicalId || undefined, durationMs: music.durationMs, startMs: music.startMs } } : {}),
         } }] : []),
+        ...(toFacebook ? [{ platform: "facebook", options: igKind === "story" ? {} : { shareToStory: storyOn, ...(storyOn ? { story: $state.snapshot(storySettings) } : {}) } }] : []),
         ...(toTiktok ? [{ platform: "tiktok", options: { visibility: ttPrivate ? "private" : "public", allowComment: ttComment, allowDuet: ttDuet, allowStitch: ttStitch, aiLabel: ttAiLabel, caption: ttCaption } }] : []),
       ];
       const response = await fetch("/api/social/posts", {
@@ -285,7 +317,7 @@
   const at = (id: StepId) => STEPS.findIndex((item) => item.id === id);
   let step = $state(untrack(() => start));
   const current = $derived(STEPS[step]);
-  const storySkipped = $derived(!toInstagram || igKind === "story");
+  const storySkipped = $derived(!toFeed || igKind === "story");
   const stepItems = $derived(STEPS.map((item) => ({ id: item.id, label: item.label, skipped: item.id === "story" && storySkipped })));
   const isSkipped = (index: number) => STEPS[index].id === "story" && storySkipped;
   function go(target: number) {
@@ -300,8 +332,8 @@
   const problems = $derived<Array<{ step: StepId; text: string }>>([
     ...(!files.length ? [{ step: "konten" as const, text: "Pilih konten atau unggah file." }] : []),
     ...(busy ? [{ step: "konten" as const, text: "Tunggu unggahan selesai." }] : []),
-    ...(!toInstagram && !toTiktok ? [{ step: "tujuan" as const, text: "Pilih minimal satu akun tujuan." }] : []),
-    ...[...igProblems, ...ttProblems].filter((problem) => files.length || problem !== "Pilih media untuk diunggah.").map((text) => ({ step: captionLike(text) ? ("caption" as const) : ("tujuan" as const), text })),
+    ...(!toFeed && !toTiktok ? [{ step: "tujuan" as const, text: "Pilih minimal satu akun tujuan." }] : []),
+    ...[...igProblems, ...fbProblems, ...ttProblems].filter((problem) => files.length || problem !== "Pilih media untuk diunggah.").map((text) => ({ step: captionLike(text) ? ("caption" as const) : ("tujuan" as const), text })),
     ...(igExtrasProblem ? [{ step: "tujuan" as const, text: igExtrasProblem }] : []),
     ...(scheduleProblem ? [{ step: "waktu" as const, text: scheduleProblem }] : []),
   ]);
@@ -313,18 +345,18 @@
   $effect(() => { dirty = !created && (step > untrack(() => start) || caption.trim() !== untrack(() => offeredCaption).trim()); });
 </script>
 
-{#snippet targetCard(platform: "instagram" | "tiktok", account: Account | null, ready: boolean)}
-  {@const name = platform === "instagram" ? "Instagram" : "TikTok"}
+{#snippet targetCard(platform: Platform, account: Account | null, ready: boolean)}
+  {@const name = SOCIAL_PLATFORM_NAME[platform]}
   <label class={cn("bg-card flex items-center gap-3 rounded-xl border p-3", ready ? "cursor-pointer has-[:checked]:border-foreground/80 has-[:checked]:shadow-sm" : "opacity-70")}>
-    {#if platform === "instagram"}<Checkbox bind:checked={toInstagram} disabled={!ready} aria-label={`Kirim ke ${name}`} />{:else}<Checkbox bind:checked={toTiktok} disabled={!ready} aria-label={`Kirim ke ${name}`} />{/if}
+    {#if platform === "instagram"}<Checkbox bind:checked={toInstagram} disabled={!ready} aria-label={`Kirim ke ${name}`} />{:else if platform === "facebook"}<Checkbox bind:checked={toFacebook} disabled={!ready} aria-label={`Kirim ke ${name}`} />{:else}<Checkbox bind:checked={toTiktok} disabled={!ready} aria-label={`Kirim ke ${name}`} />{/if}
     <Icon name={platform} size={20} />
     <span class="grid min-w-0 flex-1">
       <span class="truncate text-sm font-medium">{name}</span>
       <span class="text-muted-foreground truncate text-xs">
-        {#if account && ready}@{account.username}{:else if account}Perlu dihubungkan ulang{:else}Belum terhubung{/if}
+        {#if account && ready}{platform === "facebook" ? `Halaman ${pageName}` : `@${account.username}`}{:else if account}Perlu dihubungkan ulang{:else}Belum terhubung{/if}
       </span>
     </span>
-    {#if !ready && isAdmin}<a href="/publishing/mulai" class="shrink-0 text-xs underline underline-offset-4">{account ? "Hubungkan ulang" : "Hubungkan"}</a>{/if}
+    {#if !ready && isAdmin}<a href={platform === "facebook" ? "/publishing" : "/publishing/mulai"} class="shrink-0 text-xs underline underline-offset-4">{account ? "Hubungkan ulang" : "Hubungkan"}</a>{/if}
   </label>
 {/snippet}
 
@@ -354,7 +386,7 @@
   {/if}
 {/snippet}
 
-{#if !igAccount && !ttAccount}
+{#if !igAccount && !ttAccount && !fbAccount}
   <Alert.Root><Icon name="info" /><Alert.Description>
     <span>Belum ada akun Instagram atau TikTok yang terhubung. {isAdmin ? "" : "Minta admin workspace menghubungkannya."}</span>
     {#if isAdmin}<Button size="sm" variant="outline" class="text-foreground mt-2 w-fit" href="/publishing/mulai"><Icon name="sparkles" />Siapkan publikasi</Button>{/if}
@@ -377,37 +409,40 @@
           {#if busy}<p class="text-muted-foreground text-sm" role="status">Tunggu unggahan selesai, lalu lanjut.</p>{/if}
 
         {:else if current.id === "tujuan"}
-          <div class="grid gap-2 @md:grid-cols-2">
+          <div class={cn("grid gap-2 @md:grid-cols-2", showFacebook && "@3xl:grid-cols-3")}>
             {@render targetCard("instagram", igAccount, igReady)}
+            {#if showFacebook}{@render targetCard("facebook", fbAccount, fbReady)}{/if}
             {@render targetCard("tiktok", ttAccount, ttReady)}
           </div>
-          {#if toInstagram}
-            <section class="grid gap-3 rounded-lg border p-3" aria-label="Pilihan Instagram">
-              <h3 class="flex items-center gap-2 text-sm font-semibold"><Icon name="instagram" size={16} />Instagram</h3>
+          {#if toFeed}
+            <section class="grid gap-3 rounded-lg border p-3" aria-label={`Pilihan ${feedName}`}>
+              <h3 class="flex items-center gap-2 text-sm font-semibold">{#if toInstagram}<Icon name="instagram" size={16} />{/if}{#if toFacebook}<Icon name="facebook" size={16} />{/if}{feedName}</h3>
             <div class="grid gap-2">
               <Label>Jenis post</Label>
-              <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Jenis post Instagram">
+              <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label={`Jenis post ${feedName}`}>
                 {#each kinds as kind (kind.id)}
                   <button type="button" role="radio" aria-checked={igKind === kind.id} onclick={() => (kindChoice = kind.id)}
                     class="aria-checked:bg-primary aria-checked:text-primary-foreground hover:bg-muted rounded-md border px-2.5 py-1 text-sm aria-checked:border-transparent">{kind.label}</button>
                 {/each}
               </div>
-              <p class="text-muted-foreground text-xs">{igKind === "story" ? "Story tidak memakai caption dan hilang setelah 24 jam." : igKind === "carousel" ? `Carousel ${SOCIAL_LIMITS.instagram.carousel.minItems}–${SOCIAL_LIMITS.instagram.carousel.maxItems} foto/video.` : "Dipilih otomatis dari media; ubah bila perlu."}</p>
+              <p class="text-muted-foreground text-xs">{igKind === "story" ? "Story tidak memakai caption dan hilang setelah 24 jam." : igKind === "carousel" ? `Carousel ${SOCIAL_LIMITS.instagram.carousel.minItems}–${SOCIAL_LIMITS.instagram.carousel.maxItems} foto/video.${toFacebook ? " Di Facebook jadi satu post berisi semua foto." : ""}` : "Dipilih otomatis dari media; ubah bila perlu."}</p>
             </div>
-            {#if igKind !== "story"}
+            {#if igKind !== "story" && toInstagram}
               <div class="grid gap-2">
-                <Label for="ig-collab" class="flex items-center gap-2">Kolaborator <span class="text-muted-foreground font-normal">(opsional, maks. {SOCIAL_LIMITS.instagram.maxCollaborators})</span>{#if igKind === "reels" && collaborators.length && !viaMeta}<span class="rounded-full border border-amber-500/60 px-2 text-[11px] font-medium text-amber-700 dark:text-amber-400">Eksperimental</span>{/if}</Label>
+                <Label for="ig-collab" class="flex flex-wrap items-center gap-x-2 gap-y-1">Kolaborator{toFacebook ? " Instagram" : ""} <span class="text-muted-foreground font-normal">(opsional, maks. {SOCIAL_LIMITS.instagram.maxCollaborators})</span>{#if igKind === "reels" && collaborators.length && !viaMeta}<span class="rounded-full border border-amber-500/60 px-2 text-[11px] font-medium text-amber-700 dark:text-amber-400">Eksperimental</span>{/if}</Label>
                 <Input id="ig-collab" bind:value={collaboratorsText} placeholder="@akun1 @akun2" autocomplete="off" />
                 <p class="text-muted-foreground text-xs">Post tampil di profil mereka setelah undangan diterima.{igKind === "reels" && !viaMeta ? " Reels: lewat jalur tidak resmi." : ""}</p>
               </div>
               {#if viaMeta}
-                <p class="text-muted-foreground text-xs">Lewat token Meta: musik Instagram dan bagikan ke Facebook tidak tersedia.</p>
-              {:else}
+                <p class="text-muted-foreground text-xs">Lewat token Meta: musik Instagram tidak tersedia.</p>
+              {:else if musicAllowed || !fbAccount}
               <details class="group text-sm">
-                <summary class="text-muted-foreground hover:text-foreground w-fit cursor-pointer text-sm font-medium">Pilihan lain <span class="font-normal">(musik, Facebook)</span></summary>
+                <summary class="text-muted-foreground hover:text-foreground w-fit cursor-pointer text-sm font-medium">Pilihan lain <span class="font-normal">({fbAccount ? "musik" : "musik, Facebook"})</span></summary>
                 <div class="mt-3 grid gap-3">
+              {#if !fbAccount}
               <label class="flex w-fit cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" class="accent-primary size-4" bind:checked={shareToFacebook} />Bagikan juga ke Facebook</label>
-              {#if shareToFacebook}
+              {/if}
+              {#if shareToFacebook && !fbAccount}
                 <div class="grid gap-2 ps-6">
                   <Label for="fb-target" class="text-xs">Tujuan Facebook</Label>
                   <select id="fb-target" bind:value={fbChoice} class="border-input h-9 rounded-md border bg-transparent px-2 text-sm">
@@ -509,8 +544,8 @@
           {#if toTiktok}
             <div class="flex justify-end">
         {#if toTiktok}
-          <div class="bg-muted grid h-8 grid-cols-2 rounded-lg p-[3px]" role="tablist" aria-label="Caption per platform">
-            {#each [["main", toInstagram ? "Instagram" : "Utama"], ["tiktok", "TikTok"]] as const as [id, label] (id)}
+          <div class="bg-muted grid h-8 grid-cols-[auto_auto] rounded-lg p-[3px]" role="tablist" aria-label="Caption per platform">
+            {#each [["main", toInstagram && toFacebook ? "Instagram & Facebook" : toFeed ? feedName : "Utama"], ["tiktok", "TikTok"]] as const as [id, label] (id)}
               <button type="button" role="tab" aria-selected={captionTab === id} onclick={() => (captionTab = id)} class="text-muted-foreground aria-selected:bg-background aria-selected:text-foreground rounded-md px-3 text-xs font-medium aria-selected:shadow-sm">{label}</button>
             {/each}
           </div>
@@ -542,10 +577,13 @@
 
         {:else if current.id === "story"}
           {#if storySkipped}
-            <p class="text-muted-foreground text-sm">{!toInstagram ? "Story hanya untuk Instagram, dan Instagram tidak dicentang di langkah Tujuan." : "Post ini sendiri sebuah Story, jadi tidak ada Story tambahan."}</p>
+            <p class="text-muted-foreground text-sm">{!toFeed ? "Story hanya untuk Instagram dan Facebook, dan keduanya tidak dicentang di langkah Tujuan." : "Post ini sendiri sebuah Story, jadi tidak ada Story tambahan."}</p>
           {:else}
             <StoryEditor bind:enabled={storyEnabled} bind:settings={storySettings} {connection} {videoFits} videoReason={storyVideoReason(igKind, files[0])}
-              refused={storyRefused ? META_COPY.storyBusiness : ""} username={igAccount?.username || null} bind:makeDefault idPrefix="post-story" />
+              refused={storyBlocked ? META_COPY.storyBusiness : ""} username={storyUsername} page={storyPage} bind:makeDefault idPrefix="post-story" />
+            {#if storyOn && toInstagram && toFacebook}
+              <p class="text-muted-foreground text-xs" data-testid="story-places">{storyRefused ? `Hanya di Story Facebook ${pageName}. ${META_COPY.storyBusiness}` : storySettings.content === "sticker" ? `Di Story Instagram kartunya bisa diketuk; di Facebook: ${fbStorySummary}.` : `Tayang di Story Instagram dan Facebook.${storySettings.content !== "video" && !storySettings.hint ? ` Di Facebook kalimat otomatisnya menyebut Halaman ${pageName}.` : ""}`}</p>
+            {/if}
           {/if}
 
         {:else if current.id === "waktu"}
@@ -582,15 +620,15 @@
               <span class="min-w-0">{files.length ? `${files.length} file · ${KINDS.find((kind) => kind.id === igKind)?.label || igKind}` : "Belum dipilih"}</span>
             </span>
           {/snippet}
-          {#snippet tujuanValue()}{[toInstagram && igAccount ? `Instagram @${igAccount.username}` : "", toTiktok && ttAccount ? `TikTok @${ttAccount.username}` : ""].filter(Boolean).join(" · ") || "Belum dipilih"}{#if toInstagram && collaborators.length}<span class="text-muted-foreground block text-xs">Kolaborasi dengan {collaborators.map((name) => `@${name}`).join(", ")}</span>{/if}{/snippet}
+          {#snippet tujuanValue()}{[toInstagram && igAccount ? `Instagram @${igAccount.username}` : "", toFacebook && fbAccount ? `Facebook ${pageName}` : "", toTiktok && ttAccount ? `TikTok @${ttAccount.username}` : ""].filter(Boolean).join(" · ") || "Belum dipilih"}{#if toInstagram && collaborators.length}<span class="text-muted-foreground block text-xs">Kolaborasi dengan {collaborators.map((name) => `@${name}`).join(", ")}</span>{/if}{/snippet}
           {#snippet captionValue()}<span class="line-clamp-2 break-words">{firstLine || "Tanpa caption"}</span><span class="text-muted-foreground block text-xs">{caption.length} karakter · {hashtagCount} hashtag</span>{/snippet}
-          {#snippet storyValue()}{storySkipped ? "Tidak berlaku" : storyOn ? `${storySummary(storySettings)}, setelah post tayang` : "Tanpa Story"}{/snippet}
+          {#snippet storyValue()}{storySkipped ? "Tidak berlaku" : storyOn ? storyWhere : "Tanpa Story"}{/snippet}
           {#snippet waktuValue()}{whenText}{/snippet}
           <dl class="divide-y rounded-lg border" data-testid="post-summary">
             {@render row("Konten", "konten", kontenValue)}
             {@render row("Tujuan", "tujuan", tujuanValue)}
             {@render row("Caption", "caption", captionValue)}
-            {#if toInstagram}{@render row("Story", "story", storyValue)}{/if}
+            {#if toFeed}{@render row("Story", "story", storyValue)}{/if}
             {@render row("Waktu", "waktu", waktuValue)}
           </dl>
           {#if problems.length || serverProblems.length}
@@ -631,8 +669,8 @@
 
     <aside class={cn("grid min-w-0 gap-3 lg:sticky lg:top-4", current.id === "story" && !storySkipped ? "max-lg:order-first" : "max-lg:hidden")} aria-label="Pratinjau">
       {#if current.id === "story" && !storySkipped}
-        {#if storyEnabled && !storyRefused}
-          <StoryPreview settings={storySettings} file={files[0] || null} thumbUrl={contentThumb} username={igAccount?.username || null} {aspect} />
+        {#if storyEnabled && !storyBlocked}
+          <StoryPreview settings={storySettings} file={files[0] || null} thumbUrl={contentThumb} username={storyUsername} page={storyPage} {aspect} />
         {:else}
           <p class="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-sm">Story mati untuk post ini.</p>
         {/if}

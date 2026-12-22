@@ -63,7 +63,7 @@ async function latestPosts(workspaceId: string, limit = 12): Promise<BioPost[]> 
   }).from(schema.publications)
     .innerJoin(schema.socialPosts, eq(schema.socialPosts.id, schema.publications.postId))
     .where(and(eq(schema.publications.workspaceId, workspaceId), eq(schema.publications.status, "published"), isNotNull(schema.publications.postUrl)))
-    .orderBy(desc(schema.publications.publishedAt)).limit(limit * 3);
+    .orderBy(desc(schema.publications.publishedAt)).limit(limit * 6); // up to three platforms and two Stories per post
   const posts = new Map<string, BioPost>();
   for (const row of rows) {
     const options = jsonObject(row.options);

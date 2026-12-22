@@ -1120,6 +1120,7 @@ export class JobWorker {
       }
 
       case JobType.PUBLICATION_INSTAGRAM:
+      case JobType.PUBLICATION_FACEBOOK:
       case JobType.PUBLICATION_TIKTOK: {
         // publishTarget never throws for an expected outcome (no generic retry of a publish).
         const { publishTarget, createSocialDeps } = await import("./social");
@@ -1132,11 +1133,6 @@ export class JobWorker {
           return "crashed";
         });
         console.log(`[JobWorker] Social publish ${payload.publicationId}: ${outcome}`);
-        break;
-      }
-
-      case JobType.PUBLICATION_FACEBOOK: {
-        console.warn("[JobWorker] Facebook publishing goes through Instagram (share to Facebook); job ignored.");
         break;
       }
 
