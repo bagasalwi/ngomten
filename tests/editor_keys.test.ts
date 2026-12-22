@@ -61,3 +61,10 @@ describe("pintasan putar di editor Reels", () => {
     expect(EDITOR_SHORTCUTS.every((row) => row.keys.length > 0)).toBe(true);
   });
 });
+
+test("S splits the video at the playhead, never while typing", () => {
+  expect(playbackKey({ key: "s" }, { tag: "BODY" })).toEqual({ action: "split" });
+  expect(playbackKey({ key: "S" }, { tag: "BUTTON" })).toEqual({ action: "split" });
+  expect(playbackKey({ key: "s" }, { tag: "TEXTAREA" })).toBeNull();
+  expect(playbackKey({ key: "s", ctrlKey: true }, { tag: "BODY" })).toBeNull();
+});

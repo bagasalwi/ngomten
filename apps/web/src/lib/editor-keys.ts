@@ -1,11 +1,12 @@
 /**
  * Keys of the Reels editor (12 Nov 2026, audit item 20). Playback: Space or K plays and pauses,
- * the arrows step 0,1 s (Shift: 1 s), J and L jump a second, Home goes to the start. A key is
+ * the arrows step 0,1 s (Shift: 1 s), J and L jump a second, Home goes to the start, S splits the
+ * video at the playhead (Belah klip). A key is
  * left alone while typing and over a control that uses it itself (Space on a button, the arrows
  * on a slider, a timeline clip, a segmented control or a focus pad). Pure, so the rules are tested
  * without a browser; the editor applies the result to the playback bar on screen.
  */
-export type PlaybackKey = { action: "toggle" } | { action: "seek"; delta: number } | { action: "start" };
+export type PlaybackKey = { action: "toggle" } | { action: "seek"; delta: number } | { action: "start" } | { action: "split" };
 
 export interface KeyTarget {
   /** The focused element's tag (upper case). */
@@ -30,6 +31,7 @@ export function playbackKey(event: { key: string; shiftKey?: boolean; ctrlKey?: 
   if (key === "k") return { action: "toggle" };
   // Space presses the focused button, link or checkbox.
   if (key === " ") return input || target.tag === "BUTTON" || target.tag === "A" || target.tag === "SUMMARY" ? null : { action: "toggle" };
+  if (key === "s") return { action: "split" };
   if (key === "j") return { action: "seek", delta: -1 };
   if (key === "l") return { action: "seek", delta: 1 };
   const arrows = !(target.ownsArrows || (input && target.type === "range"));
@@ -64,6 +66,12 @@ export function applyPlaybackKey(root: ParentNode, key: PlaybackKey): boolean {
     button.click();
     return true;
   }
+  if (key.action === "split") {
+    const button = root.querySelector<HTMLButtonElement>(".rc-tl [data-split]");
+    if (!button || button.disabled) return false;
+    button.click();
+    return true;
+  }
   const range = [...root.querySelectorAll<HTMLInputElement>(".playback-bar__range input[type=range]")].find((item) => !item.disabled);
   if (!range) return false;
   const min = Number(range.min) || 0;
@@ -84,6 +92,8 @@ export const EDITOR_SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ["J"], label: "Mundur 1 detik" },
   { keys: ["L"], label: "Maju 1 detik" },
   { keys: ["Home"], label: "Ke awal video" },
+  { keys: ["S"], label: "Belah video di posisi putar" },
+  { keys: ["Delete"], label: "Buang bagian video atau sisipan yang dipilih di timeline" },
   { keys: ["Ctrl + B"], label: "Tebalkan kata yang dipilih di judul" },
   { keys: ["Ctrl + Z"], label: "Urungkan" },
   { keys: ["Ctrl + Shift + Z"], label: "Ulangi" },

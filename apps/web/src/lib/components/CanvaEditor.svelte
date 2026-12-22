@@ -19,8 +19,9 @@
   import TweetCardFields from "./TweetCardFields.svelte";
   import ReelsCardPreview from "./ReelsCardPreview.svelte";
   import ReelsTimeline from "./ReelsTimeline.svelte";
-  import { NO_MEDIA_CUT, pickMediaCut, reelKeptRange, videoTrimRange } from "@ngomten/template-engine";
+  import { keptRange as keptRangeOf, NO_MEDIA_CUT, pickMediaCut, reelKeptRange } from "@ngomten/template-engine";
   import { videoPeaks } from "$lib/video-peaks";
+  import { frameClock, inKept, intoKept, keptPlayer, reelClock, sourceClock } from "$lib/kept-playback";
   import { reelsPreviewSeek, reelsPreviewTime } from "$lib/card-reels-edit";
   import { MUSIC_LYRICS_DEFAULTS, isMusicLyrics, validateMusicLyrics, resolveMusicLyrics } from "@ngomten/template-engine";
   import MusicLyricsPanel from "./MusicLyricsPanel.svelte";
@@ -680,19 +681,25 @@
   // --- Potong video in Classic White and the news reels, whose video plays right here: the preview
   // plays only the kept part, the timeline under it drags its ends, the render cuts the same seconds.
   // (The other designs do the same in their own previews: VideoTimeline.)
-  $: classicRange = isNewsFamily && isVideo && classicDuration > 0 ? videoTrimRange(config, classicDuration) : null;
+  $: classicRange = isNewsFamily && isVideo && classicDuration > 0 ? keptRangeOf(config, classicDuration) : null;
+  const classicPlayer = keptPlayer();
   function onClassicTime() {
     if (!videoEl) return;
-    // Playback stays inside the kept part (and loops there, as the whole video does).
-    if (classicRange?.trimmed && (videoEl.currentTime >= classicRange.end || videoEl.currentTime < classicRange.start - 0.05)) videoEl.currentTime = classicRange.start;
-    classicTime = videoEl.currentTime || 0;
+    // Playback stays inside the kept part (and loops there, as the whole video does), piece after piece.
+    const to = classicRange && !videoEl.paused ? classicPlayer.next(videoEl.currentTime, classicRange, classicDuration) : null;
+    if (to !== null) seekClassic(to);
+    else classicTime = videoEl.currentTime || 0;
   }
   function seekClassic(seconds: number) {
-    if (videoEl) videoEl.currentTime = seconds;
-    classicTime = seconds;
+    classicTime = classicRange ? intoKept(seconds, classicRange) : seconds;
+    if (classicRange) classicPlayer.moved(classicTime, classicRange);
+    if (videoEl) videoEl.currentTime = classicTime;
   }
+  // A reel in pieces opens at the piece that plays first, which need not be the earliest.
+  let classicOpened = "";
+  $: if (videoEl && classicRange?.trimmed && currentAsset && classicOpened !== currentAsset.id && videoEl.readyState >= 1) { classicOpened = currentAsset.id; seekClassic(sourceClock(0, classicRange)); }
   // A new cut while paused: the playhead moves into it.
-  $: if (videoEl && classicRange?.trimmed && videoEl.paused && videoEl.readyState >= 1 && (videoEl.currentTime < classicRange.start - 0.05 || videoEl.currentTime > classicRange.end + 0.05)) seekClassic(classicRange.start);
+  $: if (videoEl && classicRange?.trimmed && videoEl.paused && videoEl.readyState >= 1 && !inKept(videoEl.currentTime, classicRange)) seekClassic(videoEl.currentTime);
   // The kept part for what sits outside the previews (the cover's frame picker); null while the whole video is used.
   $: keptRange = (() => {
     const cut = isVideo ? reelKeptRange(config, Number(currentAsset?.duration) || 0) : null;
@@ -1954,7 +1961,7 @@
                   controls={false}
                   loop
                   on:loadedmetadata={() => { classicDuration = videoEl?.duration || 0; classicTime = 0; }}
-                  on:timeupdate={onClassicTime}
+                  use:frameClock={onClassicTime} on:timeupdate={onClassicTime}
                   on:seeked={() => classicTime = videoEl?.currentTime || 0}
                   on:play={() => (isPlaying = true)}
                   on:pause={() => (isPlaying = false)}
@@ -1990,7 +1997,7 @@
                   controls={false}
                   loop
                   on:loadedmetadata={() => { classicDuration = videoEl?.duration || 0; classicTime = 0; }}
-                  on:timeupdate={onClassicTime}
+                  use:frameClock={onClassicTime} on:timeupdate={onClassicTime}
                   on:seeked={() => classicTime = videoEl?.currentTime || 0}
                   on:play={() => (isPlaying = true)}
                   on:pause={() => (isPlaying = false)}
@@ -2033,7 +2040,7 @@
                   controls={false}
                   loop
                   on:loadedmetadata={() => { classicDuration = videoEl?.duration || 0; classicTime = 0; }}
-                  on:timeupdate={onClassicTime}
+                  use:frameClock={onClassicTime} on:timeupdate={onClassicTime}
                   on:seeked={() => classicTime = videoEl?.currentTime || 0}
                   on:play={() => (isPlaying = true)}
                   on:pause={() => (isPlaying = false)}
@@ -2433,14 +2440,13 @@
       </ScaledPreview>
       <!-- Pop culture reels draw their video inside the design's own document: nothing to play from here. -->
       {#if isVideo && currentAsset && !isPopCultureReel(config.layoutStyle)}
-        <PlaybackBar class="classic-scrubber" playing={isPlaying} time={classicTime} min={classicRange?.start ?? 0} duration={classicRange?.end || classicDuration || 1}
-          shownTime={Math.max(0, classicTime - (classicRange?.start ?? 0))} shownDuration={classicRange?.duration ?? classicDuration} seekDisabled={!classicDuration}
-          pending={classicDuration > 0 ? "" : "Memuat video…"} onToggle={togglePlayVideo} onSeek={seekClassic}>
-          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label="Awal video" title="Kembali ke awal video" on:click={() => seekClassic(classicRange?.start ?? 0)}><Icon name="refresh" size={14} /></button>
+        <PlaybackBar class="classic-scrubber" playing={isPlaying} time={classicRange ? reelClock(classicTime, classicRange) : classicTime} duration={classicRange?.duration || classicDuration || 1} seekDisabled={!classicDuration}
+          pending={classicDuration > 0 ? "" : "Memuat video…"} onToggle={togglePlayVideo} onSeek={(at) => seekClassic(classicRange ? sourceClock(at, classicRange) : at)}>
+          <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label="Awal video" title="Kembali ke awal video" on:click={() => seekClassic(classicRange ? sourceClock(0, classicRange) : 0)}><Icon name="refresh" size={14} /></button>
         </PlaybackBar>
         {#if classicRange}
           <!-- The timeline: the Video row with the kept part and the audio wave; its ends drag the cut. -->
-          <ReelsTimeline clips={[]} sourceDuration={classicDuration} range={classicRange} peaks={classicPeaks} peaksStep={classicPeaksStep} time={classicTime} selected={null} playing={isPlaying}
+          <ReelsTimeline clips={[]} sourceDuration={classicDuration} cut={config} range={classicRange} peaks={classicPeaks} peaksStep={classicPeaksStep} time={classicTime} selected={null} playing={isPlaying}
             on:seek={(e) => seekClassic(e.detail)} on:trim={(e) => { config = { ...config, ...e.detail }; triggerAutoSave(); }} />
         {/if}
       {/if}

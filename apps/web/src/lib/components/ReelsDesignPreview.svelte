@@ -19,7 +19,7 @@
   import { axisNote, sayOnce } from "$lib/canvas-note";
   import ScaledPreview from "./ScaledPreview.svelte";
   import VideoTimeline from "./VideoTimeline.svelte";
-  import { reelClock, sourceClock } from "$lib/kept-playback";
+  import { keptPlayer, reelClock, sourceClock, type KeptRange } from "$lib/kept-playback";
   import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
   import SelectionFrame from "./SelectionFrame.svelte";
   import SelectionBar from "./SelectionBar.svelte";
@@ -63,6 +63,7 @@
   $: isVideoB = isVideoAsset(secondary);
   // `time` is the reel's own second (Bergantian runs past A). Potong video: A plays its kept part, [range.start, range.end) of the source.
   $: sourceDuration = isVideoA ? measuredA || Number(asset?.duration) || 180 : base.mediaDuration;
+  let range: KeptRange;
   $: range = isVideoA ? reelKeptRange(base, sourceDuration) : { start: 0, end: sourceDuration, duration: sourceDuration, trimmed: false };
   $: infoA = { duration: range.duration, isVideo: isVideoA } as ReelsMediaInfo;
   $: infoB = kind === "compare" && secondary ? { duration: isVideoB ? measuredB || secondary?.duration || 180 : base.mediaDuration, isVideo: isVideoB } as ReelsMediaInfo : null;
@@ -81,7 +82,7 @@
   // The frames keep their documents (liveDocument); the attributes only carry the first ones.
   let srcdocs: { under: string; over: string } | null | undefined;
   $: if (srcdocs === undefined) srcdocs = docs;
-  $: animations = validationIssue ? [] : reelsUnitAnimations(cutConfig(c, range), duration);
+  $: animations = validationIssue ? [] : reelsUnitAnimations(cutConfig(c, isVideoA ? reelKeptRange(base, sourceDuration) : null), duration);
   $: applyOpacities(animations, time, overVersion);
   $: clips = reelsClips(c);
   $: state = playback ? compareState(c, playback, time, infoB) : null;
@@ -175,13 +176,24 @@
       if (!run && !video.paused) video.pause();
     }
   }
+  /** Follows media A through its pieces (Belah klip). */
+  const follow = keptPlayer();
+  /** The reel's second A is at; past its last piece the reel goes on (B's turn) or starts again. */
+  function clockOfA(video: HTMLVideoElement): number {
+    const to = follow.next(video.currentTime, range, sourceDuration);
+    if (to === null) return follow.reel(video.currentTime, range);
+    if (follow.wrapped || !range.pieces) return range.duration;
+    video.currentTime = to;
+    return follow.reel(to, range);
+  }
   function seek(next: number) {
     time = Math.max(0, Math.min(next, duration));
+    follow.moved(sourceClock(time, range), range);
     syncMedia(time, playing);
   }
   // A new cut: the clips move to where the reel now is.
   let cutAt = "";
-  $: if (`${range.start}|${range.end}` !== cutAt) { cutAt = `${range.start}|${range.end}`; seek(time); }
+  $: if (JSON.stringify(range) !== cutAt) { cutAt = JSON.stringify(range); seek(time); }
   function toggle() {
     if (!asset) return;
     playing = !playing;
@@ -289,9 +301,9 @@
         const clock = Object.entries(targets).find(([id, target]) => target.active && videos[id] && !videos[id]!.paused);
         if (clock) {
           const [id] = clock;
-          time = id === "b" && playback?.sequence ? playback.switchAt + videos.b!.currentTime : id === "a" ? reelClock(videos.a!.currentTime, range) : videos[id]!.currentTime;
+          time = id === "b" && playback?.sequence ? playback.switchAt + videos.b!.currentTime : id === "a" ? clockOfA(videos.a!) : videos[id]!.currentTime;
         } else time += (now - last) / 1000;
-        if (time >= duration) { time = 0; }
+        if (time >= duration) { time = 0; follow.moved(sourceClock(0, range), range); }
         syncMedia(time, true);
       }
       last = now;
@@ -362,7 +374,7 @@
 </ScaledPreview>
 <PlaybackBar {playing} {time} {duration} disabled={!asset} sound={isVideoA || isVideoB} onToggle={toggle} onSeek={seek} />
 {#if isVideoA && measuredA}
-  <VideoTimeline {asset} {sourceDuration} {range} time={sourceClock(time, range)} {playing} onseek={(at) => seek(reelClock(at, range))} ontrim={(cut) => dispatch("change", { ...config, ...cut })} />
+  <VideoTimeline {asset} cut={config} {sourceDuration} {range} time={sourceClock(time, range)} {playing} onseek={(at) => seek(reelClock(at, range))} ontrim={(cut) => dispatch("change", { ...config, ...cut })} />
 {/if}
 {#if playback?.sequence}<p class="text-muted-foreground text-xs mb-0">Bergantian: media A diputar dulu ({playback.switchAt.toFixed(1)} dtk), lalu media B.</p>{/if}
 {#if selected && selSpec}

@@ -12,7 +12,7 @@
   import { SNAP, clampRound as clamp, displaySize, sizeClamp, union, type Box, type SizeSpec } from "$lib/element-edit";
   import { onCentreLine, pressStart, pressTravel, type Pressed } from "$lib/press-drag";
   import CentreGuide from "./CentreGuide.svelte";
-  import { keptJump } from "$lib/kept-playback";
+  import { frameClock, inKept, intoKept, keptPlayer, reelClock, sourceClock } from "$lib/kept-playback";
   import VideoTimeline from "./VideoTimeline.svelte";
   import ScaledPreview from "./ScaledPreview.svelte";
   import SafeZoneOverlay from "./editor/SafeZoneOverlay.svelte";
@@ -33,7 +33,7 @@
   // Seconds are the video's own; Potong video keeps [range.start, range.end) and playback loops there.
   $: sourceDuration = isVideo ? measuredDuration || Number(asset?.duration) || 180 : c.mediaDuration;
   $: range = isVideo ? reelKeptRange(c, sourceDuration) : { start: 0, end: sourceDuration, duration: sourceDuration, trimmed: false };
-  $: if (isVideo && video && !playing && (time < range.start - 0.05 || time > range.end + 0.05)) seek(range.start);
+  $: if (isVideo && video && !playing && !inKept(time, range)) seek(time);
   $: validationIssue = validateHighlight(c, range.duration);
   // The workspace brand gives the logo row and the social footer.
   const workspaceBrand = useWorkspaceBrand();
@@ -83,13 +83,16 @@
       measure();
     } catch { layoutIssue = 'Logo atau font gagal dimuat. Periksa logo partner.'; }
   }
+  const follow = keptPlayer();
   function seek(next: number) {
-    time = Math.max(range.start, Math.min(next, range.end));
+    time = intoKept(next, range);
+    follow.moved(time, range);
     if (video) video.currentTime = time;
   }
   function onTime() {
-    const to = keptJump(video.currentTime, range, sourceDuration);
-    if (to !== null && playing) seek(to);
+    if (!video) return;
+    const to = playing ? follow.next(video.currentTime, range, sourceDuration) : null;
+    if (to !== null) seek(to);
     else time = video.currentTime;
   }
   async function toggle() {
@@ -259,8 +262,8 @@
         {#if asset}
           {#if isVideo}
             <!-- svelte-ignore a11y_media_has_caption -->
-            <video bind:this={video} src={playableVideoSrc(asset)} playsinline loop style={mediaStyle}
-              on:loadedmetadata={() => { measuredDuration = video.duration; seek(range.start); }} on:timeupdate={onTime} on:seeked={() => time = video.currentTime}
+            <video bind:this={video} src={playableVideoSrc(asset)} playsinline loop style={mediaStyle} use:frameClock={onTime}
+              on:loadedmetadata={() => { measuredDuration = video.duration; seek(sourceClock(0, range)); }} on:timeupdate={onTime} on:seeked={() => time = video.currentTime}
               on:play={() => playing = true} on:pause={() => playing = false} on:error={() => mediaIssue = 'Media gagal dimuat.'}></video>
           {:else}<img src="/api/storage/{asset.storageKey}" alt="Media highlight" style={mediaStyle} on:error={() => mediaIssue = 'Media gagal dimuat.'} />{/if}
         {:else}<div class="hl-empty">Pilih video untuk highlight</div>{/if}
@@ -291,8 +294,8 @@
     </div>
   </ScaledPreview>
   {#if isVideo}
-    <PlaybackBar {playing} {time} min={range.start} duration={range.end} shownTime={Math.max(0, time - range.start)} shownDuration={range.duration} disabled={!asset} onToggle={toggle} onSeek={seek} />
-    {#if measuredDuration}<VideoTimeline {asset} {sourceDuration} {range} {time} {playing} onseek={seek} ontrim={(cut) => dispatch('change', { ...config, ...cut })} />{/if}
+    <PlaybackBar {playing} time={reelClock(time, range)} duration={range.duration} disabled={!asset} onToggle={toggle} onSeek={(at) => seek(sourceClock(at, range))} />
+    {#if measuredDuration}<VideoTimeline {asset} cut={config} {sourceDuration} {range} {time} {playing} onseek={seek} ontrim={(cut) => dispatch('change', { ...config, ...cut })} />{/if}
   {/if}
   {#if selected && selSpec}
     <SelectionBar label={selSpec.label} value={displaySize(selSpec, selValue)} atMin={selValue <= selSpec.min} atMax={selValue >= selSpec.max}

@@ -10,7 +10,7 @@
   import { musicPlayhead, musicSeek } from "$lib/music-playhead";
   import ReelsTimeline from "./ReelsTimeline.svelte";
   import VideoTimeline from "./VideoTimeline.svelte";
-  import { keptJump } from "$lib/kept-playback";
+  import { inKept, intoKept, keptPlayer, reelClock, sourceClock } from "$lib/kept-playback";
   import { applyTimedLineTiming, timedLineClips, timedLineIndex, type ClipTiming } from "$lib/reels-timeline";
   import { loadLyricsFonts } from "$lib/lyrics-fonts";
   import { imagesReady, liveDocument } from "$lib/live-document";
@@ -47,7 +47,7 @@
   $: sourceDuration = isVideo ? measuredDuration || Number(asset?.duration) || 180 : c.mediaDuration;
   $: range = isVideo ? reelKeptRange(c, sourceDuration) : { start: 0, end: sourceDuration, duration: sourceDuration, trimmed: false };
   $: duration = range.end;
-  $: if (isVideo && video && !playing && (time < range.start - 0.05 || time > range.end + 0.05)) seek(range.start);
+  $: if (isVideo && video && !playing && !inKept(time, range)) seek(time);
   $: validationIssue = validateMusicLyrics(c, { duration: range.duration });
   // The static layer only changes with design/song fields, not with every lyric edit.
   $: html = validationIssue ? "" : renderMusicLyricsHtml({ ...c, lyrics: { status: "ready", lines: [] } }, brandRenderAssets($workspaceBrand), { hitTargets: true });
@@ -133,8 +133,10 @@
       measure();
     } catch { layoutIssue = 'Logo, footer, atau font gagal dimuat.'; }
   }
+  const follow = keptPlayer();
   function seek(next: number) {
-    time = Math.max(range.start, Math.min(next, duration));
+    time = isVideo ? intoKept(next, range) : Math.max(0, Math.min(next, duration));
+    follow.moved(time, range);
     if (video) video.currentTime = time;
   }
   async function toggle() {
@@ -317,7 +319,7 @@
       if (playing) {
         if (isVideo && video) {
           time = video.currentTime;
-          const to = keptJump(time, range, sourceDuration);
+          const to = follow.next(time, range, sourceDuration);
           if (to !== null) seek(to);
         } else time = (time + (now - last) / 1000) % duration;
       }
@@ -347,7 +349,7 @@
         {#if isVideo}
           <!-- svelte-ignore a11y_media_has_caption -->
           <video bind:this={video} src={playableVideoSrc(asset)} playsinline loop style={mediaStyle}
-            on:loadedmetadata={() => { measuredDuration = video.duration; mediaAspect = mediaAspectOf(video) || mediaAspect; seek(range.start); }} on:timeupdate={() => time = video.currentTime} on:seeked={() => time = video.currentTime}
+            on:loadedmetadata={() => { measuredDuration = video.duration; mediaAspect = mediaAspectOf(video) || mediaAspect; seek(sourceClock(0, range)); }} on:timeupdate={() => time = video.currentTime} on:seeked={() => time = video.currentTime}
             on:play={() => playing = true} on:pause={() => playing = false} on:error={() => mediaIssue = 'Media gagal dimuat.'}></video>
         {:else}<img src="/api/storage/{asset.storageKey}" alt="Media musik" style={mediaStyle} on:load={e => mediaAspect = mediaAspectOf(e.currentTarget) || mediaAspect} on:error={() => mediaIssue = 'Media gagal dimuat.'} />{/if}
       {:else}<div style="position:absolute;inset:400px 50px auto;color:white;font:40px Inter;text-align:center">Pilih video musik untuk Reels</div>{/if}
@@ -388,9 +390,9 @@
     {#if showSafeZone}<SafeZoneOverlay />{/if}
     </div>
   </ScaledPreview>
-  <PlaybackBar {playing} {time} min={range.start} {duration} shownTime={Math.max(0, time - range.start)} shownDuration={range.duration} disabled={!asset} sound={isVideo} onToggle={toggle} onSeek={seek} />
+  <PlaybackBar {playing} time={reelClock(time, range)} duration={range.duration} disabled={!asset} sound={isVideo} onToggle={toggle} onSeek={(at) => seek(sourceClock(at, range))} />
   {#if isVideo && measuredDuration && !validationIssue}
-    <VideoTimeline {asset} clips={lyricClips} {sourceDuration} {range} {time} {playing} onseek={seek} ontrim={(cut) => dispatch('change', { ...config, ...cut })} ontiming={onLyricTiming} onselect={onLyricSelect} />
+    <VideoTimeline {asset} clips={lyricClips} cut={config} {sourceDuration} {range} {time} {playing} onseek={seek} ontrim={(cut) => dispatch('change', { ...config, ...cut })} ontiming={onLyricTiming} onselect={onLyricSelect} />
   {:else if asset && !isVideo && !validationIssue && rawLines.length}
     <ReelsTimeline clips={lyricClips} sourceDuration={duration} range={null} {time} selected={null} {playing} on:seek={e => seek(e.detail)} on:timing={e => onLyricTiming(e.detail)} on:select={e => onLyricSelect(e.detail)} />
   {/if}

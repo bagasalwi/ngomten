@@ -22,6 +22,7 @@ const lyrics = { status: "ready", lines: [{ start: 1, end: 3, text: "Baris satu"
 const quoteTiming = { start: 3, end: 5, words: [{ start: 3, end: 3.5, text: "Satu" }, { start: 3.5, end: 4.5, text: "dua" }] };
 const DESIGNS: Array<{ name: string; templateId: string; config: Record<string, unknown> }> = [
   { name: "classic-white", templateId: "tmpl_classic_white_reels", config: { layoutStyle: "classic-white" } },
+  { name: "reels-card", templateId: "tmpl_reels_card", config: { layoutStyle: "reels-card", cardStartSeconds: 2, cardDurationSeconds: 2, mediaFit: "cover" } },
   { name: "headline-top", templateId: "tmpl_news_headline_top", config: { layoutStyle: "headline-top" } },
   { name: "highlight-reels", templateId: "tmpl_highlight_reels", config: { layoutStyle: "highlight-reels" } },
   { name: "kutipan-reels", templateId: "tmpl_kutipan_reels", config: { layoutStyle: "kutipan-reels", source: "© Uji" } },
@@ -93,7 +94,7 @@ test("every design cuts its video in the editor and keeps the cut", async () => 
       const saved = () => page.evaluate((name: string) => JSON.parse(localStorage.getItem(`cut-${name}`) || "null"), design.name);
       const open = async () => {
         await page.goto(`${base}?design=${design.name}`);
-        await page.getByTestId("timeline-video").waitFor({ state: "visible", timeout: 30_000 }).catch(async (error: Error) => { throw new Error(`${design.name}: ${error.message}\n${errors.join("\n")}\n${(await page.locator("body").innerText()).slice(0, 800)}`); });
+        await page.getByTestId("timeline-video").first().waitFor({ state: "visible", timeout: 30_000 }).catch(async (error: Error) => { throw new Error(`${design.name}: ${error.message}\n${errors.join("\n")}\n${(await page.locator("body").innerText()).slice(0, 800)}`); });
         await page.waitForTimeout(400);
       };
       await open();
@@ -126,6 +127,33 @@ test("every design cuts its video in the editor and keeps the cut", async () => 
       await page.evaluate(() => (document.querySelector('[data-testid="trim-start"]') as HTMLInputElement).dispatchEvent(new Event("focus")));
       await page.locator('[data-testid="trim-start"]').evaluate((el: HTMLInputElement) => { el.value = "2.5"; el.dispatchEvent(new Event("change", { bubbles: true })); });
       await page.waitForFunction((name: string) => { const c = JSON.parse(localStorage.getItem(`cut-${name}`) || "null"); return c?.mediaTrimStart === 2.5 && c?.mediaTrimEnd === 4; }, design.name, { timeout: 8_000 });
+      // Belah klip: back to the whole video, split at 3 and 5, drop the middle; it plays 0–3 then 5–8.
+      await page.evaluate(() => (document.querySelector('[data-testid="trim-reset"]') as HTMLButtonElement).click());
+      const at = async (seconds: number) => { await page.locator(".playback-bar__range input").evaluate((el: HTMLInputElement, value: number) => { el.value = String(value); el.dispatchEvent(new Event("input", { bubbles: true })); }, seconds); await page.waitForTimeout(250); };
+      const pieces = async () => (await saved())?.mediaPieces?.map((p: any) => [p.start, p.end]) ?? null;
+      const settles = async (label: string, wanted: unknown) => { for (let i = 0; i < 40 && JSON.stringify(await pieces()) !== JSON.stringify(wanted); i++) await page.waitForTimeout(150); expect({ ...where(label), pieces: await pieces() }).toEqual({ ...where(label), pieces: wanted }); };
+      await at(3);
+      await page.getByTestId("timeline-split").click();
+      await settles("split", [[0, 3], [3, 8]]);
+      await at(5);
+      await page.keyboard.press("s");
+      await settles("split with S", [[0, 3], [3, 5], [5, 8]]);
+      await page.getByTestId("timeline-video").nth(1).click({ position: { x: 20, y: 8 } });
+      await page.getByTestId("timeline-drop").click();
+      await settles("dropped", [[0, 3], [5, 8]]);
+      expect({ ...where("length"), text: await page.locator(".playback-bar__time").innerText() }).toMatchObject({ text: expect.stringContaining("/ 0:06,0") });
+      await at(2.4);
+      await page.getByRole("button", { name: "Putar Video" }).first().click();
+      const played: number[] = [];
+      for (let i = 0; i < 26; i++) { await page.waitForTimeout(80); played.push(await clock()); }
+      await page.getByRole("button", { name: "Pause" }).first().click();
+      expect({ ...where("over the gap"), dropped: played.filter((t) => t > 3.2 && t < 4.9), after: played.some((t) => t >= 5), played: played.map((t) => Math.round(t * 100) / 100) }).toMatchObject({ ...where("over the gap"), dropped: [], after: true });
+      // The other order, from the panel; reopening keeps it.
+      await page.evaluate(() => (document.querySelector('[data-testid="piece-list"] li:nth-child(2) button[title="Lebih awal"]') as HTMLButtonElement).click());
+      await settles("reordered", [[5, 8], [0, 3]]);
+      if (shots) await page.screenshot({ path: resolve(shots, `${design.name}-pieces.png`) });
+      await open();
+      expect({ ...where("pieces after reload"), n: await page.getByTestId("timeline-video").count(), start: Math.round(await clock()) }).toEqual({ ...where("pieces after reload"), n: 2, start: 5 });
       if (shots) for (const [name, width, height, dark] of [["phone", 375, 800, false], ["tablet-dark", 768, 1000, true]] as const) {
         await page.setViewportSize({ width, height });
         await page.goto(`${base}?design=${design.name}${dark ? "&dark" : ""}`);
@@ -143,4 +171,4 @@ test("every design cuts its video in the editor and keeps the cut", async () => 
     await Promise.all(files.map((file) => unlink(file).catch(() => {})));
     await rm(dir, { recursive: true, force: true });
   }
-}, 420_000);
+}, 600_000);

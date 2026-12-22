@@ -21,6 +21,7 @@
   import SelectionBar from "./SelectionBar.svelte";
   import ReelsTimeline from "./ReelsTimeline.svelte";
   import { videoPeaks } from "$lib/video-peaks";
+  import { inKept, intoKept, keptPlayer, reelClock, sourceClock } from "$lib/kept-playback";
   import { applyClipTiming, applyTimedLineTiming, reelsTimelineClips, timedLineClips, timedLineIndex, type ClipTiming, removeClip } from "$lib/reels-timeline";
   import type { TimedLine } from "@ngomten/shared";
   import type { SubtitleBlock } from "$lib/subtitles";
@@ -56,7 +57,7 @@
   $: range = isVideo ? reelsCardRange(c, sourceDuration) : { start: 0, end: sourceDuration, duration: sourceDuration };
   $: duration = range.end;
   $: validationIssue = validateReelsCard(c, sourceDuration);
-  $: if (isVideo && time < range.start - 0.05 && !playing) seek(range.start);
+  $: if (isVideo && !playing && !inKept(time, range)) seek(time);
   // Sisipan gambar: the content's images by asset id, drawn by the same HTML the render captures.
   $: inserts = reelsInserts(c) as ReelsInsert[];
   $: insertImages = Object.fromEntries((assets || []).filter((item) => item?.type === "image" && item.storageKey).map((item) => [item.id, `/api/storage/${item.storageKey}`]));
@@ -205,8 +206,10 @@
       measure();
     } catch { layoutIssue = 'Logo, footer, atau font gagal dimuat. Periksa gambar branding.'; }
   }
+  const follow = keptPlayer();
   function seek(next: number) {
-    time = Math.max(range.start, Math.min(next, duration));
+    time = isVideo ? intoKept(next, range) : Math.max(0, Math.min(next, duration));
+    follow.moved(time, range);
     if (video) video.currentTime = time;
   }
   async function toggle() {
@@ -429,7 +432,8 @@
       if (playing) {
         if (isVideo && video) {
           time = video.currentTime;
-          if (time >= duration) seek(range.start);
+          const to = follow.next(time, range, sourceDuration);
+          if (to !== null) seek(to);
         } else time = (time + (now - last) / 1000) % duration;
       }
       last = now;
@@ -459,7 +463,7 @@
         {#if isVideo}
           <!-- svelte-ignore a11y_media_has_caption -->
           <video bind:this={video} src={playableVideoSrc(asset)} playsinline loop style={mediaStyle}
-            on:loadedmetadata={() => { measuredDuration = video.duration; mediaAspect = mediaAspectOf(video) || mediaAspect; seek(range.start); }} on:timeupdate={() => time = video.currentTime} on:seeked={() => time = video.currentTime}
+            on:loadedmetadata={() => { measuredDuration = video.duration; mediaAspect = mediaAspectOf(video) || mediaAspect; seek(sourceClock(0, range)); }} on:timeupdate={() => time = video.currentTime} on:seeked={() => time = video.currentTime}
             on:play={() => playing = true} on:pause={() => playing = false} on:error={() => mediaIssue = 'Media gagal dimuat.'}></video>
         {:else}<img src="/api/storage/{asset.storageKey}" alt="Media Reels" style={mediaStyle} on:load={e => mediaAspect = mediaAspectOf(e.currentTarget) || mediaAspect} on:error={() => mediaIssue = 'Media gagal dimuat.'} />{/if}
       {:else}<div style="position:absolute;inset:400px 50px auto;color:white;font:40px Inter;text-align:center">Pilih video atau foto untuk Reels</div>{/if}
@@ -499,13 +503,13 @@
     {#if showSafeZone}<SafeZoneOverlay />{/if}
     </div>
   </ScaledPreview>
-  <PlaybackBar {playing} {time} {duration} min={range.start} disabled={!asset} sound={isVideo} onToggle={toggle} onSeek={seek}
-    note={isVideo && range.duration < sourceDuration - 0.05 ? `hasil ${clockLabel(range.duration)}` : ""} status={visible ? "Kartu terlihat" : "Kartu tersembunyi"}>
+  <PlaybackBar {playing} time={reelClock(time, range)} duration={range.duration} disabled={!asset} sound={isVideo} onToggle={toggle} onSeek={(at) => seek(sourceClock(at, range))}
+    status={visible ? "Kartu terlihat" : "Kartu tersembunyi"}>
     <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => seek(c.cardStartSeconds)} disabled={!c.cardVisible || !!validationIssue}>Lihat kartu</button>
   </PlaybackBar>
   {#if asset && !validationIssue}
     <!-- The timeline: the card and the inserts as clips; scrubbing, moving and trimming write the same seconds the panels edit. -->
-    <ReelsTimeline clips={timelineClips} {sourceDuration} range={isVideo ? range : null} {peaks} {peaksStep} {time} {selected} {playing}
+    <ReelsTimeline clips={timelineClips} {sourceDuration} cut={isVideo ? config : null} range={isVideo ? range : null} {peaks} {peaksStep} {time} {selected} {playing}
       on:seek={e => seek(e.detail)} on:timing={onTiming} on:trim={e => dispatch('change', { ...config, ...e.detail })} on:select={onTimelineSelect}
       on:remove={e => { const next = removeClip(config, e.detail); if (next) { select(null); dispatch('change', next); } }} />
   {/if}

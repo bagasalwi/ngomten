@@ -13,7 +13,7 @@
   import { musicPlayhead, musicSeek } from "$lib/music-playhead";
   import ReelsTimeline from "./ReelsTimeline.svelte";
   import VideoTimeline from "./VideoTimeline.svelte";
-  import { keptJump, reelClock } from "$lib/kept-playback";
+  import { inKept, intoKept, keptPlayer, reelClock, sourceClock } from "$lib/kept-playback";
   import { applyTimedLineTiming, timedLineClips, timedLineIndex, type ClipTiming } from "$lib/reels-timeline";
   import { loadLyricsFonts } from "$lib/lyrics-fonts";
   import { imagesReady, liveDocument } from "$lib/live-document";
@@ -66,7 +66,7 @@
   $: duration = range.end;
   /** The reel's own second: the record's turn, the progress bar and the credits start at the cut. */
   $: reelTime = reelClock(time, range);
-  $: if (isVideo && video && !playing && (time < range.start - 0.05 || time > range.end + 0.05)) seek(range.start);
+  $: if (isVideo && video && !playing && !inKept(time, range)) seek(time);
   $: validationIssue = validateMusicLayout(base, { duration: range.duration });
   $: issue = validationIssue || layoutIssue || mediaIssue || (!asset ? "Pilih media utama sebelum render." : "");
   $: dispatch("validation", issue);
@@ -181,8 +181,10 @@
     requestTaskAt(stage, moved || part?.id === "lyrics" ? [] : [fade > 0.05 ? frames.credits : undefined, frames.over, frames.record, frames.under], event, part?.id ?? "", part?.label);
 
   // ------------------------------------------------------------------ playback
+  const follow = keptPlayer();
   function seek(next: number) {
-    time = Math.max(range.start, Math.min(next, duration));
+    time = isVideo ? intoKept(next, range) : Math.max(0, Math.min(next, duration));
+    follow.moved(time, range);
     if (video) video.currentTime = time;
   }
   async function toggle() {
@@ -296,7 +298,7 @@
       if (playing) {
         if (isVideo && video) {
           time = video.currentTime;
-          const to = keptJump(time, range, sourceDuration);
+          const to = follow.next(time, range, sourceDuration);
           if (to !== null) seek(to);
         } else time = (time + (now - last) / 1000) % duration;
       }
@@ -334,7 +336,7 @@
             {#if isVideo}
               <!-- svelte-ignore a11y_media_has_caption -->
               <video bind:this={video} src={mediaSrc} playsinline loop style={fit}
-                on:loadedmetadata={() => { measuredDuration = video.duration; seek(range.start); }} on:timeupdate={() => (time = video.currentTime)} on:seeked={() => (time = video.currentTime)}
+                on:loadedmetadata={() => { measuredDuration = video.duration; seek(sourceClock(0, range)); }} on:timeupdate={() => (time = video.currentTime)} on:seeked={() => (time = video.currentTime)}
                 on:play={() => (playing = true)} on:pause={() => (playing = false)} on:error={() => (mediaIssue = "Media gagal dimuat.")}></video>
             {:else}<img src={mediaSrc} alt="Media musik" style={fit} on:error={() => (mediaIssue = "Media gagal dimuat.")} />{/if}
           {/if}
@@ -346,7 +348,7 @@
           {#if isVideo}
             <!-- svelte-ignore a11y_media_has_caption -->
             <video bind:this={video} src={mediaSrc} playsinline loop style={fit}
-              on:loadedmetadata={() => { measuredDuration = video.duration; seek(range.start); }} on:timeupdate={() => (time = video.currentTime)} on:seeked={() => (time = video.currentTime)}
+              on:loadedmetadata={() => { measuredDuration = video.duration; seek(sourceClock(0, range)); }} on:timeupdate={() => (time = video.currentTime)} on:seeked={() => (time = video.currentTime)}
               on:play={() => (playing = true)} on:pause={() => (playing = false)} on:error={() => (mediaIssue = "Media gagal dimuat.")}></video>
           {:else}<img src={mediaSrc} alt="Media musik" style={fit} on:error={() => (mediaIssue = "Media gagal dimuat.")} />{/if}
         {:else}<div class="ml-empty">Pilih video musik untuk Reels</div>{/if}
@@ -384,9 +386,9 @@
     {#if showSafeZone}<SafeZoneOverlay />{/if}
   </div>
 </ScaledPreview>
-<PlaybackBar {playing} {time} min={range.start} {duration} shownTime={reelTime} shownDuration={range.duration} disabled={!asset} sound={isVideo} onToggle={toggle} onSeek={seek} />
+<PlaybackBar {playing} time={reelTime} duration={range.duration} disabled={!asset} sound={isVideo} onToggle={toggle} onSeek={(at) => seek(sourceClock(at, range))} />
 {#if isVideo && measuredDuration && !validationIssue}
-  <VideoTimeline {asset} clips={lyricClips} {sourceDuration} {range} {time} {playing} onseek={seek} ontrim={(cut) => dispatch("change", { ...config, ...cut })} ontiming={onLyricTiming} onselect={onLyricSelect} />
+  <VideoTimeline {asset} clips={lyricClips} cut={config} {sourceDuration} {range} {time} {playing} onseek={seek} ontrim={(cut) => dispatch("change", { ...config, ...cut })} ontiming={onLyricTiming} onselect={onLyricSelect} />
 {:else if asset && !isVideo && !validationIssue && rawLines.length}
   <ReelsTimeline clips={lyricClips} sourceDuration={duration} range={null} {time} selected={null} {playing} on:seek={(e) => seek(e.detail)} on:timing={(e) => onLyricTiming(e.detail)} on:select={(e) => onLyricSelect(e.detail)} />
 {/if}
