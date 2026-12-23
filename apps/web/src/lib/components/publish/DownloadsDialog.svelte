@@ -65,7 +65,7 @@
               {#if changed}<StatusBadge tone="warning" label="Versi lama" />{/if}
             </div>
             <p class="text-muted-foreground text-xs">
-              {KIND_LABEL[download.kind] || download.kind} · {CHANNEL_LABEL[download.channel] || download.channel}{#if download.outputId && outputNames.get(download.outputId)} · {outputNames.get(download.outputId)}{/if}
+              {KIND_LABEL[download.kind] || download.kind} · {CHANNEL_LABEL[download.channel] || download.channel}{#if download.outputId && outputNames.get(download.outputId)}{" · "}{outputNames.get(download.outputId)}{/if}
             </p>
             {#if changed}<p class="text-xs text-amber-700 dark:text-amber-400">{freshnessMessage(download.freshness)}</p>{/if}
             <form class="flex items-end gap-2" onsubmit={(event) => { event.preventDefault(); void saveNote(download); }}>

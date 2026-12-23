@@ -12,6 +12,8 @@
 .ins-heading h3, .ins-title { margin: 0; font-size: .8125rem; font-weight: 700; letter-spacing: 0; }
 .ins-title { display: block; }
 .ins-label { display: grid; gap: .4rem; min-width: 0; margin: 0; font-size: .8125rem; font-weight: 600; color: var(--foreground); }
+/* The label is semibold, what explains it is not. */
+.ins-label .text-muted-foreground { font-weight: 400; }
 .ins-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; }
 .ins-label-row > label { color: inherit; font: inherit; }
 .ins-label-row:has(.title-case-button) { align-items: center; }
@@ -31,7 +33,7 @@
 /* --- Studio-only controls --------------------------------------------------------------- */
 /* Segmented control: one choice from a few, state carried by aria-pressed (tests assert it). */
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; overflow: hidden; border: 1px solid color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); border-radius: calc(var(--radius) * 0.8); background: var(--card); }
-.seg button { display: inline-flex; min-height: 2.5rem; align-items: center; justify-content: center; gap: .4rem; padding: .35rem .6rem; border: 0; background: transparent; color: var(--muted-foreground); font: inherit; font-size: .8125rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.seg button { display: inline-flex; min-height: 2.5rem; align-items: center; justify-content: center; gap: .4rem; padding: .35rem .6rem; border: 0; background: transparent; color: var(--muted-foreground); font: inherit; font-size: .8125rem; font-weight: 600; line-height: 1.25; text-align: center; text-wrap: balance; cursor: pointer; }
 .seg button + button { border-left: 1px solid var(--border); }
 .seg button:hover { background: var(--muted); color: var(--foreground); }
 .seg button[aria-pressed="true"] { background: var(--foreground); color: var(--card); }
@@ -87,8 +89,8 @@
 
 /* Render state chip: Tabler's status pill colours by state. */
 .render-chip { display: inline-flex; align-items: center; gap: .35rem; min-height: 1.75rem; padding: .15rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 700; white-space: nowrap; }
-.render-chip[data-state="rendered"] { background: color-mix(in srgb, light-dark(#047857, #34d399) 14%, transparent); color: light-dark(#047857, #34d399); }
-.render-chip[data-state="stale"] { background: color-mix(in srgb, light-dark(#b45309, #fbbf24) 18%, transparent); color: light-dark(#8A5A12, #F2C46D); }
+.render-chip[data-state="rendered"] { background: color-mix(in srgb, light-dark(#047857, #34d399) 14%, transparent); color: light-dark(#065f46, #34d399); }
+.render-chip[data-state="stale"] { background: color-mix(in srgb, light-dark(#b45309, #fbbf24) 18%, transparent); color: light-dark(#734708, #F2C46D); }
 .render-chip[data-state="rendering"] { background: var(--muted); color: var(--foreground); }
 .render-chip[data-state="failed"] { background: color-mix(in oklab, var(--destructive) 12%, transparent); color: var(--destructive); }
 

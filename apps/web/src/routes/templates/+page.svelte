@@ -142,7 +142,7 @@
     {#snippet actions()}
       <Button variant="outline" href="/brand"><Icon name="brand" />Brand &amp; brand kit</Button>
       <Button variant="outline" href="/templates/logo"><Icon name="stamp" />Ukuran logo</Button>
-      <Button href="/templates/pilih"><Icon name="add-template" />Pilih template</Button>
+      {#if mine.length}<Button variant="outline" href="/templates/pilih"><Icon name="add-template" />Pilih template</Button>{/if}
     {/snippet}
   </PageHeader>
 
@@ -214,7 +214,7 @@
           </div>
           <div class="grid flex-1 content-start gap-1 p-4">
             <h2 class="font-semibold">{template.name}</h2>
-            <p class="text-muted-foreground text-xs">{templateFormatLabel(template)} · {templateSize(template).w} × {templateSize(template).h}{#if template.displayName} · bank: {template.bankName}{/if}</p>
+            <p class="text-muted-foreground text-xs">{templateFormatLabel(template)} · {templateSize(template).w} × {templateSize(template).h}{#if template.displayName}{" · "}bank: {template.bankName}{/if}</p>
             {#if !template.bankActive}<p class="text-xs text-amber-700 dark:text-amber-400">Dinonaktifkan di bank oleh App Admin; tidak bisa dipilih untuk output baru.</p>{/if}
           </div>
           <!-- One row: the main action, everything else (rename, order, remove) in the menu. -->

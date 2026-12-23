@@ -593,7 +593,7 @@
                     {:else if row.label === "Desain"}<span class="min-w-0 truncate">{designCount.map((group) => `${group.count} ${group.label}`).join(" · ")}</span>
                     {:else}<span class="min-w-0 truncate" title={captionSummary}>{captionSummary}</span>{/if}
                   </dd>
-                  <Button variant="ghost" size="sm" class="shrink-0" onclick={() => go(row.go)}>Ubah<span class="sr-only"> {row.label.toLowerCase()}</span></Button>
+                  <Button variant="ghost" size="sm" class="shrink-0" onclick={() => go(row.go)}>Ubah<span class="sr-only">{" "}{row.label.toLowerCase()}</span></Button>
                 </div>
               {/each}
             </dl>

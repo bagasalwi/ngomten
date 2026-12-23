@@ -2,6 +2,7 @@
   import { invalidateAll } from "$app/navigation";
   import { untrack } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
+  import FailureDetail from "$lib/components/FailureDetail.svelte";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
@@ -11,12 +12,13 @@
   import { uploadContentAsset, UploadError } from "$lib/upload";
 
   /**
-   * "Apa isi kontennya?" (20 Dec 2026): a link gave no usable video or photo (the post could not be
-   * opened, or its video could not be downloaded), so nothing was made from it. The person uploads
+   * "Apa isi kontennya?" (20 Dec 2026; every failed link since 23 Dec): a link gave no usable video
+   * or photo (the post could not be opened, or its video could not be downloaded), so nothing was
+   * made from it. `reason` is one plain sentence, `detail` the server's own words. The person uploads
    * the media themselves and writes what the content is (Referensi); the content is then prepared
    * from that, with the link kept as its source. "Ambil lagi dari link" tries the link again.
    */
-  let { contentId, reason, context = "" }: { contentId: string; reason: string; context?: string | null } = $props();
+  let { contentId, reason, detail = null, context = "" }: { contentId: string; reason: string; detail?: string | null; context?: string | null } = $props();
 
   let files = $state<File[]>([]);
   // Starts from the content's Referensi; what is typed here is kept while the page refreshes.
@@ -72,6 +74,7 @@
   <Card.Header>
     <Card.Title class="flex items-center gap-2"><Icon name="alert-triangle" size={16} class="text-destructive" />Apa isi kontennya?</Card.Title>
     <Card.Description>{reason} Konten belum dibuat dari link ini. Unggah video atau fotonya sendiri dan tulis isinya; link tetap tercatat sebagai sumber.</Card.Description>
+    <FailureDetail {detail} />
   </Card.Header>
   <Card.Content class="grid gap-4">
     <div class="grid gap-2">

@@ -21,7 +21,7 @@
   type Status = "inbox" | "created" | "dismissed";
   type TemplateRow = { id: string; name: string; isActive: boolean; defaultConfig: Record<string, any> };
   type Topic = { label: string; sources: number; articles: number; latestAt: string; leadId: string; drafts: Array<{ id: string; title: string | null; url: string | null; source: string; status: string; at: string; duplicateOf: string | null }> };
-  let { data }: { data: { drafts: Draft[]; total: number; monitorId: string; monitors: Array<{ id: string; label: string; inbox: number }>; canManageSources: boolean; templates: TemplateRow[]; topics: Topic[] } } = $props();
+  let { data }: { data: { drafts: Draft[]; total: number; monitorId: string; monitors: Array<{ id: string; label: string; inbox: number }>; canManageSources: boolean; paused?: boolean; templates: TemplateRow[]; topics: Topic[] } } = $props();
 
   let status = $state<Status>("inbox");
   let monitorId = $state(untrack(() => data.monitorId));
@@ -32,6 +32,24 @@
   let busy = $state(false);
   let selected = $state<string[]>([]);
   const inboxTotal = $derived(data.monitors.reduce((sum, monitor) => sum + monitor.inbox, 0));
+
+  /** The "Sumber otomatis" switch is off: nothing new can come in, so the page says so and offers it. */
+  let paused = $state(untrack(() => Boolean(data.paused)));
+  let switching = $state(false);
+  async function turnOn() {
+    switching = true;
+    try {
+      const response = await fetch("/api/source-monitors/pause", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paused: false }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Belum bisa dinyalakan. Coba lagi.");
+      paused = Boolean(payload.paused);
+      toast.success("Sumber otomatis dinyalakan. Artikel baru masuk sesuai jadwal tiap sumber.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Belum bisa dinyalakan. Coba lagi.");
+    } finally {
+      switching = false;
+    }
+  }
 
   // --- "Topik ramai": subjects three or more sources wrote about in the last 48 hours ---
   let topics = $state<Topic[]>(untrack(() => data.topics));
@@ -163,6 +181,15 @@
 
   {#if !data.monitors.length}
     <Alert.Root><Icon name="info" /><Alert.Description>Belum ada sumber otomatis di workspace ini. {data.canManageSources ? "Tambahkan di halaman Sumber otomatis." : "Minta admin workspace menambahkannya."}</Alert.Description></Alert.Root>
+  {:else if paused}
+    <Alert.Root data-testid="drafts-paused">
+      <Icon name="pause" />
+      <Alert.Title>Sumber otomatis sedang mati</Alert.Title>
+      <Alert.Description>
+        <p>Tidak ada artikel baru yang masuk sampai dinyalakan. {data.canManageSources ? "Draft yang sudah ada tetap bisa dipakai." : "Minta admin workspace menyalakannya; draft yang sudah ada tetap bisa dipakai."}</p>
+        {#if data.canManageSources}<Button variant="outline" size="sm" class="mt-2" onclick={turnOn} disabled={switching}>{switching ? "Menyalakan…" : "Nyalakan"}</Button>{/if}
+      </Alert.Description>
+    </Alert.Root>
   {/if}
 
   <div class="flex flex-wrap items-center gap-2">
@@ -196,7 +223,7 @@
               <summary class="text-muted-foreground hover:text-foreground w-fit cursor-pointer">Lihat {topic.articles} artikel</summary>
               <ul class="mt-1.5 grid max-h-48 gap-1 overflow-y-auto ps-3">
                 {#each topic.drafts as other (other.id)}
-                  <li class="text-muted-foreground"><span class="text-foreground font-medium">{other.source}</span> · {#if other.url}<a href={other.url} target="_blank" rel="noopener noreferrer" class="hover:underline">{decode(other.title) || other.url}</a>{:else}{decode(other.title)}{/if}{#if other.status !== "inbox"} <span class="italic">({other.status === "dismissed" ? "diabaikan" : "sudah jadi konten"})</span>{/if}</li>
+                  <li class="text-muted-foreground"><span class="text-foreground font-medium">{other.source}</span> · {#if other.url}<a href={other.url} target="_blank" rel="noopener noreferrer" class="hover:underline">{decode(other.title) || other.url}</a>{:else}{decode(other.title)}{/if}{#if other.status !== "inbox"}{" "}<span class="italic">({other.status === "dismissed" ? "diabaikan" : "sudah jadi konten"})</span>{/if}</li>
                 {/each}
               </ul>
             </details>
@@ -265,7 +292,7 @@
     {/if}
   {:else if !loading}
     <p class="text-muted-foreground rounded-xl border border-dashed p-8 text-center text-sm">
-      {status === "inbox" ? "Belum ada draft baru. Artikel baru dari sumber otomatis muncul di sini." : status === "created" ? "Belum ada draft yang dijadikan konten." : "Tidak ada draft yang diabaikan."}
+      {status === "inbox" ? paused ? "Tidak ada draft yang menunggu." : "Belum ada draft baru. Artikel baru dari sumber otomatis muncul di sini." : status === "created" ? "Belum ada draft yang dijadikan konten." : "Tidak ada draft yang diabaikan."}
     </p>
   {/if}
 </div>

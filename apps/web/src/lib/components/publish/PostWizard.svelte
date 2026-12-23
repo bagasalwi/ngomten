@@ -499,7 +499,7 @@
                         {#each musicResults as track (track.id)}
                           <li class="hover:bg-muted/60 flex items-center gap-2.5 rounded-md p-1.5">
                             {#if track.coverUrl}<img src={track.coverUrl} alt="" class="size-9 shrink-0 rounded object-cover" loading="lazy" referrerpolicy="no-referrer" />{:else}<span class="bg-muted size-9 shrink-0 rounded"></span>{/if}
-                            <span class="grid min-w-0 flex-1"><span class="truncate text-sm font-medium">{track.title}{#if track.explicit} <span class="text-muted-foreground border px-1 text-[10px]">E</span>{/if}</span><span class="text-muted-foreground truncate text-xs">{track.artist} · {clock(track.durationMs)}</span></span>
+                            <span class="grid min-w-0 flex-1"><span class="truncate text-sm font-medium">{track.title}{#if track.explicit}{" "}<span class="text-muted-foreground border px-1 text-[10px]">E</span>{/if}</span><span class="text-muted-foreground truncate text-xs">{track.artist} · {clock(track.durationMs)}</span></span>
                             {#if track.previewUrl}<Button size="sm" variant="ghost" onclick={() => preview(track.previewUrl, track.highlightMs)}>{playing === track.previewUrl ? "Stop" : "Dengar"}</Button>{/if}
                             <Button size="sm" variant="outline" onclick={() => pickTrack(track)}>Pilih</Button>
                           </li>

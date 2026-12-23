@@ -33,5 +33,5 @@
     {/each}
   </ol>
   <!-- A narrow bar: the labels do not fit under it; the current step is named once below. -->
-  <p class="mt-1 text-xs @2xl:hidden" aria-hidden="true"><span class="font-medium">{steps[current]?.label}</span><span class="text-muted-foreground"> · langkah {current + 1} dari {steps.length}</span></p>
+  <p class="mt-1 text-xs @2xl:hidden" aria-hidden="true"><span class="font-medium">{steps[current]?.label}</span><span class="text-muted-foreground">{" · "}langkah {current + 1} dari {steps.length}</span></p>
 </nav>

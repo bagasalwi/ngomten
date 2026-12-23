@@ -15,7 +15,7 @@
 
 {#if shown.length}
   <section
-    class="bg-popover text-popover-foreground pointer-events-auto fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-[60] grid max-h-[50dvh] gap-3 overflow-y-auto rounded-xl border p-3 shadow-lg sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-80"
+    class="bg-popover text-popover-foreground pointer-events-auto fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-[60] grid max-h-[50dvh] gap-3 overflow-y-auto rounded-xl border p-3 shadow-lg sm:left-auto sm:right-4 sm:w-80 md:bottom-4"
     aria-label="Unggahan"
     data-image-slot-keep
   >

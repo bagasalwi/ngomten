@@ -2,7 +2,6 @@
   // The engine's own files, not its index: the index would send every design to every page.
   import { customFontFace } from "@ngomten/template-engine/src/custom-fonts";
   import { setAppTimeZone } from "@ngomten/shared/src/timezone";
-  import Wordmark from "$lib/components/shell/Wordmark.svelte";
   import "../app.css";
   import { navigating, page } from "$app/stores";
   import { goto } from "$app/navigation";
@@ -10,20 +9,21 @@
   import { ModeWatcher } from "mode-watcher";
   import * as Sidebar from "$lib/components/ui/sidebar/index.js";
   import { Toaster } from "$lib/components/ui/sonner/index.js";
-  import { buttonVariants } from "$lib/components/ui/button/index.js";
-  import Icon from "$lib/components/Icon.svelte";
   import ShortcutHelp from "$lib/components/ShortcutHelp.svelte";
   import ConfirmHost from "$lib/components/ConfirmHost.svelte";
   import UploadTray from "$lib/components/UploadTray.svelte";
   import AppSidebar, { type NavGroup } from "$lib/components/shell/AppSidebar.svelte";
   import BottomNav from "$lib/components/shell/BottomNav.svelte";
-  import ThemeMenu from "$lib/components/shell/ThemeMenu.svelte";
+  import PhoneBar from "$lib/components/shell/PhoneBar.svelte";
+  import SkipLink from "$lib/components/shell/SkipLink.svelte";
   import { GO_TARGETS, QUICK_ACTIONS, isTypingTarget } from "$lib/shortcuts";
   import type { LayoutData } from "./$types";
   import { EMPTY_BRAND } from "@ngomten/template-engine/src/brand";
   import { provideWorkspaceBrand } from "$lib/workspace-brand";
   import { onMount } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
   import { startPwa } from "$lib/pwa";
+  import { automaticSidebarCookie, SIDEBAR_FOLDS_BELOW } from "$lib/sidebar-state";
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
   // The app's time zone (APP_TIMEZONE) for every date helper the browser runs; same on the server.
@@ -114,9 +114,13 @@
     return activePathname === href || activePathname.startsWith(`${href}/`);
   }
 
-  // The studio needs the width: the sidebar folds to icons there and opens again elsewhere.
-  let sidebarOpen = $state(untrack(() => !isContentWorkspace));
-  $effect.pre(() => { const fold = isContentWorkspace; untrack(() => { sidebarOpen = !fold; }); });
+  // The sidebar: as the person left it, or by width until they choose (folded to icons on a tablet).
+  const kept = untrack(() => data?.sidebar);
+  let sidebarChoice = $state<boolean | null>(kept?.chosen ? kept.open : null);
+  // On the server the width is not known: it draws what this browser had last.
+  const narrow = new MediaQuery(`max-width: ${SIDEBAR_FOLDS_BELOW - 1}px`, kept ? !kept.open : false);
+  const sidebarOpen = $derived(sidebarChoice ?? !narrow.current);
+  $effect(() => { if (sidebarChoice === null) document.cookie = automaticSidebarCookie(!narrow.current); });
 
   let helpOpen = $state(false);
   let pendingGo = 0;
@@ -189,7 +193,8 @@
   </main>
   <ShortcutHelp bind:open={helpOpen} />
 {:else}
-  <Sidebar.Provider bind:open={sidebarOpen}>
+  <Sidebar.Provider bind:open={() => sidebarOpen, (open) => (sidebarChoice = open)}>
+    <SkipLink to="isi" label="Lewati ke isi" />
     <AppSidebar
       groups={navGroups}
       isActive={isDesktopActive}
@@ -200,18 +205,9 @@
       onShortcutHelp={() => (helpOpen = true)}
     />
 
-    <Sidebar.Inset class={["min-w-0", isContentWorkspace && "page--workspace"]}>
-      <!-- Phones: an app bar (the studio's sticky stage sits right below its 3.5rem). -->
-      <header class="bg-background/95 sticky top-0 z-30 flex h-14 items-center gap-2 border-b px-3 backdrop-blur md:hidden">
-        <Sidebar.Trigger class="size-10" aria-label="Menu" />
-        <a href="/dashboard" class="flex items-center gap-2 font-semibold tracking-tight text-foreground no-underline" aria-label="Ngomten dashboard">
-          <Wordmark class="text-lg" />
-        </a>
-        <div class="ml-auto flex items-center gap-1">
-          <ThemeMenu />
-          <a href="/content/new" class={buttonVariants({ size: "icon" })} aria-current={activePathname === "/content/new" ? "page" : undefined} aria-label="Buat konten" title="Buat konten"><Icon name="plus" size={18} /></a>
-        </div>
-      </header>
+    <!-- --bottom-nav: how much of the screen the phone's bottom bar takes; sticky bars stay above it. -->
+    <Sidebar.Inset class="min-w-0 max-md:[--bottom-nav:calc(max(0.375rem,env(safe-area-inset-bottom))+3.375rem)]">
+      <PhoneBar workspace={activeWorkspace} workspaces={data?.workspaces ?? []} pathname={activePathname} user={data?.user} />
 
       {#if $navigating}
         <div class="bg-primary/15 pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden" role="status" aria-live="polite">
@@ -220,16 +216,14 @@
         </div>
       {/if}
 
-      <main class={["page-body my-(--page-padding-y)", !isContentWorkspace && "max-sm:pb-18"]} aria-busy={$navigating ? "true" : undefined}>
-        <div class={["w-full px-[calc(var(--page-gutter-x)/2)]", !isContentWorkspace && "mx-auto max-w-[1320px]"]}>
+      <main id="isi" tabindex="-1" class="page-body my-(--page-padding-y) outline-none max-md:pb-18" aria-busy={$navigating ? "true" : undefined}>
+        <div class="mx-auto w-full max-w-[1320px] px-[calc(var(--page-gutter-x)/2)]">
           {@render children()}
         </div>
       </main>
     </Sidebar.Inset>
 
-    {#if !isContentWorkspace}
-      <BottomNav items={mobilePrimaryNav} isActive={isMobileActive} />
-    {/if}
+    <BottomNav items={mobilePrimaryNav} isActive={isMobileActive} />
   </Sidebar.Provider>
 
   <ShortcutHelp bind:open={helpOpen} />

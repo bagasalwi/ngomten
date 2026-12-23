@@ -186,7 +186,7 @@
 
 <div data-slot="page" class="grid gap-6">
   <PageHeader title="Workspace" description="Setiap media punya workspace sendiri. Tambahkan akun yang sudah ada sebagai admin atau creator.">
-    {#snippet actions()}<Button onclick={openCreate}><Icon name="plus" />Buat workspace</Button>{/snippet}
+    {#snippet actions()}{#if workspaces.length}<Button onclick={openCreate}><Icon name="plus" />Buat workspace</Button>{/if}{/snippet}
   </PageHeader>
 
   {#if workspaces.length === 0}
@@ -196,7 +196,7 @@
         <Empty.Title>Belum ada workspace</Empty.Title>
         <Empty.Description>Buat workspace pertama untuk media Anda.</Empty.Description>
       </Empty.Header>
-      <Empty.Content><Button variant="outline" onclick={openCreate}>Buat workspace</Button></Empty.Content>
+      <Empty.Content><Button onclick={openCreate}><Icon name="plus" />Buat workspace</Button></Empty.Content>
     </Empty.Root>
   {/if}
 

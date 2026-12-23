@@ -28,7 +28,7 @@
   --muted-foreground: #5e554a;
   --accent: #f6eee0;
   --accent-foreground: #1a1a1a;
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: oklch(0.525 0.215 27.4);
   --border: #eadfcb;
   --input: #e0d3bc;
   --ring: #8a7d6b;
@@ -50,6 +50,8 @@
   --sidebar-accent-foreground: #1a1a1a;
   --sidebar-border: #eadfcb;
   --sidebar-ring: #8a7d6b;
+  /* What the phone's bottom bar covers (set by the layout); a sticky bar sits at bottom-(--bottom-nav). */
+  --bottom-nav: 0px;
   /* The editor and builder stages stay neutral grey, so a design's own colours read true. */
   --canvas: oklch(0.955 0 0);
 }

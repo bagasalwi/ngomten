@@ -159,7 +159,7 @@
 
   <!-- Identitas and the palette save together; brand kits save in their own dialog. -->
   {#if dirty || formError}
-    <div class="bg-background/95 supports-backdrop-filter:bg-background/80 sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 shadow-sm backdrop-blur" role="region" aria-label="Simpan brand">
+    <div class="bg-background/95 supports-backdrop-filter:bg-background/80 sticky bottom-(--bottom-nav) z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 shadow-sm backdrop-blur" role="region" aria-label="Simpan brand">
       {#if formError}<p class="text-destructive text-sm" role="alert">{formError}</p>
       {:else}<p class="text-muted-foreground flex items-center gap-2 text-sm"><span class="size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>Ada perubahan identitas atau palet yang belum disimpan.</p>{/if}
       <div class="ms-auto flex gap-2">

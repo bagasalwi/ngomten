@@ -201,7 +201,7 @@
         <a href={listUrl({ tier: tab.key })} data-sveltekit-noscroll data-sveltekit-keepfocus aria-current={active ? "page" : undefined} data-active={active || undefined} aria-label={`${tab.label}, ${data.counts[tab.key]} akun`}
           class="data-active:bg-background data-active:text-foreground focus-visible:ring-ring/50 hover:text-foreground inline-flex h-full min-w-0 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap no-underline outline-none focus-visible:ring-[3px] data-active:shadow-sm">
           <span class="truncate"><span class="sm:hidden">{tab.short}</span><span class="max-sm:hidden">{tab.label}</span></span>
-          <span class="text-xs tabular-nums opacity-70 max-sm:hidden">{data.counts[tab.key]}</span>
+          <span class="text-xs tabular-nums max-sm:hidden">{data.counts[tab.key]}</span>
         </a>
       {/each}
     </nav>
@@ -278,7 +278,7 @@
       </Table.Root>
     {/if}
     <div class="text-muted-foreground flex min-h-12 items-center justify-between gap-3 border-t px-3 py-2 text-sm">
-      <span class="tabular-nums">{data.total} akun{#if totalPages > 1} · halaman {data.page} dari {totalPages}{/if}</span>
+      <span class="tabular-nums">{data.total} akun{#if totalPages > 1}{" · "}halaman {data.page} dari {totalPages}{/if}</span>
       {#if totalPages > 1}
         <span class="flex gap-2">
           <a href={listUrl({ page: data.page - 1 })} class={buttonVariants({ variant: "outline", size: "sm", class: data.page <= 1 ? "pointer-events-none opacity-50" : "" })} aria-disabled={data.page <= 1}>Sebelumnya</a>

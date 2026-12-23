@@ -30,7 +30,7 @@
       <button type="button" aria-pressed={style.format === id} on:click={() => set(K.format, id)}>{format.label}</button>
     {/each}
   </div>
-  <p class="text-muted-foreground text-xs mb-0">4:5 memuat 2–6 baris, 9:16 sampai 8 baris.{#if style.format === "9:16" && rowCount > RANKING_FORMATS["4:5"].maxRows} Kurangi baris ke 6 sebelum kembali ke 4:5.{/if}</p>
+  <p class="text-muted-foreground text-xs mb-0">4:5 memuat 2–6 baris, 9:16 sampai 8 baris.{#if style.format === "9:16" && rowCount > RANKING_FORMATS["4:5"].maxRows}{" "}Kurangi baris ke 6 sebelum kembali ke 4:5.{/if}</p>
 </section>
 
 <section class="ins-section rk-style" data-task="judul" data-task-adv aria-labelledby="rk-style-header">

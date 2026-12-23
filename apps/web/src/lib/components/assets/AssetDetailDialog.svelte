@@ -109,7 +109,7 @@
         <Button variant="outline" size="sm" onclick={() => onrename(file)}><Icon name="edit" />Ganti nama</Button>
         {#if onmove && file.source === "library"}<Button variant="outline" size="sm" onclick={() => onmove(file)}><Icon name="folder" />Koleksi</Button>{/if}
         {#if onsave && file.source === "content" && file.isStored && !isRenderFile(file) && (file.type === "image" || file.type === "video")}<Button variant="outline" size="sm" onclick={() => onsave(file)}><Icon name="assets" />Simpan ke Pustaka</Button>{/if}
-        <Button variant="ghost" size="sm" class="text-destructive hover:text-destructive sm:ms-auto" onclick={() => ondelete(file)}><Icon name="trash" />Hapus</Button>
+        <Button variant="ghost" size="sm" class="hover:text-destructive sm:ms-auto" onclick={() => ondelete(file)}><Icon name="trash" />Hapus</Button>
       </Dialog.Footer>
     {/if}
   </Dialog.Content>

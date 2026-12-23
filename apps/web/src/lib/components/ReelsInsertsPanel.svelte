@@ -257,7 +257,7 @@
           <button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} disabled={index === 0} title="Digambar di bawah sisipan sebelumnya" on:click={() => reorder(insert.id, -1)}>Ke belakang</button>
           <button type="button" class={buttonVariants({ variant: "ghost", size: "sm" })} disabled={index === inserts.length - 1} title="Digambar di atas sisipan berikutnya" on:click={() => reorder(insert.id, 1)}>Ke depan</button>
         {/if}
-        <button type="button" class={buttonVariants({ variant: "ghost", size: "sm", class: "ms-auto text-destructive" })} data-testid="remove-insert" on:click={() => remove(insert.id)}><Icon name="trash" size={13} />Hapus</button>
+        <button type="button" class={buttonVariants({ variant: "ghost", size: "sm", class: "ms-auto hover:text-destructive" })} data-testid="remove-insert" on:click={() => remove(insert.id)}><Icon name="trash" size={13} />Hapus</button>
       </div>
     </article>
   {/each}

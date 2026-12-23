@@ -18,7 +18,7 @@ export const ui = {
   /** A native checkbox drawn as shadcn's Switch. */
   switch: "bg-input checked:bg-primary dark:bg-input/80 focus-visible:ring-ring/50 relative inline-flex h-[18.4px] w-8 shrink-0 cursor-pointer appearance-none rounded-full outline-none transition-colors focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-50 before:absolute before:top-[1.2px] before:left-[1.2px] before:size-4 before:rounded-full before:bg-background before:transition-transform checked:before:translate-x-[13.6px] dark:checked:before:bg-primary-foreground",
   label: "text-sm font-medium",
-  hint: "text-muted-foreground text-xs",
+  hint: "text-muted-foreground text-xs font-normal",
   spinner: "inline-block size-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent",
   spinnerSm: "inline-block size-3.5 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent",
 };

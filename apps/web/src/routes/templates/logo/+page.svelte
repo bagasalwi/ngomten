@@ -90,13 +90,16 @@
   </PageHeader>
 
   {#if data.templates.length}
-    <section class="bg-card grid gap-4 rounded-xl border p-4 md:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] md:items-center md:gap-8" aria-label="Ukuran umum">
-      <SizeField label="Ukuran umum" name="Ukuran logo semua template" value={size} min={LOGO_SIZE_LIMITS.min} max={LOGO_SIZE_LIMITS.max} step={LOGO_SIZE_LIMITS.step} factor={100} unit="%"
-        hint="100% = ukuran asli di tiap desain." onchange={setSize} />
-      <div class="text-muted-foreground grid gap-1 text-sm">
-        <p role="status"><strong class="text-foreground font-semibold tabular-nums">{data.templates.length - withOwn}</strong> template ikut ukuran umum{#if withOwn}, <strong class="text-foreground font-semibold tabular-nums">{withOwn}</strong> punya ukuran sendiri dan tidak ikut berubah{/if}.</p>
-        {#if data.kitWithSize}<p class="text-amber-700 dark:text-amber-400">Brand kit default “{data.kitWithSize}” punya ukuran logo sendiri. Reels baru memakai ukuran dari brand kit itu.</p>{/if}
-        {#if !$brand.primaryLogoUrl}<p>Workspace ini belum punya logo. <a class="text-foreground underline underline-offset-4" href="/brand">Unggah di Brand</a></p>{/if}
+    <!-- By the width the card really has: beside an open sidebar a tablet leaves no room for two columns. -->
+    <section class="bg-card @container rounded-xl border p-4" aria-label="Ukuran umum">
+      <div class="grid gap-4 @2xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] @2xl:items-center @2xl:gap-8">
+        <SizeField label="Ukuran umum" name="Ukuran logo semua template" value={size} min={LOGO_SIZE_LIMITS.min} max={LOGO_SIZE_LIMITS.max} step={LOGO_SIZE_LIMITS.step} factor={100} unit="%"
+          hint="100% = ukuran asli di tiap desain." onchange={setSize} />
+        <div class="text-muted-foreground grid gap-1 text-sm">
+          <p role="status"><strong class="text-foreground font-semibold tabular-nums">{data.templates.length - withOwn}</strong> template ikut ukuran umum{#if withOwn}, <strong class="text-foreground font-semibold tabular-nums">{withOwn}</strong> punya ukuran sendiri dan tidak ikut berubah{/if}.</p>
+          {#if data.kitWithSize}<p class="text-amber-700 dark:text-amber-400">Brand kit default “{data.kitWithSize}” punya ukuran logo sendiri. Reels baru memakai ukuran dari brand kit itu.</p>{/if}
+          {#if !$brand.primaryLogoUrl}<p>Workspace ini belum punya logo. <a class="text-foreground underline underline-offset-4" href="/brand">Unggah di Brand</a></p>{/if}
+        </div>
       </div>
     </section>
 
@@ -133,7 +136,7 @@
   {/if}
 
   {#if dirty || formError}
-    <div class="bg-background/95 supports-backdrop-filter:bg-background/80 sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 shadow-sm backdrop-blur" role="region" aria-label="Simpan ukuran logo">
+    <div class="bg-background/95 supports-backdrop-filter:bg-background/80 sticky bottom-(--bottom-nav) z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 shadow-sm backdrop-blur" role="region" aria-label="Simpan ukuran logo">
       {#if formError}<p class="text-destructive text-sm" role="alert">{formError}</p>
       {:else}<p class="text-muted-foreground flex items-center gap-2 text-sm"><span class="size-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true"></span><span><strong class="text-foreground font-medium tabular-nums">Ukuran umum {percent(size)}</strong>{changed.length ? ` · ${changed.length} template diubah sendiri` : ""} · belum disimpan</span></p>{/if}
       <div class="ms-auto flex gap-2">

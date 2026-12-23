@@ -43,7 +43,7 @@
         <h3 id={`setup-designs-${group.id}-title`} class="text-sm font-medium">{group.label} <span class="text-muted-foreground font-normal tabular-nums">· {count} dipakai</span></h3>
         <div class="flex gap-1">
           <Button variant="ghost" size="sm" onclick={() => setGroup(ids, true)}>Pilih semua</Button>
-          <Button variant="ghost" size="sm" onclick={() => setGroup(ids, false)}>Kosongkan<span class="sr-only"> {group.label.toLowerCase()}</span></Button>
+          <Button variant="ghost" size="sm" onclick={() => setGroup(ids, false)}>Kosongkan<span class="sr-only">{" "}{group.label.toLowerCase()}</span></Button>
         </div>
       </div>
       <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">

@@ -273,6 +273,9 @@ export function buildContentListQueries({ workspaceId, stage = "all", kind = "al
   const safeOffset = cursor ? 0 : Number.isFinite(offset) ? Math.max(0, Math.floor(offset)) : 0;
   const safeLimit = Number.isFinite(limit) ? Math.min(100, Math.max(1, Math.floor(limit))) : 24;
   const join = eq(schema.contents.id, outputTotals.contentId);
+  // "Siap render" is what can be rendered now: a content whose files were deleted has to be made again
+  // first (Buat ulang), so it is not listed or counted there; File dihapus and Semua have it.
+  const inStage = stage === "all" ? undefined : and(eq(workflowStage, stage), stage === "generated" ? isNull(schema.contents.mediaPurgedAt) : undefined);
   return {
     offset: safeOffset,
     page: db.select({
@@ -282,12 +285,17 @@ export function buildContentListQueries({ workspaceId, stage = "all", kind = "al
       outputCount: outputCount.mapWith(Number).as("outputCount"),
       renderedCount: renderedCount.mapWith(Number).as("renderedCount"),
     }).from(schema.contents).leftJoin(outputTotals, join)
-      .where(and(inWorkspace, search, bySource, ofKind, ofWork, downloadCondition, onDate, pipelineCondition, afterCursor, stage === "all" ? undefined : eq(workflowStage, stage)))
+      .where(and(inWorkspace, search, bySource, ofKind, ofWork, downloadCondition, onDate, pipelineCondition, afterCursor, inStage))
       .orderBy(...(sort === "oldest" ? [asc(schema.contents.createdAt), asc(schema.contents.id)]
         : sort === "updated" ? [desc(schema.contents.updatedAt), desc(schema.contents.id)]
         : [desc(schema.contents.createdAt), desc(schema.contents.id)]))
       .limit(safeLimit).offset(safeOffset),
-    counts: db.select({ stage: workflowStage.as("stage"), total: sql<number>`count(*)`.mapWith(Number).as("total") })
+    counts: db.select({
+      stage: workflowStage.as("stage"),
+      total: sql<number>`count(*)`.mapWith(Number).as("total"),
+      /** Of these, the ones whose files are gone. */
+      withoutFiles: sql<number>`sum(case when ${schema.contents.mediaPurgedAt} is null then 0 else 1 end)`.mapWith(Number).as("without_files"),
+    })
       .from(schema.contents).leftJoin(outputTotals, join).where(and(inWorkspace, search, bySource, ofKind, ofWork, downloadCondition, onDate, pipelineCondition)).groupBy(workflowStage),
   };
 }
@@ -297,7 +305,7 @@ export async function listContents(query: ContentListQuery) {
   const [rows, countRows] = await Promise.all([queries.page, queries.counts]);
   const counts: Record<StageFilter, number> = { all: 0, draft: 0, generated: 0, rendered: 0 };
   for (const row of countRows) {
-    counts[row.stage] = row.total;
+    counts[row.stage] = row.stage === "generated" ? row.total - row.withoutFiles : row.total;
     counts.all += row.total;
   }
   const ids = rows.map((row) => row.id);

@@ -50,7 +50,7 @@ describe("bounded content library SQL", () => {
         {id:"a",stage:"draft",outputCount:0,renderedCount:0},
       ]);
       expect(rows(sqlite, query.counts).sort((a,b) => a.stage.localeCompare(b.stage))).toEqual([
-        {stage:"draft",total:5},{stage:"generated",total:4},{stage:"rendered",total:1},
+        {stage:"draft",total:5,without_files:0},{stage:"generated",total:4,without_files:0},{stage:"rendered",total:1,without_files:0},
       ]);
     } finally { sqlite.close(); }
   });

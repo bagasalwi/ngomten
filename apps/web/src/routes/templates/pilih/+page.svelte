@@ -126,7 +126,7 @@
   {/if}
 
   {#if dirty || formError}
-    <div class="bg-background/95 supports-backdrop-filter:bg-background/80 sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 shadow-sm backdrop-blur" role="region" aria-label="Simpan pilihan template">
+    <div class="bg-background/95 supports-backdrop-filter:bg-background/80 sticky bottom-(--bottom-nav) z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 shadow-sm backdrop-blur" role="region" aria-label="Simpan pilihan template">
       {#if formError}<p class="text-destructive text-sm" role="alert">{formError}</p>
       {:else}<p class="text-muted-foreground flex items-center gap-2 text-sm"><span class="size-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true"></span><span><strong class="text-foreground font-medium tabular-nums">{chosen.length} template aktif</strong>{added ? ` · ${added} ditambah` : ""}{removed ? ` · ${removed} dimatikan` : ""} · belum disimpan</span></p>{/if}
       <div class="ms-auto flex gap-2">

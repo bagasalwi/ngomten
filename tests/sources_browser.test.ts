@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { createRequire } from "node:module";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { viteAliases } from "./helpers/vite-aliases";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
 // Renders /sources inside the real layout with mocked API data. Set SOURCES_SCREENSHOT_DIR to keep screenshots.
@@ -11,7 +12,7 @@ test("Sumber otomatis lists monitors and drives add, check, pause and delete", a
   const write = async (name: string, body: string) => { const file = resolve(root, `${prefix}.${name}`); files.push(file); await writeFile(file, body); };
   const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
   const monitors: any[] = [
-    { id: "srcmon_yt", label: "Nintendo of America", kind: "youtube", target: "@NintendoAmerica", isActive: true, intervalMinutes: 60, options: { maxPerRun: 3, channelId: "UCGIY_O-8vW4rfX98KlMkvRg" }, nextCheckAt: minutesAgo(-40), lastCheckedAt: minutesAgo(20), lastSeenAt: minutesAgo(300), lastError: null, initializedAt: minutesAgo(2000), createdAt: minutesAgo(3000), counts: { created: 7, failed: 0, lastCreatedAt: minutesAgo(180) } },
+    { id: "srcmon_yt", label: "Nintendo of America", kind: "youtube", target: "@NintendoAmerica", isActive: true, intervalMinutes: 60, options: { maxPerRun: 3, channelId: "UCGIY_O-8vW4rfX98KlMkvRg", autoContent: true }, nextCheckAt: minutesAgo(-40), lastCheckedAt: minutesAgo(20), lastSeenAt: minutesAgo(300), lastError: null, initializedAt: minutesAgo(2000), createdAt: minutesAgo(3000), counts: { created: 7, failed: 0, lastCreatedAt: minutesAgo(180) } },
     { id: "srcmon_bbc", label: "BBC News", kind: "rss", target: "https://feeds.bbci.co.uk/news/world/rss.xml", isActive: true, intervalMinutes: 30, options: { maxPerRun: 2 }, nextCheckAt: minutesAgo(-10), lastCheckedAt: minutesAgo(20), lastSeenAt: minutesAgo(25), lastError: "Sumber menolak permintaan dari server (403). Coba lagi nanti.", initializedAt: minutesAgo(900), createdAt: minutesAgo(1000), counts: { created: 12, failed: 1, lastCreatedAt: minutesAgo(60) } },
     { id: "srcmon_x", label: "@NintendoAmerica", kind: "x", target: "NintendoAmerica", isActive: false, intervalMinutes: 120, options: { maxPerRun: 3 }, nextCheckAt: null, lastCheckedAt: minutesAgo(1500), lastSeenAt: null, lastError: null, initializedAt: minutesAgo(1600), createdAt: minutesAgo(1700), counts: { created: 0, failed: 0, lastCreatedAt: null } },
   ];
@@ -30,7 +31,7 @@ test("Sumber otomatis lists monitors and drives add, check, pause and delete", a
   <Layout data={{user:{role:"editor",username:"editor"},workspace:{id:"ws_mokultur",name:"Mokultur",slug:"mokultur"},workspaceRole:"admin",workspaces:[{id:"ws_mokultur",name:"Mokultur",slug:"mokultur",role:"admin"}]}}><Sources {data} /></Layout>`);
   await write("ts", `import { mount } from 'svelte'; import App from './${prefix}.svelte'; import './src/app.css'; mount(App, {target:document.getElementById('app')!});`);
   await write("html", `<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="app"></div><script type="module" src="/${prefix}.ts"></script></body></html>`);
-  await write("vite.ts", `import {defineConfig} from 'vite'; import {svelte} from '@sveltejs/vite-plugin-svelte'; import tailwindcss from '@tailwindcss/vite'; export default defineConfig({publicDir:'static', plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:{'$lib':${JSON.stringify(resolve(root, "src/lib"))},'$app/navigation':${JSON.stringify(resolve(root, `${prefix}.nav.ts`))},'$app/stores':${JSON.stringify(resolve(root, `${prefix}.stores.ts`))}}},server:{host:'127.0.0.1',port:${port},strictPort:true}});`);
+  await write("vite.ts", `import {defineConfig} from 'vite'; import {svelte} from '@sveltejs/vite-plugin-svelte'; import tailwindcss from '@tailwindcss/vite'; export default defineConfig({publicDir:'static', plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:{...${JSON.stringify(viteAliases(root))},'$app/navigation':${JSON.stringify(resolve(root, `${prefix}.nav.ts`))},'$app/stores':${JSON.stringify(resolve(root, `${prefix}.stores.ts`))}}},server:{host:'127.0.0.1',port:${port},strictPort:true}});`);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", `${prefix}.vite.ts`], { cwd: root, stdout: "ignore", stderr: "ignore" });
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
   const shots = process.env.SOURCES_SCREENSHOT_DIR;
@@ -40,6 +41,7 @@ test("Sumber otomatis lists monitors and drives add, check, pause and delete", a
   try {
     for (let i = 0; i < 60; i++) { try { if ((await fetch(`http://localhost:${port}/${prefix}.html`)).ok) break; } catch {} await Bun.sleep(500); }
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    page.setDefaultTimeout(8000);
     page.on("pageerror", (error: Error) => errors.push(error.message));
     await page.route("**/api/source-monitors**", async (route: any) => {
       const req = route.request(), url = new URL(req.url());
@@ -59,8 +61,8 @@ test("Sumber otomatis lists monitors and drives add, check, pause and delete", a
       if (url.pathname.endsWith("/check")) return route.fulfill({ status: 202, json: { success: true } });
       return route.fulfill({ json: { monitors, kinds } });
     });
-    await page.goto(`http://localhost:${port}/${prefix}.html`);
-    await page.getByRole("heading", { name: "Sumber otomatis" }).waitFor();
+    await page.goto(`http://localhost:${port}/${prefix}.html`, { timeout: 30_000 });
+    await page.getByRole("heading", { name: "Sumber otomatis" }).waitFor({ timeout: 30_000 });
 
     // Sidebar entry is present and current.
     expect(await page.locator('#sidebar-menu a[href="/sources"]').getAttribute("aria-current")).toBe("page");
@@ -88,7 +90,7 @@ test("Sumber otomatis lists monitors and drives add, check, pause and delete", a
     await dialog.getByRole("button", { name: "Tambah sumber", exact: true }).click();
     await page.getByText(/Mokultur dipantau\. 15 post terbaca/).waitFor();
     const create = requests.find((entry) => entry.method === "POST" && entry.path === "/api/source-monitors");
-    expect(create?.body).toEqual({ kind: "youtube", target: "@mokultur", label: "", intervalMinutes: 30, options: { maxPerRun: 3, context: "", outputs: [], shortsOnly: true, includeReplies: false, backfill: true } });
+    expect(create?.body).toEqual({ kind: "youtube", target: "@mokultur", label: "", intervalMinutes: 30, options: { maxPerRun: 3, context: "", keywords: "", autoContent: false, outputs: [], shortsOnly: true, includeReplies: false, backfill: true } });
 
     // Cek sekarang, pause and delete.
     await page.locator(".source-row").first().getByRole("button", { name: "Cek sekarang" }).click();

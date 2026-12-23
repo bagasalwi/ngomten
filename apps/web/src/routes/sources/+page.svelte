@@ -87,7 +87,8 @@
   }
 
   function status(monitor: Monitor): { tone: string; label: string } {
-    if (!monitor.isActive) return { tone: "secondary", label: "Dijeda" };
+    // While the page's own switch is off nothing is checked, whatever a source says for itself.
+    if (paused || !monitor.isActive) return { tone: "secondary", label: "Dijeda" };
     if (monitor.lastError) return { tone: "red", label: "Perlu dicek" };
     if (!monitor.initializedAt) return { tone: "blue", label: "Menyiapkan" };
     return { tone: "green", label: "Aktif" };
@@ -270,7 +271,8 @@
         <Switch checked={!paused} onCheckedChange={(checked) => void setPaused(!checked)} disabled={switching || Boolean(data.setupError)} aria-label="Sumber otomatis" />
         <span>{paused ? "Mati" : "Aktif"}</span>
       </label>
-      <Button onclick={openCreate} disabled={Boolean(data.setupError)}><Icon name="plus" />Tambah sumber</Button>
+      <!-- An empty list has this button in the middle; one is enough. -->
+      {#if monitors.length || data.setupError}<Button onclick={openCreate} disabled={Boolean(data.setupError)}><Icon name="plus" />Tambah sumber</Button>{/if}
     {/snippet}
   </PageHeader>
 
@@ -290,7 +292,7 @@
     <Card.Header class="flex items-center justify-between gap-3 border-b py-4">
       <div class="grid gap-1">
         <Card.Title id="sources-heading" class="text-base">Sumber yang dipantau</Card.Title>
-        <Card.Description class="tabular-nums">{monitors.length} sumber · {activeCount} aktif · {createdTotal} konten dibuat</Card.Description>
+        <Card.Description class="tabular-nums">{monitors.length} sumber · {paused ? "semuanya dijeda" : `${activeCount} aktif`} · {createdTotal} konten dibuat</Card.Description>
       </div>
       {#if monitors.length}
         <Button variant="ghost" size="sm" onclick={reload} title="Muat ulang status"><Icon name="refresh" />Muat ulang</Button>
@@ -304,7 +306,7 @@
           <Empty.Title>Belum ada sumber</Empty.Title>
           <Empty.Description>Tambahkan channel YouTube, feed berita, atau akun X. Post yang sudah ada tidak diimpor kecuali Anda memintanya.</Empty.Description>
         </Empty.Header>
-        {#if !data.setupError}<Empty.Content><Button variant="outline" onclick={openCreate}><Icon name="plus" />Tambah sumber pertama</Button></Empty.Content>{/if}
+        {#if !data.setupError}<Empty.Content><Button onclick={openCreate}><Icon name="plus" />Tambah sumber pertama</Button></Empty.Content>{/if}
       </Empty.Root>
     {:else}
       <ul class="divide-y">
@@ -332,13 +334,16 @@
               {/if}
             </div>
             <!-- Phones: the two text buttons share a row without icons, so the labels fit. -->
-            <div class="source-row__actions col-span-2 grid grid-cols-[1fr_1fr_auto_auto] items-center gap-1.5 md:col-span-1 md:flex">
-              <Button variant="outline" onclick={() => checkNow(monitor)} disabled={!monitor.isActive || busyId === monitor.id}>
-                <Icon name="refresh" class={cn("max-md:hidden", busyId === monitor.id && "animate-spin")} />Cek sekarang
-              </Button>
-              <Button variant="outline" onclick={() => toggleActive(monitor)} disabled={busyId === monitor.id} aria-label={monitor.isActive ? `Jeda ${monitor.label}` : `Lanjutkan ${monitor.label}`}>
-                <Icon name={monitor.isActive ? "pause" : "play"} class="max-md:hidden" />{monitor.isActive ? "Jeda" : "Lanjutkan"}
-              </Button>
+            <!-- While the page's switch is off there is nothing to check or to pause: the two come back with it. -->
+            <div class={cn("source-row__actions col-span-2 items-center gap-1.5 md:col-span-1 md:flex", paused ? "flex justify-end" : "grid grid-cols-[1fr_1fr_auto_auto]")}>
+              {#if !paused}
+                <Button variant="outline" onclick={() => checkNow(monitor)} disabled={!monitor.isActive || busyId === monitor.id}>
+                  <Icon name="refresh" class={cn("max-md:hidden", busyId === monitor.id && "animate-spin")} />Cek sekarang
+                </Button>
+                <Button variant="outline" onclick={() => toggleActive(monitor)} disabled={busyId === monitor.id} aria-label={monitor.isActive ? `Jeda ${monitor.label}` : `Lanjutkan ${monitor.label}`}>
+                  <Icon name={monitor.isActive ? "pause" : "play"} class="max-md:hidden" />{monitor.isActive ? "Jeda" : "Lanjutkan"}
+                </Button>
+              {/if}
               <Button variant="ghost" size="icon" onclick={() => openEdit(monitor)} aria-label={`Ubah ${monitor.label}`} title="Ubah"><Icon name="edit" /></Button>
               <Button variant="ghost" size="icon" class="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onclick={() => deleteMonitor(monitor)} aria-label={`Hapus ${monitor.label}`} title="Hapus"><Icon name="trash" /></Button>
             </div>

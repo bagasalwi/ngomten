@@ -39,7 +39,7 @@
 
   <p class="text-muted-foreground text-sm" role="status">
     {#if status.problems === 0}Semua yang wajib sudah siap.{:else}{status.problems} hal perlu dibereskan.{/if}
-    Diperiksa {checkedAt}{#if status.version} · versi <span class="font-mono">{status.version}</span>{/if}.
+    Diperiksa {checkedAt}{#if status.version}{" · "}versi <span class="font-mono">{status.version}</span>{/if}.
   </p>
 
   {#each GROUPS as group (group)}

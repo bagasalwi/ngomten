@@ -5,8 +5,9 @@ import { listWorkspaceFonts } from "$lib/server/workspace-fonts";
 import { pushEnabled } from "@ngomten/content-engine/src/push";
 import { listAndroidDownloads } from "$lib/server/android-downloads";
 import { appTimeZone, timeZoneLabel } from "@ngomten/shared";
+import { readSidebar, SIDEBAR_COOKIE } from "$lib/sidebar-state";
 
-export const load: LayoutServerLoad = async ({ locals }) => {
+export const load: LayoutServerLoad = async ({ locals, cookies }) => {
   const user = locals.user;
   return {
     user: user
@@ -31,6 +32,8 @@ export const load: LayoutServerLoad = async ({ locals }) => {
     pushNotifications: pushEnabled(),
     /** An APK is on this server: the sidebar offers "Aplikasi Android" (App Admins always see it). */
     androidApp: user ? (await listAndroidDownloads().catch(() => [])).length > 0 : false,
+    /** The sidebar as this browser last had it, so the page is drawn that way at once. */
+    sidebar: readSidebar(cookies.get(SIDEBAR_COOKIE)),
     /** The app's time zone (APP_TIMEZONE, default Asia/Jakarta): pages format times in it. */
     timeZone: appTimeZone(),
     /** Its name in the UI: "WIB" for Asia/Jakarta. */

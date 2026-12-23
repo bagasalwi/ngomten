@@ -350,7 +350,8 @@
             <Card.Description>{account ? nameOf(account) : platform.body}</Card.Description>
           </span>
         </Card.Header>
-        <Card.Content class="grid gap-2 text-sm">
+        <!-- The content takes the height, so the buttons line up at the bottom of every card. -->
+        <Card.Content class="grid flex-1 content-start gap-2 text-sm">
           {#if account}
             {#if account.statusMessage && account.status !== "active"}<p class="text-amber-700 dark:text-amber-400">{account.statusMessage}</p>{/if}
             {@const token = viaToken(account)}
@@ -401,7 +402,7 @@
               <Icon name={account ? "refresh" : "plus"} size={15} />{account ? (account.status === "active" ? "Hubungkan ulang" : "Login ulang") : "Hubungkan TikTok"}
             </Button>
           {/if}
-          {#if account}<Button size="sm" variant="ghost" class="text-destructive hover:text-destructive ms-auto" onclick={() => disconnect(account)}>Putuskan</Button>{/if}
+          {#if account}<Button size="sm" variant="ghost" class="text-muted-foreground hover:text-destructive ms-auto" onclick={() => disconnect(account)}>Putuskan</Button>{/if}
         </Card.Footer>
       </Card.Root>
     {/each}

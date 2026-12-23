@@ -146,7 +146,8 @@
   <PageHeader title="Publikasi" description="Post ke Instagram, Facebook, dan TikTok, dan status tiap akun tujuan.">
     {#snippet actions()}
       {#if $page.data.workspaceRole === "admin"}<Button variant="outline" href="/publishing"><Icon name="publishing" />Akun publikasi</Button>{/if}
-      <Button href="/posts/new"><Icon name="plus" />Buat post</Button>
+      <!-- An empty page has this button in the middle; one is enough. -->
+      {#if posts.length}<Button href="/posts/new"><Icon name="plus" />Buat post</Button>{/if}
     {/snippet}
   </PageHeader>
 

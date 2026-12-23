@@ -451,9 +451,9 @@
       {/if}
 
       <!-- Phones: Mulai stays in reach above the bottom navigation while the form scrolls under it. -->
-      <div data-testid="create-actions" class="bg-card flex items-center justify-between gap-2 border-t pt-4 max-sm:sticky max-sm:bottom-[calc(max(0.375rem,env(safe-area-inset-bottom))+3.375rem)] max-sm:z-10 max-sm:-mx-(--card-spacing) max-sm:px-(--card-spacing) max-sm:py-3">
-        <Button variant="ghost" href="/content" class="text-muted-foreground max-sm:min-h-11">Batal</Button>
-        <Button onclick={handleSubmit} disabled={isSubmitting || !mode || (mode === "url" && youtubeLink)} aria-busy={isSubmitting} class="min-h-11 max-sm:flex-1">
+      <div data-testid="create-actions" class="bg-card flex items-center justify-between gap-2 border-t pt-4 max-md:sticky max-md:bottom-(--bottom-nav) max-md:z-10 max-md:-mx-(--card-spacing) max-md:px-(--card-spacing) max-md:py-3">
+        <Button variant="ghost" href="/content" class="text-muted-foreground max-md:min-h-11">Batal</Button>
+        <Button onclick={handleSubmit} disabled={isSubmitting || !mode || (mode === "url" && youtubeLink)} aria-busy={isSubmitting} class="min-h-11 max-md:flex-1">
           {#if isSubmitting}
             <Spinner aria-hidden="true" />{mode === "template" ? "Menyiapkan template…" : preparingFiles ? "Menyiapkan file…" : uploadPercent !== null && uploadPercent < 100 ? `Mengunggah ${uploadPercent}%…` : "Menyimpan sumber…"}
           {:else if !mode}

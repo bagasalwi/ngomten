@@ -89,7 +89,8 @@
 
 <div data-slot="page" class="grid gap-6">
   <PageHeader title="Token API" description={`Untuk agen otomatis (misalnya OpenBot) yang bekerja di ${workspaceName} lewat API, tanpa login di browser. Setiap aksi tercatat dengan nama tokennya.`}>
-    {#snippet actions()}<Button onclick={openCreate} data-testid="create-token"><Icon name="plus" size={16} />Buat token</Button>{/snippet}
+    <!-- An empty page has this button in the middle; one is enough. -->
+    {#snippet actions()}{#if data.tokens.length}<Button onclick={openCreate} data-testid="create-token"><Icon name="plus" size={16} />Buat token</Button>{/if}{/snippet}
   </PageHeader>
 
   <Alert.Root>
@@ -108,7 +109,7 @@
         <Empty.Title>Belum ada token</Empty.Title>
         <Empty.Description>Buat satu token per agen supaya aksinya mudah dilacak dan bisa dicabut sendiri-sendiri.</Empty.Description>
       </Empty.Header>
-      <Empty.Content><Button onclick={openCreate}><Icon name="plus" size={16} />Buat token</Button></Empty.Content>
+      <Empty.Content><Button onclick={openCreate} data-testid="create-token"><Icon name="plus" size={16} />Buat token</Button></Empty.Content>
     </Empty.Root>
   {:else}
     <section class="grid gap-3" aria-label="Token">
@@ -121,7 +122,7 @@
             </Card.Title>
             <Card.Description class="font-mono text-xs">{token.prefix}…</Card.Description>
             {#if !token.revokedAt}
-              <Card.Action><Button variant="outline" size="sm" class="text-destructive hover:text-destructive" onclick={() => void revoke(token)}>Cabut</Button></Card.Action>
+              <Card.Action><Button variant="outline" size="sm" class="hover:text-destructive" onclick={() => void revoke(token)}>Cabut</Button></Card.Action>
             {/if}
           </Card.Header>
           <Card.Content class="grid gap-2">

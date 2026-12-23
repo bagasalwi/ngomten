@@ -276,7 +276,7 @@
             {#if busy === "migrate"}<Icon name="loader" class="is-spinning" />{/if}{m.phase === "idle" ? "Pindahkan file lama" : m.interrupted || m.phase === "failed" ? "Lanjutkan" : "Periksa & salin lagi"}
           </Button>
           {#if m.phase === "copied" || m.phase === "cleaned"}
-            <Button variant="destructive" onclick={() => action("clean-local")} disabled={!!busy || moving || !info.local?.files}>
+            <Button variant="outline" class="hover:text-destructive" onclick={() => action("clean-local")} disabled={!!busy || moving || !info.local?.files}>
               {#if busy === "clean-local"}<Icon name="loader" class="is-spinning" />{/if}Hapus salinan di server
             </Button>
           {/if}

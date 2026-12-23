@@ -844,7 +844,7 @@
           <label class="field">Nama halaman<input class={ui.input} maxlength="60" value={pages.find((p) => p.id === pageId)?.name ?? ""} oninput={(e) => renamePage(e.currentTarget.value)} /></label>
           <div class="flex flex-wrap gap-1.5">
             <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={pages.length >= MAX_LAYER_PAGES} onclick={() => addPage(page.layers ? { name: pages.find((p) => p.id === pageId)?.name ?? "Halaman", background: page.background, layers: page.layers } : undefined)}>Duplikat halaman</button>
-            {#if pageId}<button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "text-destructive" })} onclick={deletePage}>Hapus halaman</button>{/if}
+            {#if pageId}<button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "hover:text-destructive" })} onclick={deletePage}>Hapus halaman</button>{/if}
           </div>
           <p class={ui.hint}>{pages.length > 1 ? "Template ini bisa dipakai untuk gambar tunggal (halaman pertama) dan carousel (setiap slide memilih desain halamannya)." : "Tambah halaman di atas kanvas untuk membuat template carousel."}{doc.format === "9:16" ? " Ukuran 9:16 juga bisa dipakai untuk Reels: tambahkan elemen Video untuk menentukan posisi video." : ""}</p>
           <label class="field">Warna latar
@@ -861,7 +861,7 @@
           <div class="flex flex-wrap gap-1.5">
             <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} onclick={duplicate}>Duplikat</button>
             <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} onclick={() => copy()}>Salin</button>
-            <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "text-destructive" })} onclick={remove}>Hapus</button>
+            <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "hover:text-destructive" })} onclick={remove}>Hapus</button>
           </div>
           <section class="grid gap-2" aria-label="Ratakan elemen terpilih">
             <span class={ui.hint}>Ratakan satu sama lain</span>
@@ -883,7 +883,7 @@
             <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} onclick={() => reorder("up")}>Ke depan</button>
             <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} onclick={() => reorder("down")}>Ke belakang</button>
             <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} onclick={() => { sel.locked = !sel.locked; commit(); }}>{sel.locked ? "Buka kunci" : "Kunci"}</button>
-            <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "text-destructive" })} disabled={sel.locked} onclick={remove}>Hapus</button>
+            <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "hover:text-destructive" })} disabled={sel.locked} onclick={remove}>Hapus</button>
           </div>
 
           {#if sel.type === "text"}

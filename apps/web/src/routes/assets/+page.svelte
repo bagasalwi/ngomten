@@ -372,7 +372,7 @@
           <p class="text-muted-foreground text-sm">File yang dihapus tetap tersimpan {days} hari, lalu terhapus permanen. {data.trash.files ? `Sekarang ${data.trash.files} file, ${formatBytes(data.trash.bytes)}.` : ""}</p>
         </div>
         {#if data.canPurge && data.trash.files > 0}
-          <Button variant="outline" size="sm" class="text-destructive hover:text-destructive ms-auto" onclick={emptyTrash} disabled={working} data-testid="trash-empty"><Icon name="trash" />Kosongkan</Button>
+          <Button variant="outline" size="sm" class="hover:text-destructive ms-auto" onclick={emptyTrash} disabled={working} data-testid="trash-empty"><Icon name="trash" />Kosongkan</Button>
         {/if}
       </div>
       {#if data.trashed.length === 0}
@@ -474,7 +474,7 @@
             <a href={zipHref} download class={buttonVariants({ variant: "outline", size: "sm" })} title="Satu ZIP berisi file yang dipilih"><Icon name="download" size={15} />Unduh ZIP</a>
           {/if}
           {#if tab === "library"}<Button variant="outline" size="sm" onclick={() => askMove(selectedFiles)}><Icon name="folder" size={15} />Koleksi</Button>{/if}
-          <Button variant="outline" size="sm" class="text-destructive hover:text-destructive" onclick={() => void removeFiles(selectedFiles)} disabled={working} data-testid="bulk-delete"><Icon name="trash" size={15} />Hapus</Button>
+          <Button variant="outline" size="sm" class="hover:text-destructive" onclick={() => void removeFiles(selectedFiles)} disabled={working} data-testid="bulk-delete"><Icon name="trash" size={15} />Hapus</Button>
         </span>
       </div>
     {/if}
@@ -519,7 +519,7 @@
       {/if}
       <span class="text-muted-foreground tabular-nums">{files.length} dari {data.total} file{tab === "content" ? " · total storage diperbarui tiap menit" : ""}</span>
       {#if tab === "content" && data.canDeleteRendered && data.renderedFileCount > 0}
-        <Button variant="ghost" size="sm" class="text-destructive hover:text-destructive" onclick={deleteAllRendered} disabled={deletingAllRendered}>
+        <Button variant="ghost" size="sm" class="hover:text-destructive" onclick={deleteAllRendered} disabled={deletingAllRendered}>
           <Icon name={deletingAllRendered ? "loader" : "trash"} class={deletingAllRendered ? "animate-spin" : ""} />{deletingAllRendered ? "Menghapus…" : `Hapus semua hasil render (${data.renderedFileCount})`}
         </Button>
       {/if}

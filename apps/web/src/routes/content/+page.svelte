@@ -6,6 +6,7 @@
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
+  import SkipLink from "$lib/components/shell/SkipLink.svelte";
   import StatusBadge, { TONE_FROM_COLOR } from "$lib/components/StatusBadge.svelte";
   // Publikasi column ("Tayang · Instagram (manual)"); the editor's badge uses the same summary.
   import { publicationState } from "$lib/publication-summary";
@@ -457,6 +458,8 @@
   // --- Hapus file / Buat ulang: the files go, the content stays; Buat ulang fetches and renders again. ---
   let purging = $state(false);
   const purgedOf = (content: any) => Boolean(content?.mediaPurgedAt);
+  /** Its files are gone and nothing rendered is left: not "Siap render", it has to be made again first. */
+  const withoutFiles = (content: any) => Boolean(purgedOf(content)) && content.stage === "generated";
   const selectedPurged = $derived(visibleItems.filter((content) => selectedIds.has(content.id) && purgedOf(content)));
   const selectedWithFiles = $derived(visibleItems.filter((content) => selectedIds.has(content.id) && !purgedOf(content)));
   async function filesRequest(path: "purge" | "regenerate", target: { ids: string[] } | { query: string }) {
@@ -635,14 +638,14 @@
             {#snippet child({ props })}
               <a {...props} href={download.href} download onclick={afterDownload}>
                 <Icon name={downloadIcon(download)} />
-                <span class="grid min-w-0 flex-1"><span class="truncate">{download.name}</span><span class="text-muted-foreground text-xs">{downloadLabel(download)}{#if download.stale} · <span class="text-amber-600 dark:text-amber-400">render lama</span>{/if}</span></span>
+                <span class="grid min-w-0 flex-1"><span class="truncate">{download.name}</span><span class="text-muted-foreground text-xs">{downloadLabel(download)}{#if download.stale}{" · "}<span class="text-amber-600 dark:text-amber-400">render lama</span>{/if}</span></span>
               </a>
             {/snippet}
           </DropdownMenu.Item>
         {/each}
       </DropdownMenu.Content>
     </DropdownMenu.Root>
-  {:else if content.stage === "generated" && content.outputCount > 0}
+  {:else if content.stage === "generated" && content.outputCount > 0 && !withoutFiles(content)}
     <!-- Nothing rendered yet: the row's main action is to render it (as the bulk bar's Render does). -->
     <Button variant="outline" size="sm" class={compact ? "size-8 px-0" : "max-sm:size-9 max-sm:px-0"} data-testid="row-render" disabled={bulkRendering || stillRendering(content)} onclick={() => void renderSelected([content.id])}
       aria-label={`Render ${content.displayTitle}`} title="Render semua desain konten ini di server">
@@ -696,6 +699,9 @@
   </DropdownMenu.Root>
 {/snippet}
 
+<!-- "X", "X · Otomatis". -->
+{#snippet origin(content: any)}<span class="capitalize">{content.sourceType}</span>{#if content.createdBy?.startsWith("srcmon:") || content.createdBy?.startsWith("weekly-releases:")}{" · "}<span title={content.createdBy?.startsWith("weekly-releases:") ? "Dibuat otomatis: Rilis minggu ini" : "Dibuat otomatis dari Sumber otomatis"}>Otomatis</span>{/if}{/snippet}
+
 {#snippet deletedLine(content: any)}
   {`Dihapus ${formatDate(content.deletedAt)}${content.deletedByName ? ` oleh ${content.deletedByName}` : ""} · terhapus permanen ${purgeDate(content.deletedAt)}`}
 {/snippet}
@@ -704,9 +710,15 @@
   <span title={downloadedTitle(downloaded)} data-testid="downloaded-badge"><StatusBadge tone={downloadedTone(downloaded)} label={downloaded.freshness === "current" || downloaded.freshness === "unknown" ? (downloaded.channel === "manual" ? "Ditandai diunduh" : "Diunduh") : "Diunduh · versi lama"} class={extra} /></span>
 {/snippet}
 
+<!-- The stage, or what is in its way: a design whose files are gone cannot be rendered before Buat ulang. -->
+{#snippet stageBadge(content: any, extra = "")}
+  {#if withoutFiles(content)}<span title="File-nya sudah dihapus. Buat ulang dari menu konten." data-testid="purged-badge"><StatusBadge tone="warning" label="File dihapus" class={extra} /></span>
+  {:else}<StatusBadge tone={stageToneOf(content)} label={stageLabelOf(content)} class={extra} />{/if}
+{/snippet}
+
 {#snippet purgedBadge(content: any, extra = "")}
   {#if archivedOf(content) && !data.trash}<span title="Di Arsip: tidak ada di daftar Konten biasa." data-testid="archived-badge"><StatusBadge tone="neutral" label="Arsip" class={extra} /></span>{/if}
-  {#if purgedOf(content)}<span title="File-nya sudah dihapus. Buat ulang dari menu konten." data-testid="purged-badge"><StatusBadge tone="warning" label="File dihapus" class={extra} /></span>{/if}
+  {#if purgedOf(content) && !withoutFiles(content)}<span title="File-nya sudah dihapus. Buat ulang dari menu konten." data-testid="purged-badge"><StatusBadge tone="warning" label="File dihapus" class={extra} /></span>{/if}
 {/snippet}
 
 {#snippet downloadState(content: any, extra = "")}
@@ -718,7 +730,7 @@
 {#snippet publicationCell(content: any)}
   {@const state = publicationState(content.publication, new Date(), timeZone)}
   {@const downloaded = content.downloaded as Downloaded}
-  {#if state || downloaded || waitingDownload(content) || archivedOf(content) || purgedOf(content)}
+  {#if state || downloaded || waitingDownload(content) || archivedOf(content) || (purgedOf(content) && !withoutFiles(content))}
     <span class="grid justify-items-start gap-0.5">
       {@render downloadState(content)}
       {#if downloaded}<span class="text-muted-foreground max-w-full truncate text-xs tabular-nums" title={downloadedTitle(downloaded)}>{downloaded.label.replace(/^(Ditandai d|D)iunduh /, "")}</span>{/if}
@@ -735,14 +747,15 @@
 {/snippet}
 
 <div data-slot="page" class="grid gap-4">
+  <SkipLink to="daftar" label="Lewati ke daftar konten" />
   <PageHeader title={data.trash ? "Tempat sampah" : "Konten"} description={data.trash ? `Konten yang dihapus. Pulihkan sebelum ${data.trashDays} hari; setelah itu terhapus permanen bersama file medianya.` : "Semua yang Anda buat dari link, unggahan, atau naskah, beserta hasil render-nya."}>
     {#snippet actions()}
       {#if data.trash}
         <Button variant="outline" href="/content"><Icon name="arrow-left" size={16} />Kembali ke Konten</Button>
       {:else}
         <Button variant="outline" href="/content?trash=1" data-testid="open-trash" aria-label="Tempat sampah"><Icon name="trash" size={16} /><span class="max-sm:hidden">Tempat sampah</span></Button>
-        <!-- Phones already have "+" in the top bar and "Buat" in the bottom nav. -->
-        <Button href="/content/new" class="max-sm:hidden" aria-keyshortcuts="N"><Icon name="plus" size={16} />Buat konten</Button>
+        <!-- Phones have "Buat" in the bottom bar; an empty library has the button in the middle. -->
+        {#if data.counts.all || isFiltered}<Button href="/content/new" class="max-md:hidden" aria-keyshortcuts="N"><Icon name="plus" size={16} />Buat konten</Button>{/if}
       {/if}
     {/snippet}
   </PageHeader>
@@ -883,7 +896,7 @@
     </div>
 
     {#if !data.trash}
-    <nav class="bg-muted text-foreground/60 dark:text-muted-foreground grid h-9 basis-full grid-cols-4 items-center rounded-lg p-[3px] md:ms-auto md:inline-flex md:basis-auto" aria-label="Saring tahap">
+    <nav class="bg-muted text-muted-foreground grid h-9 basis-full grid-cols-4 items-center rounded-lg p-[3px] md:ms-auto md:inline-flex md:basis-auto" aria-label="Saring tahap">
       {#each stageTabs as tab (tab.key)}
         {@const active = data.stage === tab.key}
         <a href={listUrl({ stage: tab.key })} data-sveltekit-noscroll data-sveltekit-keepfocus aria-current={active ? "page" : undefined} data-active={active || undefined}
@@ -944,7 +957,7 @@
     <div class="bg-muted/40 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2.5 text-sm" data-testid="purge-notice">
       <Icon name="info" size={16} class="text-muted-foreground shrink-0 max-sm:hidden" />
       <p class="text-muted-foreground min-w-0 flex-1 basis-64">Sudah diunduh semua? File-nya bisa dihapus untuk mengosongkan penyimpanan. Kontennya tetap ada dan bisa dibuat ulang dari link-nya.</p>
-      <Button variant="outline" size="sm" class="text-destructive hover:text-destructive" data-testid="purge-all-downloaded" disabled={purging} onclick={() => { const query = listParams(); query.set("files", "kept"); void purgeFiles({ query: query.toString() }, data.files === "kept" ? data.total : null); }}><Icon name="trash" size={15} />Hapus file {data.files === "kept" ? `${data.total} konten` : "semuanya"}</Button>
+      <Button variant="outline" size="sm" class="hover:text-destructive" data-testid="purge-all-downloaded" disabled={purging} onclick={() => { const query = listParams(); query.set("files", "kept"); void purgeFiles({ query: query.toString() }, data.files === "kept" ? data.total : null); }}><Icon name="trash" size={15} />Hapus file {data.files === "kept" ? `${data.total} konten` : "semuanya"}</Button>
     </div>
   {/if}
 
@@ -956,7 +969,7 @@
       <span class="ms-auto flex flex-wrap items-center gap-2">
         {#if data.trash}
           <Button variant="outline" size="sm" onclick={() => void restoreContents([...selectedIds])}><Icon name="undo" size={15} />Pulihkan</Button>
-          {#if data.canPurge}<Button variant="outline" size="sm" class="text-destructive hover:text-destructive" onclick={() => void purgeContents([...selectedIds])}><Icon name="trash" size={15} />Hapus permanen</Button>{/if}
+          {#if data.canPurge}<Button variant="outline" size="sm" class="hover:text-destructive" onclick={() => void purgeContents([...selectedIds])}><Icon name="trash" size={15} />Hapus permanen</Button>{/if}
         {:else if selectedDownloadable.length}
           {#if selectedMarkable.length}
             <Button variant="outline" size="sm" data-testid="bulk-mark-downloaded" disabled={marking} onclick={() => void markDownloaded({ ids: selectedMarkable.map((content) => content.id) })} title="Untuk yang sudah diunduh sebelumnya atau di luar Ngomten">
@@ -964,7 +977,7 @@
             </Button>
           {/if}
           <a href={bulkDownloadHref} download onclick={afterDownload} class={buttonVariants({ variant: "outline", size: "sm" })} title="Satu ZIP: folder per konten berisi hasil render-nya">
-            <Icon name="download" size={15} />Download{#if selectedDownloadable.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedDownloadable.length} dari {selectedIds.size}</span>{:else} ZIP{/if}
+            <Icon name="download" size={15} />Download{#if selectedDownloadable.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedDownloadable.length} dari {selectedIds.size}</span>{:else}{" ZIP"}{/if}
           </a>
         {:else}
           <Button variant="outline" size="sm" disabled title="Belum ada yang dirender di pilihan ini"><Icon name="download" size={15} />Download</Button>
@@ -989,11 +1002,11 @@
             </Button>
           {/if}
           {#if data.canPurge && selectedWithFiles.length}
-            <Button variant="outline" size="sm" class="text-destructive hover:text-destructive" data-testid="bulk-purge-files" disabled={purging} onclick={() => void purgeFiles({ ids: selectedWithFiles.map((content) => content.id) }, selectedWithFiles.length)} title="Hapus semua file-nya, kontennya tetap ada">
+            <Button variant="outline" size="sm" class="hover:text-destructive" data-testid="bulk-purge-files" disabled={purging} onclick={() => void purgeFiles({ ids: selectedWithFiles.map((content) => content.id) }, selectedWithFiles.length)} title="Hapus semua file-nya, kontennya tetap ada">
               <Icon name="trash" size={15} />Hapus file{#if selectedWithFiles.length < selectedIds.size}<span class="tabular-nums">{selectedWithFiles.length}</span>{/if}
             </Button>
           {/if}
-          <Button variant="outline" size="sm" class="text-destructive hover:text-destructive" onclick={() => void deleteContents([...selectedIds])}>
+          <Button variant="outline" size="sm" class="hover:text-destructive" onclick={() => void deleteContents([...selectedIds])}>
             <Icon name="trash" size={15} />Hapus
           </Button>
         {/if}
@@ -1001,7 +1014,8 @@
     </div>
   {/if}
 
-  <div class={cn(view === "table" && "bg-card overflow-hidden rounded-lg border")} role="region" aria-labelledby="results-title">
+  <!-- @container: the columns follow the width the list really has, beside an open or a folded sidebar. -->
+  <div id="daftar" tabindex="-1" class={cn("@container/daftar outline-none", view === "table" && "bg-card overflow-hidden rounded-lg border")} role="region" aria-labelledby="results-title">
     <h2 id="results-title" class="sr-only">{#if data.q}Hasil untuk "{data.q}"{:else}{stageTabs.find((tab) => tab.key === data.stage)?.label} konten{/if}, {data.total}</h2>
     {#if visibleItems.length === 0}
       <Empty.Root class={cn(view === "grid" && "bg-card rounded-lg border")}>
@@ -1052,7 +1066,7 @@
                 <span class="text-muted-foreground grid size-full place-items-center"><ContentThumb sourceType={content.sourceType || ""} /></span>
               {/if}
               <span class="absolute bottom-2 left-2 flex flex-wrap gap-1">
-                <StatusBadge tone={stageToneOf(content)} label={stageLabelOf(content)} class="bg-background/90 backdrop-blur" />
+                {@render stageBadge(content, "bg-background/90 backdrop-blur")}
                 {#if live}<StatusBadge tone={live.tone} label={live.label} class="bg-background/90 backdrop-blur" />{/if}
                 {@render purgedBadge(content, "bg-background/90 backdrop-blur")}
                 {#if content.downloaded}{@render downloadedBadge(content.downloaded, "bg-background/90 backdrop-blur")}{/if}
@@ -1082,11 +1096,11 @@
           <Table.Row class="hover:bg-transparent">
             <Table.Head class="w-10 ps-3"><Checkbox class="after:-inset-[14px]" bind:checked={() => allLoadedSelected, () => toggleAllLoaded()} aria-label="Pilih semua yang tampil" /></Table.Head>
             <Table.Head>Konten</Table.Head>
-            <Table.Head class="w-32 max-md:hidden">Tahap</Table.Head>
-            <Table.Head class="w-28 max-lg:hidden">Output</Table.Head>
-            <Table.Head class="w-40 max-xl:hidden">Unduhan / publikasi</Table.Head>
-            <Table.Head class="w-24 max-lg:hidden">{data.sort === "updated" ? "Diperbarui" : "Dibuat"}</Table.Head>
-            <Table.Head class="w-[5.5rem] pe-3 text-end sm:w-40"><span class="sr-only">Aksi</span></Table.Head>
+            <Table.Head class="w-44 @max-4xl/daftar:hidden @5xl/daftar:w-32">Tahap</Table.Head>
+            <Table.Head class="w-28 @max-4xl/daftar:hidden">Output</Table.Head>
+            <Table.Head class="w-40 @max-5xl/daftar:hidden">Unduhan / publikasi</Table.Head>
+            <Table.Head class="w-24 @max-4xl/daftar:hidden">{data.sort === "updated" ? "Diperbarui" : "Dibuat"}</Table.Head>
+            <Table.Head class="w-[5.5rem] pe-3 text-end sm:w-44"><span class="sr-only">Aksi</span></Table.Head>
           </Table.Row>
         </Table.Header>
         <Table.Body>
@@ -1099,37 +1113,30 @@
                 <a href={data.trash ? undefined : `/content/${content.id}`} class="group flex min-w-0 items-center gap-3 no-underline">
                   <ContentThumb assetId={content.thumbAssetId} sourceType={content.sourceType || ""} />
                   <span class="grid min-w-0 gap-0.5">
-                    <strong class="text-foreground line-clamp-2 text-sm font-medium group-hover:underline md:line-clamp-1">{content.displayTitle}</strong>
+                    <strong class="text-foreground line-clamp-2 text-sm font-medium group-hover:underline @2xl/daftar:line-clamp-1">{content.displayTitle}</strong>
                     {#if data.trash && content.deletedAt}<span class="text-muted-foreground truncate text-xs" data-testid="deleted-line">{@render deletedLine(content)}</span>{/if}
-                    <span class="text-muted-foreground truncate text-[13px] max-sm:hidden">
-                      <span class="capitalize">{content.sourceType}</span>{#if content.createdBy?.startsWith("srcmon:") || content.createdBy?.startsWith("weekly-releases:")}{" · "}<span title={content.createdBy?.startsWith("weekly-releases:") ? "Dibuat otomatis: Rilis minggu ini" : "Dibuat otomatis dari Sumber otomatis"}>Otomatis</span>{/if}{#if content.context}{" · "}{content.context}{/if}
-                    </span>
-                    <span class="text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs sm:hidden">
-                      <StatusBadge tone={stageToneOf(content)} label={stageLabelOf(content)} />
+                    <span class="text-muted-foreground truncate text-[13px] @max-4xl/daftar:hidden">{@render origin(content)}{#if content.context}{" · "}{content.context}{/if}</span>
+                    <!-- No room for the columns (phones, a tablet): what they say goes under the title. -->
+                    <span class="text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs @4xl/daftar:hidden">
+                      {@render stageBadge(content)}
                       {@render downloadState(content)}
-                      <span class="capitalize">{content.sourceType}</span>
-                      <span aria-hidden="true">·</span>
-                      <time datetime={when.toISOString()}>{formatDate(when)}</time>
-                    </span>
-                    <span class="text-muted-foreground flex items-center gap-1.5 text-xs max-sm:hidden lg:hidden">
-                      <StatusBadge tone={stageToneOf(content)} label={stageLabelOf(content)} class="md:hidden" />
-                      <time datetime={when.toISOString()}>{formatDate(when)}</time>
+                      <span>{@render origin(content)}{" · "}<time datetime={when.toISOString()}>{formatDate(when)}</time></span>
                     </span>
                   </span>
                 </a>
               </Table.Cell>
-              <Table.Cell class="max-md:hidden">
+              <Table.Cell class="@max-4xl/daftar:hidden">
                 <span class="grid justify-items-start gap-1">
-                  <StatusBadge tone={stageToneOf(content)} label={stageLabelOf(content)} />
-                  <!-- Below xl the Unduhan / publikasi column is hidden: the download state shows here. -->
-                  {#if content.downloaded || waitingDownload(content)}<span class="xl:hidden">{@render downloadState(content)}</span>{/if}
+                  {@render stageBadge(content)}
+                  <!-- While the Unduhan / publikasi column does not fit, the download state shows here. -->
+                  {#if content.downloaded || waitingDownload(content)}<span class="@5xl/daftar:hidden">{@render downloadState(content)}</span>{/if}
                 </span>
               </Table.Cell>
-              <Table.Cell class="text-muted-foreground tabular-nums max-lg:hidden">
+              <Table.Cell class="text-muted-foreground tabular-nums @max-4xl/daftar:hidden">
                 {#if content.outputCount}<span class="text-foreground">{content.renderedCount}</span>/{content.outputCount} dirender{:else}Belum ada{/if}
               </Table.Cell>
-              <Table.Cell class="max-xl:hidden">{@render publicationCell(content)}</Table.Cell>
-              <Table.Cell class="text-muted-foreground max-lg:hidden"><time datetime={when.toISOString()}>{formatDate(when)}</time></Table.Cell>
+              <Table.Cell class="@max-5xl/daftar:hidden">{@render publicationCell(content)}</Table.Cell>
+              <Table.Cell class="text-muted-foreground @max-4xl/daftar:hidden"><time datetime={when.toISOString()}>{formatDate(when)}</time></Table.Cell>
               <Table.Cell class="pe-3">
                 <div class="flex items-center justify-end gap-1">
                   {@render downloadButton(content)}
@@ -1143,7 +1150,7 @@
     {/if}
     {#if visibleItems.length}
       <div bind:this={loadMoreSentinel} class={cn("text-muted-foreground flex min-h-12 items-center justify-between gap-3 px-3 py-2 text-sm", view === "table" ? "border-t" : "mt-3")} aria-live="polite">
-        <span class="tabular-nums">{visibleItems.length} dari {data.total - (contentItems.length - visibleItems.length)} konten{#if isFiltered} · <button type="button" class="hover:text-foreground underline underline-offset-4" onclick={clearFilters}>tampilkan semua</button>{/if}</span>
+        <span class="tabular-nums">{visibleItems.length} dari {data.total - (contentItems.length - visibleItems.length)} konten{#if isFiltered}{" · "}<button type="button" class="hover:text-foreground underline underline-offset-4" onclick={clearFilters}>tampilkan semua</button>{/if}</span>
         {#if hasMore}<Button variant="outline" size="sm" onclick={loadMore} disabled={isLoadingMore}>{isLoadingMore ? "Memuat…" : "Muat lagi"}</Button>{/if}
       </div>
     {/if}

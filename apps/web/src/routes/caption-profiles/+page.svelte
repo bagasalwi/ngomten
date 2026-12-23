@@ -273,7 +273,7 @@
 <div data-slot="page" class="grid gap-6">
   <PageHeader title="Profil caption" description={`Gaya caption untuk ${workspaceName}: prompt, format, gaya bahasa, penutup, dan kalimat penafian. Profil yang dipakai berlaku untuk setiap caption baru di workspace ini. Provider AI (model, kunci, pencarian web) diatur App Admin.`}>
     {#snippet actions()}
-      <Button variant="outline" onclick={createStarter} disabled={busy === "new"}><Icon name="plus" />Profil baru</Button>
+      {#if profiles.length}<Button variant="outline" onclick={createStarter} disabled={busy === "new"}><Icon name="plus" />Profil baru</Button>{/if}
     {/snippet}
   </PageHeader>
 

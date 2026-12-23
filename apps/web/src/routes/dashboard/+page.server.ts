@@ -1,7 +1,8 @@
 import type { PageServerLoad } from "./$types";
 import { db, schema } from "@ngomten/database";
 import { and, count, eq, inArray } from "drizzle-orm";
-import { buildContentListQueries, listContents, quickCounts } from "$lib/server/content-list";
+import { listContents, quickCounts } from "$lib/server/content-list";
+import { openWork } from "$lib/server/open-work";
 import { failedRenderContents, liveJobs, publishingGlance, renderTrend } from "$lib/server/dashboard";
 import { requireWorkspace } from "$lib/server/workspace";
 import { invitesForUser } from "$lib/server/members";
@@ -15,14 +16,14 @@ const quiet = <T>(label: string, fallback: T) => (error: any): T => { console.wa
 
 export const load: PageServerLoad = async ({ locals }) => {
   const { user, workspace, membership } = requireWorkspace(locals);
-  const [library, edited, shortcuts, failedRenders, incompleteRows, publishing, jobs, trend, invites, topics, [{ inboxDrafts }], accounts, system] = await Promise.all([
+  const [library, edited, shortcuts, failedRenders, open, publishing, jobs, trend, invites, topics, [{ inboxDrafts }], accounts, system] = await Promise.all([
     listContents({ workspaceId: workspace.id, limit: 6 }),
     // Lanjutkan: what was touched last, whoever touched it.
     listContents({ workspaceId: workspace.id, sort: "updated", limit: 1 }),
     quickCounts(workspace.id),
     failedRenderContents(workspace.id).catch(quiet("failed renders", 0)),
-    // "Perlu dilengkapi": sample text, no headline or no caption yet (counted apart from finished drafts).
-    buildContentListQueries({ workspaceId: workspace.id, kind: "incomplete" }).counts.catch(quiet("incomplete", [] as Array<{ total: number }>)),
+    // Siap render and Perlu dilengkapi (sample text, no headline or no caption yet): the last two weeks, and what is older.
+    openWork(workspace.id).catch(quiet("open work", null)),
     publishingGlance(workspace.id).catch(quiet("publishing", { waiting: [], waitingTotal: 0, trouble: [], troubleTotal: 0 })),
     liveJobs(workspace.id).catch(quiet("jobs", [])),
     renderTrend(workspace.id).catch(quiet("trend", [])),
@@ -53,8 +54,8 @@ export const load: PageServerLoad = async ({ locals }) => {
     lastEdited: edited.contents[0] ?? null,
     todo: {
       failedRenders,
-      incomplete: incompleteRows.reduce((sum, row) => sum + Number(row.total || 0), 0),
-      readyToRender: library.counts.generated,
+      incomplete: open?.incomplete ?? null,
+      readyToRender: open?.render ?? null,
       readyToDownload: shortcuts.ready,
       postTrouble: publishing.troubleTotal,
     },

@@ -308,7 +308,7 @@
                       <span class={cn("grid size-7 place-items-center rounded-full text-xs font-semibold tabular-nums", guideAt === n ? "bg-primary text-primary-foreground" : "bg-muted")}>{n + 1}</span>
                       <span class="grid gap-1">
                         <span class="text-sm font-medium">{item.title}</span>
-                        <span class="text-muted-foreground text-sm">{item.text}{#if item.art === "copy"} <code class="bg-muted rounded px-1">EAA</code>{/if}</span>
+                        <span class="text-muted-foreground text-sm">{item.text}{#if item.art === "copy"}{" "}<code class="bg-muted rounded px-1">EAA</code>{/if}</span>
                       </span>
                     </button>
                     {#if item.art === "explorer"}

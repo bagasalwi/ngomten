@@ -58,10 +58,15 @@
   const todos = $derived(([
     { key: "failed", icon: "x-circle", tone: "danger", count: todo.failedRenders, text: "render gagal", hint: "Buka kontennya dan render ulang.", href: "/content?kind=failed", action: "Lihat" },
     { key: "post", icon: "send", tone: "danger", count: todo.postTrouble, text: "publikasi perlu dicek", hint: "Gagal tayang atau butuh tindakan di akunnya.", href: "/posts", action: "Buka Publikasi" },
-    { key: "incomplete", icon: "alert-triangle", tone: "warning", count: todo.incomplete, text: "konten perlu dilengkapi", hint: "Masih memakai teks contoh, belum ada judul, atau belum ada caption.", href: "/content?kind=incomplete", action: "Lengkapi" },
-    { key: "render", icon: "film", tone: "info", count: todo.readyToRender, text: "konten siap render", hint: "Caption dan desainnya sudah ada.", href: "/content?stage=generated", action: "Render" },
+    { key: "incomplete", icon: "alert-triangle", tone: "warning", count: todo.incomplete?.count ?? 0, text: "konten perlu dilengkapi", hint: "Masih memakai teks contoh, belum ada judul, atau belum ada caption.", href: todo.incomplete?.href ?? "/content?kind=incomplete", action: "Lengkapi" },
+    { key: "render", icon: "film", tone: "info", count: todo.readyToRender?.count ?? 0, text: "konten siap render", hint: "Caption dan desainnya sudah ada.", href: todo.readyToRender?.href ?? "/content?stage=generated", action: "Render" },
     { key: "download", icon: "download", tone: "success", count: todo.readyToDownload, text: "hasil render belum diunduh", hint: "Sudah dirender, belum diunduh atau diposting.", href: "/content?downloaded=ready", action: "Unduh" },
   ] as Todo[]).filter((item) => item.count > 0));
+  // Older than two weeks: named once, so a backlog never hides what is new.
+  const older = $derived([
+    { text: "siap render", work: todo.readyToRender },
+    { text: "perlu dilengkapi", work: todo.incomplete },
+  ].filter((item) => item.work?.older));
   const toneText: Record<StatusTone, string> = { danger: "text-red-600 dark:text-red-400", warning: "text-amber-600 dark:text-amber-400", info: "text-blue-600 dark:text-blue-400", success: "text-emerald-600 dark:text-emerald-400", neutral: "text-muted-foreground" };
 
   const lastEdited = $derived(data.lastEdited);
@@ -162,6 +167,9 @@
               </li>
             {/each}
           </ul>
+        {/if}
+        {#if older.length}
+          <p class="text-muted-foreground border-t px-6 py-3 text-sm tabular-nums" data-testid="todo-older">Lebih dari dua minggu: {#each older as item, index (item.text)}{index ? ", " : ""}<a href={item.work!.olderHref} class="hover:text-foreground underline underline-offset-4">{item.work!.older} {item.text}</a>{/each}</p>
         {/if}
       </Card.Root>
 
