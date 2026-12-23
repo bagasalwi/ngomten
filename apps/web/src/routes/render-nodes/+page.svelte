@@ -1,14 +1,14 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
   import { toast } from "svelte-sonner";
+  import EmptyState from "$lib/components/EmptyState.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
+  import StatusBadge, { type StatusTone } from "$lib/components/StatusBadge.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
-  import * as Table from "$lib/components/ui/table/index.js";
   import * as Empty from "$lib/components/ui/empty/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
-  import { Badge } from "$lib/components/ui/badge/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
 
@@ -17,14 +17,14 @@
   // The node program per OS is served by this server (/api/render-nodes/download/<file>).
   const OS_NOTE: Record<string, string> = {
     windows: "Windows memperingatkan file tanpa tanda tangan: pilih \"More info\" lalu \"Run anyway\".",
-    macos: "macOS memblokir program yang diunduh: klik kanan → Open sekali, atau jalankan xattr -d com.apple.quarantine <file>.",
+    macos: "macOS memblokir program yang di-download: klik kanan → Open sekali, atau jalankan xattr -d com.apple.quarantine <file>.",
     linux: "Beri izin jalan: chmod +x <file>.",
   };
   const size = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MB`;
   // Empty until chosen: `picked` then falls back to the first build (the list can change on refresh).
   let pickedFile = $state("");
   const picked = $derived(data.downloads.find((item) => item.file === pickedFile) ?? data.downloads[0] ?? null);
-  // "Unduh program" downloads the build for this computer when it can tell (Windows, Linux x64);
+  // "Download program" downloads the build for this computer when it can tell (Windows, Linux x64);
   // a Mac (Apple Silicon or Intel?) and phones jump to the table.
   let thisOs = $state<"windows" | "linux" | null>(null);
   $effect(() => {
@@ -33,15 +33,22 @@
   });
   const mine = $derived(thisOs ? data.downloads.find((item) => item.os === thisOs && item.arch === "x64") ?? null : null);
   // A large file starts quietly in the browser's download list; say so, and that an .exe may be held.
-  const downloadStarted = (item: { size: number; os: string }) => toast.info(`Unduhan ${size(item.size)} dimulai: lihat daftar unduhan browser.`, {
-    description: item.os === "windows" ? "Kalau browser menahannya (\"jarang diunduh\"), buka daftar unduhan lalu pilih Simpan / Keep." : undefined,
+  const downloadStarted = (item: { size: number; os: string }) => toast.info(`Download ${size(item.size)} dimulai: lihat daftar download browser.`, {
+    description: item.os === "windows" ? "Kalau browser menahannya (\"jarang di-download\"), buka daftar download lalu pilih Simpan / Keep." : undefined,
   });
   const connectCommand = $derived((token: string) => picked ? `${picked.file.endsWith(".exe") ? `.\\${picked.file}` : `./${picked.file}`} --connect ${data.serverUrl} ${token}` : "");
-  const STATE: Record<string, { label: string; variant: "default" | "secondary" | "outline" | "destructive" }> = {
-    online: { label: "Menyala", variant: "default" }, paused: { label: "Jeda", variant: "secondary" },
-    offline: { label: "Mati", variant: "outline" }, revoked: { label: "Dicabut", variant: "destructive" },
+  const STATE: Record<string, { label: string; tone: StatusTone }> = {
+    online: { label: "Menyala", tone: "success" }, paused: { label: "Jeda", tone: "warning" }, offline: { label: "Mati", tone: "neutral" }, revoked: { label: "Dicabut", tone: "neutral" },
   };
-  const TASK: Record<string, string> = { queued: "Menunggu", claimed: "Dikerjakan", done: "Selesai", failed: "Gagal → server", cancelled: "Tidak diambil → server" };
+  // Not taken or failed: the server does the encode itself, so nothing is lost.
+  const TASK: Record<string, { label: string; tone: StatusTone }> = {
+    queued: { label: "Menunggu", tone: "neutral" }, claimed: { label: "Dikerjakan", tone: "info" }, done: { label: "Selesai", tone: "success" },
+    failed: { label: "Gagal, dikerjakan server", tone: "warning" }, cancelled: { label: "Dikerjakan server", tone: "neutral" },
+  };
+  /** "ffmpeg version 9.0.2-full_build Copyright …" → "ffmpeg 9.0.2". */
+  const ffmpegVersion = (text: string | null | undefined) => text?.replace(/^ffmpeg version\s+n?([\d.]+).*$/is, "ffmpeg $1") ?? "";
+  // Rows that stack by themselves: the text gives way and wraps, the button stays in view.
+  const ROW = "flex flex-wrap items-center gap-x-4 gap-y-2 px-(--card-spacing) py-3";
   const when = (value: string | null) => {
     if (!value) return "—";
     const seconds = Math.round((Date.now() - new Date(value).getTime()) / 1000);
@@ -84,14 +91,14 @@
 
 <svelte:head><title>Mesin render · Ngomten</title></svelte:head>
 
-<div data-slot="page" class="grid gap-6">
+<div data-slot="page">
   <PageHeader title="Mesin render">
-    {#snippet description()}Komputer yang meng-encode video untuk server lewat program Ngomten Render (Windows, macOS, Linux). Selama ada mesin yang menyala, encode video diserahkan ke sana; kalau tidak ada yang mengambil dalam 20 detik, atau mesinnya berhenti, server yang mengerjakan. Hasilnya sama persis.{/snippet}
+    {#snippet description()}Komputer yang ikut meng-encode video lewat program Ngomten Render. Kalau tidak ada yang mengambil dalam 20 detik, atau mesinnya berhenti, server yang mengerjakan; hasilnya sama persis.{/snippet}
     {#snippet actions()}
       {#if mine}
-        <Button variant="outline" href={`/api/render-nodes/download/${mine.file}`} download={mine.file} onclick={() => downloadStarted(mine)}><Icon name="download" />Unduh untuk {mine.os === "windows" ? "Windows" : "Linux"}</Button>
+        <Button variant="outline" href={`/api/render-nodes/download/${mine.file}`} download={mine.file} onclick={() => downloadStarted(mine)}><Icon name="download" />Download untuk {mine.os === "windows" ? "Windows" : "Linux"}</Button>
       {:else}
-        <Button variant="outline" href="#unduh"><Icon name="download" />Unduh program</Button>
+        <Button variant="outline" href="#program"><Icon name="download" />Download program</Button>
       {/if}
       <Button onclick={() => { created = null; addOpen = true; }}><Icon name="plus" />Tambah mesin</Button>
     {/snippet}
@@ -99,58 +106,50 @@
 
   <Card.Root class="gap-0 py-0" role="region" aria-labelledby="nodes-heading">
     <Card.Header class="border-b py-4">
-      <Card.Title id="nodes-heading" class="text-base">Mesin</Card.Title>
+      <Card.Title id="nodes-heading">Mesin</Card.Title>
       <Card.Description>{anyOnline ? "Ada mesin yang menyala: render video berikutnya ditawarkan ke sana." : "Tidak ada mesin yang menyala: semua render dikerjakan server."}</Card.Description>
     </Card.Header>
     {#if !data.nodes.length}
-      <Empty.Root class="py-10">
-        <Empty.Header><Empty.Title>Belum ada mesin</Empty.Title><Empty.Description>Tambah mesin, unduh program Ngomten Render untuk komputernya, lalu hubungkan dengan alamat server dan tokennya.</Empty.Description></Empty.Header>
-      </Empty.Root>
+      <EmptyState icon="monitor" text="Belum ada mesin: semua render dikerjakan server." />
     {:else}
-      <Table.Root>
-        <Table.Header><Table.Row><Table.Head>Nama</Table.Head><Table.Head>Status</Table.Head><Table.Head class="hidden md:table-cell">Komputer</Table.Head><Table.Head>Terakhir melapor</Table.Head><Table.Head class="text-right">Selesai</Table.Head><Table.Head><span class="sr-only">Aksi</span></Table.Head></Table.Row></Table.Header>
-        <Table.Body>
-          {#each data.nodes as node (node.id)}
-            <Table.Row>
-              <Table.Cell class="font-medium">{node.name}</Table.Cell>
-              <Table.Cell><Badge variant={STATE[node.state].variant}>{STATE[node.state].label}</Badge></Table.Cell>
-              <Table.Cell class="text-muted-foreground hidden text-xs md:table-cell">{[node.platform, node.cores ? `${node.cores} core` : "", node.version ? `v${node.version}` : ""].filter(Boolean).join(" · ") || "—"}{#if node.gpu}<span class="text-foreground block truncate">{node.gpu.encoder}{node.gpu.name ? ` · ${node.gpu.name}` : ""}</span>{/if}{#if node.ffmpeg}<span class="block truncate">{node.ffmpeg}</span>{/if}</Table.Cell>
-              <Table.Cell class="text-muted-foreground text-sm">{when(node.lastSeenAt)}</Table.Cell>
-              <Table.Cell class="text-right tabular-nums">{node.tasksDone}</Table.Cell>
-              <Table.Cell class="text-right">{#if node.state !== "revoked"}<Button size="sm" variant="ghost" onclick={() => revoke(node)}>Cabut</Button>{/if}</Table.Cell>
-            </Table.Row>
-          {/each}
-        </Table.Body>
-      </Table.Root>
+      <ul class="divide-y">
+        {#each data.nodes as node (node.id)}
+          <li class={ROW}>
+            <div class="grid min-w-0 flex-1 basis-56 gap-0.5">
+              <span class="flex flex-wrap items-center gap-2 text-sm font-medium">{node.name}<StatusBadge tone={STATE[node.state].tone} label={STATE[node.state].label} /></span>
+              <span class="text-muted-foreground text-xs">{[node.platform, node.cores ? `${node.cores} core` : "", node.version ? `v${node.version}` : "", node.gpu ? `${node.gpu.encoder}${node.gpu.name ? ` (${node.gpu.name})` : ""}` : "", ffmpegVersion(node.ffmpeg)].filter(Boolean).join(" · ") || "Belum pernah terhubung"}</span>
+              <span class="text-muted-foreground text-xs tabular-nums">{node.lastSeenAt ? `Melapor ${when(node.lastSeenAt)} · ` : ""}{node.tasksDone} encode selesai</span>
+            </div>
+            {#if node.state !== "revoked"}<Button size="sm" variant="outline" class="hover:text-destructive" onclick={() => revoke(node)}>Cabut</Button>{/if}
+          </li>
+        {/each}
+      </ul>
     {/if}
   </Card.Root>
 
-  <Card.Root id="unduh" class="gap-0 py-0" role="region" aria-labelledby="downloads-heading">
+  <Card.Root id="program" class="gap-0 py-0" role="region" aria-labelledby="downloads-heading">
     <Card.Header class="border-b py-4">
-      <Card.Title id="downloads-heading" class="text-base">Program Ngomten Render</Card.Title>
+      <Card.Title id="downloads-heading">Program Ngomten Render</Card.Title>
       <Card.Description>Satu file per sistem, dibangun di server ini. ffmpeg tidak ikut: pasang sendiri di komputer itu (perintahnya di bawah).</Card.Description>
     </Card.Header>
     {#if !data.downloads.length}
-      <Empty.Root class="py-10"><Empty.Header><Empty.Title>Belum ada file</Empty.Title><Empty.Description>Taruh hasil `bun build --compile` di folder unduhan server (RENDER_NODE_DOWNLOADS_DIR).</Empty.Description></Empty.Header></Empty.Root>
+      <EmptyState icon="download" text="Belum ada program di folder download server (RENDER_NODE_DOWNLOADS_DIR)." />
     {:else}
-      <Table.Root>
-        <Table.Header><Table.Row><Table.Head>Sistem</Table.Head><Table.Head class="hidden sm:table-cell">Versi</Table.Head><Table.Head class="hidden md:table-cell">Pasang ffmpeg dulu</Table.Head><Table.Head class="text-right">Ukuran</Table.Head><Table.Head><span class="sr-only">Unduh</span></Table.Head></Table.Row></Table.Header>
-        <Table.Body>
-          {#each data.downloads as item (item.file)}
-            <Table.Row>
-              <Table.Cell class="font-medium">{item.label}</Table.Cell>
-              <Table.Cell class="text-muted-foreground hidden tabular-nums sm:table-cell">v{item.version}</Table.Cell>
-              <Table.Cell class="hidden md:table-cell"><code class="bg-muted rounded px-1.5 py-0.5 font-mono text-xs">{data.ffmpegInstall[item.os]}</code></Table.Cell>
-              <Table.Cell class="text-right tabular-nums">{size(item.size)}</Table.Cell>
-              <Table.Cell class="text-right"><Button size="sm" variant="outline" href={`/api/render-nodes/download/${item.file}`} download={item.file} onclick={() => downloadStarted(item)}><Icon name="download" />Unduh</Button></Table.Cell>
-            </Table.Row>
-          {/each}
-        </Table.Body>
-      </Table.Root>
-      <div class="text-muted-foreground grid gap-1.5 border-t px-6 py-4 text-sm">
+      <ul class="divide-y">
+        {#each data.downloads as item (item.file)}
+          <li class={ROW}>
+            <div class="grid min-w-0 flex-1 basis-56 gap-1">
+              <span class="text-sm font-medium">{item.label}<span class="text-muted-foreground ms-2 text-xs font-normal tabular-nums">v{item.version} · {size(item.size)}</span></span>
+              <span class="text-muted-foreground text-xs">Pasang ffmpeg dulu: <code class="bg-muted rounded px-1.5 py-0.5 font-mono [overflow-wrap:anywhere]">{data.ffmpegInstall[item.os]}</code></span>
+            </div>
+            <Button size="sm" variant="outline" href={`/api/render-nodes/download/${item.file}`} download={item.file} onclick={() => downloadStarted(item)} aria-label={`Download untuk ${item.label}`}><Icon name="download" />Download</Button>
+          </li>
+        {/each}
+      </ul>
+      <div class="text-muted-foreground grid gap-1.5 border-t px-(--card-spacing) py-4 text-sm">
         <p class="text-foreground font-medium">Cara memakai</p>
         <ol class="list-decimal ps-5">
-          <li>Pasang ffmpeg (perintah di tabel), lalu unduh program untuk sistem itu.</li>
+          <li>Pasang ffmpeg (perintahnya di atas), lalu download program untuk sistem itu.</li>
           <li>Tambah mesin di atas: dapat alamat server dan token, sekaligus perintah <code class="font-mono text-xs">--connect</code> yang tinggal ditempel di terminal.</li>
           <li>Setelah itu cukup jalankan programnya; alamat dan token tersimpan di komputer itu. Selama programnya terbuka, status di sini "Menyala".</li>
         </ol>
@@ -161,21 +160,19 @@
 
   {#if data.tasks.length}
     <Card.Root class="gap-0 py-0" role="region" aria-labelledby="tasks-heading">
-      <Card.Header class="border-b py-4"><Card.Title id="tasks-heading" class="text-base">Encode terakhir</Card.Title><Card.Description>Render video yang ditawarkan ke mesin.</Card.Description></Card.Header>
-      <Table.Root>
-        <Table.Header><Table.Row><Table.Head>Output</Table.Head><Table.Head>Status</Table.Head><Table.Head class="hidden md:table-cell">Mesin</Table.Head><Table.Head class="text-right">Lama encode</Table.Head><Table.Head class="hidden sm:table-cell">Dibuat</Table.Head></Table.Row></Table.Header>
-        <Table.Body>
-          {#each data.tasks as task (task.id)}
-            <Table.Row>
-              <Table.Cell class="max-w-56 truncate">{#if task.bench}Uji encode{:else if task.output}<a href={`/content/${task.output.contentId}?output=${task.outputId}`}>{task.output.name || task.outputId}</a>{:else}{task.outputId}{/if}</Table.Cell>
-              <Table.Cell><span title={task.error || ""}>{TASK[task.status] || task.status}{task.status === "claimed" ? ` ${task.progress}%` : ""}</span></Table.Cell>
-              <Table.Cell class="text-muted-foreground hidden md:table-cell">{task.nodeName || "—"}</Table.Cell>
-              <Table.Cell class="text-right tabular-nums">{span(task.claimedAt, task.completedAt)}{#if task.report}<span class="text-muted-foreground block text-xs" title="Unduh bahan · encode · unggah hasil">{task.report.encoder}{task.report.fallback ? " (GPU gagal)" : ""} · {task.report.download}+{task.report.encode}+{task.report.upload} dtk</span>{/if}</Table.Cell>
-              <Table.Cell class="text-muted-foreground hidden text-sm sm:table-cell">{when(task.createdAt)}</Table.Cell>
-            </Table.Row>
-          {/each}
-        </Table.Body>
-      </Table.Root>
+      <Card.Header class="border-b py-4"><Card.Title id="tasks-heading">Encode terakhir</Card.Title><Card.Description>Render video yang ditawarkan ke mesin.</Card.Description></Card.Header>
+      <ul class="divide-y">
+        {#each data.tasks as task (task.id)}
+          {@const state = TASK[task.status] ?? { label: task.status, tone: "neutral" as const }}
+          <li class={ROW}>
+            <div class="grid min-w-0 flex-1 basis-48 gap-0.5">
+              <span class="truncate text-sm font-medium">{#if task.bench}Uji encode{:else if task.output}<a href={`/content/${task.output.contentId}?output=${task.outputId}`} class="text-foreground no-underline hover:underline">{task.output.name || task.outputId}</a>{:else}{task.outputId}{/if}</span>
+              <span class="text-muted-foreground text-xs tabular-nums">{[when(task.createdAt), task.nodeName, task.completedAt ? span(task.claimedAt, task.completedAt) : "", task.report ? `${task.report.encoder}${task.report.fallback ? " (GPU gagal)" : ""}: ambil ${task.report.download}, encode ${task.report.encode}, kirim ${task.report.upload} dtk` : ""].filter(Boolean).join(" · ")}</span>
+            </div>
+            <span title={task.error || undefined}><StatusBadge tone={state.tone} label={`${state.label}${task.status === "claimed" ? ` ${task.progress}%` : ""}`} /></span>
+          </li>
+        {/each}
+      </ul>
     </Card.Root>
   {/if}
 </div>
@@ -201,7 +198,7 @@
           </div>
         {/if}
         <ol class="text-muted-foreground list-decimal ps-5 text-sm">
-          <li>Pasang ffmpeg, unduh program Ngomten Render (kartu "Program" di halaman ini).</li>
+          <li>Pasang ffmpeg, download program Ngomten Render (kartu "Program" di halaman ini).</li>
           <li>Jalankan perintah hubungkan di atas sekali; sesudahnya cukup jalankan programnya.</li>
           <li>Statusnya muncul di sini sebagai "Menyala".</li>
         </ol>

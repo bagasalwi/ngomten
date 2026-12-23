@@ -14,7 +14,7 @@
       await navigator.clipboard.writeText(text);
       toast.success("Kode pemulihan disalin.");
     } catch {
-      toast.error("Tidak bisa menyalin. Unduh sebagai file saja.");
+      toast.error("Tidak bisa menyalin. Download sebagai file saja.");
     }
   }
 
@@ -39,6 +39,6 @@
   </ol>
   <div class="flex flex-wrap gap-2">
     <Button variant="outline" onclick={copy}><Icon name="copy" />Salin</Button>
-    <Button variant="outline" onclick={download}><Icon name="download" />Unduh .txt</Button>
+    <Button variant="outline" onclick={download}><Icon name="download" />Download .txt</Button>
   </div>
 </div>

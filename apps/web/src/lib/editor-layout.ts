@@ -69,7 +69,7 @@ export interface EditorChrome {
   captionPanel?: Snippet | null;
   /** Given with captionPanel: Salin caption beside the panel's Desain | Caption switch, in every task. */
   caption?: EditorChromeCaption | null;
-  /** What became of it ("Tayang di Instagram", "Diunduh 7 Nov"): in the line under the title. */
+  /** What became of it ("Tayang di Instagram", "Di-download 7 Nov"): in the line under the title. */
   badge?: Snippet | null;
   /** Notices of the content (a failed source, Arsip, removed files): in the chip, before the checks. */
   notes?: EditorNote[];

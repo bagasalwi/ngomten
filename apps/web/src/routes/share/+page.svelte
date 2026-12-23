@@ -1,12 +1,12 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import { goto } from "$app/navigation";
+  import EmptyState from "$lib/components/EmptyState.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import PasteLinkButton from "$lib/components/PasteLinkButton.svelte";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
   import * as NativeSelect from "$lib/components/ui/native-select/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
@@ -27,7 +27,7 @@
 
 <svelte:head><title>Bagikan ke Ngomten · Ngomten</title></svelte:head>
 
-<div data-slot="page" class="mx-auto grid w-full max-w-xl gap-6">
+<div data-slot="page" class="max-w-xl">
   {#if link && usable}
     <PageHeader title="Buat konten dari link ini?" description={`Di workspace ${data.workspaceName}. Caption dan desain dibuat otomatis, lalu bisa diubah di editor.`} />
 
@@ -45,7 +45,7 @@
       <input type="hidden" name="link" value={link.url} />
       <Card.Root>
         <Card.Content class="grid gap-5">
-          <div class="bg-muted/40 flex min-w-0 items-center gap-3 rounded-lg border p-3">
+          <div class="box-note flex min-w-0 items-center gap-3">
             <span class="bg-background grid size-10 shrink-0 place-items-center rounded-lg border" aria-hidden="true"><Icon name={ICON[link.kind] || "link"} size={18} /></span>
             <div class="grid min-w-0 gap-0.5">
               <span class="text-sm font-medium">{link.label}</span>
@@ -77,14 +77,14 @@
                   </NativeSelect.OptGroup>
                 {/each}
               </NativeSelect.Root>
-              <p class="text-muted-foreground text-xs">{link.kind === "article" ? "Artikel tidak punya video, jadi mulai sebagai carousel." : "Mulai dengan template reels yang biasa dipakai workspace ini."} Output lain bisa ditambah di editor.</p>
+              <p class="text-muted-foreground text-xs">{link.kind === "article" ? "Artikel tidak punya video, jadi mulai sebagai carousel." : "Mulai dengan template reels yang biasa dipakai workspace ini."} Desain lain bisa ditambah di editor.</p>
             </div>
           {/if}
 
           <div class="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
             <Button variant="ghost" href="/dashboard" class="text-muted-foreground">Batal</Button>
-            <Button type="submit" class="min-h-11" disabled={submitting} aria-busy={submitting}>
-              {#if submitting}<Spinner aria-hidden="true" />Menyimpan sumber…{:else}<Icon name="sparkles" size={16} />Mulai{/if}
+            <Button type="submit" disabled={submitting} aria-busy={submitting}>
+              {#if submitting}<Spinner aria-hidden="true" />Menyimpan sumber…{:else}Mulai<Icon name="chevron-right" size={16} />{/if}
             </Button>
           </div>
         </Card.Content>
@@ -92,20 +92,10 @@
     </form>
   {:else}
     <Card.Root>
-      <Empty.Root class="border-0">
-        <Empty.Header>
-          <Empty.Media variant="icon"><Icon name="link" /></Empty.Media>
-          <Empty.Title>{link ? "Link ini belum bisa dipakai" : "Tidak ada link di sini"}</Empty.Title>
-          <Empty.Description>
-            {link?.problem || "Bagikan post dari X, TikTok, atau Facebook, atau sebuah artikel, ke Ngomten. Bisa juga salin link-nya lalu tempel di sini."}
-          </Empty.Description>
-          {#if link}<p class="text-muted-foreground max-w-full font-mono text-xs break-all">{link.url}</p>{/if}
-        </Empty.Header>
-        <Empty.Content class="flex-row flex-wrap justify-center gap-2">
-          <PasteLinkButton label="Tempel link" onlink={(pasted) => goto(`/share?url=${encodeURIComponent(pasted)}`)} />
-          <Button href="/content/new"><Icon name="plus" />Buat konten</Button>
-        </Empty.Content>
-      </Empty.Root>
+      <EmptyState icon="link">
+        {#snippet text()}{link?.problem || "Tidak ada link di sini: bagikan post atau artikel ke Ngomten, atau tempel link-nya."}{#if link}<span class="text-muted-foreground mt-2 block font-mono text-xs break-all">{link.url}</span>{/if}{/snippet}
+        <PasteLinkButton label="Tempel link" onlink={(pasted) => goto(`/share?url=${encodeURIComponent(pasted)}`)} />
+      </EmptyState>
     </Card.Root>
   {/if}
 </div>

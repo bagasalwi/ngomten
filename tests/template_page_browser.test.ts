@@ -32,19 +32,26 @@ for (const which of ["templates", "template-bank"] as const) test(`${which}: onl
     page.on("pageerror", (error: Error) => errors.push(error.message));
     await page.goto(base);
     const cards = page.getByRole("article"), last = cards.last(), frames = () => page.locator("article iframe").count();
+    if (which === "template-bank") {
+      // The bank's families are rows on a phone; open them all, the longest the page gets.
+      const rows = page.getByRole("button", { name: /dari \d+ aktif/ });
+      await rows.first().waitFor({ timeout: 40_000 }).catch((error: Error) => { throw new Error(`${error.message}\n${errors.join("\n")}`); });
+      for (const row of await rows.all()) await row.click();
+      await page.evaluate(() => scrollTo(0, 0));
+    }
     await cards.first().waitFor({ timeout: 40_000 }).catch((error: Error) => { throw new Error(`${error.message}\n${errors.join("\n")}`); });
     expect(await cards.count()).toBeGreaterThanOrEqual(50);
     await cards.first().locator("iframe").first().waitFor();
     await page.waitForTimeout(500);
-    // A phone screen shows two cards; a few more wait just below it.
-    expect(await frames()).toBeLessThanOrEqual(8);
+    // A phone screen shows six cards; a few more wait just below it.
+    expect(await frames()).toBeLessThanOrEqual(14);
     expect(await last.locator("iframe").count()).toBe(0);
     // The empty places keep the cards' size: nothing jumps when a preview arrives.
     const tall = await page.evaluate(() => document.documentElement.scrollHeight);
     if (shots) await page.screenshot({ path: resolve(shots, `${which}-hp.png`) });
     await last.scrollIntoViewIfNeeded();
     await last.locator("iframe").first().waitFor();
-    expect(await frames()).toBeLessThanOrEqual(12);
+    expect(await frames()).toBeLessThanOrEqual(16);
     expect(Math.abs((await page.evaluate(() => document.documentElement.scrollHeight)) - tall)).toBeLessThanOrEqual(2);
     if (shots) { await page.setViewportSize({ width: 1440, height: 1000 }); await page.goto(base); await cards.first().locator("iframe").first().waitFor(); await page.waitForTimeout(1200); await page.screenshot({ path: resolve(shots, `${which}-desktop.png`) }); }
     expect(errors).toEqual([]);

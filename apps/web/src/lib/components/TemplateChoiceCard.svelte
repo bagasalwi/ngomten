@@ -3,10 +3,9 @@
    * One bank template to tick (Template → Pilih template): its preview, name and how often the
    * workspace used it. The whole card is the checkbox's label.
    */
-  import TemplatePreview from "$lib/components/TemplatePreview.svelte";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
-  import NearView from "$lib/components/NearView.svelte";
-  import { templateFormatLabel, templateSize } from "$lib/template-catalog";
+  import TemplateShot from "$lib/components/TemplateShot.svelte";
+  import { templateTag } from "$lib/template-cards";
   import { TEMPLATE_USAGE_DAYS } from "$lib/template-usage";
   import { cn } from "$lib/utils.js";
 
@@ -15,25 +14,20 @@
     template: Template; checked: boolean; uses?: number; automatic?: string[]; onToggle: (checked: boolean) => void;
   } = $props();
 
-  const size = $derived(templateSize(template));
   const hintId = $derived(`choice-hint-${template.id}`);
 </script>
 
-<label data-testid={`choice-${template.id}`} class={cn(
-  "bg-card focus-within:ring-ring/50 grid cursor-pointer content-start gap-2 rounded-xl border p-2 transition-[border-color,box-shadow] focus-within:ring-[3px]",
-  checked ? "border-foreground/80 shadow-sm" : "hover:border-foreground/30",
-)}>
-  <span class="bg-muted pointer-events-none grid h-48 place-items-center overflow-hidden rounded-lg p-2" aria-hidden="true">
-    <NearView class="h-full max-w-full rounded-md" style={`aspect-ratio: ${size.w} / ${size.h}`}><TemplatePreview {template} baseWidth={180} /></NearView>
-  </span>
-  <span class="flex items-start gap-2">
-    <Checkbox {checked} onCheckedChange={(value) => onToggle(value === true)} class="mt-0.5" aria-describedby={hintId} />
-    <span class="grid min-w-0 gap-0.5">
-      <span class="text-sm leading-tight font-medium">{template.name}</span>
+<label data-testid={`choice-${template.id}`} class="box-pick box-flush flex flex-col">
+  <TemplateShot {template} dim={!template.bankActive} />
+  <span class="flex items-start gap-2 p-3">
+    <Checkbox {checked} onCheckedChange={(value) => onToggle(value === true)} class="mt-px" aria-describedby={hintId} />
+    <span class="grid min-w-0 gap-1">
+      <span class="text-sm leading-snug font-medium">{template.name}</span>
       <span id={hintId} class="text-muted-foreground grid gap-0.5 text-xs">
-        <span>{templateFormatLabel(template)} · {uses}× dalam {TEMPLATE_USAGE_DAYS} hari</span>
-        {#if !template.bankActive}<span class="text-amber-700 dark:text-amber-400">Dinonaktifkan di bank oleh App Admin.</span>{/if}
-        {#if automatic.length}<span class={cn(!checked && "text-amber-700 dark:text-amber-400")}>{checked ? `Dipakai ${automatic.join(", ")}.` : `Tanpa ini, ${automatic.join(", ")} tidak membuat output.`}</span>{/if}
+        <span>{templateTag(template)}</span>
+        <span>{uses}× dalam {TEMPLATE_USAGE_DAYS} hari</span>
+        {#if !template.bankActive}<span class="text-amber-700 dark:text-amber-400">Dimatikan App Admin.</span>{/if}
+        {#if automatic.length}<span class={cn(!checked && "text-amber-700 dark:text-amber-400")}>{checked ? `Dipakai ${automatic.join(", ")}.` : `Tanpa ini, ${automatic.join(", ")} tidak membuat desain.`}</span>{/if}
       </span>
     </span>
   </span>

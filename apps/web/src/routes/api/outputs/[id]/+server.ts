@@ -72,7 +72,7 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return json({ error: "Body harus berupa objek." }, { status: 400 });
   const body: Record<string, any> = {};
   for (const key of EDITABLE_OUTPUT_FIELDS) if (raw[key] !== undefined) body[key] = raw[key];
-  if (body.name !== undefined && (typeof body.name !== "string" || !body.name.trim())) return json({ error: "Nama output tidak valid." }, { status: 400 });
+  if (body.name !== undefined && (typeof body.name !== "string" || !body.name.trim())) return json({ error: "Nama desain tidak valid." }, { status: 400 });
   if (body.config !== undefined && (!body.config || typeof body.config !== "object" || Array.isArray(body.config))) return json({ error: "config harus berupa objek." }, { status: 400 });
   // A template switch names a template (a non-empty string), checked against the workspace below.
   if (body.templateId !== undefined && (typeof body.templateId !== "string" || !body.templateId.trim())) return json({ error: "Template tidak valid." }, { status: 400 });
@@ -189,7 +189,7 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
     const imageTemplate = IMAGE_DESIGNS.find((item) => item.id === body.templateId);
     const imageMode = body.config?.imageMode || existing.config?.imageMode;
     if (existing.type === "carousel" && imageTemplate && imageMode && !imageTemplate.allowedModes.includes(imageMode)) {
-      return json({ error: "Template ini tidak mendukung mode output tersebut." }, { status: 400 });
+      return json({ error: "Template ini tidak mendukung mode desain tersebut." }, { status: 400 });
     }
     nextValues.templateVersion = template.version;
   }

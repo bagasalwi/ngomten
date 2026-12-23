@@ -52,7 +52,7 @@
     <SizeField label="Ukuran video" value={config.mediaScale} min={0.35} max={2} step={0.05} unit="%" factor={100} onchange={(next) => update('mediaScale', next)} />
     <SizeField label="Posisi horizontal" value={config.mediaOffsetX} min={-540} max={540} step={5} signed onchange={(next) => update('mediaOffsetX', next)} />
     <SizeField label="Posisi vertikal" value={config.mediaOffsetY} min={-960} max={960} step={5} signed onchange={(next) => update('mediaOffsetY', next)} />
-    <p class="text-muted-foreground text-xs">Atau geser video, lirik, kartu, dan logo langsung di preview.</p>
+    <p class="text-muted-foreground text-xs">Atau geser video, lirik, kartu, dan logo langsung di pratinjau.</p>
   </section>
 {/if}
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { outputBaseName as baseNameOf } from "$lib/output-name";
 
+  import EmptyState from "$lib/components/EmptyState.svelte";
   import CaptionPanel from "$lib/components/caption/CaptionPanel.svelte";
   import { blockingIssues, publishReadiness, type ReadinessIssue } from "$lib/output-readiness";
   import { contentOriginFromMetadata, sourceCreditSuggestion, sourcePostFromMetadata } from "@ngomten/shared/src/source-post";
@@ -36,10 +37,8 @@
   import { failureText } from "$lib/failure-text";
   import ContentHeader from "$lib/components/ContentHeader.svelte";
   import * as Alert from "$lib/components/ui/alert/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
   import { cn } from "$lib/utils.js";
   import StatusBadge, { type StatusTone } from "$lib/components/StatusBadge.svelte";
-  import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
@@ -205,7 +204,7 @@
           templateId: newOutputTemplate,
         }),
       });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Output gagal dibuat. Coba lagi.");
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Desain gagal dibuat. Coba lagi.");
       const { output } = await res.json();
       showCreateOutputModal = false;
       newOutputName = "";
@@ -213,7 +212,7 @@
       selectedOutputId = output.id;
       infoDialog = null;
     } catch (error) {
-      createOutputError = error instanceof Error ? error.message : "Output gagal dibuat. Coba lagi.";
+      createOutputError = error instanceof Error ? error.message : "Desain gagal dibuat. Coba lagi.";
     } finally {
       isCreatingOutput = false;
     }
@@ -437,7 +436,7 @@
   const setPublications = (publications: any[]) => { data = { ...data, publications }; };
   /** A download is when a post goes out by hand: offer to record it. */
   const offerMark = () => toast("Download dimulai", { description: "Sudah diposting? Tandai supaya tercatat di Konten.", duration: 20_000, action: { label: "Tandai sudah diposting", onClick: () => (markOpen = true) } });
-  // Unduhan (0044): the server records downloads through /api/outputs/<id>/download; files fetched
+  // Download (0044): the server records downloads through /api/outputs/<id>/download; files fetched
   // one by one (carousel PNGs) and Simpan / Bagikan are recorded with POST …/downloads.
   let downloadsOpen = $state(false);
   const setDownloads = (downloads: DownloadEntry[]) => { data = { ...data, downloads }; };
@@ -448,7 +447,7 @@
     if (result?.downloads) setDownloads(result.downloads);
   }
   let downloadRefresh: ReturnType<typeof setTimeout> | undefined;
-  /** After a download from the toolbar: record what the server cannot see, then show "Diunduh". */
+  /** After a download from the toolbar: record what the server cannot see, then show "Di-download". */
   function afterDownload(via: "link" | "files") {
     offerMark();
     if (via === "files") void recordDownload("web");
@@ -522,12 +521,12 @@
       if (currentOutput.type === "carousel") await carouselEditor?.pendingSave();
       const response = await fetch(`/api/outputs/${currentOutput.id}/duplicate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ratio ? { ratio } : {}) });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || result.message || "Output belum bisa diduplikat. Coba lagi.");
+      if (!response.ok) throw new Error(result.error || result.message || "Desain belum bisa diduplikat. Coba lagi.");
       await invalidateAll();
       selectedOutputId = result.output.id;
-      toast.success(`"${result.output.name}" dibuat`, { description: ratio ? `Salinan ${ratio}. Periksa posisinya, lalu render.` : "Salinan belum dirender. Ubah sesuka Anda; output asli tidak ikut berubah." });
+      toast.success(`"${result.output.name}" dibuat`, { description: ratio ? `Salinan ${ratio}. Periksa posisinya, lalu render.` : "Salinan belum dirender. Ubah sesuka Anda; desain asli tidak ikut berubah." });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Output belum bisa diduplikat. Coba lagi.");
+      toast.error(error instanceof Error ? error.message : "Desain belum bisa diduplikat. Coba lagi.");
     }
   }
   /** The full-page editor shows the caption as a task in its rail, so the design stays in view. */
@@ -546,7 +545,7 @@
       const result = await response.json().catch(() => ({}));
       const row = result.results?.[0];
       if (!response.ok || !row?.ok) throw new Error(row?.error || result.message || result.error || "Buat ulang belum bisa dimulai.");
-      toast.success("Konten dibuat ulang", { description: "Media diunduh lagi dari link-nya, lalu dirender ulang. Butuh beberapa menit; halaman ini bisa ditutup.", duration: 10_000 });
+      toast.success("Konten dibuat ulang", { description: "Media di-download lagi dari link-nya, lalu dirender ulang. Butuh beberapa menit; halaman ini bisa ditutup.", duration: 10_000 });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
     } finally {
@@ -559,7 +558,7 @@
     const lost = Array.isArray(purge.lost) ? purge.lost.length : 0;
     return {
       title: purge.scope === "videos" ? "Hasil render dan video sumber sudah dihapus" : "File konten ini sudah dihapus",
-      text: `Dihapus ${purge.auto ? "otomatis setelah tayang, " : ""}${content.mediaPurgedAt ? formatPurgeDay(content.mediaPurgedAt) : ""}. Caption, desain, dan halaman masih ada. ${content.sourceUrl ? "Buat ulang mengunduh lagi media dari link-nya, lalu merender ulang desain yang tadinya sudah dirender." : "Konten ini tidak punya link sumber."}${lost ? ` ${lost} file unggahan tidak bisa dibuat ulang; unggah lagi di editor.` : ""}`,
+      text: `Dihapus ${purge.auto ? "otomatis setelah tayang, " : ""}${content.mediaPurgedAt ? formatPurgeDay(content.mediaPurgedAt) : ""}. Caption, desain, dan halaman masih ada. ${content.sourceUrl ? "Buat ulang men-download lagi media dari link-nya, lalu merender ulang desain yang tadinya sudah dirender." : "Konten ini tidak punya link sumber."}${lost ? ` ${lost} file unggahan tidak bisa dibuat ulang; unggah lagi di editor.` : ""}`,
     };
   });
   const captionNeedsContext = $derived(["youtube", "tiktok", "facebook"].includes(content.sourceType) && !content.sourceText && !content.context);
@@ -625,7 +624,7 @@
   let templates = $derived(data.templates || []);
   // Video templates for a reel; image templates that allow the chosen mode for carousel / single image.
   // Reels covers are chosen in the Reels editor's Cover panel, never as an output.
-  /** "Sering dipakai" in this workspace: first in Tambah output (the server already ordered them). */
+  /** "Sering dipakai" in this workspace: first in Tambah desain (the server already ordered them). */
   let frequentIds = $derived(frequentTemplateIds(data.templateUsage));
   let availableTemplates = $derived(templates.filter((template) => template.isActive && !isReelsCoverTemplate(template.id) && (newOutputType === "video"
     ? template.type === "video"
@@ -768,7 +767,7 @@
     }
     if (content.mediaPurgedAt) notes.push({ id: "purged", tone: "check", testid: "files-purged", title: purged.title, text: purged.text, action: { label: regenerating ? "Menjadwalkan…" : "Buat ulang", disabled: regenerating, testid: "regenerate-content", onSelect: () => void regenerateFiles() } });
     if (currentOutput && latestDownload && downloadChanged) {
-      notes.push({ id: "changed", tone: "check", testid: "download-changed", title: "Versi yang diunduh sudah berbeda", text: `${downloadLabel(latestDownload)}. ${freshnessMessage(latestDownload.freshness)} File yang sudah diunduh atau diposting tidak ikut berubah.`, action: { label: "Lihat unduhan", onSelect: overDesign(() => (downloadsOpen = true)) } });
+      notes.push({ id: "changed", tone: "check", testid: "download-changed", title: "Versi yang di-download sudah berbeda", text: `${downloadLabel(latestDownload)}. ${freshnessMessage(latestDownload.freshness)} File yang sudah di-download atau diposting tidak ikut berubah.`, action: { label: "Lihat riwayat", onSelect: overDesign(() => (downloadsOpen = true)) } });
     }
     if (content.archivedAt) notes.push({ id: "archived", tone: "info", testid: "content-archived", short: "Di Arsip", title: "Konten ini di Arsip", text: content.archivedBy === "system" ? "Dipindahkan otomatis setelah tayang." : undefined, action: { label: "Keluarkan dari Arsip", disabled: unarchiving, onSelect: () => void unarchive() } });
     return notes;
@@ -808,9 +807,9 @@
 <svelte:window onkeydown={onWindowKeydown} />
 
 {#snippet templateChoice(template: any)}
-  <button type="button" class={["grid content-start gap-1.5 rounded-xl border bg-card p-1.5 text-left", newOutputTemplate === template.id ? "border-foreground ring-1 ring-foreground" : "border-border hover:border-foreground/40"]} aria-pressed={newOutputTemplate === template.id} aria-label={`Template ${template.name}`} onclick={() => (newOutputTemplate = template.id)}>
-    <span class="pointer-events-none block overflow-hidden rounded-lg bg-muted" aria-hidden="true" inert><TemplatePreview {template} baseWidth={170} sample={newOutputSample} /></span>
-    <span class="px-1 pb-0.5 text-xs font-semibold">{template.name}{#if frequentIds.includes(template.id)}<span class="text-muted-foreground block text-[11px] font-normal">Sering dipakai</span>{/if}</span>
+  <button type="button" class="box-pick box-flush flex flex-col" aria-pressed={newOutputTemplate === template.id} aria-label={`Template ${template.name}`} onclick={() => (newOutputTemplate = template.id)}>
+    <span class="pointer-events-none block w-full overflow-hidden bg-muted" aria-hidden="true" inert><TemplatePreview {template} baseWidth={170} sample={newOutputSample} /></span>
+    <span class="p-3 text-xs font-semibold">{template.name}{#if frequentIds.includes(template.id)}<span class="text-muted-foreground block text-[11px] font-normal">Sering dipakai</span>{/if}</span>
   </button>
 {/snippet}
 
@@ -822,7 +821,7 @@
     <button type="button" class="inline-flex shrink-0 items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&>*]:hover:bg-muted"
       data-testid="downloaded-badge" data-freshness={latestDownload.freshness} onclick={() => (downloadsOpen = true)}
       title={[downloadLabel(latestDownload), freshnessMessage(latestDownload.freshness), latestDownload.note ? `Catatan: ${latestDownload.note}` : ""].filter(Boolean).join(" · ")}
-      aria-label={`${downloadLabel(latestDownload)}${downloadChanged ? ", versinya sudah berbeda" : ""}. Lihat unduhan`}>
+      aria-label={`${downloadLabel(latestDownload)}${downloadChanged ? ", versinya sudah berbeda" : ""}. Lihat riwayat download`}>
       <StatusBadge tone={downloadChanged ? "warning" : "success"} label={downloadLabel(latestDownload)} class="tabular-nums" />
     </button>
   {/if}
@@ -834,7 +833,7 @@
 
 <div class="editor-page">
   {#if !fullEditor}
-    <ContentHeader title={contentTitle} subtitle={isAutoProcessing ? "Menyiapkan konten…" : "Belum ada output"} items={contentMenuItems}>
+    <ContentHeader title={contentTitle} subtitle={isAutoProcessing ? "Menyiapkan konten…" : "Belum ada desain"} items={contentMenuItems}>
       {#snippet status()}{workflowStageLabel[workflow.stage]}{/snippet}
     </ContentHeader>
   {/if}
@@ -861,9 +860,7 @@
 
   {#if currentOutput}
     {#if (currentOutput.type === "carousel" && !CarouselEditor) || (currentOutput.type === "video" && !CanvaEditor)}
-      <Empty.Root class="border" aria-busy="true">
-        <Empty.Header><Empty.Media variant="icon"><Icon name="loader" class="animate-spin" /></Empty.Media><Empty.Title>Memuat editor…</Empty.Title></Empty.Header>
-      </Empty.Root>
+      <div class="box-flush text-muted-foreground flex items-center justify-center gap-2 p-12 text-sm" role="status" aria-busy="true"><Icon name="loader" class="animate-spin" />Memuat editor…</div>
     {:else if currentOutput.type === "carousel" && CarouselEditor}
       {#key currentOutput.id}
         <CarouselEditor
@@ -921,14 +918,9 @@
   {:else}
     <!-- No output yet: what to make next, and the caption (it can be written before the design). -->
     <div class="no-output">
-      <Empty.Root class="no-output__empty border">
-        <Empty.Header>
-          <Empty.Media variant="icon"><Icon name="templates" /></Empty.Media>
-          <Empty.Title>Belum ada output</Empty.Title>
-          <Empty.Description>{isAutoProcessing ? "Output dibuat otomatis setelah sumber selesai diproses." : "Buat reel, carousel, atau gambar tunggal untuk mulai mendesain."}</Empty.Description>
-        </Empty.Header>
-        {#if !isAutoProcessing}<Empty.Content><Button onclick={openCreateOutput}><Icon name="plus" />Tambah output</Button></Empty.Content>{/if}
-      </Empty.Root>
+      <EmptyState card class="no-output__empty" icon="templates" text={isAutoProcessing ? "Desain dibuat otomatis setelah sumber selesai diproses." : "Belum ada desain di konten ini."}>
+        {#if !isAutoProcessing}<Button onclick={openCreateOutput}><Icon name="plus" />Tambah desain</Button>{/if}
+      </EmptyState>
       <section id="content-caption" class="no-output__caption" aria-label="Caption">{@render captionPanel()}</section>
     </div>
   {/if}
@@ -990,15 +982,15 @@
           <p class="text-muted-foreground text-sm whitespace-pre-wrap">{content.context || "Belum ada konteks editorial."}</p>
         </section>
         <section class="grid gap-2" aria-labelledby="overview-outputs">
-          <h3 id="overview-outputs" class="text-sm font-medium">Output <span class="text-muted-foreground font-normal tabular-nums">· {workflow.renderedCount} dari {workflow.outputCount} dirender</span></h3>
+          <h3 id="overview-outputs" class="text-sm font-medium">Desain <span class="text-muted-foreground font-normal tabular-nums">· {workflow.renderedCount} dari {workflow.outputCount} dirender</span></h3>
           {#if outputs.length === 0}
-            <p class="text-muted-foreground text-sm">Belum ada output.</p>
+            <p class="text-muted-foreground text-sm">Belum ada desain.</p>
           {:else}
-            <ul class="grid gap-1.5">
+            <ul class="box-flush divide-y">
               {#each outputs as out (out.id)}
                 {@const state = outputStates.get(out.id) || "idle"}
                 <li>
-                  <button type="button" class="hover:bg-muted flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border px-3 text-left text-sm" onclick={() => { selectOutput(out.id); infoDialog = null; }}>
+                  <button type="button" class="hover:bg-muted flex min-h-11 w-full items-center justify-between gap-3 px-3 text-left text-sm" onclick={() => { selectOutput(out.id); infoDialog = null; }}>
                     <span class="min-w-0 truncate">{outputLabels.get(out.id)}</span>
                     <StatusBadge tone={RENDER_TONE[state] || "neutral"} label={outputStatusLabel[state]} />
                   </button>
@@ -1008,7 +1000,7 @@
           {/if}
         </section>
         <div class="flex flex-wrap justify-end gap-2">
-          {#if allDownloads.length}<Button variant="outline" data-testid="downloads-menu" onclick={() => { infoDialog = null; downloadsOpen = true; }}><Icon name="download" />Unduhan ({allDownloads.length})</Button>{/if}
+          {#if allDownloads.length}<Button variant="outline" data-testid="downloads-menu" onclick={() => { infoDialog = null; downloadsOpen = true; }}><Icon name="download" />Riwayat download ({allDownloads.length})</Button>{/if}
           <Button variant="outline" onclick={copyContentId}><Icon name="copy" />{idCopied ? "ID tersalin" : "Salin ID konten"}</Button>
         </div>
       </Tabs.Content>
@@ -1085,21 +1077,21 @@
     {#if content.sourceText}
       <section class="grid gap-1.5" aria-labelledby="source-text">
         <h3 id="source-text" class="text-sm font-medium">Teks dari sumber</h3>
-        <p class="bg-muted/40 max-h-60 overflow-y-auto rounded-lg border px-3 py-2.5 text-sm whitespace-pre-wrap">{content.sourceText}</p>
+        <p class="box-note max-h-60 overflow-y-auto whitespace-pre-wrap">{content.sourceText}</p>
       </section>
     {/if}
     <section class="grid gap-2" aria-labelledby="source-media">
       <h3 id="source-media" class="text-sm font-medium">Media <span class="text-muted-foreground font-normal tabular-nums">· {assets.length}</span></h3>
       {#if assets.length === 0}
-        <p class="text-muted-foreground text-sm">Belum ada media yang diunduh.</p>
+        <p class="text-muted-foreground text-sm">Belum ada media yang di-download.</p>
       {:else}
         <ul class="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {#each assets as asset (asset.id)}
-            <li class="min-w-0 overflow-hidden rounded-lg border">
+            <li class="box-flush min-w-0">
               <div class="bg-muted text-muted-foreground grid aspect-video place-items-center overflow-hidden">
                 {#if asset.type === "image"}<img src="/api/storage/{asset.storageKey}" alt={asset.originalFilename || "Media"} loading="lazy" class="size-full object-cover" />{:else}<Icon name={asset.type === "audio" ? "music" : "film"} size={24} />{/if}
               </div>
-              <div class="grid gap-0.5 px-2.5 py-2">
+              <div class="grid gap-0.5 p-3">
                 <strong class="truncate text-xs font-medium" title={asset.originalFilename || asset.id}>{asset.originalFilename || asset.id}</strong>
                 <span class="text-muted-foreground text-xs">{asset.role === "render" ? "Hasil render" : asset.role === "cover" ? "Cover" : asset.role === "frame" ? "Frame video" : asset.role === "music" ? "Musik" : "Sumber"} · {asset.width && asset.height ? `${asset.width}×${asset.height}` : asset.type === "audio" ? "audio" : asset.type}</span>
               </div>
@@ -1113,18 +1105,18 @@
 
 <Dialog.Root bind:open={showOutputSheet}>
   <Dialog.Content class="max-h-[85vh] overflow-y-auto sm:max-w-lg">
-    <Dialog.Header><Dialog.Title>Pilih output</Dialog.Title></Dialog.Header>
+    <Dialog.Header><Dialog.Title>Pilih desain</Dialog.Title></Dialog.Header>
     <div class="grid gap-2">
       {#each outputs as out (out.id)}
         {@const state = outputStates.get(out.id) || "idle"}
-        <button type="button" class="output-choice" aria-pressed={selectedOutputId === out.id} onclick={() => selectOutput(out.id)}>
+        <button type="button" class="box-pick output-choice" aria-pressed={selectedOutputId === out.id} onclick={() => selectOutput(out.id)}>
           <Icon name={out.type === "carousel" ? "assets" : "film"} size={18} />
           <span class="output-pill__text min-w-0 flex-1"><strong>{outputLabels.get(out.id)}</strong><small>{outputMetas.get(out.id)} · {outputStatusLabel[state]}</small></span>
           <span class="output-dot" data-state={state} aria-hidden="true"></span>
         </button>
       {/each}
     </div>
-    <Dialog.Footer><Button variant="outline" class="w-full" onclick={openCreateOutput}><Icon name="plus" />Tambah output</Button></Dialog.Footer>
+    <Dialog.Footer><Button variant="outline" class="w-full" onclick={openCreateOutput}><Icon name="plus" />Tambah desain</Button></Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>
 
@@ -1132,12 +1124,12 @@
 <Dialog.Root bind:open={showCreateOutputModal}>
   <Dialog.Content class="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
     <form class="grid gap-4" onsubmit={(event) => { event.preventDefault(); void handleCreateOutput(); }}>
-      <Dialog.Header><Dialog.Title>Tambah output</Dialog.Title></Dialog.Header>
+      <Dialog.Header><Dialog.Title>Tambah desain</Dialog.Title></Dialog.Header>
       <div class="grid gap-2">
         <span class="text-sm font-medium" id="new-output-type">Jenis</span>
         <div class="grid grid-cols-3 gap-2" role="group" aria-labelledby="new-output-type">
-          {#each [{ id: "video", label: "Reels / video", icon: "film" }, { id: "carousel", label: "Carousel", icon: "assets" }, { id: "single", label: "Gambar tunggal", icon: "image" }] as kind (kind.id)}
-            <Button variant={newOutputType === kind.id ? "secondary" : "outline"} class={["h-auto min-h-11 flex-col gap-1 py-2 text-xs whitespace-normal sm:flex-row sm:text-sm", newOutputType === kind.id && "ring-foreground ring-1"]} aria-pressed={newOutputType === kind.id} onclick={() => (newOutputType = kind.id as typeof newOutputType)}><Icon name={kind.icon} />{kind.label}</Button>
+          {#each [{ id: "video", label: "Reels", icon: "film" }, { id: "carousel", label: "Carousel", icon: "assets" }, { id: "single", label: "Gambar tunggal", icon: "image" }] as kind (kind.id)}
+            <button type="button" class="box-pick flex flex-col items-center justify-center gap-1.5 text-center! text-xs font-medium sm:flex-row sm:text-sm" aria-pressed={newOutputType === kind.id} onclick={() => (newOutputType = kind.id as typeof newOutputType)}><Icon name={kind.icon} size={16} />{kind.label}</button>
           {/each}
         </div>
       </div>
@@ -1147,9 +1139,9 @@
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-3" role="group" aria-labelledby="new-output-template">
             {#each availableTemplates.filter((template) => frequentIds.includes(template.id)) as template (template.id)}{@render templateChoice(template)}{/each}
             {#each availableLayerChoices as choice (choice.id)}
-              <button type="button" class={["grid content-start gap-1.5 rounded-xl border bg-card p-1.5 text-left", newOutputTemplate === choice.id ? "border-foreground ring-1 ring-foreground" : "border-border hover:border-foreground/40"]} aria-pressed={newOutputTemplate === choice.id} aria-label={`Template ${choice.name}`} onclick={() => (newOutputTemplate = choice.id)}>
-                <span class="pointer-events-none block overflow-hidden rounded-lg bg-muted" aria-hidden="true" inert><LayerTemplatePreview doc={choice.doc} baseWidth={170} /></span>
-                <span class="px-1 pb-0.5 text-xs font-semibold">{choice.name}<span class="text-muted-foreground block text-[11px] font-normal">Template buatan</span></span>
+              <button type="button" class="box-pick box-flush flex flex-col" aria-pressed={newOutputTemplate === choice.id} aria-label={`Template ${choice.name}`} onclick={() => (newOutputTemplate = choice.id)}>
+                <span class="pointer-events-none block w-full overflow-hidden bg-muted" aria-hidden="true" inert><LayerTemplatePreview doc={choice.doc} baseWidth={170} /></span>
+                <span class="p-3 text-xs font-semibold">{choice.name}<span class="text-muted-foreground block text-[11px] font-normal">Template buatan</span></span>
               </button>
             {/each}
             {#each availableTemplates.filter((template) => !frequentIds.includes(template.id)) as template (template.id)}{@render templateChoice(template)}{/each}
@@ -1166,7 +1158,7 @@
       {#if createOutputError}<p class="text-destructive text-xs" role="alert">{createOutputError}</p>{/if}
       <Dialog.Footer>
         <Button type="button" variant="outline" onclick={() => (showCreateOutputModal = false)}>Batal</Button>
-        <Button type="submit" disabled={isCreatingOutput || availableTemplates.length === 0}>{isCreatingOutput ? "Membuat…" : "Buat output"}</Button>
+        <Button type="submit" disabled={isCreatingOutput || availableTemplates.length === 0}>{isCreatingOutput ? "Membuat…" : "Buat desain"}</Button>
       </Dialog.Footer>
     </form>
   </Dialog.Content>
@@ -1186,10 +1178,8 @@
   @media (min-width: 1024px) { .no-output { grid-template-columns: minmax(0, 1fr) minmax(0, 36rem); } .no-output :global(.no-output__empty) { position: sticky; top: 1rem; } }
   .no-output__caption { min-width: 0; scroll-margin-top: 1rem; }
 
-  /* Output list in "Pilih output". */
-  .output-choice { display: flex; width: 100%; min-height: 3rem; align-items: center; gap: .65rem; padding: .5rem .75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); text-align: left; }
-  .output-choice:hover { background: var(--muted); }
-  .output-choice[aria-pressed="true"] { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); }
+  /* Output list in "Pilih desain". */
+  .output-choice { display: flex; width: 100%; min-height: 3rem; align-items: center; gap: .65rem; }
   .output-pill__text { display: grid; min-width: 0; line-height: 1.2; }
   .output-pill__text strong { overflow: hidden; font-size: .8125rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
   .output-pill__text small { overflow: hidden; color: var(--muted-foreground); font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }

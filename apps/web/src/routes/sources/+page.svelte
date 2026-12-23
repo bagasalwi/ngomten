@@ -2,6 +2,7 @@
   import { invalidateAll } from "$app/navigation";
   import { onDestroy, untrack } from "svelte";
   import { toast } from "svelte-sonner";
+  import EmptyState from "$lib/components/EmptyState.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import StatusBadge, { TONE_FROM_COLOR } from "$lib/components/StatusBadge.svelte";
@@ -9,11 +10,11 @@
   import WeeklyReleasesCard from "$lib/components/WeeklyReleasesCard.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import * as NativeSelect from "$lib/components/ui/native-select/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
-  import { Button } from "$lib/components/ui/button/index.js";
+  import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
@@ -247,7 +248,7 @@
   async function deleteMonitor(monitor: Monitor) {
     const confirmed = await confirmAction({
       title: `Hapus ${monitor.label}?`,
-      description: "Sumber berhenti dipantau dan riwayatnya dihapus. Konten yang sudah dibuat tetap ada di Content.",
+      description: "Sumber berhenti dipantau dan riwayatnya dihapus. Konten yang sudah dibuat tetap ada di Konten.",
       confirmLabel: "Hapus sumber",
       destructive: true,
     });
@@ -258,7 +259,7 @@
       toast.error(payload.error || "Sumber tidak dapat dihapus.");
       return;
     }
-    toast.success(`${monitor.label} dihapus. Konten yang sudah dibuat tetap ada di Content.`);
+    toast.success(`${monitor.label} dihapus. Konten yang sudah dibuat tetap ada di Konten.`);
     monitors = monitors.filter((item) => item.id !== monitor.id);
   }
 </script>
@@ -267,8 +268,8 @@
   <title>Sumber otomatis · Ngomten</title>
 </svelte:head>
 
-<div data-slot="page" class="grid gap-6">
-  <PageHeader title="Sumber otomatis" description="Pantau channel, feed, dan akun. Post baru masuk ke Content sebagai Draft lengkap dengan media dan caption AI.">
+<div data-slot="page">
+  <PageHeader title="Sumber otomatis" description="Pantau channel, feed, dan akun. Post baru masuk ke Konten sebagai Draft lengkap dengan media dan caption AI.">
     {#snippet actions()}
       <label class="flex items-center gap-2 text-sm font-medium" data-testid="sources-switch">
         <Switch checked={!paused} onCheckedChange={(checked) => void setPaused(!checked)} disabled={switching || Boolean(data.setupError)} aria-label="Sumber otomatis" />
@@ -294,7 +295,7 @@
   <Card.Root class="gap-0 py-0" role="region" aria-labelledby="sources-heading">
     <Card.Header class="flex items-center justify-between gap-3 border-b py-4">
       <div class="grid gap-1">
-        <Card.Title id="sources-heading" class="text-base">Sumber yang dipantau</Card.Title>
+        <Card.Title id="sources-heading">Sumber yang dipantau</Card.Title>
         <Card.Description class="tabular-nums">{monitors.length} sumber · {paused ? "semuanya dijeda" : `${activeCount} aktif`} · {createdTotal} konten dibuat</Card.Description>
       </div>
       {#if monitors.length}
@@ -303,20 +304,13 @@
     </Card.Header>
 
     {#if monitors.length === 0}
-      <Empty.Root class="border-0">
-        <Empty.Header>
-          <Empty.Media variant="icon"><Icon name="rss" /></Empty.Media>
-          <Empty.Title>Belum ada sumber</Empty.Title>
-          <Empty.Description>Tambahkan channel YouTube, feed berita, atau akun X. Post yang sudah ada tidak diimpor kecuali Anda memintanya.</Empty.Description>
-        </Empty.Header>
-        {#if !data.setupError}<Empty.Content><Button onclick={openCreate}><Icon name="plus" />Tambah sumber pertama</Button></Empty.Content>{/if}
-      </Empty.Root>
+      <EmptyState icon="rss" text="Belum ada sumber yang dipantau.">{#if !data.setupError}<Button onclick={openCreate}><Icon name="plus" />Tambah sumber</Button>{/if}</EmptyState>
     {:else}
       <ul class="divide-y">
         {#each monitors as monitor (monitor.id)}
           {@const badge = status(monitor)}
-          <li class="source-row grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-6 py-3 md:grid-cols-[auto_minmax(0,1fr)_auto]">
-            <span class="bg-muted grid size-10 place-items-center rounded-full border" aria-hidden="true"><Icon name={KIND_META[monitor.kind]?.icon || "rss"} size={20} /></span>
+          <li class="source-row grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-(--card-spacing) py-3">
+            <span class="bg-muted grid size-10 place-items-center self-start rounded-full border max-sm:size-8" aria-hidden="true"><Icon name={KIND_META[monitor.kind]?.icon || "rss"} size={20} /></span>
             <div class="grid min-w-0 gap-0.5">
               <div class="flex flex-wrap items-center gap-2">
                 <strong class="truncate text-sm font-medium">{monitor.label}</strong>
@@ -327,7 +321,7 @@
                 <div class="text-muted-foreground truncate text-xs" title={monitor.options.keywords.join(", ")}>Kata kunci: {monitor.options.keywords.slice(0, 6).join(", ")}{monitor.options.keywords.length > 6 ? ` +${monitor.options.keywords.length - 6}` : ""}</div>
               {/if}
               {#if monitor.options?.outputs?.length}
-                <div class="text-muted-foreground text-xs">Output: {outputSummary(monitor.options.outputs)}</div>
+                <div class="text-muted-foreground text-xs">Desain: {outputSummary(monitor.options.outputs)}</div>
               {/if}
               <div class="text-muted-foreground text-xs tabular-nums">
                 {intervalLabel(monitor.intervalMinutes)} · Dicek {ago(monitor.lastCheckedAt)} · {#if monitor.options?.autoContent}{monitor.counts?.created || 0} konten dibuat{#if monitor.counts?.lastCreatedAt}, terakhir {ago(monitor.counts.lastCreatedAt)}{/if}{:else}<a href={`/source-drafts?monitor=${monitor.id}`}>{monitor.counts?.inbox || 0} di Draft sumber</a>{/if}
@@ -336,19 +330,22 @@
                 <div class="text-destructive flex items-start gap-1 text-xs [overflow-wrap:anywhere]"><Icon name="alert-triangle" size={14} class="mt-px" />{monitor.lastError}</div>
               {/if}
             </div>
-            <!-- Phones: the two text buttons share a row without icons, so the labels fit. -->
-            <!-- While the page's switch is off there is nothing to check or to pause: the two come back with it. -->
-            <div class={cn("source-row__actions col-span-2 items-center gap-1.5 md:col-span-1 md:flex", paused ? "flex justify-end" : "grid grid-cols-[1fr_1fr_auto_auto]")}>
-              {#if !paused}
-                <Button variant="outline" onclick={() => checkNow(monitor)} disabled={!monitor.isActive || busyId === monitor.id}>
-                  <Icon name="refresh" class={cn("max-md:hidden", busyId === monitor.id && "animate-spin")} />Cek sekarang
-                </Button>
-                <Button variant="outline" onclick={() => toggleActive(monitor)} disabled={busyId === monitor.id} aria-label={monitor.isActive ? `Jeda ${monitor.label}` : `Lanjutkan ${monitor.label}`}>
-                  <Icon name={monitor.isActive ? "pause" : "play"} class="max-md:hidden" />{monitor.isActive ? "Jeda" : "Lanjutkan"}
+            <!-- While the page's switch is off, or this source is paused, there is nothing to check: the button comes back with it. -->
+            <div class="flex items-center gap-1 self-start md:self-center">
+              {#if !paused && monitor.isActive}
+                <Button variant="outline" size="sm" class="max-md:h-11" onclick={() => checkNow(monitor)} disabled={busyId === monitor.id} aria-label={`Cek ${monitor.label} sekarang`}>
+                  <Icon name="refresh" class={cn("max-md:hidden", busyId === monitor.id && "animate-spin")} />Cek<span class="max-md:hidden">sekarang</span>
                 </Button>
               {/if}
-              <Button variant="ghost" size="icon" onclick={() => openEdit(monitor)} aria-label={`Ubah ${monitor.label}`} title="Ubah"><Icon name="edit" /></Button>
-              <Button variant="ghost" size="icon" class="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onclick={() => deleteMonitor(monitor)} aria-label={`Hapus ${monitor.label}`} title="Hapus"><Icon name="trash" /></Button>
+              <DropdownMenu.Root>
+                <DropdownMenu.Trigger class={buttonVariants({ variant: "ghost", size: "icon-sm", class: "text-muted-foreground max-md:size-11" })} aria-label={`Opsi ${monitor.label}`}><Icon name="more" /></DropdownMenu.Trigger>
+                <DropdownMenu.Content align="end" class="w-48">
+                  {#if !paused}<DropdownMenu.Item disabled={busyId === monitor.id} onSelect={() => toggleActive(monitor)}><Icon name={monitor.isActive ? "pause" : "play"} />{monitor.isActive ? "Jeda" : "Lanjutkan"}</DropdownMenu.Item>{/if}
+                  <DropdownMenu.Item onSelect={() => openEdit(monitor)}><Icon name="edit" />Ubah</DropdownMenu.Item>
+                  <DropdownMenu.Separator />
+                  <DropdownMenu.Item variant="destructive" onSelect={() => deleteMonitor(monitor)}><Icon name="trash" />Hapus</DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu.Root>
             </div>
           </li>
         {/each}
@@ -359,10 +356,10 @@
   <WeeklyReleasesCard overview={data.weeklyReleases} setupError={data.weeklySetupError} />
 
   <Card.Root role="region" aria-labelledby="sources-help-heading">
-    <Card.Header><Card.Title id="sources-help-heading" class="text-base">Cara kerja</Card.Title></Card.Header>
+    <Card.Header><Card.Title id="sources-help-heading">Cara kerja</Card.Title></Card.Header>
     <Card.Content>
       <ul class="text-muted-foreground grid list-disc gap-1 pl-5 text-sm">
-        <li>Setiap sumber dicek sesuai jadwal (paling cepat tiap 15 menit). Satu cek membuat paling banyak sesuai "Maks per cek" (bawaan 3), mulai dari yang terbaru; sisanya dilewati agar library tidak banjir.</li>
+        <li>Setiap sumber dicek sesuai jadwal (paling cepat tiap 15 menit). Satu cek membuat paling banyak sesuai "Maks per cek" (bawaan 3), mulai dari yang terbaru; sisanya dilewati supaya Konten tidak banjir.</li>
         <li>Saat sumber baru ditambahkan, post yang sudah ada hanya ditandai terlihat, kecuali "Ambil 3 terbaru sekarang" dicentang.</li>
         <li>Konten yang sama tidak dibuat dua kali, termasuk jika link-nya sudah pernah diimpor manual.</li>
         {#each kinds.filter((info) => info.note) as info (info.kind)}
@@ -387,9 +384,9 @@
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-labelledby="source-kind-label">
           {#each kinds as info (info.kind)}
             {@const active = form.kind === info.kind}
-            <Button variant={active ? "secondary" : "outline"} class={cn("justify-center", active && "ring-foreground ring-1")} aria-pressed={active} disabled={Boolean(editing) || !info.enabled} onclick={() => (form.kind = info.kind)} title={info.note || KIND_META[info.kind].label}>
-              <Icon name={KIND_META[info.kind].icon} />{KIND_META[info.kind].label}{#if !info.enabled}<Badge variant="secondary" class="ml-0.5">Segera</Badge>{:else if info.beta}<Badge variant="secondary" class="ml-0.5">Beta</Badge>{/if}
-            </Button>
+            <button type="button" class="box-pick flex items-center justify-center gap-2 text-sm font-medium" aria-pressed={active} disabled={Boolean(editing) || !info.enabled} onclick={() => (form.kind = info.kind)} title={info.note || KIND_META[info.kind].label}>
+              <Icon name={KIND_META[info.kind].icon} size={16} />{KIND_META[info.kind].label}{#if !info.enabled}<Badge variant="secondary">Segera</Badge>{:else if info.beta}<Badge variant="secondary">Beta</Badge>{/if}
+            </button>
           {/each}
         </div>
         {#if selectedKind?.note}<p class="text-muted-foreground text-xs">{selectedKind.note}</p>{/if}
@@ -439,8 +436,8 @@
           <p class="text-muted-foreground text-xs">Ditambahkan ke setiap konten. Membantu caption AI saat deskripsi sumber kosong.</p>
         </div>
         <div class="sm:col-span-4">
-          <OutputFormatPicker value={form.outputs} minSelected={0} legend="Output otomatis (opsional)" workspaceTemplates={data.workspaceTemplates || []}
-            hint="Output yang langsung dibuat untuk setiap konten dari sumber ini. Kosongkan untuk memakai draft bawaan (Reels Classic White untuk video)."
+          <OutputFormatPicker value={form.outputs} minSelected={0} legend="Desain otomatis (opsional)" workspaceTemplates={data.workspaceTemplates || []}
+            hint="Desain yang langsung dibuat untuk setiap konten dari sumber ini. Kosongkan untuk memakai draft bawaan (Reels Classic White untuk video)."
             on:change={(event) => (form.outputs = event.detail)} />
         </div>
         {#if !editing}

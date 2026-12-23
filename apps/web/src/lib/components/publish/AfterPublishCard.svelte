@@ -6,6 +6,7 @@
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import { AFTER_PUBLISH_DELAYS, type AfterPublish, type AfterPublishDelay } from "@ngomten/shared/src/after-publish";
+  import Segmented from "$lib/components/Segmented.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
@@ -34,7 +35,7 @@
   async function setDeleteFiles(next: boolean) {
     if (next && !(await confirmAction({
       title: "Hapus file otomatis setelah tayang?",
-      description: "Hasil render dan video sumber dihapus dari penyimpanan. Video dari link bisa diunduh lagi lewat Buat ulang. Video yang diunggah sendiri tidak bisa dikembalikan, jadi simpan salinannya.",
+      description: "Hasil render dan video sumber dihapus dari penyimpanan. Video dari link bisa di-download lagi lewat Buat ulang. Video yang diunggah sendiri tidak bisa dikembalikan, jadi simpan salinannya.",
       confirmLabel: "Nyalakan",
     }))) return;
     await save({ deleteFiles: next }, next ? "File akan dihapus otomatis setelah tayang." : "Hapus file otomatis dimatikan.");
@@ -63,12 +64,9 @@
     </div>
     <div class="grid gap-2">
       <p id="after-publish-when" class="text-sm font-medium">Dilakukan</p>
-      <div class="bg-muted grid h-9 max-w-md grid-cols-4 rounded-lg p-[3px]" role="radiogroup" aria-labelledby="after-publish-when">
-        {#each AFTER_PUBLISH_DELAYS as days (days)}
-          <button type="button" role="radio" aria-checked={setting.delayDays === days} disabled={saving || !on} data-testid={`after-publish-delay-${days}`} onclick={() => { if (days !== setting.delayDays) void save({ delayDays: days }, "Waktu beres-beres disimpan."); }}
-            class="text-muted-foreground aria-checked:bg-background aria-checked:text-foreground focus-visible:ring-ring/50 rounded-md text-sm font-medium outline-none focus-visible:ring-[3px] disabled:opacity-60 aria-checked:shadow-sm">{DELAY_LABEL[days]}</button>
-        {/each}
-      </div>
+      <Segmented role="radiogroup" labelledby="after-publish-when" value={String(setting.delayDays)} disabled={saving || !on}
+        onselect={(next) => { const days = Number(next) as AfterPublishDelay; if (days !== setting.delayDays) void save({ delayDays: days }, "Waktu beres-beres disimpan."); }}
+        items={AFTER_PUBLISH_DELAYS.map((days) => ({ value: String(days), label: DELAY_LABEL[days], testid: `after-publish-delay-${days}` }))} />
       <p class="text-muted-foreground text-xs">{on ? `${setting.delayDays ? `${setting.delayDays} hari setelah post terakhirnya tayang` : "Beberapa menit setelah tayang"}. Ditunda kalau masih ada post yang terjadwal, gagal, atau perlu dicek, atau kalau ada hasil render yang belum diposting.` : "Nyalakan salah satu di atas untuk mengatur waktunya."}</p>
     </div>
   </Card.Content>

@@ -146,6 +146,23 @@
 }
 
 @layer components {
+  /* The boxes (DESIGN.md §5). A section of a page is a Card (14px corner, one border, no shadow). In it
+     or in a list: a tile is one thing among others, a pick is a tile to choose, a note explains or sums
+     up. In a flush box the content runs edge to edge: a list, a table, or a picture with its text under
+     it (p-3). Nothing else draws a border with a corner of its own. */
+  .box-tile, .box-pick, .box-flush { border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); background: var(--card); color: var(--card-foreground); }
+  .box-note { border: 1px solid var(--border); border-radius: var(--radius); background: color-mix(in oklab, var(--muted) 40%, transparent); font-size: .875rem; }
+  .box-tile, .box-pick, .box-note { padding: .75rem; }
+  .box-flush { overflow: hidden; padding: 0; }
+  /* A button (aria-checked, aria-pressed, aria-selected, aria-current) or a label around a radio or
+     checkbox. Chosen is an ink outline, never a fill. */
+  .box-pick { cursor: pointer; text-align: start; text-decoration: none; outline: none; transition: border-color .15s, box-shadow .15s; }
+  .box-pick:hover { border-color: color-mix(in oklab, var(--foreground) 30%, var(--border)); }
+  .box-pick:is([aria-checked="true"], [aria-pressed="true"], [aria-selected="true"], [aria-current], [data-picked="true"], :has(input:checked, [role="checkbox"][aria-checked="true"])) { border-color: var(--foreground); box-shadow: 0 0 0 1px var(--foreground); }
+  .box-pick:is(:focus-visible, :has(:focus-visible)) { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+  .box-pick:is(:disabled, [data-off="true"]) { cursor: not-allowed; opacity: .55; }
+  .box-pick[data-off="true"]:hover { border-color: var(--border); }
+
   /* Oranye as an underline: the brand's one accent, once per guest page (login, landing). */
   .pen-line { background: linear-gradient(var(--brand), var(--brand)) 0 100% / 100% .07em no-repeat; padding-bottom: .05em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   /* Icons inside buttons and flex rows must never shrink. */
@@ -254,6 +271,8 @@
   .ui-range { height: 2.25rem; margin-block: -.5rem; }
 }
 
-/* A page's single column never grows past the screen: wide content (a row of tabs, a long
-   line) scrolls or truncates inside it instead of pushing the whole page off to the right. */
-[data-slot="page"] { grid-template-columns: minmax(0, 1fr); }
+/* Every page: one column from the left edge, one gap between its parts (1rem on a phone). The column
+   never grows past the screen: wide content (a row of tabs, a long line) scrolls or truncates inside
+   it instead of pushing the whole page off to the right. */
+[data-slot="page"] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+@media (max-width: 767px) { [data-slot="page"] { gap: 1rem; } }

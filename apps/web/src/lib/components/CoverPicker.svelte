@@ -1,5 +1,6 @@
 <script lang="ts">
   import { clockLabel } from "$lib/playback-time";
+  import TitleField from "./editor/TitleField.svelte";
   import ImageSearch from "./editor/ImageSearch.svelte";
   import { findWebImages, importWebImage } from "$lib/image-search";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
@@ -200,10 +201,8 @@
             {#if cover.templateId && !coverTemplates.some((template) => template.id === cover.templateId)}<option value={cover.templateId} disabled>Desain tidak aktif</option>{/if}
           </select>
         </label>
-        <label class="ins-label">{designFields?.title || "Judul"}
-          <textarea class="{ui.textarea}" rows="2" maxlength="300" value={cover.title || ""} on:input={(event) => setDesign({ title: event.currentTarget.value })}></textarea>
-          <span class="text-muted-foreground text-xs">{designKind === "stiker" ? "Stiker kuning paling atas. Satu kata di antara **dua bintang** jadi blok kuning." : designFamily ? "Tulis satu kata kunci di antara **dua bintang** supaya menonjol." : "Tulis satu kata di antara **dua bintang** supaya tampil miring dan berwarna."}</span>
-        </label>
+        <TitleField id="cover-title" label={designFields?.title || "Judul"} rows={2} task="" maxLength={300} value={cover.title || ""} onChange={(next) => setDesign({ title: next })} emphasis={designKind === "stiker" ? "blok kuning" : designFamily ? "kata yang menonjol" : "miring dan berwarna"}
+          hint={designKind === "stiker" ? "Stiker kuning paling atas. Satu kata yang ditebalkan jadi blok kuning." : designFamily ? "Tebalkan satu kata kunci supaya menonjol." : "Tebalkan satu kata supaya tampil miring dan berwarna."} />
         {#if !designFields || designFields.badge}
           <label class="ins-label">{designFields?.badge || "Label"}
             <input class="{ui.input}" maxlength="60" value={cover.badge || ""} placeholder={designFields?.badgePlaceholder || ""} on:input={(event) => setDesign({ badge: event.currentTarget.value })} />
@@ -276,7 +275,7 @@
         {#if uploadError}<p class="text-destructive text-xs" role="alert">{uploadError}</p>{/if}
       {/if}
       {#if renderedCover}
-        <a class={buttonVariants({ variant: "outline", size: "sm", class: "cover-picker__download" })} href="/api/storage/{renderedCover.storageKey}?download=1&filename={encodeURIComponent(renderedCover.originalFilename || 'cover.jpg')}" download={renderedCover.originalFilename || "cover.jpg"}><Icon name="download" size={14} />Unduh cover</a>
+        <a class={buttonVariants({ variant: "outline", size: "sm", class: "cover-picker__download" })} href="/api/storage/{renderedCover.storageKey}?download=1&filename={encodeURIComponent(renderedCover.originalFilename || 'cover.jpg')}" download={renderedCover.originalFilename || "cover.jpg"}><Icon name="download" size={14} />Download cover</a>
       {/if}
     </div>
   </div>

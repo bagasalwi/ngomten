@@ -67,7 +67,7 @@ describe("events", () => {
     expect(event).toMatchObject({ type: "content", workspaceId: "ws_a", userIds: ["usr_creator"], urgency: "normal" });
     expect(event.message).toEqual({ title: content.title, body: "Konten siap. Cek desain dan caption-nya.", url: "/content/cnt_1", tag: "content-cnt_1" });
     expect(contentProcessedEvent({ ...content, contentStatus: "caption_failed" }).message.body).toContain("caption belum dibuat");
-    expect(contentProcessedEvent(content, "Video tidak bisa diunduh.")).toMatchObject({ urgency: "high", message: { body: "Konten gagal diproses. Video tidak bisa diunduh." } });
+    expect(contentProcessedEvent(content, "Video tidak bisa di-download.")).toMatchObject({ urgency: "high", message: { body: "Konten gagal diproses. Video tidak bisa di-download." } });
     // A content still titled with its link (an article before Bedah) is not shown as a URL.
     expect(contentProcessedEvent({ ...content, title: "https://variety.com/2026/film/news/zod" }).message.title).toBe("Konten baru");
   });
@@ -76,7 +76,7 @@ describe("events", () => {
     const done = renderEvent({ content, output: { id: "out_9", name: "Classic White Reel", type: "video" }, requestedBy: "usr_editor", ok: true });
     expect(done.userIds).toEqual(["usr_editor", "usr_creator"]);
     expect(done.message.url).toBe("/content/cnt_1?output=out_9");
-    expect(done.message.body).toBe("Render selesai · Classic White Reel. Siap diunduh atau dipublikasikan.");
+    expect(done.message.body).toBe("Render selesai · Classic White Reel. Siap di-download atau dipublikasikan.");
     const failed = renderEvent({ content, output: { id: "out_9", type: "carousel" }, ok: false });
     expect(failed.message.body).toBe("Render gagal · Carousel. Buka editor untuk mencoba lagi.");
     expect(failed.urgency).toBe("high");

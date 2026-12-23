@@ -57,7 +57,7 @@ export const IMAGE_SLOT_MESSAGES = {
   noImage: "Clipboard tidak berisi gambar.",
   notImageFile: "File ini bukan gambar.",
   format: "Format gambar harus PNG, JPG, WebP, atau GIF.",
-  chooseSlot: "Klik kotak gambar di preview dulu, lalu tempel lagi.",
+  chooseSlot: "Klik kotak gambar di pratinjau dulu, lalu tempel lagi.",
   busy: "Tunggu, gambar sebelumnya masih diunggah.",
   failed: "Gambar gagal diunggah. Coba lagi.",
   noHandler: "Bagian ini belum bisa menerima gambar.",

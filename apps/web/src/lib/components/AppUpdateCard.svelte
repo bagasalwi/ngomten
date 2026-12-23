@@ -115,17 +115,17 @@
 <Card.Root class="gap-0 py-0" role="region" aria-labelledby="update-title" data-testid="app-update">
   <Card.Header class="flex flex-wrap items-start gap-3 border-b py-4">
     <div class="grid gap-1.5">
-      <Card.Title id="update-title" class="text-base">Pembaruan aplikasi</Card.Title>
+      <Card.Title id="update-title">Pembaruan aplikasi</Card.Title>
       <Card.Description>Ambil versi terbaru dari repositori, bangun ulang, lalu nyalakan lagi layanannya.</Card.Description>
     </div>
     <StatusBadge class="ml-auto" tone={badge.tone} label={badge.label} />
   </Card.Header>
 
   {#if !info}
-    <p class="text-muted-foreground px-6 py-4 text-sm" role={loadError ? "alert" : "status"}>{loadError || "Memuat status pembaruan…"}</p>
+    <p class="text-muted-foreground px-(--card-spacing) py-4 text-sm" role={loadError ? "alert" : "status"}>{loadError || "Memuat status pembaruan…"}</p>
   {:else}
     <div class="divide-y">
-      <div class="grid gap-1 px-6 py-3">
+      <div class="grid gap-1 px-(--card-spacing) py-3">
         <p class="text-muted-foreground text-xs font-medium">Versi terpasang</p>
         {#if info.current}
           <div class="text-sm"><span class="font-mono font-medium" data-testid="update-current">{info.current.hash}</span> · {info.current.subject}</div>
@@ -136,7 +136,7 @@
       </div>
 
       {#if running && info.run}
-        <div class="grid gap-3 px-6 py-4" role="status" aria-live="polite" data-testid="update-progress">
+        <div class="grid gap-3 px-(--card-spacing) py-4" role="status" aria-live="polite" data-testid="update-progress">
           <ol class="grid gap-1.5">
             {#each steps as [id, label], index (id)}
               <li class={cn("flex items-center gap-2 text-sm", index > stepAt && "text-muted-foreground")}>
@@ -148,10 +148,10 @@
           <p class="text-muted-foreground text-xs">{away ? "Aplikasi sedang dimulai ulang. Halaman ini tersambung lagi sendiri; jangan ditutup." : "Biarkan halaman ini terbuka. Aplikasi akan berhenti sebentar saat dibangun ulang."}</p>
         </div>
       {:else if running}
-        <p class="text-muted-foreground flex items-center gap-2 px-6 py-4 text-sm" role="status"><Icon name="loader" size={15} class="is-spinning" />Memulai pembaruan…</p>
+        <p class="text-muted-foreground flex items-center gap-2 px-(--card-spacing) py-4 text-sm" role="status"><Icon name="loader" size={15} class="is-spinning" />Memulai pembaruan…</p>
       {:else}
         {#if info.run && info.run.state === "failed"}
-          <div class="grid gap-2 px-6 py-4">
+          <div class="grid gap-2 px-(--card-spacing) py-4">
             <Alert.Root variant="destructive" role="alert" data-testid="update-failed">
               <Icon name="alert-triangle" />
               <Alert.Title>Pembaruan terakhir gagal</Alert.Title>
@@ -169,7 +169,7 @@
             {/if}
           </div>
         {:else if info.run && info.run.state === "done" && watched}
-          <div class="px-6 py-4">
+          <div class="px-(--card-spacing) py-4">
             <Alert.Root role="status" data-testid="update-done">
               <Icon name="check-circle" />
               <Alert.Title>{info.run.message}</Alert.Title>
@@ -182,15 +182,15 @@
         {/if}
 
         {#if !info.enabled}
-          <div class="grid gap-1 px-6 py-3">
+          <div class="grid gap-1 px-(--card-spacing) py-3">
             <p class="text-muted-foreground text-xs font-medium">Cara mengaktifkan</p>
             <div class="text-sm">Tambahkan <code class="bg-muted rounded px-1 font-mono text-[0.85em]">SELF_UPDATE=1</code> ke file .env di server, lalu nyalakan ulang layanan web.</div>
             <div class="text-muted-foreground text-xs">Sengaja mati dari awal: tombol ini menghentikan dan membangun ulang aplikasi. Langkah lengkapnya ada di PRODUCTION.md.</div>
           </div>
         {:else if info.unavailable}
-          <p class="px-6 py-3 text-sm" role="alert">{info.unavailable}</p>
+          <p class="px-(--card-spacing) py-3 text-sm" role="alert">{info.unavailable}</p>
         {:else if info.incoming.length}
-          <div class="grid gap-2 px-6 py-3" data-testid="update-incoming">
+          <div class="grid gap-2 px-(--card-spacing) py-3" data-testid="update-incoming">
             <p class="text-muted-foreground text-xs font-medium">Yang baru di repositori ({info.incoming.length})</p>
             <div>
               <ul class="grid gap-1.5">
@@ -206,7 +206,7 @@
             {#if blocker}<div class="text-destructive text-xs" role="alert">{blocker}</div>{/if}
           </div>
         {:else}
-          <p class="text-muted-foreground px-6 py-3 text-sm">{info.ahead > 0 || info.dirty ? blocker : info.checked ? "Tidak ada yang baru: aplikasi sudah di versi terbaru." : "Periksa dulu apakah ada versi yang lebih baru di repositori."}</p>
+          <p class="text-muted-foreground px-(--card-spacing) py-3 text-sm">{info.ahead > 0 || info.dirty ? blocker : info.checked ? "Tidak ada yang baru: aplikasi sudah di versi terbaru." : "Periksa dulu apakah ada versi yang lebih baru di repositori."}</p>
         {/if}
       {/if}
     </div>

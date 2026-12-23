@@ -47,7 +47,7 @@
     onChange={(next) => update({ headline: next })}
     maxLength={HIGHLIGHT_TEXT_LIMITS.headline}
     placeholder={"Contoh:\nSalah Satu Lagu Terbaik\nTHIS IS SO PEAK 🔥"}
-    hint="Setiap baris tampil di kotak sendiri. Enter untuk baris baru; **kata** jadi huruf tebal."
+    hint="Setiap baris tampil di kotak sendiri. Enter untuk baris baru."
     suggestion={aiHeadline || ""}
   />
 </section>

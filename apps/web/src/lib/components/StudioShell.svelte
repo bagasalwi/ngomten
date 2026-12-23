@@ -9,7 +9,7 @@
   import Icon from "./Icon.svelte";
   import RenderSnippet from "./RenderSnippet.svelte";
   import { EDITOR_TASKS, EDITOR_TASK_GROUPS } from "$lib/editor-tasks";
-  import { INLINE_EDIT_EVENT, isInlineTextTask, pickField, type InlineEditTarget } from "$lib/inline-edit";
+  import { INLINE_EDIT_EVENT, isInlineTextTask, pickField, type InlineEditTarget, type PanelField } from "$lib/inline-edit";
   import InlineTextEditor from "./InlineTextEditor.svelte";
   import { CANVAS_NOTE_EVENT } from "$lib/canvas-note";
 
@@ -377,15 +377,14 @@
     // cover the sheet before the person has seen it). Only for a text: a card, a logo or the video
     // keeps the focus on the preview, where the arrow keys move it and + / − change its size.
     if (!isPhone() && isInlineTextTask(id)) requestAnimationFrame(() => requestAnimationFrame(() => {
-      const field = inspectorBody?.querySelector<HTMLElement>("[data-task-match] textarea, [data-task-match] input[type=text]:not([data-setting]), [data-task-match] input:not([type])");
+      const field = inspectorBody?.querySelector<HTMLElement>("[data-task-match] [data-bold-field], [data-task-match] textarea, [data-task-match] input[type=text]:not([data-setting]), [data-task-match] input:not([type])");
       if (field && field.getClientRects().length) field.focus({ preventScroll: true });
     }));
   }
   // Typing in place (inline-edit.ts): a double click on a text of the design opens a field on it,
   // bound to the panel's own field for that text. The field is found by its text, in the open
   // task first, so every template works without naming its fields.
-  type TextField = HTMLInputElement | HTMLTextAreaElement;
-  let inline: { target: InlineEditTarget; field: TextField } | null = null;
+  let inline: { target: InlineEditTarget; field: PanelField } | null = null;
   async function onInlineEdit(event: Event) {
     const target = (event as CustomEvent<InlineEditTarget>).detail;
     if (!target?.task || !inspectorBody) return;
@@ -393,7 +392,7 @@
     if (present.includes(target.task) && (inTemplateView || taskView !== target.task)) { taskView = target.task; if (inTemplateView) leaveTemplateView(); }
     await tick();
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-    const all = [...inspectorBody.querySelectorAll<TextField>("textarea, input[type=text]:not([data-setting]), input:not([type])")].filter((item) => !item.disabled && !item.readOnly);
+    const all = [...inspectorBody.querySelectorAll<PanelField>("[data-bold-field], textarea, input[type=text]:not([data-setting]), input:not([type])")].filter((item) => (item.matches("[data-bold-field]") ? item.isContentEditable : !item.disabled && !item.readOnly));
     const inTask = all.filter((item) => item.closest("[data-task-match]") && item.getClientRects().length > 0);
     const choice = pickField(target, inTask.map((item) => item.value), all.map((item) => item.value));
     const field = choice ? (choice.scope === "task" ? inTask : all)[choice.index] : null;
@@ -416,7 +415,7 @@
   // Phones: while typing in the panel the preview shrinks, so the field stays above the keyboard.
   let typing = false;
   let typingTimer: ReturnType<typeof setTimeout>;
-  const isTextField = (node: EventTarget | null) => node instanceof HTMLTextAreaElement || (node instanceof HTMLInputElement && ["text", "search", "url", "number", ""].includes(node.type));
+  const isTextField = (node: EventTarget | null) => node instanceof HTMLTextAreaElement || (node instanceof HTMLElement && node.isContentEditable) || (node instanceof HTMLInputElement && ["text", "search", "url", "number", ""].includes(node.type));
   function onFocusIn(event: FocusEvent) { if (isTextField(event.target)) { clearTimeout(typingTimer); typing = true; } }
   function onFocusOut() { clearTimeout(typingTimer); typingTimer = setTimeout(() => (typing = isTextField(document.activeElement)), 120); }
 
@@ -425,7 +424,7 @@
 <section class="studio is-tasks" data-task-view={!inTemplateView ? taskView : undefined} data-task-filter={filterKey || undefined} data-task-adv-open={filterKey && showAdv ? "" : undefined} class:is-sheet={sheetOpen} class:is-typing={typing} data-stage={stageWidth} on:focusin={onFocusIn} on:focusout={onFocusOut} aria-label={label} bind:this={element} use:workspaceHeight style:--sheet-h={sheetHeight ? `${sheetHeight}px` : undefined} style:--panel-w={panelWidth ? `${panelWidth}px` : undefined}>
   {#if chrome}
     <header class="studio-header">
-      <a href={chrome.backHref} class="{buttonVariants({ size: "icon" })} studio-header__back" aria-label="Kembali ke daftar konten" title="Kembali ke daftar konten"><Icon name="arrow-left" size={18} /></a>
+      <a href={chrome.backHref} class="{buttonVariants({ variant: "outline", size: "icon" })} studio-header__back" aria-label="Kembali ke daftar konten" title="Kembali ke daftar konten"><Icon name="arrow-left" size={18} /></a>
       <div class="studio-header__title">
         <h1 title={chrome.title}>{chrome.title}</h1>
         <p><span class="studio-header__status"><slot name="status" /></span>{#if chrome.subtitle}<span aria-hidden="true">·</span><span class="truncate">{chrome.subtitle}</span>{/if}{#if chrome.badge}<span class="studio-header__badge-line"><RenderSnippet snippet={chrome.badge} /></span>{/if}</p>
@@ -620,7 +619,7 @@
   .studio-canvas-note.is-on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
   @media (prefers-reduced-motion: reduce) { .studio-canvas-note { transition: none; } }
 
-  .studio-inspector { display: flex; min-width: 0; flex-direction: column; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); }
+  .studio-inspector { display: flex; min-width: 0; flex-direction: column; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); background: var(--card); }
   /* Phones: tabs share the width like the page tabs above them. */
   /* Extra room at the end so the last control never sits against the panel edge. */
   .studio-inspector__body { min-width: 0; padding: 1rem 1rem 2.5rem; scroll-padding-bottom: 2.5rem; }
@@ -637,10 +636,10 @@
   .studio-mode { display: none; }
   @media (min-width: 768px) {
     .studio-mode { display: flex; flex-shrink: 0; align-items: center; gap: .5rem; padding: .75rem 1rem 0; }
-    .studio-mode__tabs { display: grid; min-width: 0; flex: 1; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; height: 2.25rem; padding: 3px; border-radius: calc(var(--radius) * .8); background: var(--muted); }
+    .studio-mode__tabs { display: grid; min-width: 0; flex: 1; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 2.25rem; padding: 3px; border-radius: var(--radius); background: var(--muted); }
     .studio-mode__tabs button { display: inline-flex; min-width: 0; align-items: center; justify-content: center; gap: .375rem; border: 0; border-radius: calc(var(--radius) * .6); background: transparent; color: var(--muted-foreground); font-size: .8125rem; font-weight: 500; cursor: pointer; }
     .studio-mode__tabs button:hover { color: var(--foreground); }
-    .studio-mode__tabs button[aria-pressed="true"] { background: var(--card); color: var(--foreground); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+    .studio-mode__tabs button[aria-pressed="true"] { background: var(--background); color: var(--foreground); box-shadow: 0 1px 3px rgb(0 0 0 / .1), 0 1px 2px -1px rgb(0 0 0 / .1); }
     .studio-mode__tabs button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
     .studio-mode__tabs .studio-mode__badge { position: static; }
   }
@@ -800,14 +799,14 @@
   .studio-header__actions { display: flex; flex-shrink: 0; align-items: center; gap: .5rem; }
   .studio-header__primary { display: flex; }
   /* Every header button the same size: one height, one radius, square when icon-only. */
-  .studio-header { --header-button: 2.5rem; }
+  .studio-header { --header-button: 2.25rem; }
   .studio-header :global(:is(button, a[data-slot="button"], a.studio-header__back)) { height: var(--header-button); min-height: var(--header-button); border-radius: .625rem; }
   .studio-header__actions :global(:is(button, a[data-slot="button"])) { padding-inline: .875rem; font-size: .875rem; }
   .studio-header__actions :global(.more-menu__trigger) { min-width: var(--header-button); padding-inline: .75rem; }
   .studio-header__actions :global(:is(button, a)[data-size="icon"]) { width: var(--header-button); min-width: var(--header-button); padding: 0; }
   /* Undo / redo are plain icon buttons: square too (this also keeps app.css's 44px off the narrowest phones' 40px row). */
   .studio-header__actions :global(.group\/button.size-9) { width: var(--header-button); min-width: var(--header-button); }
-  /* What became of it (Tayang, Diunduh): in the title line, at every width. */
+  /* What became of it (Tayang, Di-download): in the title line, at every width. */
   .studio-header__badge-line { display: inline-flex; flex-shrink: 0; margin-left: .15rem; }
   .studio-header .studio-header__badge-line :global(button) { height: auto; min-height: 0; padding: 0; border-radius: 999px; }
   /* A mouse needs less height per row: the Konten menu's three groups fit a laptop screen. */
@@ -876,7 +875,7 @@
   @media (max-width: 389px) { .studio-header__actions { gap: .25rem; } }
   /* The narrowest phones: slightly smaller header buttons so the main action keeps its words. */
   @media (max-width: 359px) {
-    .studio-header { --header-button: 2.5rem; }
+    .studio-header { --header-button: 2.25rem; }
     .studio-header__actions { gap: .25rem; }
     .studio-header__actions :global(:is(button, a[data-slot="button"])) { padding-inline: .625rem; }
   }

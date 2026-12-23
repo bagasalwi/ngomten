@@ -35,6 +35,6 @@ export const GET: RequestHandler = async ({ params, url, locals }) => {
   if (!job || job.type !== JobType.MEDIA_IMPORT || payload.contentId !== params.id || typeof payload.url !== "string") throw error(404, "Impor tidak ditemukan.");
   const [asset] = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.id, linkedAssetId(params.id, payload.url))).limit(1);
   if (asset) return json({ status: "completed", asset });
-  if (job.status === "failed") return json({ status: "failed", error: job.error || "Video tidak dapat diunduh dari link ini." });
+  if (job.status === "failed") return json({ status: "failed", error: job.error || "Video tidak dapat di-download dari link ini." });
   return json({ status: job.status === "completed" ? "failed" : "pending", ...(job.status === "completed" ? { error: "Video tidak ditemukan setelah impor. Coba lagi." } : {}) });
 };

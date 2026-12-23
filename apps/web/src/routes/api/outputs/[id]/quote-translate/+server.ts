@@ -20,7 +20,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   if (!(locals as any).user?.id) throw error(401, "Unauthorized");
   const [output] = await db.select({ templateId: schema.contentOutputs.templateId, config: schema.contentOutputs.config }).from(schema.contentOutputs).where(eq(schema.contentOutputs.id, params.id)).limit(1);
   if (!output) throw error(404, "Output not found");
-  if (!isReelsQuote(output.templateId) && !isReelsQuote((output.config as any)?.layoutStyle)) return json({ error: "Output ini tidak memakai template Kutipan." }, { status: 400 });
+  if (!isReelsQuote(output.templateId) && !isReelsQuote((output.config as any)?.layoutStyle)) return json({ error: "Desain ini tidak memakai template Kutipan." }, { status: 400 });
   const body = await request.json().catch(() => ({}));
   const text = typeof body.text === "string" ? body.text.replace(/\s+/g, " ").trim() : "";
   if (!text) return json({ error: "Pilih atau ketik baris asli dulu." }, { status: 400 });

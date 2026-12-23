@@ -56,7 +56,7 @@
   }
 </script>
 
-<div class={cn("grid gap-2 rounded-md border p-2.5", needsDark ? "border-amber-500/50 bg-amber-500/5" : "border-dashed")} data-testid={`logo-dark-${category}`}>
+<div class={cn("box-note grid gap-2", needsDark && "border-amber-500/50 bg-amber-500/5")} data-testid={`logo-dark-${category}`}>
   <div class="flex min-w-0 items-center gap-2">
     {#if darkUrl}
       <span class="flex h-8 w-16 shrink-0 items-center justify-center rounded border bg-neutral-900 p-1"><img class="max-h-full max-w-full object-contain" src={darkUrl} alt={`${label} untuk latar gelap`} /></span>
@@ -71,8 +71,8 @@
     </span>
   </div>
   <div class="flex flex-wrap gap-2">
-    <Button size="sm" variant={needsDark ? "default" : "outline"} onclick={makeLight} disabled={!!busy} title="Bagian logo yang gelap dijadikan putih; warna lain tetap.">
-      <Icon name="sparkles" size={15} />{busy === "light" ? "Membuat…" : darkUrl ? "Buat ulang versi terang" : "Buat versi terang"}
+    <Button size="sm" variant="outline" onclick={makeLight} disabled={!!busy} title="Bagian logo yang gelap dijadikan putih; warna lain tetap.">
+      <Icon name="sun" size={15} />{busy === "light" ? "Membuat…" : darkUrl ? "Buat ulang versi terang" : "Buat versi terang"}
     </Button>
     <label class={buttonVariants({ variant: "outline", size: "sm" })}>
       <Icon name="upload" size={15} />{busy === "upload" ? "Mengunggah…" : "Unggah"}

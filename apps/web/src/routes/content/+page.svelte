@@ -4,6 +4,7 @@
   import { page } from "$app/stores";
   import { DEFAULT_TIME_ZONE } from "@ngomten/shared/src/timezone";
   import { toast } from "svelte-sonner";
+  import EmptyState from "$lib/components/EmptyState.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import SkipLink from "$lib/components/shell/SkipLink.svelte";
@@ -19,7 +20,6 @@
   import ContentQuickLook from "$lib/components/ContentQuickLook.svelte";
   import * as Table from "$lib/components/ui/table/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
@@ -199,14 +199,14 @@
   const todayViews = $derived((data.shortcuts ? [
     { key: "created", label: "Dibuat", count: data.shortcuts.createdToday },
     { key: "rendered", label: "Dirender", count: data.shortcuts.renderedToday },
-    { key: "downloaded", label: "Diunduh", count: data.shortcuts.downloadedToday },
+    { key: "downloaded", label: "Di-download", count: data.shortcuts.downloadedToday },
   ] : []).map((view) => {
     const active = data.date?.key === "today" && data.dateBy === view.key && data.downloaded === "all";
     return { ...view, active, href: viewUrl({ active, change: { date: todayFilter, dateBy: view.key } }) };
   }));
   // Only what has something in it, or is the view that is open now.
   const shortcuts = $derived((data.shortcuts ? [
-    { key: "ready", label: "Belum diunduh", count: data.shortcuts.ready, change: { downloaded: "ready" }, active: !data.date && data.downloaded === "ready", covers: ["downloaded"] },
+    { key: "ready", label: "Belum di-download", count: data.shortcuts.ready, change: { downloaded: "ready" }, active: !data.date && data.downloaded === "ready", covers: ["downloaded"] },
     { key: "posted", label: "Sudah dipublikasikan", count: data.shortcuts.published, change: { posted: "yes" }, active: !data.date && data.posted === "yes" && data.downloaded === "all" && data.archived === "hide", covers: ["posted"] },
     { key: "archived", label: "Arsip", count: data.shortcuts.archived, change: { archived: "only" }, active: !data.date && data.archived === "only" && data.posted === "all" && data.downloaded === "all", covers: ["archived"] },
   ] as View[] : []).filter((view) => view.count || view.active));
@@ -263,7 +263,7 @@
       title: one ? `Hapus "${nameOf(ids[0])}"?` : `Hapus ${ids.length} konten?`,
       description: [
         `${one ? "Konten ini" : "Kontennya"} dipindahkan ke Tempat sampah dan bisa dipulihkan selama ${data.trashDays} hari.`,
-        warned.length ? (one ? "Konten ini sudah diunduh atau diposting." : `${warned.length} di antaranya sudah diunduh atau diposting.`) : "",
+        warned.length ? (one ? "Konten ini sudah di-download atau diposting." : `${warned.length} di antaranya sudah di-download atau diposting.`) : "",
       ].filter(Boolean).join(" "),
       confirmLabel: warned.length ? "Tetap hapus" : "Hapus",
       destructive: true,
@@ -274,7 +274,7 @@
     // Downloaded or posted since the list loaded: ask once more for those.
     if (result.inUse.length) {
       const again = await confirmAction({
-        title: result.inUse.length === 1 ? `"${nameOf(result.inUse[0])}" sudah diunduh atau diposting` : `${result.inUse.length} konten sudah diunduh atau diposting`,
+        title: result.inUse.length === 1 ? `"${nameOf(result.inUse[0])}" sudah di-download atau diposting` : `${result.inUse.length} konten sudah di-download atau diposting`,
         description: "Tetap pindahkan ke Tempat sampah? Bisa dipulihkan selama " + data.trashDays + " hari.",
         confirmLabel: "Tetap hapus",
         destructive: true,
@@ -317,7 +317,7 @@
     const one = ids.length === 1;
     const confirmed = await confirmAction({
       title: one ? `Hapus permanen "${nameOf(ids[0])}"?` : `Hapus permanen ${ids.length} konten?`,
-      description: "Semua output, caption, dan file medianya ikut terhapus. Tidak bisa dikembalikan.",
+      description: "Semua desain, caption, dan file medianya ikut terhapus. Tidak bisa dikembalikan.",
       confirmLabel: "Hapus permanen",
       destructive: true,
     });
@@ -381,14 +381,14 @@
     return "Gambar PNG";
   }
   const downloadIcon = (download: Download) => (download.kind === "video" ? "video" : download.kind === "carousel" ? "carousel" : "image");
-  /** The server records a download when the file is fetched: refresh so "Diunduh" shows. */
+  /** The server records a download when the file is fetched: refresh so "Di-download" shows. */
   let downloadRefresh: ReturnType<typeof setTimeout> | undefined;
   function afterDownload() {
     clearTimeout(downloadRefresh);
     downloadRefresh = setTimeout(() => void invalidateAll(), 1500);
   }
 
-  // --- Tandai sudah diunduh: files taken before downloads were recorded, or outside Ngomten. ---
+  // --- Tandai sudah di-download: files taken before downloads were recorded, or outside Ngomten. ---
   let marking = $state(false);
   async function postJson(url: string, body: unknown) {
     const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -399,8 +399,8 @@
   async function unmarkDownloaded(target: { downloadIds?: string[]; ids?: string[] }, undoing = false) {
     try {
       const result = await postJson("/api/content/downloads/unmark", target);
-      if (!undoing) toast.success(result.contentIds.length === 1 ? "Tanda diunduh dihapus." : `Tanda diunduh dihapus dari ${result.contentIds.length} konten.`);
-      else toast("Tanda diunduh diurungkan.");
+      if (!undoing) toast.success(result.contentIds.length === 1 ? "Tanda di-download dihapus." : `Tanda di-download dihapus dari ${result.contentIds.length} konten.`);
+      else toast("Tanda di-download diurungkan.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Tanda gagal dihapus. Coba lagi.");
     }
@@ -415,7 +415,7 @@
       if (!count) {
         toast(result.skipped[0]?.reason ? `Tidak ada yang ditandai: ${String(result.skipped[0].reason).toLowerCase()}` : "Tidak ada yang ditandai.");
       } else {
-        toast.success(count === 1 && "ids" in target && target.ids.length === 1 ? "Ditandai sudah diunduh" : `${count} konten ditandai sudah diunduh`, {
+        toast.success(count === 1 && "ids" in target && target.ids.length === 1 ? "Ditandai sudah di-download" : `${count} konten ditandai sudah di-download`, {
           description: result.more ? "Masih ada yang lain di saringan ini; tandai lagi untuk sisanya." : undefined,
           duration: 10_000,
           action: { label: "Urungkan", onClick: () => void unmarkDownloaded({ downloadIds: result.downloadIds }, true) },
@@ -492,7 +492,7 @@
     purging = true;
     try {
       const result = await filesRequest("regenerate", { ids });
-      if (result.ok) toast.success(`${result.ok} konten dibuat ulang`, { description: "Media diunduh lagi dari link-nya, lalu desain yang tadinya sudah dirender dirender ulang. Butuh beberapa menit per video.", duration: 10_000 });
+      if (result.ok) toast.success(`${result.ok} konten dibuat ulang`, { description: "Media di-download lagi dari link-nya, lalu desain yang tadinya sudah dirender dirender ulang. Butuh beberapa menit per video.", duration: 10_000 });
       if (result.failed) toast.error([...new Set(result.results.filter((row) => !row.ok).map((row) => row.error))].join(" "));
       stopPicking();
       await invalidateAll();
@@ -505,9 +505,9 @@
 
   async function markAllListed() {
     const confirmed = await confirmAction({
-      title: `Tandai ${data.total} konten sudah diunduh?`,
-      description: "Untuk hasil render yang sudah Anda unduh sebelum unduhan dicatat, atau di luar Ngomten. Bisa diurungkan dari notifikasinya.",
-      confirmLabel: "Tandai sudah diunduh",
+      title: `Tandai ${data.total} konten sudah di-download?`,
+      description: "Untuk hasil render yang sudah Anda download sebelum download dicatat, atau di luar Ngomten. Bisa diurungkan dari notifikasinya.",
+      confirmLabel: "Tandai sudah di-download",
     });
     if (confirmed) await markDownloaded({ query: listParams().toString() });
   }
@@ -551,7 +551,7 @@
       const reasons = new Map<string, number>();
       for (const row of rows) for (const skip of row.skipped || []) reasons.set(skip.reason, (reasons.get(skip.reason) || 0) + 1);
       const noOutput = rows.filter((row) => row.ok && !row.started?.length && !row.skipped?.length).length;
-      if (noOutput) reasons.set("belum punya output", noOutput);
+      if (noOutput) reasons.set("belum punya desain", noOutput);
       const failed = rows.filter((row) => !row.ok).length;
       if (failed) reasons.set("gagal dimulai", failed);
       const skippedText = [...reasons].map(([reason, count]) => `${count} ${reason}`).join(", ");
@@ -666,9 +666,9 @@
         {/if}
         <DropdownMenu.Separator />
         {#if content.downloads?.length && !content.downloaded}
-          <DropdownMenu.Item data-testid="mark-downloaded" onSelect={() => void markDownloaded({ ids: [content.id] })} disabled={marking}><Icon name="check-circle" />Tandai sudah diunduh</DropdownMenu.Item>
+          <DropdownMenu.Item data-testid="mark-downloaded" onSelect={() => void markDownloaded({ ids: [content.id] })} disabled={marking}><Icon name="check-circle" />Tandai sudah di-download</DropdownMenu.Item>
         {:else if content.downloaded?.channel === "manual"}
-          <DropdownMenu.Item data-testid="unmark-downloaded" onSelect={() => void unmarkDownloaded({ ids: [content.id] })}><Icon name="x-circle" />Hapus tanda diunduh</DropdownMenu.Item>
+          <DropdownMenu.Item data-testid="unmark-downloaded" onSelect={() => void unmarkDownloaded({ ids: [content.id] })}><Icon name="x-circle" />Hapus tanda di-download</DropdownMenu.Item>
         {/if}
         <DropdownMenu.Item onSelect={() => void recycle(content)} disabled={recyclingId === content.id}><Icon name="recycle" />Daur ulang</DropdownMenu.Item>
         {#if archivedOf(content)}
@@ -705,7 +705,7 @@
 <!-- In the selection's menu: an action that fits only part of what is ticked says for how many. -->
 {#snippet some(count: number)}{#if count < selectedIds.size}<span class="text-muted-foreground ms-auto ps-3 text-xs tabular-nums">{count} konten</span>{/if}{/snippet}
 
-<div data-slot="page" class="grid gap-4">
+<div data-slot="page">
   <SkipLink to="daftar" label="Lewati ke daftar konten" />
   <PageHeader title={data.trash ? "Tempat sampah" : "Konten"} listFirst={!data.trash} back={data.trash ? { href: "/content", label: "Konten" } : undefined}
     description={data.trash ? `Konten yang dihapus. Pulihkan sebelum ${data.trashDays} hari; setelah itu terhapus permanen bersama file medianya.` : "Semua yang Anda buat dari link, unggahan, atau naskah, beserta hasil render-nya."}>
@@ -763,25 +763,25 @@
 
   {#if data.downloaded === "ready" && data.total > 0 && !data.trash && selectedIds.size === 0}
     <!-- Downloads are recorded since 7 Nov 2026: older renders that were taken out can be marked. -->
-    <div class="bg-muted/40 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2.5 text-sm" data-testid="ready-notice">
+    <div class="box-note flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="ready-notice">
       <Icon name="info" size={16} class="text-muted-foreground shrink-0 max-sm:hidden" />
-      <p class="text-muted-foreground min-w-0 flex-1 basis-64">Unduhan dicatat sejak 7 Nov 2026. Hasil render yang sudah Anda unduh sebelum itu, atau di luar Ngomten, bisa ditandai agar tidak tercampur.</p>
-      <Button variant="outline" size="sm" data-testid="mark-all-downloaded" disabled={marking} onclick={() => void markAllListed()}><Icon name="check-circle" size={15} />Tandai {data.total} sudah diunduh</Button>
+      <p class="text-muted-foreground min-w-0 flex-1 basis-64">Download dicatat sejak 7 Nov 2026. Hasil render yang sudah Anda download sebelum itu, atau di luar Ngomten, bisa ditandai agar tidak tercampur.</p>
+      <Button variant="outline" size="sm" data-testid="mark-all-downloaded" disabled={marking} onclick={() => void markAllListed()}><Icon name="check-circle" size={15} />Tandai {data.total} sudah di-download</Button>
     </div>
   {/if}
 
   {#if data.downloaded === "yes" && data.files !== "purged" && data.total > 0 && (data.files === "kept" || (data.shortcuts?.purged ?? 0) < data.total) && !data.trash && selectedIds.size === 0 && data.canPurge}
-    <!-- Sudah diunduh: their files can go now (the contents stay and can be made again from their links). -->
-    <div class="bg-muted/40 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2.5 text-sm" data-testid="purge-notice">
+    <!-- Sudah di-download: their files can go now (the contents stay and can be made again from their links). -->
+    <div class="box-note flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="purge-notice">
       <Icon name="info" size={16} class="text-muted-foreground shrink-0 max-sm:hidden" />
-      <p class="text-muted-foreground min-w-0 flex-1 basis-64">Sudah diunduh semua? File-nya bisa dihapus untuk mengosongkan penyimpanan. Kontennya tetap ada dan bisa dibuat ulang dari link-nya.</p>
+      <p class="text-muted-foreground min-w-0 flex-1 basis-64">Sudah di-download semua? File-nya bisa dihapus untuk mengosongkan penyimpanan. Kontennya tetap ada dan bisa dibuat ulang dari link-nya.</p>
       <Button variant="outline" size="sm" class="hover:text-destructive" data-testid="purge-all-downloaded" disabled={purging} onclick={() => { const query = listParams(); query.set("files", "kept"); void purgeFiles({ query: query.toString() }, data.files === "kept" ? data.total : null); }}><Icon name="trash" size={15} />Hapus file {data.files === "kept" ? `${data.total} konten` : "semuanya"}</Button>
     </div>
   {/if}
 
   {#if selectedIds.size > 0 || picking}
     <!-- The ticked contents: a line above the list on a computer, a bar in thumb reach (over the bottom nav) on a phone. -->
-    <div class="max-md:bg-background md:bg-muted/60 flex items-center gap-2 text-sm max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:min-h-15.5 max-md:border-t max-md:px-3 max-md:pt-2 max-md:pb-[max(0.5rem,env(safe-area-inset-bottom))] md:min-h-11 md:rounded-lg md:border md:px-2 md:py-1.5" role="toolbar" aria-label="Aksi untuk konten terpilih">
+    <div class="max-md:bg-background md:bg-muted/60 flex items-center gap-2 text-sm max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:min-h-15.5 max-md:border-t max-md:px-3 max-md:pt-2 max-md:pb-[max(0.5rem,env(safe-area-inset-bottom))] md:min-h-11 md:rounded-xl md:border md:px-3 md:py-1.5" role="toolbar" aria-label="Aksi untuk konten terpilih">
       <Button variant="ghost" size="icon-sm" onclick={stopPicking} aria-label="Batalkan pilihan" title="Batalkan pilihan"><Icon name="close" size={16} /></Button>
       <span class="font-medium tabular-nums" aria-live="polite">{selectedIds.size ? `${selectedIds.size} dipilih` : "Pilih konten"}</span>
       {#if selectedIds.size}
@@ -808,7 +808,7 @@
                 {#if data.canPurge}<DropdownMenu.Item variant="destructive" onSelect={() => void purgeContents([...selectedIds])}><Icon name="trash" />Hapus permanen</DropdownMenu.Item>{/if}
               {:else}
                 {#if selectedRenderable.length && selectedDownloadable.length}<DropdownMenu.Item class="md:hidden" disabled={bulkRendering} onSelect={() => void renderSelected(selectedRenderable.map((content) => content.id), true)}><Icon name="film" />Render{@render some(selectedRenderable.length)}</DropdownMenu.Item>{/if}
-                {#if selectedMarkable.length}<DropdownMenu.Item data-testid="bulk-mark-downloaded" disabled={marking} onSelect={() => void markDownloaded({ ids: selectedMarkable.map((content) => content.id) })}><Icon name="check-circle" />Tandai sudah diunduh{@render some(selectedMarkable.length)}</DropdownMenu.Item>{/if}
+                {#if selectedMarkable.length}<DropdownMenu.Item data-testid="bulk-mark-downloaded" disabled={marking} onSelect={() => void markDownloaded({ ids: selectedMarkable.map((content) => content.id) })}><Icon name="check-circle" />Tandai sudah di-download{@render some(selectedMarkable.length)}</DropdownMenu.Item>{/if}
                 {#if selectedListed.length}<DropdownMenu.Item data-testid="bulk-archive" disabled={archiving} onSelect={() => void setArchived(selectedListed.map((content) => content.id), true)}><Icon name="archive" />Arsipkan{@render some(selectedListed.length)}</DropdownMenu.Item>{/if}
                 {#if selectedArchived.length}<DropdownMenu.Item data-testid="bulk-unarchive" disabled={archiving} onSelect={() => void setArchived(selectedArchived.map((content) => content.id), false)}><Icon name="unarchive" />Keluarkan dari Arsip{@render some(selectedArchived.length)}</DropdownMenu.Item>{/if}
                 {#if selectedPurged.length}<DropdownMenu.Item data-testid="bulk-regenerate" disabled={purging} onSelect={() => void regenerate(selectedPurged.map((content) => content.id))}><Icon name="refresh" />Buat ulang{@render some(selectedPurged.length)}</DropdownMenu.Item>{/if}
@@ -824,39 +824,17 @@
   {/if}
 
   <!-- @container: the columns follow the width the list really has, beside an open or a folded sidebar. -->
-  <div id="daftar" tabindex="-1" class={cn("@container/daftar outline-none", view === "table" && "bg-card overflow-hidden rounded-lg border")} role="region" aria-labelledby="results-title">
+  <div id="daftar" tabindex="-1" class={cn("@container/daftar outline-none", view === "table" && "box-flush")} role="region" aria-labelledby="results-title">
     <h2 id="results-title" class="sr-only">{#if data.q}Hasil untuk "{data.q}"{:else}{stageTabs.find((tab) => tab.key === data.stage)?.label} konten{/if}, {data.total}</h2>
     {#if visibleItems.length === 0}
-      <Empty.Root class={cn(view === "grid" && "bg-card rounded-lg border")}>
-        <Empty.Header>
-          <Empty.Media variant="icon"><Icon name={data.trash ? "trash" : "content"} /></Empty.Media>
-          {#if data.trash && !data.q}
-            <Empty.Title>Tempat sampah kosong</Empty.Title>
-            <Empty.Description>Konten yang dihapus ada di sini selama {data.trashDays} hari sebelum terhapus permanen.</Empty.Description>
-          {:else if data.downloaded === "ready" && !data.q && data.stage === "all" && data.kind === "all"}
-            <Empty.Title>Semua sudah diunduh</Empty.Title>
-            <Empty.Description>Tidak ada hasil render yang menunggu diunduh{data.date ? ` (${dateLabel})` : ""}.</Empty.Description>
-          {:else if data.archived === "only" && !data.q && data.stage === "all" && data.kind === "all"}
-            <Empty.Title>Arsip kosong</Empty.Title>
-            <Empty.Description>Arsipkan konten dari menunya, atau otomatis setelah tayang lewat setelan di Akun publikasi.</Empty.Description>
-          {:else if isFiltered}
-            <Empty.Title>{data.q ? "Tidak ada yang cocok" : "Tidak ada konten di saringan ini"}</Empty.Title>
-            <Empty.Description>{data.q ? "Coba kata lain, atau ubah tanggal, tahap, dan jenisnya." : "Ubah tanggal, tahap, jenis, atau unduhan untuk melihat konten lain."}</Empty.Description>
-          {:else}
-            <Empty.Title>Belum ada konten</Empty.Title>
-            <Empty.Description>Tempel link, unggah media, atau tulis naskah. Caption dan template disiapkan setelahnya.</Empty.Description>
-          {/if}
-        </Empty.Header>
-        <Empty.Content>
-          {#if data.trash}
-            <Button variant="outline" href="/content">Kembali ke Konten</Button>
-          {:else if isFiltered}
-            <Button variant="outline" onclick={clearFilters}>Tampilkan semua konten</Button>
-          {:else}
-            <Button href="/content/new"><Icon name="plus" size={16} />Buat konten pertama</Button>
-          {/if}
-        </Empty.Content>
-      </Empty.Root>
+      <EmptyState card={view === "grid"} icon={data.trash ? "trash" : "content"} text={data.trash && !data.q ? `Tempat sampah kosong: konten yang dihapus tersimpan di sini selama ${data.trashDays} hari.`
+        : data.downloaded === "ready" && !data.q && data.stage === "all" && data.kind === "all" ? `Tidak ada hasil render yang menunggu di-download${data.date ? ` (${dateLabel})` : ""}.`
+        : data.archived === "only" && !data.q && data.stage === "all" && data.kind === "all" ? "Belum ada konten di Arsip."
+        : isFiltered ? "Tidak ada konten yang cocok." : "Belum ada konten di workspace ini."}>
+        {#if data.trash}<Button variant="outline" href="/content">Buka Konten</Button>
+        {:else if isFiltered}<Button variant="outline" onclick={clearFilters}>Tampilkan semua</Button>
+        {:else}<Button href="/content/new"><Icon name="plus" size={16} />Buat konten</Button>{/if}
+      </EmptyState>
     {:else if view === "grid"}
       <div class={cn("mb-2 flex items-center gap-2 px-1", !picking && "max-md:hidden")}>
         <Checkbox id="content-select-all" class="after:-inset-[14px]" bind:checked={() => allLoadedSelected, () => toggleAllLoaded()} />
@@ -866,7 +844,7 @@
         {#each visibleItems as content (content.id)}
           {@const selected = selectedIds.has(content.id)}
           {@const status = statusOf(content)}
-          <li class={cn("bg-card group/card relative flex flex-col overflow-hidden rounded-lg border transition-shadow hover:shadow-sm", selected && "ring-ring ring-2")} data-state={selected ? "selected" : undefined}>
+          <li class={cn("box-flush group/card relative flex flex-col transition-colors hover:border-foreground/30", selected && "border-foreground ring-foreground ring-1")} data-state={selected ? "selected" : undefined}>
             <a href={data.trash ? undefined : `/content/${content.id}`} onclick={(event) => tapRow(event, content.id)} class="bg-muted relative block aspect-[4/5] overflow-hidden" tabindex="-1" aria-hidden="true">
               {#if content.thumbAssetId && !brokenThumbs.has(content.thumbAssetId)}
                 <img class="size-full object-cover transition-transform duration-300 group-hover/card:scale-[1.02]" src="/api/assets/{content.thumbAssetId}/thumbnail" alt="" loading="lazy" decoding="async" onerror={() => (brokenThumbs = new Set([...brokenThumbs, content.thumbAssetId]))} />

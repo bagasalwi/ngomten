@@ -128,11 +128,11 @@
     {#if sorted.length}
       <section class="grid gap-2" aria-labelledby="mark-posted-recorded">
         <h3 id="mark-posted-recorded" class="text-sm font-medium">Sudah tercatat</h3>
-        <ul class="grid gap-2">
+        <ul class="box-flush divide-y">
           {#each sorted as row (row.id)}
             {@const status = STATUS[row.status] || STATUS.queued}
             {@const at = row.publishedAt || row.scheduledAt}
-            <li class="flex flex-wrap items-center gap-2 rounded-md border p-2.5">
+            <li class="flex flex-wrap items-center gap-2 px-3 py-2">
               <Icon name={row.platform} size={16} />
               <span class="text-sm font-medium">{PLATFORM_NAME[row.platform] || row.platform}</span>
               <StatusBadge tone={status.tone} label={status.label} />
@@ -157,7 +157,7 @@
         <div class="grid gap-2 sm:grid-cols-2">
           {#each PLATFORMS as platform (platform)}
             {@const marked = markedOn(platform)}
-            <label class="bg-card flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border p-3 has-[:checked]:border-foreground/80 has-[:checked]:shadow-sm">
+            <label class="box-pick flex min-h-14 items-center gap-3">
               <Checkbox bind:checked={chosen[platform]} aria-label={PLATFORM_NAME[platform]} />
               <Icon name={platform} size={20} />
               <span class="grid min-w-0">

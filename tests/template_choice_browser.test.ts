@@ -38,11 +38,11 @@ test("a workspace goes from 38 templates to ten in one save", async () => {
       return refuse ? route.fulfill({ status: 409, json: { error: "“X” sedang dinonaktifkan di bank template." } }) : route.fulfill({ json: {} });
     });
     await page.goto(base);
-    const status = page.getByRole("status").filter({ hasText: "template dipilih" }), bar = page.getByRole("region", { name: "Simpan pilihan template" });
+    const status = page.getByRole("status").filter({ hasText: " dipilih" }), bar = page.getByRole("region", { name: "Simpan pilihan template" });
     const card = (id: string) => page.getByTestId(`choice-${id}`), box = (id: string) => card(id).getByRole("checkbox");
     const total = templates.length;
     await status.waitFor({ timeout: 40_000 }).catch((error: Error) => { throw new Error(`${error.message}\n${errors.join("\n")}`); });
-    expect(await status.innerText()).toBe(`38 dari ${total} template dipilih`);
+    expect(await status.innerText()).toBe(`38 dari ${total} dipilih`);
     expect(await page.getByRole("checkbox").count()).toBe(total);
     expect(await bar.count()).toBe(0);
     // Only the previews near the view are drawn.
@@ -56,13 +56,13 @@ test("a workspace goes from 38 templates to ten in one save", async () => {
 
     // Empty the lot, then ten: the names decide, wherever they stand in the bank.
     await page.getByRole("button", { name: "Kosongkan", exact: true }).click();
-    expect(await status.innerText()).toBe(`0 dari ${total} template dipilih`);
-    expect(await card(templates[0].id).innerText()).toContain("Tanpa ini, draft otomatis tidak membuat output.");
+    expect(await status.innerText()).toBe(`0 dari ${total} dipilih`);
+    expect(await card(templates[0].id).innerText()).toContain("Tanpa ini, draft otomatis tidak membuat desain.");
     const ten = [60, 3, 1, 12, 70, 25, 7, 41, 20, 33].map((i) => templates[i].id);
     for (const id of ten.slice(0, 9)) await card(id).click();
     await box(ten[9]).focus();
     await page.keyboard.press("Space");
-    expect(await status.innerText()).toBe(`10 dari ${total} template dipilih`);
+    expect(await status.innerText()).toBe(`10 dari ${total} dipilih`);
     expect(await bar.innerText()).toContain("10 template aktif · 3 ditambah · 31 dimatikan · belum disimpan");
 
     // Filters: the bulk buttons only touch what is shown, and say so.
@@ -71,14 +71,14 @@ test("a workspace goes from 38 templates to ten in one save", async () => {
     if (shots) await page.screenshot({ path: resolve(shots, "pilih-sepuluh-1440.png") });
     await page.getByRole("group", { name: "Filter pilihan" }).getByRole("button", { name: "Semua" }).click();
     const extra = templates[50];
-    await page.getByLabel("Cari template").fill(extra.name);
+    await page.getByRole("searchbox", { name: "Cari template" }).fill(extra.name);
     const shown = await page.getByRole("checkbox").count();
     expect(shown).toBeGreaterThan(0);
     expect(shown).toBeLessThan(total);
     await page.getByRole("button", { name: "Pilih yang tampil" }).click();
     expect(await box(extra.id).getAttribute("aria-checked")).toBe("true");
     await page.getByRole("button", { name: "Kosongkan yang tampil" }).click();
-    await page.getByLabel("Cari template").fill("tidak ada nama begini");
+    await page.getByRole("searchbox", { name: "Cari template" }).fill("tidak ada nama begini");
     await page.getByText("Tidak ada template yang cocok").waitFor();
     await page.getByRole("button", { name: "Tampilkan semua" }).click();
     for (const id of ten) if ((await box(id).getAttribute("aria-checked")) !== "true") await card(id).click();
@@ -87,7 +87,7 @@ test("a workspace goes from 38 templates to ten in one save", async () => {
     refuse = true;
     await bar.getByRole("button", { name: "Simpan pilihan" }).click();
     await bar.getByText("sedang dinonaktifkan di bank template").waitFor();
-    expect(await status.innerText()).toBe(`10 dari ${total} template dipilih`);
+    expect(await status.innerText()).toBe(`10 dari ${total} dipilih`);
     refuse = false;
     await bar.getByRole("button", { name: "Simpan pilihan" }).click();
     await page.getByText("10 template aktif di Workspace uji.").waitFor();
@@ -99,13 +99,24 @@ test("a workspace goes from 38 templates to ten in one save", async () => {
     expect(sent.at(-1)[2]).toEqual({ templateIds: templates.slice(0, 38).map((row: any) => row.id) });
     // Batalkan goes back to what is saved.
     await bar.getByRole("button", { name: "Batalkan" }).click();
-    expect(await status.innerText()).toBe(`38 dari ${total} template dipilih`);
+    expect(await status.innerText()).toBe(`38 dari ${total} dipilih`);
     expect(await bar.count()).toBe(0);
 
     for (const [width, dark] of [[768, false], [375, false], [375, true]] as const) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(`${base}${dark ? "?dark" : ""}`);
       await status.waitFor();
+      if (width < 768) {
+        // A phone starts with the families as rows: nothing of them is drawn until one is opened.
+        expect(await page.getByRole("checkbox").count()).toBe(0);
+        const rows = page.getByRole("button", { name: /dari \d+ dipilih/ });
+        expect((await page.evaluate(() => document.documentElement.scrollHeight)) / 800).toBeLessThan(2);
+        await rows.first().click();
+        expect(await page.getByRole("checkbox").count()).toBeGreaterThan(0);
+        // What a search finds is open by itself.
+        await page.getByRole("searchbox", { name: "Cari template" }).fill(templates[1].name);
+        await card(templates[1].id).waitFor();
+      }
       await card(templates[1].id).click();
       await bar.waitFor();
       expect([width, dark, await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)]).toEqual([width, dark, 0]);

@@ -1,6 +1,6 @@
 /**
  * Music layouts: five 9:16 music reels that share the Music template's lyrics engine (lyrics state,
- * Generate lirik, romaji parts, karaoke and karaoke romaji, lyric fonts, offsets, card title and
+ * Buat lirik, romaji parts, karaoke and karaoke romaji, lyric fonts, offsets, card title and
  * credit validation, see music-lyrics.ts and timed-text.ts) and differ in design:
  *  - Now Playing: the clip as a square cover over its own blurred copy, a player with a progress bar;
  *  - Big Lyrics: a 16:9 clip on top, the current line large with the lines before and after;
@@ -233,7 +233,7 @@ export function validateMusicLayout(input: unknown, options: { duration?: number
   if (lineIssue) return lineIssue;
   if (options.forRender) {
     if (!String(c.creditLine).trim()) return "Isi baris kredit/sumber lagu sebelum render.";
-    if (lyrics.status === "pending") return "Lirik masih dibuat. Tunggu sampai Generate lirik selesai.";
+    if (lyrics.status === "pending") return "Lirik masih dibuat. Tunggu sampai selesai.";
   }
   return null;
 }

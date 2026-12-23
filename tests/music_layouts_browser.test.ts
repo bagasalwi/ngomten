@@ -30,7 +30,7 @@ const saved = () => JSON.parse(localStorage.getItem("ml-config") || "{}");
 /** The lyric layer's text without the karaoke highlight copies. */
 const lyricText = () => { const layer = document.querySelector(".ml-lyrics-layer"); if (!layer) return ""; const copy = layer.cloneNode(true) as HTMLElement; copy.querySelectorAll("[aria-hidden]").forEach((el) => el.remove()); return copy.textContent || ""; };
 
-test("music layouts editor: choose each design, Generate lirik, edit texts, drag, resize, persist", async () => {
+test("music layouts editor: choose each design, Buat lirik, edit texts, drag, resize, persist", async () => {
   const root = resolve("apps/web");
   const shots = process.env.MUSIC_LAYOUT_SCREENSHOTS || await mkdtemp(resolve(tmpdir(), "music-layouts-browser-"));
   await mkdir(shots, { recursive: true });
@@ -65,7 +65,7 @@ test("music layouts editor: choose each design, Generate lirik, edit texts, drag
     }
     const context = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
     await context.route("**/api/storage/music-fixture.svg", (route: any) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><rect width="1920" height="1080" fill="#5b2a86"/><circle cx="1300" cy="380" r="200" fill="#ffd38a"/><rect y="700" width="1920" height="380" fill="#1b1033"/></svg>' }));
-    // Generate lirik: the server job (LRCLIB + AI) is stubbed by its API: pending, then ready.
+    // Buat lirik: the server job (LRCLIB + AI) is stubbed by its API: pending, then ready.
     const requests: any[] = [];
     await context.route("**/api/outputs/fixture-output/lyrics", async (route: any) => {
       if (route.request().method() === "POST") {
@@ -94,8 +94,8 @@ test("music layouts editor: choose each design, Generate lirik, edit texts, drag
     expect(await page.getByLabel("Sumber / kredit (wajib)").inputValue()).toBe("© 5pb. Records · Lirik: LRCLIB");
     expect(await page.evaluate(() => localStorage.getItem("ml-template"))).toBe("tmpl_music_now_playing");
 
-    // Generate lirik again with the typed song: the request carries it.
-    await page.getByRole("button", { name: "Generate lirik" }).click();
+    // Buat lirik again with the typed song: the request carries it.
+    await page.getByRole("button", { name: "Buat lirik" }).click();
     // Lines exist already: replacing them asks first.
     await page.getByTestId("confirm-action").click();
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("ml-config") || "{}").lyrics?.status === "ready" && JSON.parse(localStorage.getItem("ml-config") || "{}").lyrics?.requestId === "r2", undefined, { timeout: 20000 });

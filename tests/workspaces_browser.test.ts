@@ -135,7 +135,8 @@ test("the menu by role, settings as tabs, the workspace switcher and /workspaces
     const bar = page.getByRole("region", { name: "Simpan link in bio" });
     await bar.getByRole("button", { name: "Simpan" }).waitFor();
     const place = (await bar.boundingBox())!;
-    expect(place.y + place.height).toBeGreaterThan(830);
+    // Under the form when it is short, at the bottom of the screen when it is long: in view either way.
+    expect([place.y > 600, place.y + place.height <= 900]).toEqual([true, true]);
     await bar.getByRole("button", { name: "Batalkan" }).click();
     await bar.waitFor({ state: "detached" });
     // Where the tabs do not fit they are one button with the same list.

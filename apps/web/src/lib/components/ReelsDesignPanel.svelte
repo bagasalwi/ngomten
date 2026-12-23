@@ -169,11 +169,8 @@
         <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" disabled={requestingTranscript} on:click={requestTranscript}>{requestingTranscript ? "Menjadwalkan…" : "Buat transkrip ucapan"}</button>
       {/if}
     {/if}
-    <div class="ins-label">
-      <label for="rq-quote-text">Teks kutipan</label>
-      <textarea id="rq-quote-text" rows="3" class="{ui.textarea} font-semibold" maxlength={REELS_TEXT_LIMITS.quoteText} value={c.quoteText} placeholder="Contoh: Kalau besok kota ini hilang, aku mau mengingat senjanya." on:input={(e) => set({ quoteText: e.currentTarget.value })}></textarea>
-      <span class="text-muted-foreground text-xs">Tulis <code>**kata**</code> untuk warna sorotan (atur di Media &amp; Gaya → Kutipan).</span>
-    </div>
+    <TitleField id="rq-quote-text" label="Teks kutipan" rows={3} task="" maxLength={REELS_TEXT_LIMITS.quoteText} value={c.quoteText || ""} onChange={(next) => set({ quoteText: next })}
+      placeholder="Contoh: Kalau besok kota ini hilang, aku mau mengingat senjanya." emphasis="warna sorotan" hint="Kata yang ditebalkan memakai warna sorotan (atur di Media & Gaya → Kutipan)." />
     <div class="ins-label">
       <label for="rq-subtext">Teks tambahan (opsional)</label>
       <input id="rq-subtext" type="text" class="{ui.input}" maxlength={REELS_TEXT_LIMITS.quoteSubtext} value={c.quoteSubtext} placeholder="Contoh: Frieren: Beyond Journey's End · Sumber: Crunchyroll" on:input={(e) => set({ quoteSubtext: e.currentTarget.value })} />
@@ -236,7 +233,7 @@
       value={c.headline || ""}
       onChange={(next) => set({ headline: next })}
       maxLength={REELS_TEXT_LIMITS.headline}
-      placeholder="Contoh: Trailer 1 vs Trailer 2: **apa yang berubah?**"
+      placeholder="Contoh: Trailer 1 vs Trailer 2: apa yang berubah?"
       emphasis="kotak warna"
     />
   </section>
@@ -273,7 +270,7 @@
 {/if}
 
 <style>
-  .rq-lines { display: grid; gap: .25rem; max-height: 16rem; overflow-y: auto; padding: .25rem; border: 1px solid var(--border); border-radius: .75rem; }
+  .rq-lines { display: grid; gap: .25rem; max-height: 16rem; overflow-y: auto; padding: .25rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); }
   .rq-line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .375rem .5rem; border: 0; border-radius: .5rem; background: transparent; color: inherit; text-align: left; font-size: .8125rem; }
   .rq-line:hover, .rq-line:focus-visible { background: var(--muted); }
   .rq-line[aria-selected="true"] { background: var(--muted); font-weight: 600; }

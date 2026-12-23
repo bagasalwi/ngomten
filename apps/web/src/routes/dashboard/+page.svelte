@@ -1,6 +1,7 @@
 <script lang="ts">
   import { page } from "$app/stores";
   import { DEFAULT_TIME_ZONE } from "@ngomten/shared/src/timezone";
+  import EmptyState from "$lib/components/EmptyState.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import StatusBadge, { TONE_FROM_COLOR, type StatusTone } from "$lib/components/StatusBadge.svelte";
   import QuickActions from "$lib/components/QuickActions.svelte";
@@ -8,9 +9,10 @@
   import ContentThumb from "$lib/components/ContentThumb.svelte";
   import WeekBars from "$lib/components/WeekBars.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Kbd } from "$lib/components/ui/kbd/index.js";
+  import { sourceLabel } from "$lib/content-row";
+  import { jobLabel, jobStatus } from "$lib/job-labels";
   import { workflowStageLabel } from "$lib/workflow";
 
   let { data } = $props();
@@ -18,20 +20,12 @@
   const contents = $derived(data.contents);
   const counts = $derived(data.counts);
   const todo = $derived(data.todo);
-  const workspaceName = $derived(String($page.data?.workspace?.name || ""));
   const timeZone = $derived(String($page.data?.timeZone || DEFAULT_TIME_ZONE));
   const today = $derived(new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", timeZone }));
   const firstName = $derived(String($page.data?.user?.name || $page.data?.user?.username || "").split(" ")[0]);
 
   const stageLabel: Record<string, string> = workflowStageLabel;
   const stageColor: Record<string, string> = { draft: "secondary", generated: "blue", rendered: "green", failed: "red" };
-  const jobLabel: Record<string, string> = {
-    "content.process": "Proses konten", "media.download": "Unduh media", "media.normalize": "Normalisasi media",
-    "video.render": "Render video", "carousel.render": "Render carousel", "caption.generate": "Buat caption",
-    "metadata.resolve": "Cari metadata", "weekly-releases.create": "Rilis minggu ini", "media.slim": "Perkecil video", "media.join": "Gabung video",
-  };
-  const jobStatusLabel: Record<string, string> = { pending: "Menunggu", locked: "Diambil", running: "Berjalan", completed: "Selesai", failed: "Gagal" };
-  const jobStatusColor: Record<string, string> = { pending: "secondary", locked: "secondary", running: "blue", completed: "green", failed: "red" };
   const platformName: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
 
   function relativeTime(value: string | Date) {
@@ -60,7 +54,7 @@
     { key: "post", icon: "send", tone: "danger", count: todo.postTrouble, text: "publikasi perlu dicek", hint: "Gagal tayang atau butuh tindakan di akunnya.", href: "/posts?status=trouble", action: "Buka Publikasi" },
     { key: "incomplete", icon: "alert-triangle", tone: "warning", count: todo.incomplete?.count ?? 0, text: "konten perlu dilengkapi", hint: "Masih memakai teks contoh, belum ada judul, atau belum ada caption.", href: todo.incomplete?.href ?? "/content?kind=incomplete", action: "Lengkapi" },
     { key: "render", icon: "film", tone: "info", count: todo.readyToRender?.count ?? 0, text: "konten siap render", hint: "Caption dan desainnya sudah ada.", href: todo.readyToRender?.href ?? "/content?stage=generated", action: "Render" },
-    { key: "download", icon: "download", tone: "success", count: todo.readyToDownload, text: "hasil render belum diunduh", hint: "Sudah dirender, belum diunduh atau diposting.", href: "/content?downloaded=ready", action: "Unduh" },
+    { key: "download", icon: "download", tone: "success", count: todo.readyToDownload, text: "hasil render belum di-download", hint: "Sudah dirender, belum di-download atau diposting.", href: "/content?downloaded=ready", action: "Download" },
   ] as Todo[]).filter((item) => item.count > 0));
   // Older than two weeks: named once, so a backlog never hides what is new.
   const older = $derived([
@@ -92,17 +86,17 @@
   function hideSetup() { setupHidden = true; try { localStorage.setItem(setupKey, "1"); } catch { /* stays hidden until the page closes */ } }
   const setupDone = $derived(setupSteps.filter((step) => step.done).length);
 
-  const rowClass = "hover:bg-accent/50 flex items-center justify-between gap-4 px-6 py-3 text-foreground no-underline";
+  const rowClass = "hover:bg-accent/50 flex items-center justify-between gap-4 px-(--card-spacing) py-3 text-foreground no-underline";
 </script>
 
 <svelte:head>
   <title>Dashboard · Ngomten</title>
 </svelte:head>
 
-<div data-slot="page" class="grid gap-8">
-  <!-- The landing page's voice: a serif greeting with the name in the bold italic. -->
-  <header class="grid gap-3">
-    <span class="text-muted-foreground font-mono text-xs tracking-[.08em] uppercase">{[workspaceName, today].filter(Boolean).join(" · ")}</span>
+<div data-slot="page">
+  <!-- The one serif title inside the app: the greeting, with the name in the bold italic. -->
+  <header class="grid gap-1.5">
+    <p class="text-muted-foreground text-sm">{today}</p>
     <h1 class="font-serif text-4xl leading-[1.05] font-normal tracking-tight text-balance md:text-5xl">
       {#if firstName}Halo, <em class="font-semibold">{firstName}.</em>{:else}Dashboard{/if}
     </h1>
@@ -124,14 +118,14 @@
     <Card.Root class="gap-0 py-0" role="region" aria-labelledby="setup-title" data-testid="dashboard-setup">
       <Card.Header class="flex items-center justify-between gap-3 border-b py-4">
         <div class="grid gap-0.5">
-          <Card.Title id="setup-title" class="font-serif text-xl font-normal tracking-tight">Siapkan <em class="font-semibold">workspace</em></Card.Title>
+          <Card.Title id="setup-title">Siapkan workspace</Card.Title>
           <Card.Description class="text-xs tabular-nums">{setupDone} dari {setupSteps.length} langkah selesai</Card.Description>
         </div>
         <Button variant="ghost" size="sm" onclick={hideSetup}>Sembunyikan</Button>
       </Card.Header>
       <ol class="divide-y">
         {#each setupSteps as step (step.key)}
-          <li class="flex flex-wrap items-center gap-3 px-6 py-3">
+          <li class="flex flex-wrap items-center gap-3 px-(--card-spacing) py-3">
             <span class={step.done ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"} aria-hidden="true"><Icon name={step.done ? "check-circle" : "clock"} size={18} /></span>
             <span class="grid min-w-0 flex-1 basis-48 gap-0.5">
               <span class={["text-sm font-medium", step.done && "text-muted-foreground line-through"]}>{step.label}<span class="sr-only">{step.done ? " (selesai)" : " (belum)"}</span></span>
@@ -148,10 +142,10 @@
     <div class="grid items-start gap-4 lg:grid-cols-3">
       <Card.Root class="gap-0 py-0 lg:col-span-2" role="region" aria-labelledby="todo-title" data-testid="dashboard-todo">
         <Card.Header class="border-b py-4">
-          <Card.Title id="todo-title" class="font-serif text-xl font-normal tracking-tight">Perlu <em class="font-semibold">dikerjakan</em></Card.Title>
+          <Card.Title id="todo-title">Perlu dikerjakan</Card.Title>
         </Card.Header>
         {#if todos.length === 0}
-          <p class="text-muted-foreground flex items-center gap-2 px-6 py-6 text-sm"><Icon name="check-circle" size={16} class="text-emerald-600 dark:text-emerald-400" />Semua beres. Tidak ada render gagal, konten setengah jadi, atau hasil yang belum diunduh.</p>
+          <p class="text-muted-foreground flex items-center gap-2 p-(--card-spacing) text-sm"><Icon name="check-circle" size={16} class="text-emerald-600 dark:text-emerald-400" />Semua beres. Tidak ada render gagal, konten setengah jadi, atau hasil yang belum di-download.</p>
         {:else}
           <ul class="divide-y">
             {#each todos as item (item.key)}
@@ -169,16 +163,16 @@
           </ul>
         {/if}
         {#if older.length}
-          <p class="text-muted-foreground border-t px-6 py-3 text-sm tabular-nums" data-testid="todo-older">Lebih dari dua minggu: {#each older as item, index (item.text)}{index ? ", " : ""}<a href={item.work!.olderHref} class="hover:text-foreground underline underline-offset-4">{item.work!.older} {item.text}</a>{/each}</p>
+          <p class="text-muted-foreground border-t px-(--card-spacing) py-3 text-sm tabular-nums" data-testid="todo-older">Lebih dari dua minggu: {#each older as item, index (item.text)}{index ? ", " : ""}<a href={item.work!.olderHref} class="hover:text-foreground underline underline-offset-4">{item.work!.older} {item.text}</a>{/each}</p>
         {/if}
       </Card.Root>
 
       {#if lastEdited}
         <Card.Root class="gap-0 py-0" role="region" aria-labelledby="resume-title" data-testid="dashboard-resume">
           <Card.Header class="border-b py-4">
-            <Card.Title id="resume-title" class="font-serif text-xl font-normal tracking-tight">Lanjutkan</Card.Title>
+            <Card.Title id="resume-title">Lanjutkan</Card.Title>
           </Card.Header>
-          <div class="grid gap-4 p-6">
+          <div class="grid gap-4 p-(--card-spacing)">
             <div class="flex items-start gap-3">
               <ContentThumb assetId={lastEdited.thumbAssetId} sourceType={lastEdited.sourceType || ""} size="md" />
               <div class="grid min-w-0 flex-1 gap-1">
@@ -196,7 +190,7 @@
 
   <section aria-labelledby="shortcuts-title" class="grid gap-3">
     <div class="flex items-baseline justify-between gap-4">
-      <h2 id="shortcuts-title" class="font-serif text-2xl font-normal tracking-tight">Mulai <em class="font-semibold">cepat</em></h2>
+      <h2 id="shortcuts-title" class="text-base font-semibold">Mulai cepat</h2>
       <span class="text-muted-foreground hidden items-center gap-1 text-xs sm:inline-flex">Tekan <Kbd>?</Kbd> untuk semua pintasan</span>
     </div>
     <QuickActions label="Mulai cepat" exclude={["queue"]} />
@@ -205,7 +199,7 @@
   <div class="grid items-start gap-4 lg:grid-cols-3">
     <Card.Root class="gap-0 py-0 lg:col-span-2" role="region" aria-labelledby="recent-title">
       <Card.Header class="flex flex-wrap items-center justify-between gap-2 border-b py-4">
-        <Card.Title id="recent-title" class="font-serif text-xl font-normal tracking-tight">Konten terbaru</Card.Title>
+        <Card.Title id="recent-title">Konten terbaru</Card.Title>
         <!-- The three stages as one quiet row of links, in place of six number tiles. -->
         <nav class="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" aria-label="Tahap produksi" data-testid="dashboard-pipeline">
           {#each pipeline as stage (stage.label)}
@@ -215,14 +209,7 @@
         </nav>
       </Card.Header>
       {#if contents.length === 0}
-        <Empty.Root class="border-0">
-          <Empty.Header>
-            <Empty.Media variant="icon"><Icon name="content" /></Empty.Media>
-            <Empty.Title>Belum ada konten</Empty.Title>
-            <Empty.Description>Tempel link, unggah media, atau tulis naskah. Caption dan template disiapkan setelahnya.</Empty.Description>
-          </Empty.Header>
-          <Empty.Content><Button href="/content/new"><Icon name="plus" />Buat konten pertama</Button></Empty.Content>
-        </Empty.Root>
+        <EmptyState icon="content" text="Belum ada konten di workspace ini."><Button href="/content/new"><Icon name="plus" />Buat konten</Button></EmptyState>
       {:else}
         <ul class="divide-y">
           {#each contents as content (content.id)}
@@ -231,7 +218,7 @@
                 <ContentThumb assetId={content.thumbAssetId} sourceType={content.sourceType || ""} size="sm" />
                 <span class="min-w-0 flex-1">
                   <span class="block truncate text-sm font-medium">{content.displayTitle}</span>
-                  <span class="text-muted-foreground text-xs">{content.sourceType} · {relativeTime(content.updatedAt || content.createdAt)}{content.outputCount ? ` · ${content.renderedCount}/${content.outputCount} output` : ""}</span>
+                  <span class="text-muted-foreground text-xs">{sourceLabel(content.sourceType)} · {relativeTime(content.updatedAt || content.createdAt)}{Number(content.outputCount) > 1 ? ` · ${content.renderedCount} dari ${content.outputCount} dirender` : ""}</span>
                 </span>
                 <StatusBadge tone={TONE_FROM_COLOR[stageColor[content.stage] || "secondary"]} label={stageLabel[content.stage] || content.stage} />
               </a>
@@ -245,11 +232,11 @@
       <!-- Jadwal publikasi: what goes out next, and what did not go out. -->
       <Card.Root class="gap-0 py-0" role="region" aria-labelledby="publishing-title" data-testid="dashboard-publishing">
         <Card.Header class="flex items-center justify-between border-b py-4">
-          <Card.Title id="publishing-title" class="font-serif text-xl font-normal tracking-tight">Jadwal publikasi</Card.Title>
+          <Card.Title id="publishing-title">Jadwal publikasi</Card.Title>
           <Button variant="ghost" size="sm" href="/posts">Publikasi</Button>
         </Card.Header>
         {#if !data.publishing.waiting.length && !data.publishing.trouble.length}
-          <div class="grid gap-3 px-6 py-6">
+          <div class="grid gap-3 p-(--card-spacing)">
             <p class="text-muted-foreground text-sm">Belum ada post yang dijadwalkan.</p>
             <Button variant="outline" size="sm" href="/posts/new" class="w-fit"><Icon name="plus" />Buat post</Button>
           </div>
@@ -274,7 +261,7 @@
               </a></li>
             {/each}
           </ul>
-          {#if data.publishing.waitingTotal > data.publishing.waiting.length}<p class="text-muted-foreground border-t px-6 py-3 text-xs">{data.publishing.waitingTotal - data.publishing.waiting.length} post lain menunggu jadwalnya.</p>{/if}
+          {#if data.publishing.waitingTotal > data.publishing.waiting.length}<p class="text-muted-foreground border-t px-(--card-spacing) py-3 text-xs">{data.publishing.waitingTotal - data.publishing.waiting.length} post lain menunggu jadwalnya.</p>{/if}
         {/if}
       </Card.Root>
 
@@ -283,18 +270,18 @@
         <Card.Root class="gap-0 py-0" role="region" aria-labelledby="topics-title">
           <Card.Header class="flex items-start justify-between gap-3 border-b py-4">
             <div class="grid gap-0.5">
-              <Card.Title id="topics-title" class="font-serif text-xl font-normal tracking-tight">{data.topics.length ? `${data.topics.length} topik hari ini` : "Topik hari ini"}</Card.Title>
+              <Card.Title id="topics-title">{data.topics.length ? `${data.topics.length} topik hari ini` : "Topik hari ini"}</Card.Title>
               <Card.Description class="text-xs">Ditulis dua media atau lebih dalam 24 jam terakhir.</Card.Description>
             </div>
             <Button variant="ghost" size="sm" href="/source-drafts">Draft sumber{data.inboxDrafts ? ` · ${data.inboxDrafts}` : ""}</Button>
           </Card.Header>
           {#if !data.topics.length}
-            <p class="text-muted-foreground px-6 py-6 text-sm">Belum ada berita yang ditulis dua media atau lebih hari ini.</p>
+            <p class="text-muted-foreground p-(--card-spacing) text-sm">Belum ada berita yang ditulis dua media atau lebih hari ini.</p>
           {:else}
             <ol class="divide-y">
               {#each data.topics as topic, index (topic.leadId)}
-                <li class="flex items-start gap-3 px-6 py-3">
-                  <span class="text-muted-foreground w-4 shrink-0 pt-px font-serif text-sm tabular-nums" aria-hidden="true">{index + 1}</span>
+                <li class="flex items-start gap-3 px-(--card-spacing) py-3">
+                  <span class="text-muted-foreground w-4 shrink-0 pt-px text-xs tabular-nums" aria-hidden="true">{index + 1}</span>
                   <div class="grid min-w-0 flex-1 gap-0.5">
                     <strong class="truncate text-sm font-semibold">{topic.label}</strong>
                     {#if topic.headline}<span class="text-muted-foreground line-clamp-2 text-xs">{topic.headline}</span>{/if}
@@ -312,18 +299,18 @@
       {#if data.jobs.length}
         <Card.Root class="gap-0 py-0" role="region" aria-labelledby="queue-title" data-testid="dashboard-queue">
           <Card.Header class="flex items-center justify-between border-b py-4">
-            <Card.Title id="queue-title" class="font-serif text-xl font-normal tracking-tight">Sedang diproses</Card.Title>
+            <Card.Title id="queue-title">Sedang diproses</Card.Title>
             {#if $page.data.isAppAdmin}<Button variant="ghost" size="sm" href="/jobs">Antrian</Button>{/if}
           </Card.Header>
           <ul class="divide-y">
             {#each data.jobs as job (job.id)}
               <li>
-                <svelte:element this={job.contentId ? "a" : "div"} href={job.contentId ? `/content/${job.contentId}` : undefined} class={job.contentId ? rowClass : "flex items-center justify-between gap-4 px-6 py-3"}>
+                <svelte:element this={job.contentId ? "a" : "div"} href={job.contentId ? `/content/${job.contentId}` : undefined} class={job.contentId ? rowClass : "flex items-center justify-between gap-4 px-(--card-spacing) py-3"}>
                   <span class="min-w-0">
-                    <span class="block truncate text-sm font-medium" title={job.contentTitle || undefined}>{job.contentTitle || jobLabel[job.type] || job.type}</span>
-                    <span class="text-muted-foreground text-xs">{job.contentTitle ? `${jobLabel[job.type] || job.type} · ` : ""}{relativeTime(job.createdAt)}</span>
+                    <span class="block truncate text-sm font-medium" title={job.contentTitle || undefined}>{job.contentTitle || jobLabel(job.type)}</span>
+                    <span class="text-muted-foreground text-xs">{job.contentTitle ? `${jobLabel(job.type)} · ` : ""}{relativeTime(job.createdAt)}</span>
                   </span>
-                  <StatusBadge tone={TONE_FROM_COLOR[jobStatusColor[job.status] || "secondary"]} label={jobStatusLabel[job.status] || job.status} />
+                  <StatusBadge tone={jobStatus(job.status).tone} label={jobStatus(job.status).label} />
                 </svelte:element>
               </li>
             {/each}
@@ -335,11 +322,11 @@
       {#if data.trend.length && trendTotal > 0}
         <Card.Root class="gap-0 py-0" role="region" aria-labelledby="trend-title" data-testid="dashboard-trend">
           <Card.Header class="border-b py-4">
-            <Card.Title id="trend-title" class="font-serif text-xl font-normal tracking-tight">Render per minggu</Card.Title>
+            <Card.Title id="trend-title">Render per minggu</Card.Title>
           </Card.Header>
-          <div class="grid gap-4 p-6">
+          <div class="grid gap-4 p-(--card-spacing)">
             <div class="flex items-baseline gap-2">
-              <span class="font-serif text-4xl font-medium tabular-nums">{thisWeek}</span>
+              <span class="text-2xl font-semibold tabular-nums">{thisWeek}</span>
               <span class="text-muted-foreground text-sm">minggu ini · {lastWeek} minggu lalu</span>
             </div>
             <WeekBars weeks={data.trend} />

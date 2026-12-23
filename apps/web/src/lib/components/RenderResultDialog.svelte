@@ -22,8 +22,8 @@
       <Dialog.Title>Hasil render</Dialog.Title>
       <Dialog.Description>
         {#if outdated}Ini file dari sebelum desain terakhir diubah. Render ulang untuk melihat versi terbaru.
-        {:else if kind === "video"}Video yang akan diunduh atau dipublikasikan.
-        {:else}{files.length > 1 ? `${files.length} gambar yang akan diunduh atau dipublikasikan, sesuai urutan halaman.` : "Gambar yang akan diunduh atau dipublikasikan."}{/if}
+        {:else if kind === "video"}Video yang akan di-download atau dipublikasikan.
+        {:else}{files.length > 1 ? `${files.length} gambar yang akan di-download atau dipublikasikan, sesuai urutan halaman.` : "Gambar yang akan di-download atau dipublikasikan."}{/if}
       </Dialog.Description>
     </Dialog.Header>
     {#if open}

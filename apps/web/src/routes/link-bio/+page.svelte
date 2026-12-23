@@ -83,7 +83,7 @@
   <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
     <Card.Root>
       <Card.Content class="grid gap-6">
-        <div class="flex items-start gap-3 rounded-lg border p-4">
+        <div class="flex items-start gap-3">
           <Switch id="bio-enabled" bind:checked={bio.enabled} class="mt-0.5" />
           <Label for="bio-enabled" class="grid min-w-0 gap-1 font-normal">
             <span class="font-medium">Halaman tayang</span>
@@ -108,7 +108,7 @@
         <fieldset class="grid gap-3">
           <legend class="mb-2 text-sm font-medium">Tautan</legend>
           {#each bio.links as link, index (index)}
-            <div class="grid gap-2 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] sm:items-end">
+            <div class="box-tile grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] sm:items-end">
               <div class="grid gap-1.5">
                 <Label for="bio-link-label-{index}" class="text-xs">Judul</Label>
                 <Input id="bio-link-label-{index}" maxlength={60} bind:value={link.label} placeholder="Podcast terbaru" />
@@ -130,7 +130,7 @@
           {#if bio.links.length >= MAX_LINKS}<p class="text-muted-foreground text-xs">Maksimal {MAX_LINKS} tautan.</p>{/if}
         </fieldset>
 
-        <div class="flex items-start gap-3 rounded-lg border p-4">
+        <div class="flex items-start gap-3">
           <Switch id="bio-posts" bind:checked={bio.showPosts} class="mt-0.5" />
           <Label for="bio-posts" class="grid min-w-0 gap-1 font-normal">
             <span class="font-medium">Tampilkan post terbaru</span>
@@ -142,7 +142,7 @@
 
     <aside class="grid gap-2 lg:sticky lg:top-4" aria-label="Pratinjau">
       <p class="text-muted-foreground text-xs font-medium">Pratinjau</p>
-      <div class="bg-background grid justify-items-center gap-3 rounded-xl border p-5 text-center">
+      <div class="box-tile bg-background! grid justify-items-center gap-3 text-center">
         {#if brand?.primaryLogoUrl}<img src={brand.primaryLogoUrl} alt="" class="bg-muted size-14 rounded-full border object-contain p-1.5" />{/if}
         <p class="text-sm font-semibold">{name}</p>
         {#if bio.description}<p class="text-muted-foreground text-xs text-pretty">{bio.description}</p>{/if}

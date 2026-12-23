@@ -74,7 +74,7 @@
   {:else}
     <SizeField label="Garis bingkai gambar" value={value.mediaBorder ?? 4} min={MEDIA_BORDER.min} max={MEDIA_BORDER.max} release hint="Warna bingkai ikut warna kutipan." data-task="media" data-task-adv onchange={(next) => set('mediaBorder', next)} />
   {/if}
-  <p class="text-muted-foreground text-xs" data-task="judul">Font, ukuran, warna, dan perataan tiap teks ada di Tipografi. Tulis frasa di antara **dua bintang** supaya tebal{value.cleanLayout === 'judul-foto' ? ' dan berwarna penekanan' : ''}.</p>
+  <p class="text-muted-foreground text-xs" data-task="judul">Font, ukuran, warna, dan perataan tiap teks ada di Tipografi.{value.cleanLayout === 'judul-foto' ? ' Kata yang ditebalkan juga berwarna penekanan.' : ''}</p>
   <ElementPositionControls {value} height={canvasHeight} parts={[{ part: 'text', task: 'judul' }, { part: 'category', task: 'kategori' }, { part: 'source', task: 'sumber' }, { part: 'media', task: 'media' }, { part: 'logo', task: 'logo' }]} on:change={e => dispatch('change', e.detail)} />
 </section>
 {:else if stiker}
@@ -98,7 +98,7 @@
   <div data-task="warna"><HexColorControl label="Warna halaman" value={value.backgroundColor || pageColor} on:change={e => set('backgroundColor', e.detail)} /></div>
   <label class="ins-label" data-task="judul">Penekanan judul<select class="{ui.select}" aria-label="Penekanan judul Stiker" value={value.mkEmphasis || 'auto'} on:change={e => set('mkEmphasis', e.currentTarget.value)}><option value="auto">Otomatis</option><option value="sorot">Blok kuning</option><option value="italic">Miring</option></select></label>
   {@render pictureSize()}
-  <p class="text-muted-foreground text-xs" data-task="judul">Font, ukuran, warna, dan perataan tiap teks ada di Tipografi. Tulis satu kata kunci judul di antara **dua bintang**: blok warna atau miring.</p>
+  <p class="text-muted-foreground text-xs" data-task="judul">Font, ukuran, warna, dan perataan tiap teks ada di Tipografi. Tebalkan satu kata kunci judul: jadi blok warna atau miring.</p>
   <ElementPositionControls {value} height={canvasHeight} parts={[{ part: 'text', task: 'judul' }, { part: 'category', task: 'kategori', label: 'Tag rubrik' }, { part: 'source', task: 'sumber' }, { part: 'media', task: 'media', label: 'Foto' }, { part: 'logo', task: 'logo' }]} on:change={e => dispatch('change', e.detail)} />
 </section>
 {:else if cahaya}
@@ -119,7 +119,7 @@
   </label>
   <label class="ins-check" data-task="kategori"><input type="checkbox" checked={value.categoryVisible !== false} on:change={e => set('categoryVisible', e.currentTarget.checked)} />Tampilkan pita rubrik</label>
   {@render mascot(look)}
-  <p class="text-muted-foreground text-xs" data-task="judul">Tulis satu kata kunci judul di antara **dua bintang**: kuning di tema gelap, blok kuning di tema terang.</p>
+  <p class="text-muted-foreground text-xs" data-task="judul">Tebalkan satu kata kunci judul: kuning di tema gelap, blok kuning di tema terang.</p>
   <ElementPositionControls {value} height={canvasHeight} parts={[{ part: 'category', task: 'kategori', label: 'Pita rubrik' }, { part: 'source', task: 'sumber' }, { part: 'logo', task: 'logo' }]} on:change={e => dispatch('change', e.detail)} />
 </section>
 {:else if arcade}
@@ -155,7 +155,7 @@
   {#if bincangLabel}
     <label class="ins-label" data-task="kategori">Warna label<select class="{ui.select}" aria-label="Warna label Bincang" value={value.nkLabel || 'auto'} on:change={e => set('nkLabel', e.currentTarget.value)}>{#each Object.entries(BINCANG_LABEL_COLORS) as [id, name] (id)}<option value={id}>{name}</option>{/each}</select></label>
   {/if}
-  <p class="text-muted-foreground text-xs" data-task="warna">Logo selalu di kiri atas. Tulis satu kata kunci judul di antara **dua bintang** supaya tampil miring dan berwarna.</p>
+  <p class="text-muted-foreground text-xs" data-task="warna">Logo selalu di kiri atas. Tebalkan satu kata kunci judul supaya tampil miring dan berwarna.</p>
 </section>
 {:else}
 <section class="ins-section design-controls" aria-label="Referensi media dan gaya">

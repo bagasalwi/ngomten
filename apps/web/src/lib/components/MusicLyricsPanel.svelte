@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TitleField from "./editor/TitleField.svelte";
   import TimeField from "./editor/TimeField.svelte";
   import { numberText } from "$lib/number-text";
   import { secondsLabel } from "$lib/playback-time";
@@ -25,6 +26,8 @@
    */
   export let focusPart: (part: "card" | "lyrics") => void = (part) => musicSelection.set(part);
   export let cardTitleLabel = "Judul di kartu (opsional)";
+  /** The design has a look for bold words in it (Vinyl, Arti lirik). */
+  export let cardTitleBold = false;
   export let cardTitleHint = "Teks besar di kartu lagu, misalnya judul berita. Kosongkan untuk memakai judul lagu.";
   export let showCardTitle = true;
   export let showBadge = true;
@@ -152,11 +155,11 @@
         body: JSON.stringify({ title: c.songTitle || undefined, artist: c.songArtist || undefined, ...extra }),
       });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || body.message || "Generate lirik belum bisa dimulai.");
+      if (!res.ok) throw new Error(body.error || body.message || "Lirik belum bisa dibuat.");
       emit({ ...value, lyrics: body.lyrics });
       startPolling();
     } catch (error) {
-      requestError = error instanceof Error ? error.message : "Generate lirik belum bisa dimulai.";
+      requestError = error instanceof Error ? error.message : "Lirik belum bisa dibuat.";
     } finally {
       busy = false;
     }
@@ -207,7 +210,7 @@
   <div class="ins-label">
     <label for="music-song-title">Judul lagu</label>
     <input id="music-song-title" type="text" class="{ui.input}" maxlength="200" value={c.songTitle} placeholder="Contoh: 夜に駆ける" aria-describedby="music-song-title-hint" on:input={e => set("songTitle", e.currentTarget.value)} />
-    <span class="text-muted-foreground text-xs" id="music-song-title-hint">Dipakai untuk Generate lirik. Isi judul resmi lagu saja, bukan judul berita.</span>
+    <span class="text-muted-foreground text-xs" id="music-song-title-hint">Dipakai saat lirik dibuat. Isi judul resmi lagu saja, bukan judul berita.</span>
   </div>
   <div class="grid grid-cols-12 gap-x-2 gap-y-2">
     <div class="col-span-12 sm:col-span-6"><label class="ins-label">Artis
@@ -218,26 +221,30 @@
     </label></div>
   </div>
   {#if showCardTitle}
-    <div class="ins-label">
-      <label for="music-card-title">{cardTitleLabel}</label>
-      <input id="music-card-title" type="text" class="{ui.input}" maxlength="200" value={c.cardTitle || ""} placeholder={c.songTitle || "Sama dengan judul lagu"} aria-describedby="music-card-title-hint" on:input={e => set("cardTitle", e.currentTarget.value)} />
-      <span class="text-muted-foreground text-xs" id="music-card-title-hint">{cardTitleHint}</span>
-    </div>
+    {#if cardTitleBold}
+      <TitleField id="music-card-title" label={cardTitleLabel} rows={1} task="" maxLength={200} value={c.cardTitle || ""} onChange={(next) => set("cardTitle", next)} placeholder={c.songTitle || "Sama dengan judul lagu"} emphasis="huruf sorotan" hint={cardTitleHint} />
+    {:else}
+      <div class="ins-label">
+        <label for="music-card-title">{cardTitleLabel}</label>
+        <input id="music-card-title" type="text" class="{ui.input}" maxlength="200" value={c.cardTitle || ""} placeholder={c.songTitle || "Sama dengan judul lagu"} aria-describedby="music-card-title-hint" on:input={e => set("cardTitle", e.currentTarget.value)} />
+        <span class="text-muted-foreground text-xs" id="music-card-title-hint">{cardTitleHint}</span>
+      </div>
+    {/if}
   {/if}
   <button type="button" class={buttonVariants({ variant: "outline", class: "w-full" })} disabled={!outputId || busy || pending} on:click={generate}>
-    <Icon name="sparkles" size={16} />{pending ? "Membuat lirik…" : "Generate lirik"}
+    <Icon name="sparkles" size={16} />{pending ? "Membuat lirik…" : "Buat lirik"}
   </button>
   <p class="text-muted-foreground text-xs mb-0">Kosongkan judul lagu agar lagu dikenali otomatis dari sumber. Lirik diambil dari LRCLIB; bila tidak ada, dari transkripsi otomatis.</p>
   {#if requestError}<p role="alert" class="studio-notice" data-tone="error">{requestError}</p>{/if}
   {#if lyrics.status === "failed" && lyrics.error}<p role="alert" class="studio-notice" data-tone="error">{lyrics.error}</p>{/if}
   {#if !pending && lyrics.alignment === "low_confidence"}
     <div role="status" class="studio-notice music-warning">
-      <span>Sinkron lirik kurang yakin{confidencePct !== null ? ` (${confidencePct}%)` : ""}. Putar preview, lalu geser waktu lirik atau atur posisi klip di lagu.</span>
+      <span>Sinkron lirik kurang yakin{confidencePct !== null ? ` (${confidencePct}%)` : ""}. Putar pratinjau, lalu geser waktu lirik atau atur posisi klip di lagu.</span>
       <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={showSync}>Periksa waktu</button>
     </div>
   {:else if !pending && lyrics.alignment === "transcript_only"}
     <div role="status" class="studio-notice music-warning">
-      <span>Lirik resmi tidak ditemukan, jadi lirik diambil dari transkripsi otomatis{confidencePct !== null ? ` (yakin ${confidencePct}%)` : ""}. Teks dan waktunya bisa meleset: putar preview, periksa tiap baris, lalu geser waktu lirik. Atau isi judul resmi lagu dan artis, lalu Generate lirik lagi.</span>
+      <span>Lirik resmi tidak ditemukan, jadi lirik diambil dari transkripsi otomatis{confidencePct !== null ? ` (yakin ${confidencePct}%)` : ""}. Teks dan waktunya bisa meleset: putar pratinjau, periksa tiap baris, lalu geser waktu lirik. Atau isi judul resmi lagu dan artis, lalu Buat lirik lagi.</span>
       <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={showSync}>Periksa waktu</button>
     </div>
   {:else if !pending && lyrics.notice}
@@ -321,7 +328,7 @@
     <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={addLine}><Icon name="plus" size={14} />Tambah baris</button>
   </div>
   {#if !lines.length}
-    <p class="text-muted-foreground text-xs mb-0">{pending ? "Lirik sedang dibuat…" : "Belum ada lirik. Tekan Generate lirik atau tambah baris manual."}</p>
+    <p class="text-muted-foreground text-xs mb-0">{pending ? "Lirik sedang dibuat…" : "Belum ada lirik. Tekan Buat lirik atau tambah baris manual."}</p>
   {:else}
     <p class="text-muted-foreground text-xs">Waktu dihitung dari awal video, sebelum geser waktu.</p>
     <ol class="music-lines">
@@ -354,7 +361,7 @@
   .music-warning button { flex: 0 0 auto; min-height: 2.75rem; }
   .music-nudge button { font-variant-numeric: tabular-nums; }
   .music-lines { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
-  .music-line { display: grid; gap: .4rem; padding: .5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+  .music-line { display: grid; gap: .4rem; padding: .5rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); background: var(--card); }
   .music-line[aria-current="true"] { border-color: var(--foreground); box-shadow: inset 3px 0 0 var(--foreground); }
   .music-line__times { display: flex; align-items: center; gap: .35rem; }
   .music-line__times :global(input) { width: 5.5rem; }

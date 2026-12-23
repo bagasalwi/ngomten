@@ -756,7 +756,7 @@
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ styleOverrides: patch }),
       });
-      if (!response.ok) throw new Error("Gagal menyimpan gaya slide");
+      if (!response.ok) throw new Error("Gaya halaman gagal disimpan");
     }, `/api/slides/${slideId}`);
     try { await slideContentSave; markOutputEdited(); if (revision === slideSaveRevision) slideSaveStatus = "saved"; }
     catch { if (revision === slideSaveRevision) slideSaveStatus = "error"; }
@@ -1186,7 +1186,7 @@
     slideContentSave = queued(async () => {
       for (const [slideId, styleOverrides] of styles) {
         const response = await fetch(`/api/slides/${slideId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides }) });
-        if (!response.ok) throw new Error("Gagal menyimpan gaya slide");
+        if (!response.ok) throw new Error("Gaya halaman gagal disimpan");
       }
     });
     await slideContentSave;
@@ -1528,7 +1528,7 @@
    */
   async function assignSlideSlot(slot: string, file: File) {
     const target = slideSlotTarget(slot, currentSlide?.id);
-    const gone = "Halaman ini sudah tidak ada. Klik gambar lain di preview.";
+    const gone = "Halaman ini sudah tidak ada. Klik gambar lain di pratinjau.";
     if (!target || !slideById(target.slideId)) throw new Error(gone);
     if (target.key === "footer") {
       const url = await uploadFooterImage(file);
@@ -1594,7 +1594,7 @@
     ...(userRole === "admin" && (!isLayers || layerSource) ? [{ group: "Desain", label: isSavingCarouselDefault ? "Menyimpan default…" : "Jadikan default template", icon: "templates", disabled: isSavingCarouselDefault, onSelect: () => void saveCarouselDefault() }] : []),
   ] as EditorChromeItem[];
   $: studioNotes = [
-    ...(pendingRender ? [{ id: "pending-render", tone: "error", urgent: true, title: "Hasil render belum tersimpan ke Ngomten", text: `${renderMessage ? `${renderMessage} ` : ""}Unduh file ini agar tidak hilang.`, action: { label: "Unduh ke perangkat", disabled: isRendering || !onDownloadPendingRender, onSelect: () => onDownloadPendingRender?.() } }]
+    ...(pendingRender ? [{ id: "pending-render", tone: "error", urgent: true, title: "Hasil render belum tersimpan ke Ngomten", text: `${renderMessage ? `${renderMessage} ` : ""}Download file ini agar tidak hilang.`, action: { label: "Download ke perangkat", disabled: isRendering || !onDownloadPendingRender, onSelect: () => onDownloadPendingRender?.() } }]
       : renderMessage && !isRendering ? [{ id: "render", tone: "error", urgent: true, title: "Render belum berhasil", text: renderMessage, testid: "render-note" }] : []),
     ...(slideSaveStatus === "error" ? [{ id: "save", tone: "error", title: "Perubahan belum tersimpan", text: "Periksa koneksi, lalu ubah lagi halaman itu.", testid: "save-note" }] : []),
     ...(rankingIssue ? [{ id: "ranking", tone: "check", title: rankingIssue, testid: "ranking-issue" }] : []),
@@ -1858,7 +1858,7 @@
                 onChange={(next) => updateSlideField("title", next)}
                 maxLength={200}
                 emphasis="huruf tebal berwarna penekanan"
-                hint="Enter untuk baris baru. Pilih kata lalu Tebalkan, atau tulis **kata**."
+                hint="Enter untuk baris baru. Pilih kata lalu Tebalkan."
                 suggestion={slideIndex === 0 && captions?.[0]?.generationMetadata?.usedAI !== false ? String(captions?.[0]?.structuredContent?.headline || "") : ""}
                 ideas={slideIndex === 0 ? titleIdeasFor(output?.id, { maxLength: 120 }) : undefined}
                 advanced={design && !isLayers && (!ownTitleType || ownLookCustom) ? titleAdvanced : undefined}
@@ -1963,7 +1963,7 @@
               </label>
               <TitleField id="slide-photos-text" label={currentSlide.templateSlideType === "eventRecap" ? "Judul (opsional)" : "Teks di atas gambar"} rows={currentSlide.templateSlideType === "eventRecap" ? 2 : 3} maxLength={currentSlide.templateSlideType === "eventRecap" ? 110 : 220}
                 value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
-                emphasis="huruf tebal" hint={currentSlide.templateSlideType === "eventRecap" ? "Contoh: Malam terakhir **Kultur Fest**. Kosongkan supaya fotonya lebih besar; kredit fotografer di Sumber." : "Enter untuk baris baru. Pilih kata lalu Tebalkan, atau tulis **kata**."}
+                emphasis="huruf tebal" hint={currentSlide.templateSlideType === "eventRecap" ? "Contoh: Malam terakhir Kultur Fest. Kosongkan supaya fotonya lebih besar; kredit fotografer di Sumber." : "Enter untuk baris baru. Pilih kata lalu Tebalkan."}
                 advanced={design && !isBincang ? titleAdvanced : undefined} {...titleLook} styles={plainTitle && titleSize ? titleStyles : undefined} />
             {:else if cleanEventPage}
               {#if cleanEventPage === "eventMoment"}
@@ -1973,7 +1973,7 @@
                 </label>
                 <TitleField id="slide-event-text" label="Cerita momen" rows={3} maxLength={200}
                   value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
-                  emphasis="huruf tebal" hint="Satu atau dua kalimat. Tulis **kata** untuk menebalkan."
+                  emphasis="huruf tebal" hint="Satu atau dua kalimat."
                   advanced={design && !isBincang ? titleAdvanced : undefined} {...titleLook} styles={plainTitle && titleSize ? titleStyles : undefined} />
               {:else}
                 <label for="slide-event-badge" class="ins-label" data-task="kategori">{cleanEventPage === "eventCover" ? "Label di foto" : "Label (opsional)"}
@@ -1982,7 +1982,7 @@
                 </label>
                 <TitleField id="slide-event-name" label={cleanEventPage === "eventCover" ? "Nama event" : cleanEventPage === "eventSpotlight" ? "Nama" : "Judul"} rows={2} maxLength={cleanEventPage === "eventSpotlight" ? 60 : 110}
                   value={currentSlide.content.heading || ""} onChange={(next) => updateSlideField("heading", next)}
-                  emphasis="huruf tebal" hint={cleanEventPage === "eventCover" ? "Contoh: Kultur Fest 2026: **Tiga Hari** Penuh Cosplay." : cleanEventPage === "eventStats" ? "Contoh: Hari pertama dalam **angka**." : cleanEventPage === "eventRundown" ? "Contoh: Rundown **Minggu**." : "Nama panggung atau nama asli."}
+                  emphasis="huruf tebal" hint={cleanEventPage === "eventCover" ? "Contoh: Kultur Fest 2026: Tiga Hari Penuh Cosplay." : cleanEventPage === "eventStats" ? "Contoh: Hari pertama dalam angka." : cleanEventPage === "eventRundown" ? "Contoh: Rundown Minggu." : "Nama panggung atau nama asli."}
                   advanced={design && !isBincang ? titleAdvanced : undefined} {...titleLook} styles={plainTitle && titleSize ? titleStyles : undefined} />
                 {#if cleanEventPage === "eventCover"}
                   <label for="slide-event-date" class="ins-label" data-task="teks">Tanggal
@@ -2040,7 +2040,7 @@
                 <span class="text-muted-foreground text-xs">Tampil di kotak warna penekanan di bawah deskripsi.</span>
               </label>
             {:else if currentSlide.templateSlideType === "photos"}
-              <p class="text-muted-foreground text-xs" data-task="judul">Halaman ini hanya gambar, tanpa teks. Pilih satu atau dua gambar di Gambar, lalu seret garis di antara keduanya pada preview untuk mengatur ukurannya.</p>
+              <p class="text-muted-foreground text-xs" data-task="judul">Halaman ini hanya gambar, tanpa teks. Pilih satu atau dua gambar di Gambar, lalu seret garis di antara keduanya pada pratinjau untuk mengatur ukurannya.</p>
             {:else if ["twoImage", "grid4", "imageCaption", "textOnly"].includes(currentSlide.templateSlideType)}
               {#if currentSlide.templateSlideType !== "imageCaption"}
                 <label for="slide-page-badge" class="ins-label" data-task="kategori">Kategori
@@ -2197,7 +2197,7 @@
                     {/each}
                   </div>
                 </div>
-                <SizeField label={cleanPhotoArrange === "mosaic" ? (cleanPhotoGrid(cleanPhotoCount, "mosaic", cleanPhotoSplit).axis === "x" ? "Lebar foto utama" : "Tinggi foto utama") : cleanPhotoGrid(cleanPhotoCount, cleanPhotoArrange, cleanPhotoSplit).axis === "x" ? "Lebar gambar kiri" : cleanPhotoArrange === "rows" ? "Tinggi gambar atas" : "Tinggi baris atas"} name="Pembagian gambar" value={cleanPhotoSplit} min={PHOTO_SPLIT.min} max={PHOTO_SPLIT.max} unit="%" release hint="Atau seret garis di antara gambar pada preview." onchange={(next) => setPhotoSplit(next)} />
+                <SizeField label={cleanPhotoArrange === "mosaic" ? (cleanPhotoGrid(cleanPhotoCount, "mosaic", cleanPhotoSplit).axis === "x" ? "Lebar foto utama" : "Tinggi foto utama") : cleanPhotoGrid(cleanPhotoCount, cleanPhotoArrange, cleanPhotoSplit).axis === "x" ? "Lebar gambar kiri" : cleanPhotoArrange === "rows" ? "Tinggi gambar atas" : "Tinggi baris atas"} name="Pembagian gambar" value={cleanPhotoSplit} min={PHOTO_SPLIT.min} max={PHOTO_SPLIT.max} unit="%" release hint="Atau seret garis di antara gambar pada pratinjau." onchange={(next) => setPhotoSplit(next)} />
               {/if}
               <MediaPanel title={isLayers ? "Foto" : `Gambar halaman ${slideIndex + 1}`} empty={familyPlace?.panorama?.part === "kanan" ? `Halaman ini berbagi satu foto lebar dengan halaman ${familyPlace.panorama.owner + 1}. Ganti fotonya di sana.` : family ? "Halaman ini tanpa foto." : undefined} slots={mediaSlots} layout={isLayers ? undefined : mediaLayoutValue}
                 layouts={design === "spotlight" ? ["single", "split-x", "split-y"] : undefined}
@@ -2234,7 +2234,7 @@
               {#if layersOfTask(layerDoc, currentSlide?.content?.layerPage || "", elementTask).length}
                 <section class="ins-section" data-task={elementTask}>
                   <div class="ins-heading"><h3>{elementTask === "kartu" ? "Kartu" : "Tampilan elemen"}</h3></div>
-                  <p class="text-muted-foreground text-xs">Klik elemen di preview untuk membuka pengaturannya. Hanya desain konten ini yang berubah.</p>
+                  <p class="text-muted-foreground text-xs">Klik elemen di pratinjau untuk membuka pengaturannya. Hanya desain konten ini yang berubah.</p>
                   <LayerElementControls doc={layerDoc} base={layerSource?.doc ?? null} pageId={currentSlide?.content?.layerPage || ""} task={elementTask} selectedId={selectedLayer.id} selectedAt={selectedLayer.at} onchange={setOwnLayerDoc} />
                 </section>
               {/if}
@@ -2346,11 +2346,11 @@
   .carousel-filmstrip { min-width: 0; }
   /* Cards follow the stage's width (a quarter of it, within limits) and scroll sideways. */
   .carousel-slide-list { display: grid; grid-auto-flow: column; grid-auto-columns: clamp(4.25rem, 22%, 6.5rem); gap: .5rem; overflow-x: auto; padding: 2px 2px .4rem; scroll-snap-type: x proximity; scrollbar-width: thin; }
-  .carousel-slide-card { display: grid; align-content: start; min-width: 0; padding: .25rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--card); scroll-snap-align: start; }
+  .carousel-slide-card { display: grid; align-content: start; min-width: 0; padding: .25rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); scroll-snap-align: start; }
   .carousel-slide-card.is-selected { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); }
   /* Several pages picked: each has a ring; the bar above the strip acts on all of them. */
   .carousel-slide-card.is-picked { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary), 0 0 0 2px color-mix(in oklab, var(--primary) 25%, transparent); }
-  .carousel-pick-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; margin-bottom: .5rem; padding: .375rem .5rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--card); }
+  .carousel-pick-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; margin-bottom: .5rem; padding: .375rem .5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
   .carousel-pick-bar__count { flex: 1; min-width: 6rem; font-size: .8125rem; font-weight: 600; }
   /* A page being dragged to a new place: it fades where it was, a line shows where it lands. */
   .carousel-slide-list { position: relative; }
@@ -2376,7 +2376,7 @@
   }
   .carousel-slide-actions :global(button) { padding-inline: .5rem; }
   /* Always in view at the end of the strip, whatever the scroll. */
-  .carousel-add-tile { display: grid; align-content: start; min-width: 0; padding: .25rem; border: 1px dashed var(--border); border-radius: .65rem; scroll-snap-align: start; position: sticky; right: 0; z-index: 1; background: var(--background); }
+  .carousel-add-tile { display: grid; align-content: start; min-width: 0; padding: .25rem; border: 1px dashed var(--border); border-radius: var(--radius); scroll-snap-align: start; position: sticky; right: 0; z-index: 1; background: var(--background); }
   .carousel-add-tile:hover { border-style: solid; background: var(--card); }
   .carousel-add-tile__box { display: grid; place-items: center; border-radius: .4rem; color: var(--foreground); }
 
@@ -2401,6 +2401,6 @@
     .media-slot, :global([data-slot-control="footer"]) { scroll-margin-top: calc(min(46dvh, 27rem) + 6rem); }
   }
 
-  .layer-refresh { display: grid; gap: .5rem; padding: .65rem .75rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--muted); font-size: .8125rem; }
+  .layer-refresh { display: grid; gap: .5rem; padding: .75rem; border: 1px solid var(--border); border-radius: var(--radius); background: color-mix(in oklab, var(--muted) 40%, transparent); font-size: .8125rem; }
   .layer-refresh button { justify-self: start; }
 </style>

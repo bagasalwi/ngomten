@@ -369,7 +369,7 @@ export class JobWorker {
                 for (let index = 0; index < (sourceResult.media || []).length; index++) {
                   const media = sourceResult.media[index];
                   const downloadedMedia = await mediaProcessingService.downloadRemoteMediaFile(media.url).catch((error) => {
-                    if (isXLink && media.type === "video" && savedFromPost === 0) throw new SourceMediaMissing("Video di post X ini tidak bisa diunduh dari server.");
+                    if (isXLink && media.type === "video" && savedFromPost === 0) throw new SourceMediaMissing("Video di post X ini tidak bisa di-download dari server.");
                     throw error;
                   });
                   try {

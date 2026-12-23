@@ -24,7 +24,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
       .where(eq(schema.carouselSlides.outputId, source.id)).orderBy(asc(schema.carouselSlides.position)).limit(1);
     const other = otherRatio(source, first?.styleOverrides);
     if (!other) return json({ error: "Desain ini hanya punya satu ukuran." }, { status: 400 });
-    if (ratio !== other) return json({ error: `Output ini bisa disalin ke ${other}.` }, { status: 400 });
+    if (ratio !== other) return json({ error: `Desain ini bisa disalin ke ${other}.` }, { status: 400 });
   }
   const output = await duplicateOutput(source.id, { ratio });
   const actor = actorOf(locals);

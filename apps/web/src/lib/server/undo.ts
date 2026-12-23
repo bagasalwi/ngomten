@@ -65,7 +65,7 @@ export async function undoChange(input: { content: { id: string; workspaceId: st
   switch (entry.eventType) {
     case "output.fields_changed": {
       const [output] = await db.select().from(schema.contentOutputs).where(and(eq(schema.contentOutputs.id, details.outputId), eq(schema.contentOutputs.contentId, content.id))).limit(1);
-      if (!output) throw new UndoError("Output ini sudah dihapus.");
+      if (!output) throw new UndoError("Desain ini sudah dihapus.");
       const config = await restoreFields(output, "config", before, after, force);
       await db.update(schema.contentOutputs).set({ config, status: ["rendered", "rendering"].includes(output.status) ? "ready" : output.status, updatedAt: new Date() }).where(eq(schema.contentOutputs.id, output.id));
       if ("headline" in after) await syncContentTitle(content.id);

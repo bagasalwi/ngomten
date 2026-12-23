@@ -266,11 +266,11 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     const panel=page.locator('[data-preview-panel]');
     expect(['static','relative']).toContain(await panel.evaluate((e:HTMLElement)=>getComputedStyle(e).position));
     const before=await panel.boundingBox();
-    await page.getByRole('button',{name:'Unduh ke perangkat',exact:true}).scrollIntoViewIfNeeded();
+    await page.getByRole('button',{name:'Download ke perangkat',exact:true}).scrollIntoViewIfNeeded();
     await page.waitForTimeout(150);
     const after=await panel.boundingBox();
     expect(after.height).toBeCloseTo(before.height,0);
-    await page.getByRole('button',{name:'Unduh ke perangkat',exact:true}).click();
+    await page.getByRole('button',{name:'Download ke perangkat',exact:true}).click();
     expect(await page.evaluate(()=>(window as any).__download)).toBe(true);
     await page.screenshot({path:'docs/validation/editor-workspace/download-desktop.png',fullPage:true});
     for (const mode of ['create','settings','catalog','dashboard','assets','login']) {

@@ -94,13 +94,18 @@ test("Sumber otomatis lists monitors and drives add, check, pause and delete", a
     expect(create?.body).toEqual({ kind: "youtube", target: "@mokultur", label: "", intervalMinutes: 30, options: { maxPerRun: 3, context: "", keywords: "", autoContent: false, outputs: [], shortsOnly: true, includeReplies: false, backfill: true } });
 
     // Cek sekarang, pause and delete.
-    await page.locator(".source-row").first().getByRole("button", { name: "Cek sekarang" }).click();
+    await page.locator(".source-row").first().getByRole("button", { name: "Cek Nintendo of America sekarang" }).click();
     await page.getByText(/Pengecekan Nintendo of America dijadwalkan/).waitFor();
     expect(requests.some((entry) => entry.path === "/api/source-monitors/srcmon_yt/check" && entry.method === "POST")).toBe(true);
-    await page.getByRole("button", { name: "Jeda Nintendo of America" }).click();
+    // One button and one menu a row: Jeda, Ubah and Hapus are in "⋯".
+    expect(await page.locator(".source-row").first().getByRole("button").count()).toBe(2);
+    await page.getByRole("button", { name: "Opsi Nintendo of America" }).click();
+    expect(await page.getByRole("menuitem").allInnerTexts()).toEqual(["Jeda", "Ubah", "Hapus"]);
+    await page.getByRole("menuitem", { name: "Jeda" }).click();
     await page.getByText("Nintendo of America dijeda.").waitFor();
     expect(requests.find((entry) => entry.method === "PATCH")?.body).toEqual({ isActive: false });
-    await page.getByRole("button", { name: "Hapus BBC News" }).click();
+    await page.getByRole("button", { name: "Opsi BBC News" }).click();
+    await page.getByRole("menuitem", { name: "Hapus" }).click();
     await page.getByRole("heading", { name: "Hapus BBC News?" }).waitFor();
     await page.getByRole("button", { name: "Hapus sumber" }).click();
     await page.getByText(/BBC News dihapus/).waitFor();
@@ -111,13 +116,13 @@ test("Sumber otomatis lists monitors and drives add, check, pause and delete", a
     await page.goto(`http://localhost:${port}/${prefix}.html`);
     await page.getByRole("heading", { name: "Sumber otomatis" }).waitFor();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    const heights = await page.locator(".source-row__actions button").evaluateAll((buttons: HTMLElement[]) => buttons.map((button) => button.getBoundingClientRect().height));
+    const heights = await page.locator(".source-row button").evaluateAll((buttons: HTMLElement[]) => buttons.map((button) => button.getBoundingClientRect().height));
     expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
     if (shots) await page.screenshot({ path: `${shots}/sources-375.png`, fullPage: true });
     await page.evaluate(() => document.documentElement.classList.add("dark"));
     if (shots) await page.screenshot({ path: `${shots}/sources-375-dark.png`, fullPage: true });
     await page.goto(`http://localhost:${port}/${prefix}.html?mode=empty`);
-    await page.getByText("Belum ada sumber").waitFor();
+    await page.getByText("Belum ada sumber yang dipantau.").waitFor();
     if (shots) await page.screenshot({ path: `${shots}/sources-empty-375.png`, fullPage: true });
     expect(errors).toEqual([]);
   } finally { await browser.close(); server.kill(); await Promise.all(files.map((file) => unlink(file))); }

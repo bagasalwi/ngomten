@@ -93,7 +93,7 @@
   {#if style.accent}
     <button type="button" class={buttonVariants({ variant: "ghost", class: "rk-style__reset" })} on:click={() => set(K.accent, "")}>Aksen ikuti warna brand</button>
   {:else}
-    <p class="text-muted-foreground text-xs mb-0">Aksen (subjudul, tanda •, kata **tebal**) mengikuti warna sorotan brand.</p>
+    <p class="text-muted-foreground text-xs mb-0">Aksen (subjudul, tanda •, kata tebal) mengikuti warna sorotan brand.</p>
   {/if}
 </section>
 

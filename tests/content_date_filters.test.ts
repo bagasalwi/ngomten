@@ -3,7 +3,7 @@ import { Database } from "bun:sqlite";
 import * as listing from "../apps/web/src/lib/server/content-list";
 import { addDays, dateBounds, dateFilterLabel, dateParams, parseDateFilter, wibDay } from "../apps/web/src/lib/content-filters";
 
-// Konten: Tanggal (per day, WIB, by made / rendered / downloaded), Dirender belum diunduh, versi lama,
+// Konten: Tanggal (per day, WIB, by made / rendered / downloaded), Dirender belum di-download, versi lama,
 // and the shortcuts' counts (7 Nov 2026).
 const NOW = new Date("2026-11-07T05:00:00Z"); // 12.00 WIB on 7 Nov
 
@@ -39,7 +39,7 @@ describe("Tanggal in WIB", () => {
     expect(dateParams({ key: "day", from: "2026-11-05", to: "2026-11-05" })).toEqual({ date: "2026-11-05" });
     expect(dateParams({ key: "range", from: "2026-11-01", to: null })).toEqual({ from: "2026-11-01" });
   });
-  it("the list reads them from a query string, with the Unduhan filter", () => {
+  it("the list reads them from a query string, with the Download filter", () => {
     const { query, error } = listing.parseListFilters(new URLSearchParams("date=today&dateBy=rendered&downloaded=ready&kind=reel"), "ws_a", NOW);
     expect(error).toBeUndefined();
     expect(query).toMatchObject({ workspaceId: "ws_a", kind: "reel", downloaded: "ready", dateBy: "rendered", date: { key: "today", from: "2026-11-07" } });
@@ -88,7 +88,7 @@ const ids = (sqlite: Database, query: Partial<listing.ContentListQuery>) => run(
 const total = (sqlite: Database, query: Partial<listing.ContentListQuery>) => run(sqlite, listing.buildContentListQueries({ workspaceId: "ws_a", ...query }).counts).reduce((sum, row) => sum + row.total, 0);
 const day = (date: string, now = NOW) => parseDateFilter({ date }, now).filter;
 
-describe("Konten SQL: Tanggal and Unduhan", () => {
+describe("Konten SQL: Tanggal and Download", () => {
   it("by the day a content was made, in WIB (another workspace never shows)", () => {
     const sqlite = fixture();
     try {
@@ -108,7 +108,7 @@ describe("Konten SQL: Tanggal and Unduhan", () => {
       expect(ids(sqlite, { date: day("7d"), dateBy: "downloaded" })).toEqual(["c", "b", "d"]);
     } finally { sqlite.close(); }
   });
-  it("Dirender, belum diunduh: rendered, never downloaded, not posted; versi lama: the newest download changed", () => {
+  it("Dirender, belum di-download: rendered, never downloaded, not posted; versi lama: the newest download changed", () => {
     const sqlite = fixture();
     try {
       expect(ids(sqlite, { downloaded: "ready" })).toEqual(["a"]);

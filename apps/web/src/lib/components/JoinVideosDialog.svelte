@@ -119,9 +119,9 @@
       <section class="grid gap-2" aria-labelledby="join-order">
         <div class="flex items-center justify-between gap-2"><h3 id="join-order" class="text-sm font-semibold">Urutan</h3><span class="text-muted-foreground text-xs tabular-nums" data-testid="join-total">Total {clockLabel(total)}</span></div>
         {#if chosen.length}
-          <ol class="m-0 grid list-none gap-1.5 p-0" data-testid="join-order-list">
+          <ol class="box-flush m-0 list-none divide-y" data-testid="join-order-list">
             {#each chosen as video, index (`${index}-${video.id}`)}
-              <li class="flex items-center gap-2 rounded-md border py-1 ps-3 pe-1">
+              <li class="flex items-center gap-2 py-1 ps-3 pe-1">
                 <span class="font-semibold tabular-nums">{index + 1}</span>
                 <span class="min-w-0 flex-1 truncate text-sm">{label(video)}</span>
                 {#if video.duration}<span class="text-muted-foreground text-xs tabular-nums">{clockLabel(video.duration)}</span>{/if}

@@ -18,13 +18,13 @@ function attachment(filename: string): string {
 /**
  * The output's rendered file: one file as a download, several (carousel slides) as one ZIP;
  * ?part=cover the video's cover JPEG. Every GET is recorded as a download (0044) with the render it
- * was, so the editor and Konten show "Diunduh … oleh …"; HEAD requests are not.
+ * was, so the editor and Konten show "Di-download … oleh …"; HEAD requests are not.
  */
 export const GET: RequestHandler = async ({ params, locals, request, url }) => {
   const { workspace } = requireWorkspace(locals);
   await outputInWorkspace(params.id, workspace.id);
   const download = await outputDownload(params.id);
-  if (!download) throw error(404, "Output ini belum punya hasil render.");
+  if (!download) throw error(404, "Desain ini belum punya hasil render.");
   const record = (kind: "video" | "cover" | "carousel" | "image") => request.method === "HEAD" ? Promise.resolve() : recordDownload({
     workspaceId: workspace.id, contentId: download.contentId, outputId: download.outputId, renderId: download.renderId,
     kind, channel: locals.apiToken ? "api" : "web", actor: actorOf(locals),

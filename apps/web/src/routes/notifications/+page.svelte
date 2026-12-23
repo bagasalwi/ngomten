@@ -154,7 +154,7 @@
 
 <svelte:head><title>Notifikasi · Ngomten</title></svelte:head>
 
-<div data-slot="page" class="mx-auto grid w-full max-w-2xl gap-6">
+<div data-slot="page" class="max-w-3xl">
   <PageHeader title="Notifikasi" description="Kabar di HP atau komputer ini saat konten siap, render selesai, post tayang, akun publikasi perlu login ulang, atau akun Anda dipakai masuk dari perangkat baru." />
 
   {#if !data.enabled}
@@ -195,16 +195,17 @@
           </Alert.Root>
         {:else if !current}
           <div class="flex flex-wrap items-center gap-3">
-            <Button onclick={turnOn} disabled={busy !== ""} aria-busy={busy === "on"} class="min-h-11">
+            <Button onclick={turnOn} disabled={busy !== ""} aria-busy={busy === "on"}>
               {#if busy === "on"}<Spinner aria-hidden="true" />Mengaktifkan…{:else}<Icon name="bell" />Aktifkan notifikasi{/if}
             </Button>
             <p class="text-muted-foreground text-xs">Browser akan meminta izin setelah Anda mengetuk tombol ini.</p>
           </div>
         {:else}
-          <fieldset class="grid gap-2">
+          <fieldset>
             <legend class="mb-1 text-sm font-medium">Kabari saya tentang</legend>
+            <div class="divide-y">
             {#each data.types as item (item.type)}
-              <div class="flex items-start gap-3 rounded-lg border p-3">
+              <div class="flex items-start gap-3 py-3 last:pb-0">
                 <Switch id={`push-${item.type}`} checked={current.preferences[item.type]} onCheckedChange={(on) => setType(current!, item.type, on)} class="mt-0.5" />
                 <Label for={`push-${item.type}`} class="grid min-w-0 gap-1 font-normal">
                   <span class="font-medium">{item.label}</span>
@@ -212,6 +213,7 @@
                 </Label>
               </div>
             {/each}
+            </div>
           </fieldset>
           <div class="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
             <Button variant="ghost" onclick={turnOff} disabled={busy !== ""} class="text-muted-foreground">
@@ -234,9 +236,9 @@
           <Card.Title>Perangkat lain</Card.Title>
           <Card.Description>Browser lain tempat akun ini mengaktifkan notifikasi.</Card.Description>
         </Card.Header>
-        <Card.Content class="grid gap-2">
+        <Card.Content class="grid gap-0 divide-y">
           {#each others as device (device.id)}
-            <div class="flex items-center gap-3 rounded-lg border p-3">
+            <div class="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
               <span class="bg-muted grid size-9 shrink-0 place-items-center rounded-lg" aria-hidden="true"><Icon name="smartphone" size={16} /></span>
               <div class="grid min-w-0 flex-1 gap-0.5">
                 <span class="truncate text-sm font-medium">{device.label}</span>

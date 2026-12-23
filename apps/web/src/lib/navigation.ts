@@ -29,7 +29,7 @@ export const AREAS: NavArea[] = [
   ] },
   { key: "app", label: "Admin aplikasi", icon: "shield", access: "appAdmin", tabs: [
     { label: "Status sistem", href: "/status", icon: "activity" },
-    { label: "Antrian proses", href: "/jobs", icon: "jobs" },
+    { label: "Antrean proses", href: "/jobs", icon: "jobs" },
     { label: "Workspace", href: "/workspaces", icon: "workspaces" },
     { label: "Pengguna", href: "/users", icon: "users" },
     { label: "Bank template", href: "/template-bank", icon: "bank" },

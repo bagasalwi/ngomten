@@ -17,7 +17,7 @@
     disabled = false,
     notes = {},
     legend = "Buat juga",
-    hint = "Pilih output yang langsung disiapkan dari source ini. Setiap output punya editor sendiri dan memakai judul, kategori, dan sumber yang sama.",
+    hint = "Pilih desain yang langsung dibuat. Masing-masing punya editor sendiri, dengan judul, kategori, dan sumber yang sama.",
     layerDocs = {},
     sample = {},
   }: {
@@ -85,7 +85,7 @@
       {@const selected = value.find((request) => request.format === option.id)}
       {@const locked = !!selected && value.length <= minSelected}
       <!-- Selected outputs are marked in ink, never in an accent colour. -->
-      <div class={cn("bg-card grid min-w-0 content-start gap-2 rounded-lg border p-2", selected && "border-foreground ring-foreground ring-1")}>
+      <div class={cn("box-tile grid min-w-0 content-start gap-2 p-2", selected && "border-foreground ring-foreground ring-1")}>
         <button type="button" class="hover:bg-accent focus-visible:ring-ring/50 flex min-h-11 w-full items-center gap-2.5 rounded-md p-1 text-left outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-60"
           aria-pressed={!!selected} aria-describedby={locked ? "output-plan-min" : undefined} disabled={disabled || (!selected && !option.templates.length)} onclick={() => toggle(option.id, option.templates)}>
           <span class={cn("grid size-5 shrink-0 place-items-center rounded border", selected ? "border-foreground bg-foreground text-background" : "text-muted-foreground")} aria-hidden="true"><Icon name={selected ? "check" : "plus"} size={14} /></span>
@@ -124,14 +124,14 @@
     <Dialog.Content class="max-h-[90dvh] gap-4 overflow-y-auto sm:max-w-4xl">
       <Dialog.Header>
         <Dialog.Title>Template {gallery?.label ?? ""}</Dialog.Title>
-        <Dialog.Description>Contoh memakai {sample.headline || sample.imageUrl ? "teks dan gambarmu" : "teks dan gambar contoh"}. Ketuk template untuk memakainya; bisa diganti lagi di editor.</Dialog.Description>
+        <Dialog.Description>Contoh memakai {sample.headline || sample.imageUrl ? "teks dan gambar Anda" : "teks dan gambar contoh"}. Ketuk template untuk memakainya; bisa diganti lagi di editor.</Dialog.Description>
       </Dialog.Header>
       {#if gallery}
         {@const chosen = value.find((request) => request.format === gallery.id)?.templateId}
         <ul class="template-gallery grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {#each gallery.templates as template (template.id)}
             <li>
-              <button type="button" class={cn("template-choice", chosen === template.id && "is-on")} aria-pressed={chosen === template.id} aria-label={`Pakai template ${template.name}`} onclick={() => pick(gallery.id, template.id)}>
+              <button type="button" class="box-pick box-flush flex size-full flex-col" aria-pressed={chosen === template.id} aria-label={`Pakai template ${template.name}`} onclick={() => pick(gallery.id, template.id)}>
                 <span class="template-choice__art" aria-hidden="true" inert>
                   {#if layerDocs[template.id]}
                     <LayerTemplatePreview doc={layerDocs[template.id]} baseWidth={180} />
@@ -139,7 +139,7 @@
                     <TemplatePreview template={{ id: template.id, name: template.name, type: gallery.id === "video" ? "video" : "carousel" }} baseWidth={180} sample={sample} />
                   {/if}
                 </span>
-                <span class="flex items-start justify-between gap-2 text-start">
+                <span class="flex w-full items-start justify-between gap-2 p-3 text-start">
                   <strong class="text-sm leading-tight font-semibold">{template.name}</strong>
                   {#if chosen === template.id}<span class="text-xs font-semibold">Dipakai</span>{:else if frequentIds.includes(template.id)}<span class="text-muted-foreground text-xs">Sering dipakai</span>{/if}
                 </span>
@@ -152,21 +152,17 @@
   </Dialog.Root>
 
   <p class="text-muted-foreground text-xs" id="output-plan-min">
-    {#if minSelected > 0}Minimal satu output tetap dipilih.{:else}Opsional. Tanpa pilihan, hanya caption yang dibuat; output bisa ditambahkan nanti.{/if}
+    {#if minSelected > 0}Minimal satu desain tetap dipilih.{:else}Opsional. Tanpa pilihan, hanya caption yang dibuat; desain bisa ditambahkan nanti.{/if}
   </p>
 </fieldset>
 
 <style>
-  .theme-pick { display: grid; width: 100%; min-height: 4.5rem; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .75rem; padding: .5rem; border: 1px solid var(--border); border-radius: .625rem; background: var(--background); color: var(--foreground); text-align: start; cursor: pointer; }
+  .theme-pick { display: grid; width: 100%; min-height: 4.5rem; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .75rem; padding: .5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); color: var(--foreground); text-align: start; cursor: pointer; }
   .theme-pick:hover:not(:disabled) { border-color: var(--foreground); }
   .theme-pick:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   .theme-pick:disabled { cursor: default; }
   .theme-pick__art { display: block; width: 3.25rem; overflow: hidden; border-radius: .375rem; background: var(--muted); pointer-events: none; }
   .theme-pick__art.is-tall { width: 2.5rem; }
   .theme-pick__action { display: inline-flex; align-items: center; gap: .125rem; color: var(--muted-foreground); font-size: .75rem; font-weight: 600; }
-  .template-choice { display: grid; width: 100%; gap: .5rem; padding: .5rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--card); color: var(--foreground); cursor: pointer; text-align: start; }
-  .template-choice:hover { border-color: var(--foreground); }
-  .template-choice:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-  .template-choice.is-on { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); }
-  .template-choice__art { display: block; overflow: hidden; border-radius: .5rem; background: var(--muted); pointer-events: none; }
+  .template-choice__art { display: block; width: 100%; overflow: hidden; background: var(--muted); pointer-events: none; }
 </style>

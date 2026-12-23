@@ -258,7 +258,7 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 `GET /api/content/:id` → `downloads[]` dengan `freshness`: `current`, `edited` (desain diubah
 sesudah diunduh), `rerendered` (sudah dirender ulang).
 
-### Tandai sudah diunduh (tanpa mengunduh)
+### Tandai sudah di-download (tanpa men-download)
 Untuk hasil render yang sudah diambil sebelum unduhan dicatat (7 Nov 2026) atau di luar
 Ngomten. Tiap output yang dirender dapat satu unduhan `channel: "manual"`; konten yang sudah
 diunduh atau belum dirender dilewati (`skipped` dengan alasannya).

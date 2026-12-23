@@ -13,7 +13,6 @@
   import BrandIdentity from "$lib/components/brand/BrandIdentity.svelte";
   import BrandStyle from "$lib/components/brand/BrandStyle.svelte";
   import BrandFonts from "$lib/components/brand/BrandFonts.svelte";
-  import { cn } from "$lib/utils.js";
   import { brandGaps, getBuiltInTemplateDefaults, validateBrand, type BrandKit, type BrandKitRecord, type WorkspaceBrand } from "@ngomten/template-engine";
 
   let { data }: { data: { savedBrand: WorkspaceBrand; kits: BrandKitRecord[]; loadError: string; brandKit: BrandKit; tab: "identitas" | "gaya"; fonts: Array<{ id: string; name: string; format: string; sizeBytes: number }> } } = $props();
@@ -97,11 +96,11 @@
 <svelte:head><title>Brand · Ngomten</title></svelte:head>
 <svelte:window onbeforeunload={(event) => { if (dirty) event.preventDefault(); }} />
 
-<div data-slot="page" class="grid gap-6">
+<div data-slot="page">
   <PageHeader title="Brand" description={`Identitas dan gaya visual ${workspaceName}. Semua template mengambil dari sini; bagian yang kosong tidak tampil di hasil render.`}>
     {#snippet actions()}
       <!-- The guided version of this page: name, logo, colours, fonts. -->
-      <Button variant="outline" href="/brand/mulai"><Icon name="sparkles" size={16} />Panduan singkat</Button>
+      <Button variant="outline" href="/brand/mulai"><Icon name="guide" size={16} />Panduan singkat</Button>
     {/snippet}
   </PageHeader>
 
@@ -110,10 +109,9 @@
     {#each TABS as item (item.id)}
       {@const active = tab === item.id}
       <button id={`brand-tab-${item.id}`} type="button" role="tab" aria-selected={active} aria-controls={`brand-panel-${item.id}`} tabindex={active ? 0 : -1} onclick={() => selectTab(item.id)}
-        class={cn("bg-card focus-visible:ring-ring/50 grid gap-1.5 rounded-xl border p-4 text-start transition-[border-color,box-shadow] outline-none focus-visible:ring-[3px]",
-          active ? "border-foreground/80 shadow-sm" : "hover:border-foreground/30")}>
+        class="box-pick grid content-start gap-1.5">
         <span class="flex items-center gap-2.5">
-          <span class={cn("grid size-8 shrink-0 place-items-center rounded-lg", active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}><Icon name={item.icon} size={16} /></span>
+          <span class="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-lg"><Icon name={item.icon} size={16} /></span>
           <span class="font-semibold">{item.title}</span>
           {#if item.id === "identitas"}
             {#if gaps.length}<span class="ms-auto inline-flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400"><span class="size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>Belum lengkap</span>
@@ -125,7 +123,7 @@
         <span class="text-muted-foreground text-sm">{item.body}</span>
         <span class="text-muted-foreground text-xs max-sm:hidden">
           {#if item.id === "identitas"}{gaps.length ? `Belum diisi: ${gaps.join(" dan ")}.` : "Logo, akun, dan teks sudah diisi."}
-          {:else}{defaultKit ? `Default untuk output baru: ${defaultKit.name}.` : "Belum ada brand kit default."}{/if}
+          {:else}{defaultKit ? `Default untuk desain baru: ${defaultKit.name}.` : "Belum ada brand kit default."}{/if}
         </span>
       </button>
     {/each}
@@ -148,7 +146,7 @@
       <Card.Root>
         <Card.Header>
           <Card.Title>Contoh</Card.Title>
-          <Card.Description>Memakai perubahan yang belum disimpan. Output yang sudah dirender tidak berubah sampai dirender ulang.</Card.Description>
+          <Card.Description>Memakai perubahan yang belum disimpan. Desain yang sudah dirender tidak berubah sampai dirender ulang.</Card.Description>
         </Card.Header>
         <Card.Content class="grid grid-cols-2 gap-2">
           <div class="grid gap-1.5"><span class="text-xs font-medium">Classic White</span><div class="bg-muted pointer-events-none overflow-hidden rounded-lg border"><ScaledPreview baseWidth={240} ratio="4 / 5"><EditorialPreview input={classicPreview} /></ScaledPreview></div></div>

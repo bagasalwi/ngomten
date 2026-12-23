@@ -5,10 +5,9 @@
    */
   import { LOGO_SIZE_LIMITS, setLogoSize } from "@ngomten/template-engine";
   import SizeField from "$lib/components/editor/SizeField.svelte";
-  import TemplatePreview from "$lib/components/TemplatePreview.svelte";
+  import TemplateShot from "$lib/components/TemplateShot.svelte";
   import { Switch } from "$lib/components/ui/switch/index.js";
-  import NearView from "$lib/components/NearView.svelte";
-  import { templateFormatLabel, templateSize } from "$lib/template-catalog";
+  import { templateTag } from "$lib/template-cards";
   import { TEMPLATE_USAGE_DAYS } from "$lib/template-usage";
   import { cn } from "$lib/utils.js";
 
@@ -26,20 +25,17 @@
   } = $props();
 
   const uid = $props.id();
-  const frame = $derived(templateSize(template));
   const shown = $derived({ ...template, defaultConfig: setLogoSize(template.id, template.defaultConfig, own ?? drawn) });
 </script>
 
-<article data-testid={`logo-${template.id}`} aria-label={template.name} class={cn("bg-card grid content-start gap-3 rounded-xl border p-2", own !== null && "border-foreground/50")}>
-  <div class="bg-muted pointer-events-none grid h-64 place-items-center overflow-hidden rounded-lg p-2" aria-hidden="true">
-    <NearView class="h-full max-w-full rounded-md" style={`aspect-ratio: ${frame.w} / ${frame.h}`}><TemplatePreview template={shown} baseWidth={240} /></NearView>
-  </div>
-  <div class="grid gap-2 px-1 pb-1">
+<article data-testid={`logo-${template.id}`} aria-label={template.name} class={cn("box-flush flex flex-col", own !== null && "border-foreground/50")}>
+  <TemplateShot template={shown} />
+  <div class="flex flex-1 flex-col gap-2 p-3">
     <div class="grid gap-0.5">
-      <h2 class="text-sm leading-tight font-medium">{template.name}</h2>
-      <p class="text-muted-foreground text-xs">{templateFormatLabel(template)} · {uses}× dalam {TEMPLATE_USAGE_DAYS} hari</p>
+      <h2 class="text-sm leading-snug font-medium">{template.name}</h2>
+      <p class="text-muted-foreground text-xs">{templateTag(template)} · {uses}× dalam {TEMPLATE_USAGE_DAYS} hari</p>
     </div>
-    <div class="flex items-center justify-between gap-2">
+    <div class="mt-auto flex items-center justify-between gap-2">
       <label for="{uid}-own" class="text-sm">Ukuran sendiri</label>
       <Switch id="{uid}-own" checked={own !== null} onCheckedChange={(on) => onchange(on ? general : null)} />
     </div>

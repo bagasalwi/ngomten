@@ -35,7 +35,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
   const slides = output.type === ContentType.CAROUSEL
     ? await db.select().from(schema.carouselSlides).where(eq(schema.carouselSlides.outputId, output.id)).orderBy(asc(schema.carouselSlides.position))
     : [];
-  if (output.type === ContentType.CAROUSEL && slides.length === 0) throw error(400, "Output tidak memiliki slide untuk dirender.");
+  if (output.type === ContentType.CAROUSEL && slides.length === 0) throw error(400, "Desain ini belum punya halaman untuk dirender.");
 
   // Images drawn on the server (IMAGE_RENDER_EXECUTOR=server): the worker's carousel job, like
   // videos, so phones render too and the result never depends on the tab's code.

@@ -38,7 +38,7 @@
       <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" title="Kembalikan posisi dan fokus video" disabled={!frameMoved} on:click={() => dispatch("change", { ...value, boxX: 0, mediaFocusX: 50, mediaFocusY: 50 })}><Icon name="refresh" size={13} />Reset</button>
     {/if}
   </div>
-  {#if section === "media"}<p class="text-muted-foreground text-xs" data-task="media" data-task-adv>Video dipotong mengisi bingkainya. Atur fokus untuk memilih bagian video yang tampil, atau geser bingkai langsung di preview.</p>{/if}
+  {#if section === "media"}<p class="text-muted-foreground text-xs" data-task="media" data-task-adv>Video dipotong mengisi bingkainya. Atur fokus untuk memilih bagian video yang tampil, atau geser bingkai langsung di pratinjau.</p>{/if}
   {#if section === "style"}<DesignBrandFields fields={MUSIC_LAYOUT_FIELDS[kind]} {config} onpatch={(patch) => dispatch("change", { ...value, ...patch })} onpart={focusGroup} />{/if}
   {#each groups as group (group)}
     <!-- Focusing a field selects the element it edits in the preview. -->

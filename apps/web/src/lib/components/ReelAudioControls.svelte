@@ -80,7 +80,7 @@
     <label class="ins-check"><input type="checkbox" checked={audio.muted} data-testid="audio-muted" onchange={(event) => set({ muted: event.currentTarget.checked })} />Bisukan suara video</label>
     {@render slider("Volume video", audio.volume, REEL_VOLUME_MAX, "audio-volume", (volume) => set({ volume }), audio.muted)}
     {@render fades(audio, "video", (patch) => set(patch), audio.muted)}
-    {#if audio.volume > 100 && !audio.muted}<p class={ui.hint}>Di atas 100% suara lebih keras di hasil render; preview tetap memutarnya di 100%.</p>{/if}
+    {#if audio.volume > 100 && !audio.muted}<p class={ui.hint}>Di atas 100% suara lebih keras di hasil render; pratinjau tetap memutarnya di 100%.</p>{/if}
   </section>
 {/if}
 <section class="ins-section" data-task="audio" aria-labelledby="audio-music-heading">
@@ -108,5 +108,5 @@
     {@render fades(music, "musik", (patch) => setMusic(patch))}
   {/if}
   {#if fixedVolume}<p class={ui.hint}>Di iPhone dan iPad, preview memutar semua suara dengan volume perangkat. Volume, fade, dan musik yang mengecil terdengar di hasil render.</p>{/if}
-  <p class={ui.hint}>MP3, M4A, WAV, OGG, atau FLAC sampai 40 MB. Musik ikut masuk ke file video, jadi pakai yang boleh kamu pakai. Musik dari Instagram dipilih saat membuat post.</p>
+  <p class={ui.hint}>MP3, M4A, WAV, OGG, atau FLAC sampai 40 MB. Musik ikut masuk ke file video, jadi pakai yang boleh Anda pakai. Musik dari Instagram dipilih saat membuat post.</p>
 </section>

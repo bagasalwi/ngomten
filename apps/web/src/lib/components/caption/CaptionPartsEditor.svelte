@@ -63,7 +63,7 @@
 {#snippet rewrite(part: RewritablePart)}
   {@const busy = panel.rewriting !== null || panel.saving}
   {#if openRewrite === part}
-    <div id={`caption-rewrite-${part}`} class="bg-muted/40 grid gap-2 rounded-lg border p-2.5" role="group" aria-label={`Tulis ulang ${partLabel(part)}`}>
+    <div id={`caption-rewrite-${part}`} class="box-note grid gap-2" role="group" aria-label={`Tulis ulang ${partLabel(part)}`}>
       <div class="flex flex-wrap gap-1.5">
         {#each REWRITE_PRESETS as preset (preset.id)}
           <Button variant="outline" size="sm" disabled={busy} onclick={() => panel.rewrite(part, preset.id)}>{preset.label}</Button>
@@ -108,7 +108,7 @@
         </div>
       {/each}
 
-      <details class="group rounded-lg border">
+      <details class="group box-flush">
         <summary class="flex min-h-11 cursor-pointer list-none items-center gap-1.5 px-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
           <Icon name="chevron-right" size={15} class="shrink-0 transition-transform group-open:rotate-90" />Data karya
           <span class="text-muted-foreground ms-auto min-w-0 truncate text-xs font-normal">{draft.metadata.title || "Belum diisi"}</span>
@@ -157,7 +157,7 @@
           <span class="text-sm font-medium">Teks unggahan</span>
           <span class={["text-xs tabular-nums", length > IG_MAX ? "text-destructive" : "text-muted-foreground"]}>{length.toLocaleString("id-ID")}/{IG_MAX.toLocaleString("id-ID")}</span>
         </div>
-        <p class="bg-muted text-foreground rounded-xl border p-3 text-sm leading-relaxed break-words whitespace-pre-wrap" aria-live="polite">{draft.renderedCaption}</p>
+        <p class="box-note leading-relaxed break-words whitespace-pre-wrap" aria-live="polite">{draft.renderedCaption}</p>
       </section>
     {:else}
       <div class="grid gap-1.5">

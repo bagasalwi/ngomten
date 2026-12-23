@@ -113,7 +113,7 @@ test("Setelah tayang is switched on with care, and Konten filters what went live
     await shortcut.waitFor();
     expect([await page.getByTestId("filters-count").innerText(), await shortcut.getAttribute("aria-current"), await shortcut.getAttribute("href")]).toEqual(["1", "true", "/content"]);
     await open({ archived: "only", contents: [], total: 0, counts: { all: 0, draft: 0, generated: 0, rendered: 0 } });
-    await page.getByText("Arsip kosong").waitFor();
+    await page.getByText("Belum ada konten di Arsip.").waitFor();
     for (const extra of ["", "&dark"]) {
       await page.setViewportSize({ width: 390, height: 844 });
       await open({ posted: "yes" }, extra);

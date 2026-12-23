@@ -1,11 +1,11 @@
 /**
- * Unduhan in the words the UI uses (client-safe; the server records them in
- * `$lib/server/content-downloads`): the editor's and Konten's "Diunduh 7 Nov 14.20 oleh @bagas"
+ * Download in the words the UI uses (client-safe; the server records them in
+ * `$lib/server/content-downloads`): the editor's and Konten's "Di-download 7 Nov 14.20 oleh @bagas"
  * badge, and whether the downloaded file is still what the output would render now.
  */
 import { formatPublicationTime } from "./publication-summary";
 
-/** manual: Tandai sudah diunduh (taken before downloads were recorded, or outside Ngomten). */
+/** manual: Tandai sudah di-download (taken before downloads were recorded, or outside Ngomten). */
 export const DOWNLOAD_CHANNELS = ["web", "share", "api", "manual"] as const;
 export type DownloadChannel = (typeof DOWNLOAD_CHANNELS)[number];
 export const DOWNLOAD_KINDS = ["video", "cover", "carousel", "image"] as const;
@@ -56,15 +56,15 @@ export function downloaderLabel(by: DownloadEntry["by"]): string {
   return by.username ? `@${by.username}` : by.name || "seseorang";
 }
 
-/** "Diunduh 7 Nov 14.20 oleh @bagas" (WIB); "Ditandai diunduh …" for Tandai sudah diunduh. */
+/** "Di-download 7 Nov 14.20 oleh @bagas" (WIB); "Ditandai di-download …" for Tandai sudah di-download. */
 export function downloadLabel(download: Pick<DownloadEntry, "by" | "downloadedAt"> & { channel?: string }, now = new Date()): string {
-  return `${download.channel === "manual" ? "Ditandai diunduh" : "Diunduh"} ${formatPublicationTime(download.downloadedAt, now)} oleh ${downloaderLabel(download.by)}`;
+  return `${download.channel === "manual" ? "Ditandai di-download" : "Di-download"} ${formatPublicationTime(download.downloadedAt, now)} oleh ${downloaderLabel(download.by)}`;
 }
 
 /** Why the downloaded file differs, for the editor's warning. */
 export function freshnessMessage(freshness: DownloadFreshness): string {
-  if (freshness === "rerendered") return "Output ini sudah dirender ulang setelah diunduh.";
-  if (freshness === "edited") return "Desainnya sudah diubah setelah diunduh.";
+  if (freshness === "rerendered") return "Desain ini sudah dirender ulang setelah di-download.";
+  if (freshness === "edited") return "Desainnya sudah diubah setelah di-download.";
   return "";
 }
 

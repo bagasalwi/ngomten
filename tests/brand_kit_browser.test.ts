@@ -82,9 +82,10 @@ test("Brand page: Identitas and Gaya tabs manage the brand and kits; editors app
     });
     const go = async (mode: string) => { await page.goto(`http://localhost:${PORT}/${prefix}.html?mode=${mode}`); };
 
-    // Templates header links to the one brand page; the sidebar has no separate Brand kit item.
+    // Brand is one page, and one link: the sidebar's. Template does not repeat it.
     await go("catalog");
-    expect(await page.getByRole("link", { name: "Brand & brand kit" }).getAttribute("href")).toBe("/brand");
+    await page.getByRole("heading", { level: 1, name: "Template" }).waitFor({ timeout: 40_000 });
+    expect(await page.getByRole("link", { name: "Brand & brand kit" }).count()).toBe(0);
     expect(await page.getByRole("link", { name: "Brand kit", exact: true }).count()).toBe(0);
 
     // --- Brand page: Identitas first, Gaya holds the palette and the kits ---

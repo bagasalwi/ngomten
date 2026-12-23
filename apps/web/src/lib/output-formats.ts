@@ -5,7 +5,7 @@ export type OutputFormat = "video" | "carousel" | "single";
 export interface OutputRequest { format: OutputFormat; templateId: string }
 
 export const OUTPUT_FORMATS: ReadonlyArray<{ id: OutputFormat; label: string; icon: string; hint: string }> = [
-  { id: "video", label: "Reels / video", icon: "film", hint: "9:16 · 1080 × 1920" },
+  { id: "video", label: "Reels", icon: "film", hint: "9:16 · 1080 × 1920" },
   { id: "carousel", label: "Carousel", icon: "carousel", hint: "4:5 · beberapa halaman" },
   { id: "single", label: "Gambar tunggal", icon: "image", hint: "4:5 · satu gambar" },
 ];
@@ -79,22 +79,22 @@ export function isTemplateForFormat(format: OutputFormat, templateId: string): b
 export function parseOutputRequests(input: unknown, options: { allowLayers?: boolean } = {}): { requests: OutputRequest[]; error?: undefined } | { requests?: undefined; error: string } {
   let value = input;
   if (typeof value === "string") {
-    try { value = JSON.parse(value); } catch { return { error: "Pilihan output tidak valid." }; }
+    try { value = JSON.parse(value); } catch { return { error: "Pilihan desain tidak valid." }; }
   }
-  if (!Array.isArray(value)) return { error: "Pilihan output tidak valid." };
-  if (value.length === 0) return { error: "Pilih minimal satu output." };
-  if (value.length > MAX_OUTPUT_REQUESTS) return { error: "Terlalu banyak output dalam satu permintaan." };
+  if (!Array.isArray(value)) return { error: "Pilihan desain tidak valid." };
+  if (value.length === 0) return { error: "Pilih minimal satu desain." };
+  if (value.length > MAX_OUTPUT_REQUESTS) return { error: "Terlalu banyak desain dalam satu permintaan." };
   const requests: OutputRequest[] = [];
   for (const item of value) {
     const format = (item as any)?.format;
     // Template ids from before 9 Dec 2026 (legacy-template-keys.ts) still name their template.
     const templateId = upgradeTemplateKey((item as any)?.templateId);
-    if (!OUTPUT_FORMATS.some((option) => option.id === format)) return { error: "Jenis output tidak dikenal." };
-    if (requests.some((request) => request.format === format)) return { error: "Setiap jenis output hanya bisa dipilih sekali." };
+    if (!OUTPUT_FORMATS.some((option) => option.id === format)) return { error: "Jenis desain tidak dikenal." };
+    if (requests.some((request) => request.format === format)) return { error: "Setiap jenis desain hanya bisa dipilih sekali." };
     const resolvedTemplate = typeof templateId === "string" && templateId ? templateId : DEFAULT_OUTPUT_TEMPLATE[format as OutputFormat];
     // Builder designs ("layer:<id>") are image outputs; the caller checks the design exists.
     const layer = options.allowLayers && isLayerChoice(resolvedTemplate);
-    if (!layer && !isTemplateForFormat(format, resolvedTemplate)) return { error: "Template tidak cocok dengan jenis output." };
+    if (!layer && !isTemplateForFormat(format, resolvedTemplate)) return { error: "Template tidak cocok dengan jenis desain." };
     requests.push({ format, templateId: resolvedTemplate });
   }
   return { requests };

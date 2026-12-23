@@ -4,6 +4,7 @@
   import { page } from "$app/stores";
   import { onMount, untrack } from "svelte";
   import { toast } from "svelte-sonner";
+  import EmptyState from "$lib/components/EmptyState.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import StatusBadge from "$lib/components/StatusBadge.svelte";
@@ -11,7 +12,6 @@
   import LinkTabs from "$lib/components/LinkTabs.svelte";
   import ContentThumb from "$lib/components/ContentThumb.svelte";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
   import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
   import { confirmAction } from "$lib/confirm.svelte";
   import ScheduleShortcuts from "$lib/components/publish/ScheduleShortcuts.svelte";
@@ -90,7 +90,7 @@
       const facebook = target.platform === "facebook";
       const ok = await confirmAction({
         title: `Sudah dicek di ${NAME[target.platform]}?`,
-        description: `Upload sebelumnya terputus, jadi post ini mungkin sudah tayang. Coba lagi hanya kalau post ini belum ada di ${facebook ? "Halaman Facebook" : "profil Instagram"}, supaya tidak tayang dua kali.`,
+        description: `Unggahan sebelumnya terputus, jadi post ini mungkin sudah tayang. Coba lagi hanya kalau post ini belum ada di ${facebook ? "Halaman Facebook" : "profil Instagram"}, supaya tidak tayang dua kali.`,
         confirmLabel: "Belum tayang, coba lagi",
       });
       if (!ok) return;
@@ -169,7 +169,7 @@
 
 <svelte:head><title>Publikasi · Ngomten</title></svelte:head>
 
-<div data-slot="page" class="grid gap-6">
+<div data-slot="page">
   <PageHeader title="Publikasi" listFirst description="Post ke Instagram, Facebook, dan TikTok, dan status tiap akun tujuan.">
     {#snippet actions()}
       {#if $page.data.workspaceRole === "admin"}<Button variant="outline" href="/publishing"><Icon name="publishing" /><span class="max-sm:sr-only">Akun publikasi</span></Button>{/if}
@@ -179,14 +179,7 @@
   </PageHeader>
 
   {#if !data.counts?.all && !data.q && !posts.length}
-    <Empty.Root class="bg-card border">
-      <Empty.Header>
-        <Empty.Media variant="icon"><Icon name="send" /></Empty.Media>
-        <Empty.Title>Belum ada post</Empty.Title>
-        <Empty.Description>Publikasikan hasil render atau file dari perangkat Anda ke Instagram, Facebook, dan TikTok.</Empty.Description>
-      </Empty.Header>
-      <Empty.Content><Button href="/posts/new"><Icon name="plus" />Buat post pertama</Button></Empty.Content>
-    </Empty.Root>
+    <EmptyState card icon="send" text="Belum ada post ke Instagram, Facebook, atau TikTok."><Button href="/posts/new"><Icon name="plus" />Buat post</Button></EmptyState>
   {:else}
     <section class="@container/alat" aria-label="Cari dan saring post">
       <div class="flex flex-wrap items-center gap-2">
@@ -196,17 +189,12 @@
     </section>
 
     {#if !posts.length}
-      <Empty.Root class="bg-card border">
-        <Empty.Header>
-          <Empty.Media variant="icon"><Icon name="send" /></Empty.Media>
-          <Empty.Title>{data.q ? "Tidak ada yang cocok" : "Tidak ada post di sini"}</Empty.Title>
-          <Empty.Description>{data.q ? "Coba kata lain dari judul atau captionnya." : data.view === "scheduled" ? "Tidak ada post yang menunggu jadwal atau sedang diunggah." : data.view === "trouble" ? "Semua post beres." : "Belum ada post yang tayang."}</Empty.Description>
-        </Empty.Header>
-        <Empty.Content><Button variant="outline" href="/posts" onclick={() => (searchTerm = "")}>Tampilkan semua post</Button></Empty.Content>
-      </Empty.Root>
+      <EmptyState card icon="send" text={data.q ? "Tidak ada post yang cocok." : data.view === "scheduled" ? "Tidak ada post yang menunggu jadwal." : data.view === "trouble" ? "Semua post beres." : "Belum ada post yang tayang."}>
+        <Button variant="outline" href="/posts" onclick={() => (searchTerm = "")}>Tampilkan semua</Button>
+      </EmptyState>
     {:else}
     <div class="grid gap-3">
-      <ul class="bg-card divide-y overflow-hidden rounded-lg border" aria-label="Post">
+      <ul class="box-flush divide-y" aria-label="Post">
         {#each posts as post (post.id)}
           {@const open = opened.has(post.id)}
           <li class={cn(post.id === createdId && "bg-accent/40")} data-testid="post-row">

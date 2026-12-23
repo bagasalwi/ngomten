@@ -2,13 +2,13 @@
   import { page } from "$app/stores";
   import { invalidateAll } from "$app/navigation";
   import { toast } from "svelte-sonner";
+  import EmptyState from "$lib/components/EmptyState.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import StatusBadge from "$lib/components/StatusBadge.svelte";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
@@ -24,8 +24,8 @@
   const workspaceName = $derived($page.data?.workspace?.name || "workspace ini");
   /** What each permission lets an agent do, in words. */
   const SCOPE_HINT: Record<string, string> = {
-    "content:read": "Melihat daftar konten, detail, unduhan, dan status render.",
-    "content:write": "Membuat konten dari link, mengubah judul, kategori, sumber, caption, dan mencatat unduhan.",
+    "content:read": "Melihat daftar konten, detail, download, dan status render.",
+    "content:write": "Membuat konten dari link, mengubah judul, kategori, sumber, caption, dan mencatat download.",
     render: "Menjalankan render video dan gambar.",
     delete: "Memindahkan konten ke Tempat sampah.",
     publish: "Mempublikasikan atau menandai post sudah diposting.",
@@ -87,7 +87,7 @@
 
 <svelte:head><title>Token API · Ngomten</title></svelte:head>
 
-<div data-slot="page" class="grid gap-6">
+<div data-slot="page">
   <PageHeader title="Token API" description={`Untuk agen otomatis (misalnya OpenBot) yang bekerja di ${workspaceName} lewat API, tanpa login di browser. Setiap aksi tercatat dengan nama tokennya.`}>
     <!-- An empty page has this button in the middle; one is enough. -->
     {#snippet actions()}{#if data.tokens.length}<Button onclick={openCreate} data-testid="create-token"><Icon name="plus" size={16} />Buat token</Button>{/if}{/snippet}
@@ -103,14 +103,7 @@
   </Alert.Root>
 
   {#if data.tokens.length === 0}
-    <Empty.Root class="border">
-      <Empty.Header>
-        <Empty.Media variant="icon"><Icon name="lock" /></Empty.Media>
-        <Empty.Title>Belum ada token</Empty.Title>
-        <Empty.Description>Buat satu token per agen supaya aksinya mudah dilacak dan bisa dicabut sendiri-sendiri.</Empty.Description>
-      </Empty.Header>
-      <Empty.Content><Button onclick={openCreate} data-testid="create-token"><Icon name="plus" size={16} />Buat token</Button></Empty.Content>
-    </Empty.Root>
+    <EmptyState card icon="key" text="Belum ada token: buat satu per agen, supaya aksinya mudah dilacak dan bisa dicabut sendiri-sendiri."><Button onclick={openCreate} data-testid="create-token"><Icon name="plus" size={16} />Buat token</Button></EmptyState>
   {:else}
     <section class="grid gap-3" aria-label="Token">
       {#each data.tokens as token (token.id)}

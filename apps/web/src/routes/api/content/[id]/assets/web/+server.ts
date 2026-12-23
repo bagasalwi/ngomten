@@ -35,7 +35,7 @@ export const POST: RequestHandler = async ({ params, request, locals, url }) => 
   } catch (cause) {
     if (cause instanceof WebImageError) return json({ error: cause.message, url: imageUrl, pageUrl }, { status: cause.status });
     console.error("[image-search] download failed:", cause instanceof Error ? cause.message : cause);
-    return json({ error: "Gambar ini tidak bisa diunduh sekarang. Buka gambarnya, salin, lalu tempel di sini.", url: imageUrl, pageUrl }, { status: 502 });
+    return json({ error: "Gambar ini tidak bisa di-download sekarang. Buka gambarnya, salin, lalu tempel di sini.", url: imageUrl, pageUrl }, { status: 502 });
   }
 
   const digest = buildSourceKey({ sourceType: "upload", uploadBytes: image.bytes }).split(":").at(-1)!;

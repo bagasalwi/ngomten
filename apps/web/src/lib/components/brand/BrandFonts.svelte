@@ -3,6 +3,7 @@
   import { page } from "$app/stores";
   import { toast } from "svelte-sonner";
   import { customFontStack } from "@ngomten/template-engine";
+  import EmptyState from "$lib/components/EmptyState.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
@@ -107,9 +108,9 @@
   </Card.Header>
   <Card.Content>
     {#if fonts.length === 0}
-      <p class="text-muted-foreground rounded-lg border border-dashed px-4 py-6 text-center text-sm">Belum ada font sendiri. Pastikan lisensi font mengizinkan pemakaian di web.</p>
+      <EmptyState icon="type" text="Belum ada font sendiri; pastikan lisensinya mengizinkan pemakaian di web." class="py-4" />
     {:else}
-      <ul class="divide-y rounded-lg border" data-testid="font-list">
+      <ul class="box-flush divide-y" data-testid="font-list">
         {#each fonts as font (font.id)}
           <li class="flex flex-wrap items-center gap-3 px-4 py-3">
             <div class="grid min-w-0 flex-1 basis-56 gap-0.5">

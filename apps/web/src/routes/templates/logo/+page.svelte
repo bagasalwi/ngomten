@@ -9,14 +9,17 @@
   import { page } from "$app/stores";
   import { toast } from "svelte-sonner";
   import { LOGO_SIZE_LIMITS, ownLogoSize } from "@ngomten/template-engine";
+  import * as Card from "$lib/components/ui/card/index.js";
+  import EmptyState from "$lib/components/EmptyState.svelte";
   import SizeField from "$lib/components/editor/SizeField.svelte";
+  import FoldGroup from "$lib/components/FoldGroup.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import SaveBar from "$lib/components/SaveBar.svelte";
   import Segmented from "$lib/components/Segmented.svelte";
   import TemplateLogoCard from "$lib/components/TemplateLogoCard.svelte";
   import { Button } from "$lib/components/ui/button/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
+  import { groupFamilies } from "$lib/template-cards";
   import { useWorkspaceBrand } from "$lib/workspace-brand";
 
   let { data } = $props();
@@ -40,8 +43,9 @@
     drawTimer = setTimeout(() => (drawnSize = next), 120);
   }
 
-  const SHOW = [{ value: "all", label: "Semua" }, { value: "general", label: "Ikut ukuran umum" }, { value: "own", label: "Ukuran sendiri" }];
+  const SHOW = [{ value: "all", label: "Semua" }, { value: "general", label: "Ukuran umum" }, { value: "own", label: "Ukuran sendiri" }];
   let show = $state("all");
+  let opened = $state(new Set<string>());
   // Filtered by what was saved, so a card does not leave while its switch is being set.
   const visible = $derived(data.templates.filter((template) => show === "all" || (savedOwn[template.id] !== null) === (show === "own")));
 
@@ -85,12 +89,13 @@
 
 <svelte:head><title>Ukuran logo · Ngomten</title></svelte:head>
 
-<div class="grid gap-6">
+<div data-slot="page">
   <PageHeader title="Ukuran logo" description={`Satu ukuran untuk logo di semua template ${$page.data.workspace?.name || "workspace ini"}. Berlaku untuk konten baru; konten yang sudah dibuat tidak berubah.`} />
 
   {#if data.templates.length}
     <!-- By the width the card really has: beside an open sidebar a tablet leaves no room for two columns. -->
-    <section class="bg-card @container rounded-xl border p-4" aria-label="Ukuran umum">
+    <Card.Root role="region" aria-label="Ukuran umum">
+      <Card.Content class="@container">
       <div class="grid gap-4 @2xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] @2xl:items-center @2xl:gap-8">
         <SizeField label="Ukuran umum" name="Ukuran logo semua template" value={size} min={LOGO_SIZE_LIMITS.min} max={LOGO_SIZE_LIMITS.max} step={LOGO_SIZE_LIMITS.step} factor={100} unit="%"
           hint="100% = ukuran asli di tiap desain." onchange={setSize} />
@@ -100,31 +105,33 @@
           {#if !$brand.primaryLogoUrl}<p>Workspace ini belum punya logo. <a class="text-foreground underline underline-offset-4" href="/brand">Unggah di Brand</a></p>{/if}
         </div>
       </div>
-    </section>
+      </Card.Content>
+    </Card.Root>
 
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <Segmented label="Filter ukuran" items={SHOW} bind:value={show} />
+      <Segmented label="Filter ukuran" items={SHOW} bind:value={show} fill="phone" />
       {#if withOwn}<Button variant="ghost" size="sm" onclick={() => (own = Object.fromEntries(Object.keys(own).map((id) => [id, null])))}>Ikutkan semua ke ukuran umum</Button>{/if}
     </div>
 
     {#if visible.length}
-      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {#each visible as template (template.id)}
-          <TemplateLogoCard {template} general={size} drawn={drawnSize} own={own[template.id]} uses={data.usage[template.id]} onchange={(next) => (own[template.id] = next)} />
+      <div class="grid gap-2 md:gap-8">
+        {#each groupFamilies(visible) as family (family.name)}
+          {@const apart = family.templates.filter((template) => own[template.id] !== null).length}
+          <!-- Phones: a family is one row until it is opened; what a filter found is open. -->
+          <FoldGroup title={family.name} note={`${family.templates.length} template${apart ? `, ${apart} ukuran sendiri` : ""}`} bind:open={() => show !== "all" || opened.has(family.name), (on) => (opened = new Set(on ? [...opened, family.name] : [...opened].filter((name) => name !== family.name)))}>
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              {#each family.templates as template (template.id)}
+                <TemplateLogoCard {template} general={size} drawn={drawnSize} own={own[template.id]} uses={data.usage[template.id]} onchange={(next) => (own[template.id] = next)} />
+              {/each}
+            </div>
+          </FoldGroup>
         {/each}
       </div>
     {:else}
-      <p class="text-muted-foreground rounded-xl border border-dashed p-6 text-sm">{show === "own" ? "Belum ada template dengan ukuran sendiri." : "Semua template punya ukuran sendiri."}</p>
+      <EmptyState card icon="stamp" text={show === "own" ? "Belum ada template dengan ukuran sendiri." : "Semua template punya ukuran sendiri."} />
     {/if}
   {:else}
-    <Empty.Root class="border">
-      <Empty.Header>
-        <Empty.Media variant="icon"><Icon name="templates" /></Empty.Media>
-        <Empty.Title>Belum ada template untuk diatur</Empty.Title>
-        <Empty.Description>Pilih dulu template yang dipakai workspace ini.</Empty.Description>
-      </Empty.Header>
-      <Empty.Content><Button variant="outline" href="/templates/pilih">Pilih template</Button></Empty.Content>
-    </Empty.Root>
+    <EmptyState card icon="templates" text="Belum ada template yang logonya bisa diatur."><Button variant="outline" href="/templates/pilih"><Icon name="add-template" />Pilih dari bank</Button></EmptyState>
   {/if}
 
   {#if data.without.length || data.hasBuilderDesigns}

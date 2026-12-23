@@ -25,7 +25,7 @@
 </script>
 
 {#if dirty || error}
-  <div class="bg-background/95 supports-backdrop-filter:bg-background/80 sticky bottom-(--bottom-nav) z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 shadow-sm backdrop-blur" role="region" aria-label={label} data-testid="save-bar">
+  <div class="bg-background/95 supports-backdrop-filter:bg-background/80 sticky bottom-(--bottom-nav) z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 shadow-sm backdrop-blur" role="region" aria-label={label} data-testid="save-bar">
     {#if error}<p class="text-destructive text-sm" role="alert">{error}</p>
     {:else}<p class="text-muted-foreground flex items-center gap-2 text-sm"><span class="size-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true"></span><span>{@render children()}</span></p>{/if}
     <div class="ms-auto flex gap-2">

@@ -88,11 +88,11 @@
               {:else if uses === null}
                 <p class="text-muted-foreground flex items-center gap-2 text-sm"><Icon name="loader" size={14} class="animate-spin" />Mengecek…</p>
               {:else if uses.length === 0}
-                <p class="text-muted-foreground text-sm">{isRenderFile(file) ? "Output-nya sudah tidak ada." : "Belum dipakai desain mana pun. Aman dihapus."}</p>
+                <p class="text-muted-foreground text-sm">{isRenderFile(file) ? "Desainnya sudah tidak ada." : "Belum dipakai desain mana pun. Aman dihapus."}</p>
               {:else}
-                <ul class="grid gap-1" data-testid="asset-uses">
+                <ul class="box-flush divide-y" data-testid="asset-uses">
                   {#each uses as use (use.outputId)}
-                    <li><a href="/content/{file.contentId}?output={use.outputId}" class="hover:bg-accent flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm no-underline">
+                    <li><a href="/content/{file.contentId}?output={use.outputId}" class="hover:bg-accent flex items-center justify-between gap-3 px-3 py-2 text-sm no-underline">
                       <span class="text-foreground min-w-0 truncate font-medium">{use.outputName}</span><span class="text-muted-foreground shrink-0 text-xs">{use.where}</span>
                     </a></li>
                   {/each}
@@ -105,7 +105,7 @@
         </div>
       </div>
       <Dialog.Footer class="flex-row flex-wrap gap-2 border-t px-5 py-3 sm:justify-start">
-        {#if file.isStored}<a href={downloadHref(file)} download={file.name} class={buttonVariants({ size: "sm" })}><Icon name="download" />Unduh</a>{/if}
+        {#if file.isStored}<a href={downloadHref(file)} download={file.name} class={buttonVariants({ size: "sm" })}><Icon name="download" />Download</a>{/if}
         <Button variant="outline" size="sm" onclick={() => onrename(file)}><Icon name="edit" />Ganti nama</Button>
         {#if onmove && file.source === "library"}<Button variant="outline" size="sm" onclick={() => onmove(file)}><Icon name="folder" />Koleksi</Button>{/if}
         {#if onsave && file.source === "content" && file.isStored && !isRenderFile(file) && (file.type === "image" || file.type === "video")}<Button variant="outline" size="sm" onclick={() => onsave(file)}><Icon name="assets" />Simpan ke Pustaka</Button>{/if}

@@ -59,7 +59,7 @@ export const PIPELINE_STAGE_LABEL: Record<PipelineStage, string> = {
   caption_ready: "Caption siap",
   curated: "Final",
   rendered: "Dirender",
-  downloaded: "Diunduh",
+  downloaded: "Di-download",
   published: "Tayang",
   failed: "Gagal",
 };

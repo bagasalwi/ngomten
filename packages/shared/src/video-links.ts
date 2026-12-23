@@ -27,7 +27,7 @@ export function parseDisabledVideoPlatforms(value: string | undefined): VideoPla
  * every download there; editors then upload the video file instead. Empty in the browser.
  */
 export const DISABLED_VIDEO_PLATFORMS: readonly VideoPlatform[] = parseDisabledVideoPlatforms(typeof process !== "undefined" ? process.env?.DISABLED_VIDEO_PLATFORMS : undefined);
-export const DISABLED_VIDEO_PLATFORM_MESSAGE = "Link dari platform ini dimatikan di server ini, biasanya karena platformnya menolak unduhan dari server. Unduh videonya, lalu unggah lewat \"Gambar atau video\".";
+export const DISABLED_VIDEO_PLATFORM_MESSAGE = "Link dari platform ini dimatikan di server ini, biasanya karena platformnya menolak download dari server. Download videonya, lalu unggah lewat \"Gambar atau video\".";
 export const isVideoPlatformDisabled = (link: Pick<VideoLink, "platform"> | null | undefined, disabled: readonly VideoPlatform[] = DISABLED_VIDEO_PLATFORMS) => Boolean(link && disabled.includes(link.platform));
 
 export function parseVideoLink(input: string): VideoLink | null {

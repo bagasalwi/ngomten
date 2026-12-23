@@ -68,7 +68,7 @@
     if (!shareable) {
       const list = all.filter((file) => file.role !== "cover");
       downloadEach(list.map((file) => ({ href: file.downloadUrl, name: file.name })));
-      done(list.length > 1 ? `${list.length} file diunduh` : "File diunduh");
+      done(list.length > 1 ? `${list.length} file di-download` : "File di-download");
       return;
     }
     void prepare(all);
@@ -114,7 +114,7 @@
     const chosen = fetched.list.map((file, index) => ({ file, blob: fetched!.files[index] })).filter(({ file }) => file.role !== "cover" || includeCover);
     const data = shareDataFor(chosen.map(({ blob }) => blob), caption, isAppleWebKit(navigator));
     if (typeof navigator.canShare === "function" && !navigator.canShare(data)) {
-      saveFetched(chosen, "Perangkat ini tidak bisa membagikan file ini sekaligus, jadi file diunduh satu per satu.");
+      saveFetched(chosen, "Perangkat ini tidak bisa membagikan file ini sekaligus, jadi file di-download satu per satu.");
       return;
     }
     phase = "sharing";
@@ -131,7 +131,7 @@
       } else if (next === "tap-again") {
         phase = "ready";
         open = true;
-      } else saveFetched(chosen, "Menu berbagi tidak bisa dibuka untuk file ini, jadi file diunduh satu per satu.");
+      } else saveFetched(chosen, "Menu berbagi tidak bisa dibuka untuk file ini, jadi file di-download satu per satu.");
     }
   }
 
@@ -141,7 +141,7 @@
     setTimeout(() => items.forEach((item) => URL.revokeObjectURL(item.href)), 60_000);
     reset();
     onShared?.("files");
-    done(items.length > 1 ? `${items.length} file diunduh` : "File diunduh", why);
+    done(items.length > 1 ? `${items.length} file di-download` : "File di-download", why);
   }
 
   /** The moment it was posted by hand: offer to record it. */

@@ -84,7 +84,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
       .from(schema.renders).where(and(inArray(schema.renders.outputId, rendering), eq(schema.renders.status, "rendering"))).orderBy(asc(schema.renders.createdAt)))
       .map((row) => [row.outputId, row.progress]))
     : {};
-  // Unduhan (0044): newest first, each with whether the file is still the output's current render.
+  // Download (0044): newest first, each with whether the file is still the output's current render.
   const downloads = await listDownloads(params.id, outputs);
   return json({
     // displayTitle: the name to show (a placeholder while title is null); pipelineStage: the step.
@@ -202,7 +202,7 @@ export const DELETE: RequestHandler = async ({ params, locals, url }) => {
   if (!force && !content.deletedAt) {
     const usage = await contentUsage(content.id);
     if (usage.downloads || usage.published) {
-      const what = [usage.published ? "sudah diposting" : "", usage.downloads ? "sudah diunduh" : ""].filter(Boolean).join(" dan ");
+      const what = [usage.published ? "sudah diposting" : "", usage.downloads ? "sudah di-download" : ""].filter(Boolean).join(" dan ");
       return json({ error: "ContentInUse", message: `Konten ini ${what}. Kirim force=1 untuk tetap menghapusnya.`, ...usage }, { status: 409 });
     }
   }

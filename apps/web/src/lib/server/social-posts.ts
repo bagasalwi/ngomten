@@ -106,7 +106,7 @@ async function mediaFor(workspaceId: string, input: PostInput): Promise<{ files:
   if (input.outputId) {
     const output = await outputInWorkspace(input.outputId, workspaceId);
     const download = await outputDownload(output.id);
-    if (!download) throw new PostInputError("Output ini belum dirender. Render dulu sebelum dipublikasikan.");
+    if (!download) throw new PostInputError("Desain ini belum dirender. Render dulu sebelum dipublikasikan.");
     const files = await Promise.all(download.files.map((file) => measure(file.storageKey, MIME_FROM_STORED[file.storageKey.split(".").pop()?.toLowerCase() || ""] || file.mimeType)));
     return { files, uploaded: false, outputId: output.id, contentId: output.contentId };
   }

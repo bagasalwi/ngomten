@@ -174,7 +174,7 @@ export function validateMusicLyrics(input: unknown, options: { duration?: number
   if (lineIssue) return lineIssue;
   if (options.forRender) {
     if (!c.creditLine.trim()) return "Isi baris kredit/sumber lagu sebelum render.";
-    if (lyrics.status === "pending") return "Lirik masih dibuat. Tunggu sampai Generate lirik selesai.";
+    if (lyrics.status === "pending") return "Lirik masih dibuat. Tunggu sampai selesai.";
   }
   return null;
 }

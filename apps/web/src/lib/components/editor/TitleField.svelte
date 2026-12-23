@@ -6,17 +6,19 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
+  import BoldField from "./BoldField.svelte";
   import SizeField from "./SizeField.svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
+  import { toRuns } from "$lib/bold-text";
   import { ui } from "$lib/ui-classes";
   import { capitalizeWords } from "$lib/text";
   import { cn } from "$lib/utils.js";
 
   /**
    * The headline card every editor shares: text with a character count, "Aa Kapital" and
-   * "Tebalkan" (wraps the selection, or the word at the cursor, in **…**; again unwraps it), the
-   * AI suggestion, and the title's size and colour when the template has them.
-   * `emphasis` says what **kata** does in this template. With `ideas`, "Saran AI" asks for three
+   * "Tebalkan" (the selection, or the word at the cursor, bold; again, plain), the AI suggestion,
+   * and the title's size and colour when the template has them. The field shows bold words in bold
+   * (BoldField); what is saved is still `**kata**`. `emphasis` says what bold does in this template. With `ideas`, "Saran AI" asks for three
    * alternative titles (the content's material, read on the server) to pick from.
    */
   let {
@@ -88,71 +90,43 @@
       ideaBusy = false;
     }
   }
-  /** Shown as text: **kata** in bold. */
-  const parts = (title: string) => title.split(/(\*\*[^*]+\*\*)/g).filter(Boolean).map((part) => (part.startsWith("**") ? { bold: true, text: part.slice(2, -2) } : { bold: false, text: part }));
-
-  let input: HTMLTextAreaElement | undefined = $state();
+  let field: ReturnType<typeof BoldField> | undefined = $state();
+  /** The words at the cursor are bold already: the button takes it off again. */
+  let boldHere = $state(false);
   const length = $derived(value.length);
   const offer = $derived(suggestion.trim() && suggestion.trim() !== value.trim() ? suggestion.trim() : "");
-
-  function bold() {
-    const text = value;
-    let start = input?.selectionStart ?? text.length, end = input?.selectionEnd ?? text.length;
-    if (start === end) {
-      // No selection: the word at the cursor.
-      while (start > 0 && !/\s/.test(text[start - 1])) start--;
-      while (end < text.length && !/\s/.test(text[end])) end++;
-      if (start === end) return;
-    }
-    const before = text.slice(0, start), picked = text.slice(start, end), after = text.slice(end);
-    let next: string, from: number, to: number;
-    if (picked.startsWith("**") && picked.endsWith("**") && picked.length > 4) {
-      next = before + picked.slice(2, -2) + after; from = start; to = end - 4;
-    } else if (before.endsWith("**") && after.startsWith("**")) {
-      next = before.slice(0, -2) + picked + after.slice(2); from = start - 2; to = end - 2;
-    } else {
-      next = `${before}**${picked}**${after}`; from = start + 2; to = end + 2;
-    }
-    onChange(next);
-    queueMicrotask(() => { input?.focus(); input?.setSelectionRange(from, to); });
-  }
 </script>
+
+{#snippet drawn(title: string)}{#each toRuns(title) as part, index (index)}{#if part.bold}<strong>{part.text}</strong>{:else}{part.text}{/if}{/each}{/snippet}
 
 <div class="grid gap-2" data-task-title data-task={task || undefined}>
   <div class="flex flex-wrap items-center justify-between gap-2">
-    <label for={id} class="ins-title">{label}</label>
+    {#if boldButton}<span id={`${id}-label`} class="ins-title">{label}</span>{:else}<label for={id} class="ins-title">{label}</label>{/if}
     <span class="flex flex-wrap gap-1.5">
       {#if ideas}
         <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={disabled || ideaBusy} title="Tiga alternatif judul dari bahan konten ini" onclick={askIdeas}><Icon name="sparkles" size={14} />{ideaBusy ? "Mencari…" : "Saran AI"}</button>
       {/if}
       <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} {disabled} title="Besarkan huruf awal setiap kata" onclick={() => { const next = capitalizeWords(value); if (next !== value) onChange(next); }}>Aa Kapital</button>
       {#if boldButton}
-        <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} {disabled} title={`Kata yang dipilih jadi ${emphasis}`} onclick={bold}><strong>B</strong> Tebalkan</button>
+        <!-- The field keeps the cursor and the selection while the button is pressed. -->
+        <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "aria-pressed:bg-muted" })} aria-pressed={boldHere} {disabled} title={`Kata yang dipilih jadi ${emphasis} (Ctrl+B)`} onmousedown={(event) => event.preventDefault()} onclick={() => field?.toggle()}><strong>B</strong> Tebalkan</button>
       {/if}
     </span>
   </div>
-  <textarea
-    bind:this={input}
-    {id}
-    {rows}
-    class={cn(ui.textarea, "font-semibold")}
-    maxlength={maxLength}
-    {placeholder}
-    {disabled}
-    aria-describedby={`${id}-meta`}
-    {value}
-    oninput={(event) => onChange(event.currentTarget.value)}
-    onkeydown={(event) => { if (boldButton && (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "b") { event.preventDefault(); bold(); } }}
-  ></textarea>
+  {#if boldButton}
+    <BoldField bind:this={field} bind:active={boldHere} {id} labelledby={`${id}-label`} describedby={`${id}-meta`} {rows} {maxLength} {placeholder} {disabled} {value} {onChange} />
+  {:else}
+    <textarea {id} {rows} class={ui.textarea} maxlength={maxLength} {placeholder} {disabled} aria-describedby={`${id}-meta`} {value} oninput={(event) => onChange(event.currentTarget.value)}></textarea>
+  {/if}
   <div class="flex gap-3 text-xs" id={`${id}-meta`}>
-    <span class="text-muted-foreground flex-1">{hint || (boldButton ? `Pilih kata lalu Tebalkan, atau tulis **kata**: jadi ${emphasis}.` : "")}</span>
+    <span class="text-muted-foreground flex-1">{hint || (boldButton ? `Pilih kata lalu Tebalkan: jadi ${emphasis}.` : "")}</span>
     {#if maxLength}<span class={cn("shrink-0 tabular-nums font-medium", length > maxLength ? "text-destructive" : "text-muted-foreground")}>{length}/{maxLength}</span>{/if}
   </div>
   {#if ideas && ideaList.length}
     <div class="grid gap-1.5" role="group" aria-label="Saran judul AI">
       {#each ideaList as idea, index (idea)}
         <button type="button" class={buttonVariants({ variant: "outline", class: "h-auto min-h-11 w-full justify-between gap-3 border-dashed py-2 text-start font-normal whitespace-normal" })} {disabled} onclick={() => onChange(idea)}>
-          <span class="min-w-0"><span class="text-muted-foreground me-1.5 tabular-nums">{index + 1}.</span>{#each parts(idea) as part, partIndex (partIndex)}{#if part.bold}<strong>{part.text}</strong>{:else}{part.text}{/if}{/each}</span><strong class="shrink-0">Pakai</strong>
+          <span class="min-w-0"><span class="text-muted-foreground me-1.5 tabular-nums">{index + 1}.</span>{@render drawn(idea)}</span><strong class="shrink-0">Pakai</strong>
         </button>
       {/each}
       <span class="flex flex-wrap gap-x-3 text-xs">
@@ -164,8 +138,8 @@
     <p class="text-muted-foreground text-xs" role="status">{ideaMessage}</p>
   {/if}
   {#if offer && !(ideas && ideaList.length)}
-    <button type="button" class={buttonVariants({ variant: "outline", class: "h-auto min-h-11 w-full justify-between gap-3 border-dashed py-2 text-start whitespace-normal" })} {disabled} onclick={() => onChange(offer)}>
-      <span class="min-w-0"><Icon name="sparkles" size={13} class="me-1 inline" />Saran AI: {offer}</span><strong class="shrink-0">Pakai</strong>
+    <button type="button" class={buttonVariants({ variant: "outline", class: "h-auto min-h-11 w-full justify-between gap-3 border-dashed py-2 text-start font-normal whitespace-normal" })} {disabled} onclick={() => onChange(offer)}>
+      <span class="min-w-0"><Icon name="sparkles" size={13} class="me-1 inline" />Saran AI: {@render drawn(offer)}</span><strong class="shrink-0">Pakai</strong>
     </button>
   {/if}
 

@@ -5,6 +5,7 @@
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
+  import Segmented from "$lib/components/Segmented.svelte";
   import StatusBadge, { type StatusTone } from "$lib/components/StatusBadge.svelte";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
@@ -305,10 +306,10 @@
 
 <svelte:head><title>Akun publikasi · Ngomten</title></svelte:head>
 
-<div data-slot="page" class="grid gap-6">
+<div data-slot="page">
   <PageHeader title="Akun publikasi" description={`Hubungkan ${data.metaToken ? "satu akun Instagram, Halaman Facebook-nya," : "satu akun Instagram"} dan satu akun TikTok ke ${workspaceName}. Anggota bisa mempublikasikan hasil render ke akun ini dari halaman Publikasi.`}>
     {#snippet actions()}
-      <Button variant="outline" href="/publishing/mulai"><Icon name="sparkles" />Panduan</Button>
+      <Button variant="outline" href="/publishing/mulai"><Icon name="guide" />Panduan</Button>
     {/snippet}
   </PageHeader>
 
@@ -326,7 +327,7 @@
 
   {#if !connected.length && data.enabled}
     <Alert.Root>
-      <Icon name="sparkles" />
+      <Icon name="guide" />
       <Alert.Title>Baru pertama kali?</Alert.Title>
       <Alert.Description class="grid gap-2">
         <p>Siapkan publikasi menuntun langkah demi langkah: menyiapkan akun Instagram, membuat token di Meta, memeriksanya, lalu TikTok.</p>
@@ -372,7 +373,7 @@
             {#if left !== null && left <= 7}<p class="text-amber-700 dark:text-amber-400">{left > 0 ? `Token berakhir dalam ${left} hari. Siapkan token baru.` : "Token sudah berakhir. Hubungkan ulang dengan token baru."}</p>{/if}
             {#if token && account.metadata?.storyUnsupported}<p class="text-amber-700 dark:text-amber-400">{META_COPY.storyBusiness}</p>{/if}
             {#if held[account.id]}
-              <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/50 px-3 py-2">
+              <div class="box-note flex flex-wrap items-center justify-between gap-2 border-amber-500/50">
                 <span>{held[account.id]} post tertahan saat sesi akun berakhir{account.status === "active" ? "" : ". Hubungkan ulang dulu"}.</span>
                 {#if account.status === "active"}<Button size="sm" variant="outline" disabled={retrying === account.id} onclick={() => retryHeld(account.id)}>{retrying === account.id ? "Memproses…" : "Coba lagi semua"}</Button>{/if}
               </div>
@@ -411,14 +412,11 @@
   <Card.Root>
     <Card.Header>
       <Card.Title id="after-render-title">Setelah render</Card.Title>
-      <Card.Description>Tombol utama di editor begitu hasil render siap. Pilih Download kalau tim mengunduh lalu memposting sendiri.</Card.Description>
+      <Card.Description>Tombol utama di editor begitu hasil render siap. Pilih Download kalau tim men-download lalu memposting sendiri.</Card.Description>
     </Card.Header>
     <Card.Content class="grid gap-2">
-      <div class="bg-muted grid h-9 max-w-sm grid-cols-2 rounded-lg p-[3px]" role="radiogroup" aria-labelledby="after-render-title">
-        {#each [["download", "Download"], ["publish", "Publikasikan"]] as const as [id, label] (id)}
-          <button type="button" role="radio" aria-checked={primaryAction === id} disabled={savingPrimary} data-testid={`primary-action-${id}`} onclick={() => void savePrimaryAction(id)} class="text-muted-foreground aria-checked:bg-background aria-checked:text-foreground rounded-md text-sm font-medium aria-checked:shadow-sm">{label}</button>
-        {/each}
-      </div>
+      <Segmented role="radiogroup" labelledby="after-render-title" value={primaryAction} onselect={(next) => void savePrimaryAction(next)} disabled={savingPrimary}
+        items={[{ value: "download", label: "Download", testid: "primary-action-download" }, { value: "publish", label: "Publikasikan", testid: "primary-action-publish" }]} />
       <p class="text-muted-foreground text-xs">{primaryAction === "download" ? "Publikasikan tetap ada di menu di samping Download." : "Download tetap ada di samping Publikasikan."}</p>
     </Card.Content>
   </Card.Root>
@@ -434,11 +432,8 @@
     </Dialog.Header>
     {#if step !== "code"}
       <!-- Four ways: two rows of two (the labels don't fit four across in the dialog). -->
-      <div class={cn("bg-muted grid rounded-lg p-[3px]", IG_MODES.length === 4 ? "grid-cols-2 gap-[3px]" : "h-9 grid-cols-3")} role="radiogroup" aria-label="Cara menghubungkan">
-        {#each IG_MODES as [id, label] (id)}
-          <button type="button" role="radio" aria-checked={igMode === id} disabled={busy || (id === "window" && !data.instagramWindow)} title={id === "window" && !data.instagramWindow ? "Belum tersedia di server ini" : undefined} onclick={() => { igMode = id; formError = ""; }} class={cn("text-muted-foreground aria-checked:bg-background aria-checked:text-foreground rounded-md text-sm font-medium aria-checked:shadow-sm", IG_MODES.length === 4 && "h-[38px] sm:h-[30px]")}>{label}</button>
-        {/each}
-      </div>
+      <Segmented role="radiogroup" label="Cara menghubungkan" columns={IG_MODES.length === 4 ? 2 : IG_MODES.length} value={igMode} onselect={(next) => { igMode = next; formError = ""; }} disabled={Boolean(busy)}
+        items={IG_MODES.map(([value, label]) => ({ value, label, disabled: value === "window" && !data.instagramWindow, title: value === "window" && !data.instagramWindow ? "Belum tersedia di server ini" : undefined }))} />
     {/if}
     {#if formError}<Alert.Root variant="destructive"><Icon name="x-circle" /><Alert.Description>{formError}</Alert.Description></Alert.Root>{/if}
     {#if step === "code"}
@@ -466,7 +461,7 @@
             <fieldset class="grid gap-2">
               <legend class="mb-1 text-sm font-medium">Akun Instagram</legend>
               {#each tokenLookup.accounts as choice (choice.igUserId)}
-                <label class="has-[:checked]:border-foreground/80 flex cursor-pointer items-center gap-3 rounded-lg border p-3">
+                <label class="box-pick flex items-center gap-3">
                   <input type="radio" name="ig-token-account" class="accent-primary size-4" value={choice.igUserId} bind:group={tokenChoice} />
                   <span class="grid min-w-0"><span class="truncate text-sm font-medium">@{choice.username}</span><span class="text-muted-foreground truncate text-xs">{choice.pageName}</span></span>
                 </label>

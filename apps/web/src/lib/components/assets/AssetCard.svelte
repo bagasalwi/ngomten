@@ -9,7 +9,7 @@
 
   /**
    * One file of the Aset page: the picture opens Detail, the checkbox joins the bulk bar, and
-   * the row under the name holds Unduh plus a "⋯" menu (DESIGN.md → Aset).
+   * the row under the name holds Download plus a "⋯" menu (DESIGN.md → Aset).
    */
   let { file, selected = false, busy = false, onselect, onopen, onrename, onmove, onsave, ondelete }: {
     file: AssetFile;
@@ -27,7 +27,7 @@
   const facts = $derived([file.isStored ? formatBytes(file.sizeBytes) : "", file.type === "video" || file.type === "audio" ? formatSeconds(file.duration) : "", formatDay(file.createdAt)].filter(Boolean).join(" · "));
 </script>
 
-<article class={cn("bg-card group/asset relative flex flex-col overflow-hidden rounded-xl border transition-shadow", selected && "border-foreground/80 shadow-sm", !file.isStored && "opacity-60")} data-asset={file.id}>
+<article class={cn("box-flush group/asset relative flex flex-col", selected && "border-foreground ring-foreground ring-1", !file.isStored && "opacity-60")} data-asset={file.id}>
   <button type="button" onclick={onopen} class="bg-muted text-muted-foreground focus-visible:ring-ring/50 relative grid aspect-[4/3] place-items-center overflow-hidden border-b outline-none focus-visible:ring-[3px] focus-visible:ring-inset" aria-label={`Lihat detail ${file.name}`}>
     {#if file.thumbnailUrl && !broken}
       <img src={file.thumbnailUrl} alt="" loading="lazy" decoding="async" class="size-full object-cover" onerror={() => (broken = true)} />
@@ -43,7 +43,7 @@
   </span>
 
   <div class="flex flex-1 flex-col gap-1 p-3">
-    <div class="text-muted-foreground flex justify-between gap-2 text-[0.6875rem] font-medium tracking-wide uppercase">
+    <div class="text-muted-foreground flex justify-between gap-2 text-xs">
       <span class={cn("truncate", isRenderFile(file) && "text-emerald-700 dark:text-emerald-400")}>{file.source === "library" ? file.folder || "Tanpa koleksi" : roleLabel(file.role)}</span>
       <span class="shrink-0">{typeLabel(file.type)}</span>
     </div>
@@ -54,7 +54,7 @@
     {/if}
     <div class="mt-auto flex items-center gap-1 pt-2">
       {#if file.isStored}
-        <a href={downloadHref(file)} download={file.name} class={buttonVariants({ variant: "outline", size: "sm", class: "flex-1" })} aria-label={`Unduh ${file.name}`}><Icon name="download" />Unduh</a>
+        <a href={downloadHref(file)} download={file.name} class={buttonVariants({ variant: "outline", size: "sm", class: "flex-1" })} aria-label={`Download ${file.name}`}><Icon name="download" />Download</a>
       {:else}
         <span class="text-muted-foreground flex-1 text-xs">Datanya ada, filenya tidak.</span>
       {/if}

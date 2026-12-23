@@ -37,10 +37,10 @@
   const excerpt = $derived([variant.caption.hook, variant.caption.body].filter(Boolean).join("\n\n"));
 </script>
 
-<article class={["bg-card grid gap-2.5 rounded-xl border p-3", current && "border-foreground"]} aria-labelledby={headingId} data-testid={`caption-option-${index + 1}`} data-current={current || undefined}>
+<article class={["box-tile grid gap-2.5", current && "border-foreground ring-foreground ring-1"]} aria-labelledby={headingId} data-testid={`caption-option-${index + 1}`} data-current={current || undefined}>
   <div class="flex flex-wrap items-center gap-2">
     <Badge variant="secondary" class="tabular-nums">Pilihan {index + 1}</Badge>
-    {#if current}<Badge>Dipakai sekarang</Badge>{/if}
+    {#if current}<Badge variant="outline">Dipakai sekarang</Badge>{/if}
     {#if variant.angle}<span class="text-muted-foreground min-w-0 truncate text-xs">{variant.angle}</span>{/if}
   </div>
   <h3 id={headingId} class="text-sm leading-snug font-semibold">{variant.caption.headline || "Tanpa judul"}</h3>
@@ -56,7 +56,7 @@
   {/if}
   {#if claims.length}
     <!-- Facts no source backs: shown, and left out of the caption unless the person keeps them. -->
-    <div class="grid gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/5 px-2.5 py-2 text-xs" data-testid={`caption-option-${index + 1}-unverified`}>
+    <div class="box-note grid gap-1.5 border-amber-500/40 bg-amber-500/5 text-xs" data-testid={`caption-option-${index + 1}-unverified`}>
       <span class="inline-flex items-center gap-1.5 font-medium text-amber-800 dark:text-amber-300"><Icon name="alert-triangle" size={13} />Belum terverifikasi ({claims.length})</span>
       <ul class="text-muted-foreground grid list-disc gap-1 ps-4">
         {#each claims as claim (claim)}<li>{claim}</li>{/each}

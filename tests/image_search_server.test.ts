@@ -80,7 +80,7 @@ const WEBP = new Uint8Array([...new TextEncoder().encode("RIFF"), 1, 2, 3, 4, ..
 const publicHost = { resolveHost: async () => ["93.184.216.34"] };
 const serving = (body: Uint8Array | string, init: ResponseInit = {}) => ({ ...publicHost, fetchImpl: (async () => new Response(body, { status: 200, ...init })) as unknown as typeof fetch });
 
-describe("unduh gambar pilihan", () => {
+describe("download gambar pilihan", () => {
   test("a JPEG, PNG or WebP comes back with its type read from the bytes", async () => {
     expect(await downloadWebImage("https://x.test/a", serving(JPEG, { headers: { "content-type": "application/octet-stream" } }))).toMatchObject({ mimeType: "image/jpeg", extension: "jpg" });
     expect(await downloadWebImage("https://x.test/a.png", serving(PNG))).toMatchObject({ mimeType: "image/png", extension: "png" });
@@ -96,7 +96,7 @@ describe("unduh gambar pilihan", () => {
   });
 
   test("a host that refuses, a page instead of a picture, or a file too large: a message that says what to do", async () => {
-    await expect(downloadWebImage("https://x.test/a.jpg", serving("no", { status: 403 }))).rejects.toThrow("Situs ini menolak unduhan otomatis");
+    await expect(downloadWebImage("https://x.test/a.jpg", serving("no", { status: 403 }))).rejects.toThrow("Situs ini menolak download otomatis");
     await expect(downloadWebImage("https://x.test/a.jpg", serving("gone", { status: 404 }))).rejects.toThrow("Gambar ini sudah tidak ada");
     await expect(downloadWebImage("https://x.test/a.jpg", serving("<html>login</html>"))).rejects.toThrow("bukan gambar JPG, PNG, atau WebP");
     await expect(downloadWebImage("https://x.test/a.jpg", serving(JPEG, { headers: { "content-length": String(WEB_IMAGE_MAX_BYTES + 1) } }))).rejects.toThrow("terlalu besar");

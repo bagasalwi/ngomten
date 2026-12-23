@@ -189,7 +189,7 @@
 
 <section class="ins-section" data-task="sisipan" aria-labelledby="reels-inserts-heading" bind:this={section}>
   <div class="ins-heading"><h3 id="reels-inserts-heading">Sisipan gambar</h3><span class="text-muted-foreground text-xs tabular-nums">{inserts.length}/{REELS_INSERT_MAX}</span></div>
-  <p class="text-muted-foreground text-xs">Foto yang muncul di atas video pada detik tertentu: tangkapan layar postingan, poster, atau wajah. Geser dan ubah ukurannya langsung di preview; detiknya di sini. Gambar yang ditempel dengan <kbd class="kbd">Ctrl</kbd>+<kbd class="kbd">V</kbd> langsung jadi sisipan di detik playhead.</p>
+  <p class="text-muted-foreground text-xs">Foto yang muncul di atas video pada detik tertentu: tangkapan layar postingan, poster, atau wajah. Geser dan ubah ukurannya langsung di pratinjau; detiknya di sini. Gambar yang ditempel dengan <kbd class="kbd">Ctrl</kbd>+<kbd class="kbd">V</kbd> langsung jadi sisipan di detik playhead.</p>
 
   {#each inserts as insert, index (insert.id)}
     {@const asset = assetOf(insert.assetId)}
@@ -202,7 +202,7 @@
           <strong class="block truncate text-sm">{asset?.originalFilename || (asset ? "Gambar" : "Gambar tidak ada di konten ini")}</strong>
           <span class="text-muted-foreground text-xs tabular-nums">{clockLabel(insert.start)}{insert.duration === null ? " sampai akhir" : ` – ${clockLabel(insert.start + insert.duration)}`} · {insert.width} px</span>
         </div>
-        <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} title="Lihat di preview" on:click={() => see(insert)}><Icon name="eye" size={13} />Lihat</button>
+        <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} title="Lihat di pratinjau" on:click={() => see(insert)}><Icon name="eye" size={13} />Lihat</button>
       </div>
       <div class="grid grid-cols-12 gap-x-2 gap-y-2">
         <div class="col-span-12"><TimeWindowFields start={insert.start} duration={insert.duration} fallback={3} onchange={(next) => update(insert.id, { start: next.start, duration: next.duration })} /></div>
@@ -307,13 +307,13 @@
 </section>
 
 <style>
-  .insert-row { display: grid; gap: .6rem; padding: .75rem; border: 1px solid var(--border); border-radius: .75rem; }
+  .insert-row { display: grid; gap: .6rem; padding: .75rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); }
   .insert-row.is-selected { border-color: color-mix(in oklab, var(--primary) 60%, var(--border)); box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 18%, transparent); }
   .insert-row__head { display: flex; align-items: center; gap: .6rem; }
   .insert-row__thumb { flex: none; width: 2.75rem; height: 2.75rem; border-radius: .5rem; object-fit: cover; background: var(--muted); }
   .insert-row__thumb--missing { display: grid; place-items: center; color: var(--muted-foreground); border: 1px dashed var(--border); }
   .insert-row__actions { display: flex; flex-wrap: wrap; gap: .25rem; }
-  .insert-picker { display: grid; gap: .6rem; padding: .75rem; border: 1px dashed color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); border-radius: .75rem; }
+  .insert-picker { display: grid; gap: .6rem; padding: .75rem; border: 1px dashed color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); border-radius: calc(var(--radius) * 1.4); }
   .kbd { padding: 0 .3rem; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: .3rem; background: var(--muted); font: 600 .7rem/1.4 ui-monospace, monospace; color: var(--foreground); }
   .asset-choices { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
   .choice__thumb { flex: none; width: 2.25rem; height: 2.25rem; border-radius: .4rem; object-fit: cover; background: var(--muted); }

@@ -50,7 +50,7 @@ export function rowStatus(row: ContentRow, { rendering = false, now = new Date()
   }
   if (row.pipelineStage === "failed" && row.failureReason) return { tone: "danger", label: FAILURE_LABEL[row.failureReason as PipelineFailure] ?? "Gagal", detail: "" };
   if (post) return { tone: "danger", label: "Gagal tayang", detail: post.detail };
-  const taken = row.downloaded ? (outdated(row.downloaded.freshness) ? { detail: "versi lama diunduh", attention: true } : { detail: row.downloaded.channel === "manual" ? "ditandai diunduh" : "sudah diunduh" }) : { detail: "" };
+  const taken = row.downloaded ? (outdated(row.downloaded.freshness) ? { detail: "versi lama di-download", attention: true } : { detail: row.downloaded.channel === "manual" ? "ditandai di-download" : "sudah di-download" }) : { detail: "" };
   if (withoutFiles(row)) return { tone: "warning", label: "File dihapus", ...taken, attention: false };
   const several = Number(row.outputCount) > 1 && row.stage === "generated" ? `${row.renderedCount ?? 0} dari ${row.outputCount} dirender` : "";
   return {

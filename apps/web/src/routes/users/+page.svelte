@@ -4,13 +4,15 @@
   import { goto, invalidateAll } from "$app/navigation";
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
+  import LinkTabs from "$lib/components/LinkTabs.svelte";
+  import SearchField from "$lib/components/SearchField.svelte";
+  import EmptyState from "$lib/components/EmptyState.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import OneTimePassword from "$lib/components/OneTimePassword.svelte";
   import * as Avatar from "$lib/components/ui/avatar/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
   import * as Table from "$lib/components/ui/table/index.js";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import * as NativeSelect from "$lib/components/ui/native-select/index.js";
@@ -19,7 +21,7 @@
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
   import { confirmAction } from "$lib/confirm.svelte";
-  import { cn } from "$lib/utils.js";
+  import { IsMobile } from "$lib/hooks/is-mobile.svelte.js";
 
   type Tier = "app-admin" | "workspace-admin" | "creator" | "none";
   type User = {
@@ -38,13 +40,13 @@
     { key: "none", label: "Tanpa workspace", short: "Tanpa" },
   ];
   const TIER_INFO: Array<{ key: Tier; icon: string; title: string; body: string }> = [
-    { key: "app-admin", icon: "shield", title: "App Admin", body: "Mengelola seluruh aplikasi: workspace, pengguna, pengaturan AI, antrian proses, dan bank template." },
+    { key: "app-admin", icon: "shield", title: "App Admin", body: "Mengelola seluruh aplikasi: workspace, pengguna, pengaturan AI, antrean proses, dan bank template." },
     { key: "workspace-admin", icon: "workspace", title: "Admin workspace", body: "Mengelola satu workspace: template, brand, sumber otomatis, profil caption, dan anggotanya." },
-    { key: "creator", icon: "pen", title: "Creator", body: "Membuat, mengedit, merender, dan mengunduh konten di workspace tempat ia bergabung." },
+    { key: "creator", icon: "pen", title: "Creator", body: "Membuat, mengedit, merender, dan men-download konten di workspace tempat ia bergabung." },
   ];
-  const TIER_BADGE: Record<Tier, { label: string; variant: "default" | "secondary" | "outline" }> = {
-    "app-admin": { label: "App Admin", variant: "default" },
-    "workspace-admin": { label: "Admin workspace", variant: "secondary" },
+  const TIER_BADGE: Record<Tier, { label: string; variant: "secondary" | "outline" }> = {
+    "app-admin": { label: "App Admin", variant: "secondary" },
+    "workspace-admin": { label: "Admin workspace", variant: "outline" },
     creator: { label: "Creator", variant: "outline" },
     none: { label: "Tanpa workspace", variant: "outline" },
   };
@@ -52,6 +54,7 @@
   const users = $derived(data.users as User[]);
   const totalPages = $derived(Math.max(1, Math.ceil(data.total / data.limit)));
   const currentUserId = $derived(data.user?.id || "");
+  const phone = new IsMobile();
   let searchTerm = $state(untrack(() => data.q || ""));
 
   function listUrl(change: { tier?: string; q?: string; page?: number } = {}) {
@@ -118,7 +121,7 @@
 
   async function setAppAdmin(user: User, appAdmin: boolean) {
     const ok = await confirmAction(appAdmin
-      ? { title: `Jadikan ${user.name} App Admin?`, description: "App Admin bisa mengelola seluruh aplikasi: semua workspace, pengguna, pengaturan AI, dan antrian proses. Ia perlu masuk ulang.", confirmLabel: "Jadikan App Admin" }
+      ? { title: `Jadikan ${user.name} App Admin?`, description: "App Admin bisa mengelola seluruh aplikasi: semua workspace, pengguna, pengaturan AI, dan antrean proses. Ia perlu masuk ulang.", confirmLabel: "Jadikan App Admin" }
       : { title: `Cabut App Admin dari ${user.name}?`, description: "Ia hanya bisa masuk ke workspace tempat ia menjadi anggota, dengan perannya di sana. Ia perlu masuk ulang.", confirmLabel: "Cabut App Admin", destructive: true });
     if (!ok) return;
     const response = await fetch(`/api/users/${user.id}/app-role`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ appAdmin }) });
@@ -167,7 +170,7 @@
   {#if fieldErrors[key]}<p id={`user-${key}-error`} class="text-destructive text-xs">{fieldErrors[key]}</p>{/if}
 {/snippet}
 
-<div data-slot="page" class="grid gap-6">
+<div data-slot="page">
   <PageHeader title="Pengguna" description="Semua akun di aplikasi. Anggota tiap workspace juga bisa dikelola admin workspace-nya sendiri di halaman Anggota.">
     {#snippet actions()}
       <Button onclick={openCreate}><Icon name="plus" />Tambah pengguna</Button>
@@ -177,7 +180,7 @@
   <!-- The three tiers, in one line each. -->
   <section class="grid gap-2 sm:gap-3 md:grid-cols-3" aria-label="Tingkatan peran">
     {#each TIER_INFO as item, index (item.key)}
-      <a href={listUrl({ tier: item.key })} data-sveltekit-noscroll class={cn("bg-card hover:border-foreground/30 focus-visible:ring-ring/50 flex gap-3 rounded-xl border p-4 text-card-foreground no-underline outline-none focus-visible:ring-[3px]", data.tier === item.key && "border-foreground/80 shadow-sm")}>
+      <a href={listUrl({ tier: item.key })} data-sveltekit-noscroll class="box-pick flex gap-3" aria-current={data.tier === item.key ? "true" : undefined}>
         <span class="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-lg"><Icon name={item.icon} size={16} /></span>
         <span class="grid gap-0.5">
           <span class="flex items-center gap-2 font-medium"><span class="text-muted-foreground text-xs tabular-nums">{index + 1}</span>{item.title}<span class="text-muted-foreground ms-auto text-xs font-normal tabular-nums">{data.counts[item.key]} akun</span></span>
@@ -187,35 +190,18 @@
     {/each}
   </section>
 
-  <section class="flex flex-wrap items-center gap-2" aria-label="Cari dan saring pengguna">
-    <div class="relative min-w-0 basis-full md:basis-72 lg:basis-80">
-      <Label class="sr-only" for="user-search">Cari pengguna</Label>
-      <Icon name="search" size={16} class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2" />
-      <Input id="user-search" type="search" bind:value={searchTerm} oninput={onSearchInput} placeholder="Cari nama, username, atau email…" autocomplete="off" class="bg-background h-9 pr-10 pl-8 [&::-webkit-search-cancel-button]:hidden" />
-      {#if searchTerm}<Button variant="ghost" size="icon-sm" class="text-muted-foreground absolute top-1/2 right-1 -translate-y-1/2" onclick={() => { searchTerm = ""; onSearchInput(); }} aria-label="Hapus pencarian"><Icon name="close" size={14} /></Button>{/if}
+  <section class="@container/alat" aria-label="Cari dan saring pengguna">
+    <div class="flex flex-wrap items-center gap-2">
+      <SearchField id="user-search" label="Cari pengguna" placeholder="Cari nama, username, atau email…" bind:value={searchTerm} onsearch={onSearchInput} slash class="flex-1 basis-full @3xl/alat:max-w-80 @3xl/alat:basis-40" />
+      <LinkTabs label="Saring peran" unit="akun" fill class="basis-full @3xl/alat:basis-auto" items={TIERS.map((tab) => ({ href: listUrl({ tier: tab.key }), label: phone.current ? tab.short : tab.label, active: data.tier === tab.key, count: data.counts[tab.key] }))} />
     </div>
-    <nav class="bg-muted text-muted-foreground grid h-9 basis-full grid-cols-5 items-center rounded-lg p-[3px] md:ms-auto md:inline-flex md:basis-auto" aria-label="Saring peran">
-      {#each TIERS as tab (tab.key)}
-        {@const active = data.tier === tab.key}
-        <a href={listUrl({ tier: tab.key })} data-sveltekit-noscroll data-sveltekit-keepfocus aria-current={active ? "page" : undefined} data-active={active || undefined} aria-label={`${tab.label}, ${data.counts[tab.key]} akun`}
-          class="data-active:bg-background data-active:text-foreground focus-visible:ring-ring/50 hover:text-foreground inline-flex h-full min-w-0 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap no-underline outline-none focus-visible:ring-[3px] data-active:shadow-sm">
-          <span class="truncate"><span class="sm:hidden">{tab.short}</span><span class="max-sm:hidden">{tab.label}</span></span>
-          <span class="text-xs tabular-nums max-sm:hidden">{data.counts[tab.key]}</span>
-        </a>
-      {/each}
-    </nav>
   </section>
 
-  <div class="bg-card overflow-hidden rounded-lg border" role="region" aria-label="Daftar pengguna">
+  <div class="box-flush" role="region" aria-label="Daftar pengguna">
     {#if users.length === 0}
-      <Empty.Root class="border-0">
-        <Empty.Header>
-          <Empty.Media variant="icon"><Icon name="users" /></Empty.Media>
-          <Empty.Title>{data.q || data.tier !== "all" ? "Tidak ada yang cocok" : "Belum ada akun"}</Empty.Title>
-          <Empty.Description>{data.q || data.tier !== "all" ? "Coba kata lain atau saringan lain." : "Buat akun supaya anggota tim bisa masuk."}</Empty.Description>
-        </Empty.Header>
-        <Empty.Content>{#if data.q || data.tier !== "all"}<Button variant="outline" href="/users">Tampilkan semua</Button>{:else}<Button onclick={openCreate}><Icon name="plus" />Tambah pengguna</Button>{/if}</Empty.Content>
-      </Empty.Root>
+      <EmptyState icon="users" text={data.q || data.tier !== "all" ? "Tidak ada akun yang cocok." : "Belum ada akun."}>
+        {#if data.q || data.tier !== "all"}<Button variant="outline" href="/users" onclick={() => (searchTerm = "")}>Tampilkan semua</Button>{:else}<Button onclick={openCreate}><Icon name="plus" />Tambah pengguna</Button>{/if}
+      </EmptyState>
     {:else}
       <Table.Root class="table-fixed">
         <Table.Header class="bg-muted/40">

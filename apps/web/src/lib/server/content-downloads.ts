@@ -5,7 +5,7 @@ import { downloadFreshness, type DownloadChannel, type DownloadEntry, type Downl
 import { contentDownloads } from "./render-downloads";
 
 /**
- * Unduhan (0044): every time a render leaves Ngomten — the editor's Download / Unduh cover, the
+ * Download (0044): every time a render leaves Ngomten — the editor's Download / Download cover, the
  * Konten list's Download and bulk ZIP, Simpan / Bagikan, or an agent's POST — one row with the
  * render it was. The same person taking the same file again within two minutes (a double click,
  * a retried download) stays one row.
@@ -140,7 +140,7 @@ export async function setDownloadNote(contentId: string, downloadId: string, not
 const newId = (prefix: string, now: Date, index: number) => `${prefix}_${now.getTime()}_${index.toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
 /**
- * Tandai sudah diunduh: a "manual" download for each rendered output of these contents — files
+ * Tandai sudah di-download: a "manual" download for each rendered output of these contents — files
  * taken before Ngomten recorded downloads (7 Nov 2026) or outside it — with the render they
  * were, so "versi lama" still works. Contents already downloaded, not in this workspace, in
  * Tempat sampah, or with nothing rendered are skipped and say why.
@@ -162,7 +162,7 @@ export async function markDownloaded(input: { workspaceId: string; contentIds: s
   const audits: Array<typeof schema.auditLogs.$inferInsert> = [];
   for (const contentId of ids) {
     if (!live.has(contentId)) { skipped.push({ contentId, reason: "Konten tidak ditemukan." }); continue; }
-    if (taken.has(contentId)) { skipped.push({ contentId, reason: "Sudah diunduh." }); continue; }
+    if (taken.has(contentId)) { skipped.push({ contentId, reason: "Sudah di-download." }); continue; }
     const outputs = files.get(contentId) || [];
     if (!outputs.length) { skipped.push({ contentId, reason: "Belum ada hasil render." }); continue; }
     const downloadIds: string[] = [];
@@ -186,7 +186,7 @@ export async function markDownloaded(input: { workspaceId: string; contentIds: s
 }
 
 /**
- * Hapus tanda diunduh (and Urungkan after Tandai): removes "manual" downloads only — these ids, or
+ * Hapus tanda di-download (and Urungkan after Tandai): removes "manual" downloads only — these ids, or
  * every manual mark of these contents. Real downloads stay: they are facts.
  */
 export async function unmarkDownloaded(input: { workspaceId: string; actor: Actor; downloadIds?: string[]; contentIds?: string[]; now?: Date }) {

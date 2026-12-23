@@ -44,7 +44,7 @@ export interface ContentListQuery {
   sort?: SortOrder;
   q?: string;
   /**
-   * Unduhan (0044): true = downloaded at least once, false = never; "ready" = rendered, never
+   * Download (0044): true = downloaded at least once, false = never; "ready" = rendered, never
    * downloaded and not posted; "stale" = the newest download is no longer the current render.
    */
   downloaded?: DownloadedFilter;
@@ -149,10 +149,10 @@ function postedCondition(filter: PostedFilter | undefined): SQL | undefined {
   if (filter === "scheduled") return waitingPost;
   return sql`(not ${published} and not ${waitingPost})`;
 }
-/** Dirender, belum diunduh: something to take out that nobody took yet (posted ones are done). */
+/** Dirender, belum di-download: something to take out that nobody took yet (posted ones are done). */
 const readyToDownload = sql`(${renderedOutput} and not ${wasDownloaded} and not ${published})`;
 /**
- * Diunduh, versi lama: the newest download's output was edited (no longer "rendered") or has a
+ * Di-download, versi lama: the newest download's output was edited (no longer "rendered") or has a
  * newer render, as `downloadFreshness` says for the row's badge. A removed output is not stale.
  */
 const staleDownload = sql`exists (select 1 from ${schema.contentDownloads} d inner join ${schema.contentOutputs} o on o.id = d.output_id
@@ -328,7 +328,7 @@ export async function listContents(query: ContentListQuery) {
       files: download.files.length, href: `/api/outputs/${download.outputId}/download`,
     })),
     publication: publications.get(row.id) ?? null,
-    /** Unduhan: the newest download (who, when, still the current render?) and how many there were. */
+    /** Download: the newest download (who, when, still the current render?) and how many there were. */
     downloaded: (() => {
       const summary = taken.get(row.id);
       return summary ? { count: summary.count, at: summary.last.downloadedAt, by: summary.last.by, channel: summary.last.channel, label: downloadLabel(summary.last), freshness: summary.last.freshness, note: summary.last.note } : null;

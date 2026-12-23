@@ -25,7 +25,7 @@
   fieldset { margin: 0; padding: 0; border: 0; }
   legend { float: none; width: auto; font-size: .8125rem; }
   .category-themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
-  .category-theme { display: grid; justify-items: center; gap: .35rem; min-width: 0; min-height: 44px; padding: .5rem; border: 1px solid var(--border); border-radius: .5rem; color: var(--foreground); background: var(--card); font-size: .75rem; font-weight: 600; cursor: pointer; }
+  .category-theme { display: grid; justify-items: center; gap: .35rem; min-width: 0; min-height: 44px; padding: .5rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); color: var(--foreground); background: var(--card); font-size: .75rem; font-weight: 600; cursor: pointer; }
   .category-theme:hover { border-color: var(--primary); }
   .category-theme[aria-pressed=true] { border-color: var(--foreground); outline: 1px solid var(--foreground); }
   .category-theme:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }

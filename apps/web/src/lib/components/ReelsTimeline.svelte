@@ -331,7 +331,8 @@
     border: 1px solid color-mix(in oklab, var(--foreground) 25%, var(--border)); border-radius: .35rem; background: var(--muted); color: var(--foreground);
     font: inherit; font-weight: 600; text-align: left; white-space: nowrap; cursor: grab; touch-action: none;
   }
-  .rc-tl__clip.is-card { background: var(--foreground); color: var(--background); border-color: var(--foreground); }
+  /* The card is the clip that matters most: the darkest grey, not ink (ink is the main button's). */
+  .rc-tl__clip.is-card { background: color-mix(in oklab, var(--foreground) 32%, var(--card)); border-color: color-mix(in oklab, var(--foreground) 55%, var(--border)); }
   .rc-tl__clip.is-logo { background: color-mix(in oklab, var(--foreground) 10%, var(--card)); }
   .rc-tl__clip.is-text { padding-inline: .4rem; font-weight: 500; background: color-mix(in oklab, var(--primary) 10%, var(--card)); }
   /* Translucent, so the wave behind shows through the kept part too. */

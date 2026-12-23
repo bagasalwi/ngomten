@@ -234,13 +234,13 @@ export async function resolveLyrics(input: ResolveLyricsInput, deps: ResolveLyri
         track = candidate;
         identification = artistless;
         if (override) titleFallback = { typed, used: artistless.title, via: "cleaned" };
-        if (!speech?.length) notices.push(`Artis belum diisi: pastikan lirik ini dari lagu "${artistless.title}" yang benar, atau isi artis lalu Generate lirik lagi.`);
+        if (!speech?.length) notices.push(`Artis belum diisi: pastikan lirik ini dari lagu "${artistless.title}" yang benar, atau isi artis lalu Buat lirik lagi.`);
       }
     }
     if (track) useTrack(track, identification);
     else if (!found) notices.push(unreachable ? "LRCLIB tidak dapat dihubungi. Coba lagi nanti." : "Lirik lagu ini belum ada di LRCLIB.");
   } else {
-    notices.push("Lagu belum dikenali. Isi judul dan artis, lalu tekan Generate lirik.");
+    notices.push("Lagu belum dikenali. Isi judul dan artis, lalu tekan Buat lirik.");
   }
   if (titleFallback) notices.push(`Judul "${titleFallback.typed}" tidak ditemukan; lirik diambil untuk "${titleFallback.used}".`);
 

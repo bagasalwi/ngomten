@@ -10,7 +10,7 @@ import { actorOf } from "$lib/server/actor";
 async function outputOf(contentId: string, outputId: string) {
   const [output] = await db.select().from(schema.contentOutputs)
     .where(and(eq(schema.contentOutputs.id, outputId), eq(schema.contentOutputs.contentId, contentId))).limit(1);
-  if (!output) throw error(404, { error: "NotFound", message: "Output tidak ditemukan di konten ini." } as App.Error);
+  if (!output) throw error(404, { error: "NotFound", message: "Desain tidak ditemukan di konten ini." } as App.Error);
   return output;
 }
 

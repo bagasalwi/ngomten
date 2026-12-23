@@ -16,10 +16,10 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const content = await contentInWorkspace(params.id, workspace.id);
   const [output] = await db.select().from(schema.contentOutputs)
     .where(and(eq(schema.contentOutputs.id, params.outputId), eq(schema.contentOutputs.contentId, content.id))).limit(1);
-  if (!output) error(404, "Output tidak ditemukan di konten ini.");
+  if (!output) error(404, "Desain tidak ditemukan di konten ini.");
   const config = (output.config || {}) as Record<string, any>;
   const parsed = normalizeLayerDoc(config.layerDoc);
-  if ("error" in parsed) error(404, "Output ini tidak memakai template buatan, jadi desainnya diatur di editor.");
+  if ("error" in parsed) error(404, "Desain ini tidak memakai template buatan, jadi diatur di editor.");
   const assets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, content.id));
   const url = (ref: unknown) => { const asset = typeof ref === "string" && ref ? assets.find((item) => item.id === ref) : undefined; return asset ? `/api/storage/${asset.storageKey}` : ""; };
   const pick = (source: Record<string, any>) => Object.fromEntries(Object.entries(source).filter(([key, value]) => isExtraBinding(key) && typeof value === "string" && value.trim())) as Record<string, string>;

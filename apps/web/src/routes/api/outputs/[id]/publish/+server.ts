@@ -13,6 +13,6 @@ export const GET: RequestHandler = async ({ params, locals }) => {
     listSocialAccounts(workspace.id),
     workspacePrefs(workspace.id),
   ]);
-  if (!selected) throw error(404, "Output ini belum dirender.");
+  if (!selected) throw error(404, "Desain ini belum dirender.");
   return json({ selected, accounts, storyDefaults: prefs.storyDefaults });
 };

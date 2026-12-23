@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import Segmented from "$lib/components/Segmented.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import LoginWindow from "$lib/components/LoginWindow.svelte";
   import * as Alert from "$lib/components/ui/alert/index.js";
@@ -82,11 +83,8 @@
 <svelte:window onpagehide={() => { if (loginId && loginState !== "done") fetch(`/api/social/tiktok/login/${loginId}`, { method: "DELETE", keepalive: true }).catch(() => {}); }} />
 
 <div class="grid gap-4">
-  <div class="bg-muted grid h-9 grid-cols-2 rounded-lg p-[3px]" role="radiogroup" aria-label="Cara menghubungkan">
-    {#each [["window", "Login di jendela"], ["session", "Tempel session"]] as const as [id, label] (id)}
-      <button type="button" role="radio" aria-checked={mode === id} disabled={loginState === "starting" || loginState === "window" || (id === "window" && !tiktokWindow)} title={id === "window" && !tiktokWindow ? "Belum tersedia di server ini" : undefined} onclick={() => { mode = id; error = ""; }} class="text-muted-foreground aria-checked:bg-background aria-checked:text-foreground rounded-md text-sm font-medium aria-checked:shadow-sm">{label}</button>
-    {/each}
-  </div>
+  <Segmented role="radiogroup" label="Cara menghubungkan" fill value={mode} onselect={(next) => { mode = next; error = ""; }} disabled={loginState === "starting" || loginState === "window"}
+    items={[{ value: "window", label: "Login di jendela", disabled: !tiktokWindow, title: tiktokWindow ? undefined : "Belum tersedia di server ini" }, { value: "session", label: "Tempel session" }]} />
   {#if error}<Alert.Root variant="destructive"><Icon name="x-circle" /><Alert.Description>{error}</Alert.Description></Alert.Root>{/if}
   {#if loginState === "window" || loginState === "starting"}
     <div class="grid gap-3">

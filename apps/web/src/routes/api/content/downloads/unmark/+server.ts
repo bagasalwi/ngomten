@@ -5,7 +5,7 @@ import { actorOf } from "$lib/server/actor";
 import { unmarkDownloaded } from "$lib/server/content-downloads";
 
 /**
- * Hapus tanda diunduh / Urungkan a Tandai. POST { downloadIds: [...] } (from /mark) or
+ * Hapus tanda di-download / Urungkan a Tandai. POST { downloadIds: [...] } (from /mark) or
  * { ids: [...] } (every manual mark of these contents), at most 2000. Only "manual" downloads go;
  * real downloads are facts and stay. Answers { removed, contentIds }.
  */

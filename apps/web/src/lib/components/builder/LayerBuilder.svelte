@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Segmented from "$lib/components/Segmented.svelte";
   import WorkspaceFontOptions from "$lib/components/WorkspaceFontOptions.svelte";
   import { nearestSnap, snapTargets } from "$lib/layer-canvas";
   import { onMount, tick, untrack } from "svelte";
@@ -626,7 +627,7 @@
       { label: "Segitiga", icon: "card", type: "rect", cut: LAYER_CUTS.triangle, over: { name: "Segitiga", shape: "triangle", w: 320, h: 300, radius: 0 } },
       { label: "Bintang", icon: "card", type: "rect", cut: LAYER_CUTS.star, over: { name: "Bintang", shape: "star", w: 320, h: 320, radius: 0 } },
       { label: "Panah", icon: "card", type: "rect", cut: LAYER_CUTS.arrow, over: { name: "Panah", shape: "arrow", w: 360, h: 220, radius: 0, fill: "#111111" } },
-      { label: "Kaca", icon: "sparkles", type: "glass" },
+      { label: "Kaca", icon: "glass", type: "glass" },
       // The scrim under a title: dark at the bottom, gone toward the top.
       { label: "Gradasi", icon: "card", type: "rect", cut: "inset(0)", over: { name: "Gradasi gelap", w: 1080, h: 640, radius: 0, fill: "#000000", fill2: "transparent", grad: "linear", gradAngle: 0 } },
     ] },
@@ -692,11 +693,7 @@
 
   <div class="builder-main">
     <aside class="builder-side" aria-label="Elemen dan layer">
-      <div class="builder-tabs" role="tablist">
-        <button role="tab" aria-selected={leftTab === "add"} onclick={() => (leftTab = "add")}>Elemen</button>
-        <button role="tab" aria-selected={leftTab === "layers"} onclick={() => (leftTab = "layers")}>Layer <span class="text-muted-foreground">{page.layers.length}</span></button>
-        <button role="tab" aria-selected={leftTab === "data"} onclick={() => (leftTab = "data")}>Data contoh</button>
-      </div>
+      <div class="builder-tabs"><Segmented role="tablist" label="Elemen dan layer" fill bind:value={leftTab} items={[{ value: "add", label: "Elemen" }, { value: "layers", label: "Layer", count: page.layers.length }, { value: "data", label: "Data contoh" }]} /></div>
       <div class="builder-side__body">
         {#if leftTab === "add"}
           {#each TOOLS as group (group.group)}
@@ -852,7 +849,7 @@
             <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={pages.length >= MAX_LAYER_PAGES} onclick={() => addPage(page.layers ? { name: pages.find((p) => p.id === pageId)?.name ?? "Halaman", background: page.background, layers: page.layers } : undefined)}>Duplikat halaman</button>
             {#if pageId}<button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "hover:text-destructive" })} onclick={deletePage}>Hapus halaman</button>{/if}
           </div>
-          <p class={ui.hint}>{pages.length > 1 ? "Template ini bisa dipakai untuk gambar tunggal (halaman pertama) dan carousel (setiap slide memilih desain halamannya)." : "Tambah halaman di atas kanvas untuk membuat template carousel."}{doc.format === "9:16" ? " Ukuran 9:16 juga bisa dipakai untuk Reels: tambahkan elemen Video untuk menentukan posisi video." : ""}</p>
+          <p class={ui.hint}>{pages.length > 1 ? "Template ini bisa dipakai untuk gambar tunggal (halaman pertama) dan carousel (setiap halaman memilih desainnya)." : "Tambah halaman di atas kanvas untuk membuat template carousel."}{doc.format === "9:16" ? " Ukuran 9:16 juga bisa dipakai untuk Reels: tambahkan elemen Video untuk menentukan posisi video." : ""}</p>
           <label class="field">Warna latar
             <span class="colorrow"><input type="color" class={ui.color} value={page.background.slice(0, 7)} oninput={(e) => { page.background = e.currentTarget.value; commitSoon(); }} /><input class={ui.input} value={page.background} onchange={(e) => { if (/^#[0-9a-f]{6}$/i.test(e.currentTarget.value)) { page.background = e.currentTarget.value; commit(); } }} /></span>
           </label>
@@ -1222,14 +1219,12 @@
   .builder-main { display: grid; grid-template-columns: 16rem minmax(0, 1fr) 18.5rem; min-height: 0; }
   .builder-side { display: flex; min-height: 0; flex-direction: column; border-right: 1px solid var(--border); }
   .builder-side--right { border-right: 0; border-left: 1px solid var(--border); }
-  .builder-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: .25rem .5rem 0; border-bottom: 1px solid var(--border); }
-  .builder-tabs button, .builder-tabs__title { height: 2.5rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted-foreground); font-size: .8125rem; font-weight: 600; }
-  .builder-tabs__title { display: flex; align-items: center; justify-content: center; border-bottom-color: var(--foreground); color: var(--foreground); }
-  .builder-tabs button[aria-selected="true"] { border-bottom-color: var(--foreground); color: var(--foreground); }
+  .builder-tabs { display: flex; min-height: 3.25rem; align-items: center; padding: .5rem .75rem; border-bottom: 1px solid var(--border); }
+  .builder-tabs__title { padding-inline: .25rem; font-size: .875rem; font-weight: 600; }
   .builder-side__body { display: grid; flex: 1; min-height: 0; align-content: start; gap: 1.1rem; overflow-y: auto; padding: .9rem 1rem 2rem; }
   .builder-label { margin: 0; color: var(--muted-foreground); font-size: .6875rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
   .tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
-  .tool { display: grid; justify-items: center; gap: .3rem; padding: .6rem .25rem .5rem; border: 1px solid var(--border); border-radius: .6rem; background: var(--card); color: var(--foreground); font-size: .75rem; font-weight: 600; cursor: pointer; }
+  .tool { display: grid; justify-items: center; gap: .3rem; padding: .6rem .25rem .5rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); background: var(--card); color: var(--foreground); font-size: .75rem; font-weight: 600; cursor: pointer; }
   .tool:hover { border-color: var(--foreground); }
   .tool__cut { display: block; width: 20px; height: 20px; background: currentColor; }
   .tool__cut--fade { border-radius: 3px; background: linear-gradient(0deg, currentColor, transparent); }
@@ -1237,7 +1232,7 @@
   .glyph { display: grid; place-items: center; aspect-ratio: 1; padding: 22%; border: 1px solid var(--border); border-radius: .5rem; background: var(--card); color: var(--foreground); cursor: pointer; }
   .glyph:hover, .glyph[aria-pressed="true"] { border-color: var(--foreground); }
   .glyph[aria-pressed="true"] { background: var(--muted); }
-  .preset { display: grid; gap: .1rem; padding: .55rem .7rem; border: 1px solid var(--border); border-radius: .6rem; background: var(--card); color: var(--foreground); text-align: left; cursor: pointer; }
+  .preset { display: grid; gap: .1rem; padding: .75rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); background: var(--card); color: var(--foreground); text-align: left; cursor: pointer; }
   .preset:hover { border-color: var(--foreground); }
   .preset:disabled { cursor: progress; opacity: .7; }
   .preset strong { display: flex; align-items: center; gap: .4rem; }
@@ -1264,12 +1259,9 @@
   .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
   .colorrow { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .4rem; }
   .check { display: flex; min-height: 2rem; align-items: center; justify-content: space-between; gap: .75rem; font-size: .8125rem; font-weight: 500; }
-  .seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; border: 1px solid var(--border); border-radius: .55rem; background: var(--muted); }
-  .seg button { height: 1.75rem; padding: 0 .6rem; border: 0; border-radius: .4rem; background: transparent; color: var(--muted-foreground); font-size: .75rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
-  .seg button[aria-pressed="true"] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
   .bindchip { display: flex; align-items: center; gap: .4rem; margin: 0; padding: .45rem .6rem; border-radius: .5rem; background: var(--muted); color: var(--foreground); font-size: .75rem; font-weight: 600; }
   .warn { margin: 0; padding: .5rem .6rem; border-radius: .5rem; background: color-mix(in srgb, var(--destructive) 12%, transparent); color: var(--destructive); font-size: .75rem; font-weight: 600; }
-  .note-card { display: grid; gap: .5rem; padding: .75rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--muted); font-size: .8125rem; }
+  .note-card { display: grid; gap: .5rem; padding: .75rem; border: 1px solid var(--border); border-radius: var(--radius); background: color-mix(in oklab, var(--muted) 40%, transparent); font-size: .8125rem; }
   .note-card p { margin: 0; color: var(--muted-foreground); font-size: .75rem; line-height: 1.5; }
   kbd { padding: 0 .3rem; border: 1px solid var(--border); border-radius: .25rem; background: var(--card); font-size: .6875rem; }
   .swatch { width: 3.25rem; height: 3.25rem; padding: 0; border: 2px solid transparent; border-radius: .5rem; background: var(--muted) center / cover; color: var(--muted-foreground); font-size: .6875rem; font-weight: 600; cursor: pointer; }

@@ -313,7 +313,7 @@
 
     {#if progress}
       <!-- The run's state for people and scripts: data-stage is the stage id ("queued", "retry", "facts", …). -->
-      <div class="bg-muted/40 grid gap-2 rounded-lg border px-3 py-2.5" role="status" aria-live="polite" data-testid="caption-status" data-stage={panel.generation?.stage ?? (panel.starting ? "starting" : "")}>
+      <div class="box-note grid gap-2" role="status" aria-live="polite" data-testid="caption-status" data-stage={panel.generation?.stage ?? (panel.starting ? "starting" : "")}>
         <div class="flex items-start justify-between gap-2">
           <span class="inline-flex items-center gap-2 text-sm font-medium"><Icon name="loader" size={15} class="animate-spin" />{progress.label}</span>
           {#if panel.generation && !panel.starting}
@@ -420,7 +420,7 @@
           {/each}
         </dl>
         {#if factsNote}
-          <div class="text-muted-foreground grid gap-2 rounded-lg border px-3 py-2 text-xs leading-relaxed" role="note" data-testid="facts-note">
+          <div class="box-note text-muted-foreground grid gap-2 text-xs leading-relaxed" role="note" data-testid="facts-note">
             <p>
               Caption ini ditulis tanpa sumber, jadi data karyanya kosong. {factsNote.reason}
               {#if factsNote.settings}{#if canConfigureAi}<a class="text-foreground underline underline-offset-4" href="/settings#ai-web-search">Atur di Pengaturan</a>.{:else}App Admin mengaturnya di Pengaturan.{/if}{/if}
@@ -486,7 +486,7 @@
   /* A narrow panel (the editor at tablet width): "Ikuti referensi" takes two lines instead of being cut. */
   .caption-modes button { padding-inline: .4rem; line-height: 1.15; text-align: center; white-space: normal; }
   .caption-text { color: var(--foreground); font-size: .875rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .caption-text--full { padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--muted); }
+  .caption-text--full { padding: .75rem; border: 1px solid var(--border); border-radius: var(--radius); background: color-mix(in oklab, var(--muted) 40%, transparent); }
   .editor-stack { display: grid; min-width: 0; gap: 1rem; }
   .editor-card { display: grid; min-width: 0; gap: 1rem; padding: 1.25rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); background: var(--card); }
   .editor-card__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; }
@@ -507,7 +507,7 @@
   .web-sources a { display: inline-flex; align-items: center; gap: .3rem; color: var(--foreground); font-size: .8125rem; text-decoration: underline; text-underline-offset: 2px; }
   @media (max-width: 480px) { .fact-row { grid-template-columns: minmax(0, 1fr); gap: .15rem; } }
 
-  .details-card { border: 1px solid var(--border); border-radius: var(--radius); }
+  .details-card { border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); }
   .details-card > summary { display: flex; min-height: 2.75rem; align-items: center; gap: .4rem; padding-inline: .75rem; cursor: pointer; font-size: .875rem; font-weight: 600; list-style: none; }
   .details-card > summary::-webkit-details-marker { display: none; }
   /* Opsi lain: the summary line names what is set in it, so the folded card still says so. */

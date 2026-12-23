@@ -129,7 +129,7 @@ test("Tab first offers the way past the menu; the page buttons sit top right wha
 }, 60_000);
 
 const row = (id: string, change: object = {}) => ({ id, title: id, displayTitle: `Judul konten ${id} yang cukup panjang untuk memenuhi satu baris penuh di daftar`, stage: "rendered", pipelineStage: "rendered", contentStatus: "generated", sourceType: "x", outputCount: 1, renderedCount: 1, createdAt: "2026-12-20T03:00:00Z", updatedAt: "2026-12-20T03:00:00Z", downloads: [], downloaded: null, publication: null, ...change });
-const downloaded = { count: 1, at: "2026-12-20T05:00:00Z", by: null, channel: "web", label: "Diunduh 20 Des", freshness: "edited", note: null };
+const downloaded = { count: 1, at: "2026-12-20T05:00:00Z", by: null, channel: "web", label: "Di-download 20 Des", freshness: "edited", note: null };
 const library = (contents: object[], change: object = {}) => ({ contents, counts: { all: contents.length, draft: 0, generated: 1, rendered: 1 }, total: contents.length, nextOffset: contents.length, hasMore: false, nextCursor: null, stage: "all", kind: "all", work: "all", sort: "newest", q: "", downloaded: "all", view: "table", trash: false, posted: "all", files: "all", archived: "hide", workspaceId: "ws_uji", date: null, dateBy: "created", today: "2026-12-23", trashDays: 30, canPurge: true,
   shortcuts: { createdToday: 0, renderedToday: 0, downloadedToday: 0, ready: 0, published: 0, archived: 0, purged: 1 }, ...change });
 
@@ -155,7 +155,7 @@ test("Konten: nothing overlaps beside the sidebar, and a content without files i
     expect([width, await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)]).toEqual([width, 0]);
   }
   const status = async (id: string) => (await line(id).getByTestId("row-status").innerText()).replace(/\s+/g, " ").trim();
-  expect(await status("lama")).toBe("Dirender versi lama diunduh");
+  expect(await status("lama")).toBe("Dirender versi lama di-download");
   expect(await line("tanpa_file").getByText("Siap render").count()).toBe(0);
   expect(await status("tanpa_file")).toStartWith("File dihapus");
   expect(await line("tanpa_file").getByTestId("row-render").count()).toBe(0);
@@ -175,13 +175,13 @@ test("Konten: nothing overlaps beside the sidebar, and a content without files i
 
 test("one main button on an empty page", async () => {
   const empty = await open("konten", library([], { total: 0, counts: { all: 0, draft: 0, generated: 0, rendered: 0 } }));
-  expect(await empty.page.getByRole("link", { name: /Buat konten/ }).allInnerTexts()).toEqual(["Buat konten pertama"]);
+  expect(await empty.page.getByRole("link", { name: /Buat konten/ }).allInnerTexts()).toEqual(["Buat konten"]);
   await empty.close();
   const tokens = await open("tokens", { tokens: [], apiBase: "https://contoh.id/api", scopes: [] });
   expect(await tokens.page.getByRole("button", { name: "Buat token" }).count()).toBe(1);
   await tokens.close();
   const sources = await open("sources", { monitors: [], kinds: [], workspaceTemplates: [], paused: false, weeklyReleases: null, weeklySetupError: "", setupError: "" });
-  expect(await sources.page.getByRole("button", { name: /Tambah sumber/ }).allInnerTexts()).toEqual(["Tambah sumber pertama"]);
+  expect(await sources.page.getByRole("button", { name: /Tambah sumber/ }).allInnerTexts()).toEqual(["Tambah sumber"]);
   await sources.close();
 }, 90_000);
 
@@ -190,10 +190,11 @@ test("Sumber otomatis off: no source claims to be active, and Draft sumber offer
   const { page, close } = await open("sources", { monitors: [monitor("a"), monitor("b", { lastError: "Sumber menolak permintaan." }), monitor("c", { isActive: false })], kinds: [{ kind: "rss", enabled: true }], workspaceTemplates: [], paused: true, weeklyReleases: null, weeklySetupError: "", setupError: "" });
   await page.getByText("3 sumber · semuanya dijeda · 0 konten dibuat").waitFor();
   expect(await page.locator(".source-row").getByText("Dijeda", { exact: true }).count()).toBe(3);
-  expect(await page.getByRole("button", { name: "Cek sekarang" }).count()).toBe(0);
+  expect(await page.getByRole("button", { name: /^Cek .* sekarang$/ }).count()).toBe(0);
   await page.getByRole("switch", { name: "Sumber otomatis" }).click();
   await page.getByText("3 sumber · 2 aktif · 0 konten dibuat").waitFor();
-  expect(await page.getByRole("button", { name: "Cek sekarang" }).count()).toBe(3);
+  // Two of them: the one paused by hand has nothing to check until Lanjutkan (in its "⋯").
+  expect(await page.getByRole("button", { name: /^Cek .* sekarang$/ }).count()).toBe(2);
   await close();
 
   const drafts = { drafts: [], total: 0, monitorId: "", monitors: [{ id: "a", label: "Sumber a", inbox: 0 }], canManageSources: true, paused: true, topics: [], templates: [] };

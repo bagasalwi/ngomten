@@ -52,18 +52,13 @@
           {@const available = item.row.bankActive}
           {@const on = required || enabled.includes(item.id)}
           {@const config = configFor(item.id, item.row.type)}
-          <label class={cn(
-            "bg-card focus-within:ring-ring/50 grid content-start gap-2 rounded-xl border p-2 transition-[border-color,box-shadow] focus-within:ring-[3px]",
-            on && available ? "border-foreground/80 shadow-sm" : "hover:border-foreground/30",
-            !available && "opacity-60",
-            available && !required && "cursor-pointer",
-          )} data-testid={`setup-design-${item.id}`}>
-            <span class="bg-muted pointer-events-none grid h-40 place-items-center overflow-hidden rounded-lg" aria-hidden="true">
-              <span class="block h-full max-w-full overflow-hidden" style:aspect-ratio={ratio(item.row.type, config)}>
+          <label class="box-pick box-flush flex flex-col" data-off={!available} data-testid={`setup-design-${item.id}`}>
+            <span class="bg-muted pointer-events-none grid h-40 w-full shrink-0 place-items-center overflow-hidden p-2" aria-hidden="true">
+              <span class="block h-full max-w-full overflow-hidden rounded-md" style:aspect-ratio={ratio(item.row.type, config)}>
                 <TemplatePreview template={{ id: item.id, name: item.row.name, type: item.row.type, defaultConfig: config }} baseWidth={180} />
               </span>
             </span>
-            <span class="flex items-start gap-2">
+            <span class="flex items-start gap-2 p-3">
               <Checkbox checked={on && available} disabled={required || !available} onCheckedChange={(checked) => toggle(item.id, checked === true)} class="mt-0.5" aria-describedby={`setup-design-hint-${item.id}`} />
               <span class="grid min-w-0 gap-0.5">
                 <span class="text-sm leading-tight font-medium">{item.row.name}</span>

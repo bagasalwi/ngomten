@@ -110,7 +110,7 @@
   import { subtitleBlock } from "$lib/subtitles";
 
   const sourceLabelByType: Record<string, string> = {
-    x: "X / Twitter", youtube: "YouTube", tiktok: "TikTok", facebook: "Facebook", upload: "Upload",
+    x: "X / Twitter", youtube: "YouTube", tiktok: "TikTok", facebook: "Facebook", upload: "Unggahan",
   };
 
   export let templates: any[] = [];
@@ -1168,7 +1168,7 @@
     ...(content?.sourceUrl && isVideo ? [{ group: "Tampilan", label: "Cek kualitas sumber", icon: "search", onSelect: () => void checkBetterSource() }] : []),
   ] as EditorChromeItem[];
   $: studioNotes = [
-    ...(pendingRender ? [{ id: "pending-render", tone: "error", urgent: true, title: "Hasil render belum tersimpan ke Ngomten", text: `${renderMessage ? `${renderMessage} ` : ""}Unduh file ini agar tidak hilang.`, action: { label: "Unduh ke perangkat", disabled: isRendering || !onDownloadPendingRender, onSelect: () => onDownloadPendingRender?.() } }]
+    ...(pendingRender ? [{ id: "pending-render", tone: "error", urgent: true, title: "Hasil render belum tersimpan ke Ngomten", text: `${renderMessage ? `${renderMessage} ` : ""}Download file ini agar tidak hilang.`, action: { label: "Download ke perangkat", disabled: isRendering || !onDownloadPendingRender, onSelect: () => onDownloadPendingRender?.() } }]
       : renderMessage && !isRendering ? [{ id: "render", tone: "error", urgent: true, title: "Render belum berhasil", text: renderMessage, testid: "render-note" }] : []),
     ...(saveError ? [{ id: renderHeld ? `render-held-${renderHeld}` : "save", tone: "error", urgent: renderHeld > 0, title: renderHeld ? "Render belum dimulai" : "Perubahan belum tersimpan", text: saveError, testid: "save-note" }] : []),
     ...(playbackError ? [{ id: "playback", tone: "check", title: "Video tidak bisa diputar", text: playbackError, action: { label: "Tutup", onSelect: () => (playbackError = "") } }] : []),
@@ -1228,7 +1228,7 @@
       <div class="ins-stack">
         <div class="ins-section">
           <div class="ins-heading"><h3>Template reels</h3><span class="text-muted-foreground text-xs">{galleryItems.length} template</span></div>
-          <p class="text-muted-foreground text-xs">Contoh memakai judul dan gambarmu. Mengganti template menyimpan teks dan media; gaya mengikuti template baru.</p>
+          <p class="text-muted-foreground text-xs">Contoh memakai judul dan gambar Anda. Mengganti template menyimpan teks dan media; gaya mengikuti template baru.</p>
           <TemplateGallery items={galleryItems} activeId={galleryActive} {frequentIds} ratio="9 / 16" onPick={(item) => item.layer ? applyLayerReel(item.layer) : item.preset && applyPreset(item.preset)}>
             {#snippet art(item)}
               {#if item.layer}
@@ -1263,9 +1263,9 @@
             <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Gaya kartu">
               {#each [{ id: "editorial", label: "Editorial", hint: "Badge, judul, sumber, footer" }, { id: "tweet", label: "Tweet", hint: "Post asli dari X" }] as option (option.id)}
                 <button type="button" role="radio" aria-checked={(config.cardStyle || "editorial") === option.id}
-                  class={buttonVariants({ variant: (config.cardStyle || "editorial") === option.id ? "default" : "outline", class: "h-auto flex-col items-start gap-0.5 py-2 text-start" })}
+                  class="box-pick grid content-start gap-0.5 text-sm"
                   on:click={() => setCardStyle(option.id === "tweet" ? "tweet" : "editorial")}>
-                  <strong>{option.label}</strong><span class="text-xs font-normal opacity-80">{option.hint}</span>
+                  <strong>{option.label}</strong><span class="text-muted-foreground text-xs">{option.hint}</span>
                 </button>
               {/each}
             </div>
@@ -1295,7 +1295,7 @@
             value={config.headline || ""}
             onChange={(next) => { config.headline = next; triggerAutoSave(); }}
             maxLength={isTweetCardStyle ? 1000 : REELS_TEXT_LIMITS.headline}
-            placeholder="Contoh: Momen puncak TYBW: **Ichigo & Aizen**"
+            placeholder="Contoh: Momen puncak TYBW: Ichigo & Aizen"
             emphasis="huruf tebal"
             suggestion={isTweetCardStyle ? "" : aiHeadline || ""}
             ideas={isTweetCardStyle ? undefined : titleIdeasFor(output?.id, { maxLength: 120 })}
@@ -1404,7 +1404,7 @@
             <SizeField label="Ukuran video" value={config.mediaScale ?? 1} min={0.35} max={2} step={0.05} unit="%" factor={100} onchange={(next) => { config.mediaScale = next; triggerAutoSave(); }} />
             <SizeField label="Posisi horizontal" value={config.mediaOffsetX || 0} min={-540} max={540} step={5} signed onchange={(next) => { config.mediaOffsetX = next; triggerAutoSave(); }} />
             <SizeField label="Posisi vertikal" value={config.mediaOffsetY || 0} min={-960} max={960} step={5} signed onchange={(next) => { config.mediaOffsetY = next; triggerAutoSave(); }} />
-            <p class="text-muted-foreground text-xs">Atau geser video, kartu, dan logo langsung di preview.</p>
+            <p class="text-muted-foreground text-xs">Atau geser video, kartu, dan logo langsung di pratinjau.</p>
           </section>
           <!-- Potong video: the part of the source video the reel uses (video media only). -->
           {#if currentAsset?.type === "video"}
@@ -1508,7 +1508,7 @@
               {#if layersOfTask(layersReelDoc, "", elementTask).length}
                 <section class="ins-section" data-task={elementTask}>
                   <div class="ins-heading"><h3>{elementTask === "kartu" ? "Kartu" : "Tampilan elemen"}</h3></div>
-                  <p class="text-muted-foreground text-xs">Klik elemen di preview untuk membuka pengaturannya. Hanya desain konten ini yang berubah.</p>
+                  <p class="text-muted-foreground text-xs">Klik elemen di pratinjau untuk membuka pengaturannya. Hanya desain konten ini yang berubah.</p>
                   <LayerElementControls doc={layersReelDoc} base={layersReelSource?.doc ?? null} task={elementTask} selectedId={selectedLayer.id} selectedAt={selectedLayer.at} onchange={setLayersReelDoc} />
                   {#if elementTask === "kartu" && layersReelCard(layersReelDoc).length}
                     <!-- Waktu kartu: the floating card's own time, with the fields Reels Card uses. -->
@@ -1521,7 +1521,7 @@
                       {#if videoLength && (Number(config.layerCardStart) || 0) >= videoLength}
                         <p role="alert" class="text-destructive mb-0 text-xs">Mulai kartu melewati akhir video ({clockLabel(videoLength)}), jadi kartu tidak akan tampil.</p>
                       {:else}
-                        <p class={ui.hint}>Di luar waktu ini kartu tidak tampil di video. Saat preview dijeda, kartu tetap terlihat pudar supaya bisa diklik.</p>
+                        <p class={ui.hint}>Di luar waktu ini kartu tidak tampil di video. Saat pratinjau dijeda, kartu tetap terlihat pudar supaya bisa diklik.</p>
                       {/if}
                     </div>
                   {/if}
@@ -1670,7 +1670,7 @@
       <div class="reels-preview-tools reels-preview-tools--start">
         <!-- The frame right on the preview when the template renders more than one (e.g. Kutipan + Gambar 9:16 · 4:5). -->
         {#if aspectAllowed.length > 1}
-          <div class="seg reels-preview-ratio" role="group" aria-label="Rasio video di preview">
+          <div class="seg reels-preview-ratio" role="group" aria-label="Rasio video di pratinjau">
             {#each aspectOptions.filter((option) => aspectAllowed.includes(option.value)) as option (option.value)}
               <button type="button" aria-pressed={config.aspectRatio === option.value} title={option.hint} on:click={() => { config.aspectRatio = option.value; triggerAutoSave(); }}>{option.value}</button>
             {/each}
@@ -2310,7 +2310,6 @@
   :global([data-tools-float="narrow"]) .reels-preview-tools { flex-direction: column; flex-wrap: nowrap; align-items: flex-end; gap: .375rem; }
   :global([data-tools-float="narrow"]) .reels-preview-tools--start { align-items: flex-start; }
   :global([data-tools-float="narrow"]) .reels-preview-tools :global(.seg) { grid-auto-flow: row; }
-  :global([data-tools-float="narrow"]) .reels-preview-tools :global(.seg button + button) { border-top: 1px solid var(--border); border-left: 0; }
   :global([data-tools-float="narrow"]) .reels-preview-tools :global(.seg button) { padding-inline: .3rem; }
   :global([data-tools-float="narrow"]) .reels-preview-dimensions,
   :global([data-tools-float="narrow"]) .reels-zone-name,
@@ -2319,12 +2318,12 @@
   :global([data-tools-float="narrow"]) .reels-zone-short { display: inline; }
   :global([data-tools-float="narrow"]) .reels-preview-tools :global(.render-chip) { width: 2rem; min-height: 2rem; justify-content: center; padding: 0; overflow: visible; }
   @media (max-width: 767px) { :global([data-tools-float="narrow"]) .reels-preview-tools :global(.render-chip) { width: 2.75rem; min-height: 2.75rem; } }
-  .reels-preview-zone button { min-height: calc(2rem - 2px); padding: 0 .55rem; font-size: .75rem; }
+  .reels-preview-zone button { padding: 0 .55rem; font-size: .75rem; }
   /* As tall as the sm buttons beside it (2rem with the 1px border), so the preview keeps its size. */
-  .reels-preview-ratio button { min-height: calc(2rem - 2px); padding: 0 .55rem; font-size: .75rem; font-variant-numeric: tabular-nums; }
+  .reels-preview-ratio button { padding: 0 .55rem; font-size: .75rem; font-variant-numeric: tabular-nums; }
   /* Phones: the preview's own controls are thumb-sized. */
   @media (max-width: 767px) {
-    .reels-preview-ratio button, .reels-preview-zone button { min-width: 2.75rem; min-height: calc(2.75rem - 2px); }
+    .reels-preview-ratio button, .reels-preview-zone button { min-width: 2.75rem; min-height: 2.375rem; }
     .reels-preview-tools :global(.reels-ruler) { min-width: 2.75rem; height: 2.75rem; }
     /* The ratio buttons already say the frame: without "1080 × 1920" the tools fit one row and the canvas gets the height. */
     .reels-preview-dimensions { display: none; }

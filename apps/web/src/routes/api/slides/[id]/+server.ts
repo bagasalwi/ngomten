@@ -92,7 +92,7 @@ export const DELETE: RequestHandler = async ({ params, locals }) => {
   if (slide) {
     const slides = await db.select().from(schema.carouselSlides).where(eq(schema.carouselSlides.outputId, slide.outputId));
     const minimum = 1;
-    if (slides.length <= minimum) return json({ success: false, error: `Output ini membutuhkan minimal ${minimum} slide.` }, { status: 400 });
+    if (slides.length <= minimum) return json({ success: false, error: `Desain ini butuh minimal ${minimum} halaman.` }, { status: 400 });
   }
   await contentEngine.deleteSlide(params.id);
   return json({ success: true });

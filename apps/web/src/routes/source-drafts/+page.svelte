@@ -4,13 +4,15 @@
   import { DEFAULT_TIME_ZONE } from "@ngomten/shared/src/timezone";
   import { onMount, untrack } from "svelte";
   import { toast } from "svelte-sonner";
+  import SearchField from "$lib/components/SearchField.svelte";
+  import EmptyState from "$lib/components/EmptyState.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
+  import Segmented from "$lib/components/Segmented.svelte";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import * as NativeSelect from "$lib/components/ui/native-select/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
-  import { Input } from "$lib/components/ui/input/index.js";
   import { cn } from "$lib/utils.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import ScaledPreview from "$lib/components/ScaledPreview.svelte";
@@ -83,7 +85,7 @@
     pickTitle = "Bedah"; pickRelated = []; pickBedah = true; pickIds = [lead]; pickOpen = true;
   });
 
-  const TABS: Array<[Status, string]> = [["inbox", "Baru"], ["created", "Sudah jadi konten"], ["dismissed", "Diabaikan"]];
+  const TABS: Array<[Status, string]> = [["inbox", "Baru"], ["created", "Jadi konten"], ["dismissed", "Diabaikan"]];
   const timeZone = $derived(String($page.data?.timeZone || DEFAULT_TIME_ZONE));
   const when = (value: string | null) => {
     if (!value) return "";
@@ -177,7 +179,7 @@
 
 <svelte:head><title>Draft sumber · Ngomten</title></svelte:head>
 
-<div data-slot="page" class="grid gap-4">
+<div data-slot="page">
   <PageHeader title="Draft sumber" description="Artikel terbaru dari sumber otomatis. Pilih yang menarik untuk dijadikan konten; yang lain abaikan saja. Berita yang sama dari beberapa media digabung; draft lebih dari 3 hari otomatis diabaikan.">
     {#snippet actions()}{#if data.canManageSources}<Button variant="outline" href="/sources"><Icon name="sources" />Kelola sumber</Button>{/if}{/snippet}
   </PageHeader>
@@ -195,19 +197,17 @@
     </Alert.Root>
   {/if}
 
-  <div class="flex flex-wrap items-center gap-2">
-    <div class="bg-muted grid h-9 grid-cols-3 rounded-lg p-[3px]" role="tablist" aria-label="Status draft">
-      {#each TABS as [id, label] (id)}
-        <button type="button" role="tab" aria-selected={status === id} onclick={() => { status = id; void load(); }} class="text-muted-foreground aria-selected:bg-background aria-selected:text-foreground rounded-md px-3 text-sm font-medium whitespace-nowrap aria-selected:shadow-sm">{label}{id === "inbox" && inboxTotal ? ` (${inboxTotal})` : ""}</button>
-      {/each}
+  <section class="@container/alat" aria-label="Cari dan saring draft">
+    <div class="flex flex-wrap items-center gap-2">
+      <SearchField id="draft-search" label="Cari judul" placeholder="Cari judul…" bind:value={q} onsearch={search} slash class="flex-1 basis-40 @2xl/alat:max-w-80" />
+      <Segmented role="tablist" label="Status draft" fill="phone" class="order-last basis-full @2xl/alat:order-none @2xl/alat:basis-auto" value={status} onselect={(next) => { status = next; void load(); }}
+        items={TABS.map(([value, label]) => ({ value, label, count: value === "inbox" && inboxTotal ? inboxTotal : undefined }))} />
+      <NativeSelect.Root class="w-44 @2xl/alat:ms-auto" aria-label="Sumber" bind:value={monitorId} onchange={() => load()}>
+        <NativeSelect.Option value="">Semua sumber</NativeSelect.Option>
+        {#each data.monitors as monitor (monitor.id)}<NativeSelect.Option value={monitor.id}>{monitor.label}{monitor.inbox ? ` (${monitor.inbox})` : ""}</NativeSelect.Option>{/each}
+      </NativeSelect.Root>
     </div>
-    <NativeSelect.Root class="w-52" aria-label="Sumber" bind:value={monitorId} onchange={() => load()}>
-      <NativeSelect.Option value="">Semua sumber</NativeSelect.Option>
-      {#each data.monitors as monitor (monitor.id)}<NativeSelect.Option value={monitor.id}>{monitor.label}{monitor.inbox ? ` (${monitor.inbox})` : ""}</NativeSelect.Option>{/each}
-    </NativeSelect.Root>
-    <Input class="w-56" type="search" placeholder="Cari judul…" bind:value={q} oninput={search} aria-label="Cari judul" />
-    <span class="text-muted-foreground ms-auto text-sm tabular-nums">{total} draft</span>
-  </div>
+  </section>
 
   {#if status === "inbox" && !monitorId && !q.trim() && topics.length}
     <section class="grid gap-2" aria-labelledby="topik-ramai">
@@ -218,7 +218,7 @@
       <ul class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {#each shownTopics as topic (topic.leadId)}
           {@const lead = topic.drafts.find((draft) => draft.id === topic.leadId)}
-          <li class="bg-card grid content-start gap-1.5 rounded-xl border p-3">
+          <li class="box-tile grid content-start gap-1.5">
             <div class="text-muted-foreground flex flex-wrap items-center gap-x-1.5 text-xs tabular-nums"><span class="text-foreground font-medium">{topic.sources} media</span><span>·</span><span>{topic.articles} artikel</span><span>·</span><span>{when(topic.latestAt)}</span></div>
             <strong class="leading-snug font-semibold">{topic.label}</strong>
             {#if lead}<p class="text-muted-foreground line-clamp-2 text-sm">{decode(lead.title)}</p>{/if}
@@ -244,7 +244,7 @@
   {/if}
 
   {#if status === "inbox" && drafts.length}
-    <div class={cn("bg-background/95 sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2", selected.length && "border-foreground/40 shadow-sm")}>
+    <div class={cn("bg-background/95 sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2", selected.length && "shadow-sm")}>
       <label class="flex items-center gap-2 text-sm"><Checkbox checked={allSelected} onCheckedChange={(on) => toggleAll(on === true)} aria-label="Pilih 10 teratas" />{selected.length ? `${selected.length} dipilih` : "Pilih"}</label>
       {#if selected.length}
         <Button size="sm" disabled={busy} onclick={() => startToContent(selected)}><Icon name="plus" size={15} />Jadikan konten ({selected.length})</Button>
@@ -256,7 +256,7 @@
   {#if drafts.length}
     <ul class="grid gap-2">
       {#each drafts as draft (draft.id)}
-        <li class={cn("bg-card flex gap-3 rounded-xl border p-3", selected.includes(draft.id) && "border-foreground/60")}>
+        <li class={cn("box-tile flex gap-3", selected.includes(draft.id) && "border-foreground ring-foreground ring-1")}>
           {#if status === "inbox"}<Checkbox class="mt-1" checked={selected.includes(draft.id)} onCheckedChange={(on) => toggle(draft.id, on === true)} aria-label={`Pilih ${decode(draft.title) || "draft"}`} />{/if}
           <div class="grid min-w-0 flex-1 gap-1">
             <div class="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">{#if status === "inbox" && topicOf.get(draft.id)}<span class="text-foreground font-medium" title={`Topik ramai: ${topicOf.get(draft.id)?.label}`}>🔥 Ramai · {topicOf.get(draft.id)?.sources} media</span><span>·</span>{/if}<span class="text-foreground font-medium">{draft.source}</span><span>·</span><span>{when(draft.publishedAt || draft.createdAt)}</span>{#if host(draft.url)}<span>·</span><span class="truncate">{host(draft.url)}</span>{/if}</div>
@@ -294,9 +294,9 @@
       <Button variant="outline" class="justify-self-center" disabled={loading} onclick={() => load(false)}>{loading ? "Memuat…" : "Muat lagi"}</Button>
     {/if}
   {:else if !loading}
-    <p class="text-muted-foreground rounded-xl border border-dashed p-8 text-center text-sm">
-      {status === "inbox" ? paused ? "Tidak ada draft yang menunggu." : "Belum ada draft baru. Artikel baru dari sumber otomatis muncul di sini." : status === "created" ? "Belum ada draft yang dijadikan konten." : "Tidak ada draft yang diabaikan."}
-    </p>
+    <EmptyState card icon="inbox" text={q.trim() || monitorId ? "Tidak ada draft yang cocok." : status === "inbox" ? paused ? "Tidak ada draft yang menunggu." : "Belum ada draft baru dari sumber otomatis." : status === "created" ? "Belum ada draft yang dijadikan konten." : "Tidak ada draft yang diabaikan."}>
+      {#if q.trim() || monitorId}<Button variant="outline" onclick={() => { q = ""; monitorId = ""; void load(); }}>Tampilkan semua</Button>{/if}
+    </EmptyState>
   {/if}
 </div>
 
@@ -307,20 +307,17 @@
       <Dialog.Description>Pilih template dulu. Bedah membaca artikelnya, mengecek fakta di web, lalu mengisi teks dan gambar halaman.{pickRelated.length ? ` Judul ${pickRelated.length} artikel lain di topik ini ikut jadi bahan.` : ""}</Dialog.Description>
     </Dialog.Header>
     <div class="grid gap-4">
-      <div class="seg w-fit" role="group" aria-label="Format">
-        <button type="button" aria-pressed={pickFormat === "carousel"} onclick={() => (pickFormat = "carousel")}>Carousel</button>
-        <button type="button" aria-pressed={pickFormat === "single"} onclick={() => (pickFormat = "single")}>Gambar tunggal</button>
-      </div>
+      <Segmented label="Format" items={[{ value: "carousel", label: "Carousel" }, { value: "single", label: "Gambar tunggal" }]} bind:value={pickFormat} />
       {#if pickChoices.length}
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Template">
           {#each pickChoices as template (template.id)}
             {@const design = imageDesignForTemplate(template.id)}
             <button type="button" role="radio" aria-checked={pickTemplate === template.id} onclick={() => (pickTemplate = template.id)}
-              class={cn("bg-card hover:border-foreground/30 grid min-w-0 content-start gap-2 rounded-lg border p-2 text-left", pickTemplate === template.id && "border-foreground ring-foreground ring-1")}>
-              <span class="pointer-events-none block overflow-hidden rounded-md" aria-hidden="true">
+              class="box-pick box-flush flex min-w-0 flex-col">
+              <span class="pointer-events-none block w-full" aria-hidden="true">
                 <ScaledPreview baseWidth={240} ratio={pickRatio(template.id)}><EditorialPreview input={{ design: design as any, ...templatePreviewSample(template.id, { headline: "Judul berita di sini", category: "KULTUR", source: "Sumber" }), style: pickStyle(template.id) }} /></ScaledPreview>
               </span>
-              <strong class="block truncate text-xs font-semibold">{template.name}</strong>
+              <strong class="block w-full truncate p-3 text-xs font-semibold">{template.name}</strong>
             </button>
           {/each}
         </div>

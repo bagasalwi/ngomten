@@ -31,7 +31,7 @@
 </script>
 
 {#snippet face()}
-  <div class="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg">
+  <div class="bg-sidebar-accent text-sidebar-accent-foreground flex aspect-square size-8 items-center justify-center rounded-lg">
     <Icon name="workspace" />
   </div>
   <div class="grid flex-1 text-left text-sm leading-tight">

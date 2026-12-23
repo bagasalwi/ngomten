@@ -10,7 +10,7 @@ import { ANDROID_DOWNLOADS_DIR, parseAndroidName } from "$lib/server/android-dow
 /** GET — one Android APK from the downloads folder, for any signed-in member (not with an API token). */
 export const GET: RequestHandler = async ({ params, locals }) => {
   requireWorkspace(locals);
-  if (locals.apiToken) throw error(403, "Unduh aplikasi dari halaman Aplikasi Android.");
+  if (locals.apiToken) throw error(403, "Download aplikasi dari halaman Aplikasi Android.");
   const file = params.file;
   // Only the names the page lists: no path parts, nothing else from the folder.
   if (!parseAndroidName(file)) throw error(404, "File tidak ditemukan.");

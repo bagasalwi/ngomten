@@ -77,7 +77,7 @@
   {@render field("work", "Karya", workOptions, values.work, (work) => onchange({ work }))}
   {@render field("date", "Tanggal", dateOptions, dateValue, pickDate)}
   {#if values.date || values.dateBy !== "created"}{@render field("date-by", "Hitung dari", fieldOptions, values.dateBy, (dateBy) => onchange({ dateBy }))}{/if}
-  {@render field("downloaded", "Unduhan", downloadOptions, values.downloaded, (downloaded) => onchange({ downloaded }))}
+  {@render field("downloaded", "Download", downloadOptions, values.downloaded, (downloaded) => onchange({ downloaded }))}
   {@render field("files", "File", FILES_OPTIONS, values.files ?? "all", (files) => onchange({ files }))}
   {@render field("posted", "Publikasi", POSTED_OPTIONS, values.posted, (posted) => onchange({ posted }))}
   {@render field("archived", "Arsip", ARCHIVED_OPTIONS, values.archived, (archived) => onchange({ archived }))}

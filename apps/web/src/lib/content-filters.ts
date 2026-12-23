@@ -1,5 +1,5 @@
 /**
- * Konten's Tanggal and Unduhan filters in the words the UI uses (client-safe; the server turns
+ * Konten's Tanggal and Download filters in the words the UI uses (client-safe; the server turns
  * them into SQL in `$lib/server/content-list`).
  *
  * Tanggal: a preset (Hari ini, Kemarin, 7 / 30 hari terakhir), one day, or days from–to, counted
@@ -8,7 +8,7 @@
  *   ?dateBy=created|rendered|downloaded (default created)
  * Presets stay presets in the URL, so a saved "Hari ini" link is still today tomorrow.
  *
- * Unduhan: ?downloaded=ready (rendered, never downloaded, not posted: what is left to take out),
+ * Download: ?downloaded=ready (rendered, never downloaded, not posted: what is left to take out),
  * true, stale (downloaded, but the design changed or was rendered again since), false.
  *
  * "WIB" here means the app's time zone (APP_TIMEZONE, default Asia/Jakarta): every day function
@@ -89,8 +89,8 @@ export function dateParams(filter: DateFilter | null): Record<string, string> {
 
 export const DATE_PRESET_LABEL: Record<DatePreset, string> = { today: "Hari ini", yesterday: "Kemarin", "7d": "7 hari terakhir", "30d": "30 hari terakhir" };
 /** "Tanggal dibuat" … in the menu; "dirender" after the date on the button. */
-export const DATE_FIELD_LABEL: Record<DateField, string> = { created: "Tanggal dibuat", rendered: "Tanggal dirender", downloaded: "Tanggal diunduh" };
-export const DATE_FIELD_SHORT: Record<DateField, string> = { created: "dibuat", rendered: "dirender", downloaded: "diunduh" };
+export const DATE_FIELD_LABEL: Record<DateField, string> = { created: "Tanggal dibuat", rendered: "Tanggal dirender", downloaded: "Tanggal di-download" };
+export const DATE_FIELD_SHORT: Record<DateField, string> = { created: "dibuat", rendered: "dirender", downloaded: "di-download" };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 /** "5 Nov", or "5 Nov 2025" outside this year (WIB). */
@@ -111,19 +111,19 @@ export function dateFilterLabel(filter: DateFilter, now = new Date(), timeZone: 
   return filter.from ? `Sejak ${short(filter.from)}` : `Sampai ${short(filter.to!)}`;
 }
 
-/** Unduhan filter keys in the page (the URL says ?downloaded=ready|true|stale|false). */
+/** Download filter keys in the page (the URL says ?downloaded=ready|true|stale|false). */
 export const DOWNLOAD_FILTERS = ["ready", "yes", "stale", "no"] as const;
 export type DownloadFilterKey = (typeof DOWNLOAD_FILTERS)[number];
 export const DOWNLOAD_FILTER_LABEL: Record<DownloadFilterKey, string> = {
-  ready: "Dirender, belum diunduh",
-  yes: "Sudah diunduh",
-  stale: "Diunduh, versi lama",
-  no: "Belum diunduh",
+  ready: "Dirender, belum di-download",
+  yes: "Sudah di-download",
+  stale: "Di-download, versi lama",
+  no: "Belum di-download",
 };
 export const DOWNLOAD_FILTER_HINT: Record<DownloadFilterKey, string> = {
-  ready: "Siap diambil: sudah dirender, belum diunduh atau diposting.",
-  yes: "Pernah diunduh, dibagikan, atau ditandai.",
-  stale: "Desainnya diubah atau dirender ulang setelah diunduh.",
+  ready: "Siap diambil: sudah dirender, belum di-download atau diposting.",
+  yes: "Pernah di-download, dibagikan, atau ditandai.",
+  stale: "Desainnya diubah atau dirender ulang setelah di-download.",
   no: "Semua tahap, termasuk draft.",
 };
 const DOWNLOAD_PARAM: Record<DownloadFilterKey, string> = { ready: "ready", yes: "true", stale: "stale", no: "false" };

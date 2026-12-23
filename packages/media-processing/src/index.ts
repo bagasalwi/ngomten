@@ -88,7 +88,7 @@ async function bufferMediaFiles(media: DownloadedMediaFile[]): Promise<Downloade
 }
 
 /** yt-dlp is not on this server: links from TikTok, Facebook and X videos need it. */
-export const YT_DLP_MISSING_MESSAGE = "yt-dlp belum terpasang di server, jadi video dari link ini tidak bisa diunduh. App Admin: jalankan deploy/install-yt-dlp.sh atau isi YT_DLP_PATH (lihat Status sistem).";
+export const YT_DLP_MISSING_MESSAGE = "yt-dlp belum terpasang di server, jadi video dari link ini tidak bisa di-download. App Admin: jalankan deploy/install-yt-dlp.sh atau isi YT_DLP_PATH (lihat Status sistem).";
 
 export class VideoImportRejection extends Error {
   constructor(message: string) {
@@ -196,7 +196,7 @@ export class MediaProcessingService {
         "--merge-output-format", "mp4", "--print", "after_move:filepath",
         "-o", path.join(tempDir, "source.%(ext)s"), url,
       ], tempDir, 15 * 60_000)).trim().split("\n").at(-1)?.trim();
-      if (!downloadedPath || !downloadedPath.startsWith(`${tempDir}${path.sep}`)) throw new Error("Video tidak dapat diunduh dari link ini.");
+      if (!downloadedPath || !downloadedPath.startsWith(`${tempDir}${path.sep}`)) throw new Error("Video tidak dapat di-download dari link ini.");
       const stat = await fs.stat(downloadedPath);
       if (stat.size === 0 || stat.size > MAX_VIDEO_BYTES) throw new VideoImportRejection("Video terlalu besar atau kosong. Batas impor adalah 300 MB.");
       const extension = path.extname(downloadedPath).toLowerCase();
@@ -242,7 +242,7 @@ export class MediaProcessingService {
         limitError = reason;
         killTree(proc);
       };
-      const timeout = setTimeout(() => stop("Unduhan video melewati batas waktu."), timeoutMs);
+      const timeout = setTimeout(() => stop("Download video melewati batas waktu."), timeoutMs);
       const sizeCheck = setInterval(async () => {
         try {
           const files = await fs.readdir(tempDir);
@@ -265,7 +265,7 @@ export class MediaProcessingService {
         finish();
         if (code === 0 && !limitError) resolve(stdout);
         else if (limitError) reject(new VideoImportRejection(limitError));
-        else reject(new Error(stderr.trim().split("\n").at(-1) || "Video tidak dapat diunduh dari sumber ini."));
+        else reject(new Error(stderr.trim().split("\n").at(-1) || "Video tidak dapat di-download dari sumber ini."));
       });
     });
   }

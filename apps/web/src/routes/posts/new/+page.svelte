@@ -4,6 +4,7 @@
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
+  import Segmented from "$lib/components/Segmented.svelte";
   import FileDrop from "$lib/components/FileDrop.svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
@@ -66,11 +67,7 @@
 <svelte:window onbeforeunload={(event) => { if (unsaved && !leaving) event.preventDefault(); }} />
 
 {#snippet mediaCard()}
-  <div class="bg-muted grid h-9 grid-cols-2 rounded-lg p-[3px] sm:w-80" role="radiogroup" aria-label="Sumber media">
-    {#each [["content", "Dari konten"], ["upload", "Unggah file"]] as const as [id, label] (id)}
-      <button type="button" role="radio" aria-checked={source === id} onclick={() => (source = id)} class="text-muted-foreground aria-checked:bg-background aria-checked:text-foreground rounded-md text-sm font-medium aria-checked:shadow-sm">{label}</button>
-    {/each}
-  </div>
+  <Segmented role="radiogroup" label="Sumber media" fill class="sm:w-80" items={[{ value: "content", label: "Dari konten" }, { value: "upload", label: "Unggah file" }]} bind:value={source} />
   <!-- Above both sources: a workspace with no usable render opens on Unggah file, and the reason still shows. -->
   {#if data.selectedError}
     <p class="text-destructive flex items-start gap-2 text-sm" role="alert" data-testid="output-error"><Icon name="alert-triangle" size={16} class="mt-0.5 shrink-0" />{data.selectedError}</p>
@@ -87,13 +84,13 @@
             {@const chosen = data.selected?.outputId === output.outputId}
             <li>
               <button type="button" onclick={() => pick(output.outputId)} aria-pressed={chosen}
-                class={cn("bg-card hover:bg-muted/40 grid w-full gap-2 rounded-lg border p-2 text-start", chosen && "border-foreground/80 ring-foreground/20 shadow-sm ring-2")}>
-                <span class="bg-muted relative block aspect-[4/5] overflow-hidden rounded-md">
+                class="box-pick box-flush flex size-full flex-col">
+                <span class="bg-muted relative block aspect-[4/5] w-full shrink-0">
                   {#if output.thumbAssetId}<img src={thumbUrl(output.thumbAssetId)} alt="" class="absolute inset-0 size-full object-cover" loading="lazy" />{:else}<Icon name={output.kind === "video" ? "video" : "image"} size={20} class="text-muted-foreground absolute inset-0 m-auto" />{/if}
                   {#if output.posted}<span class="bg-background/90 absolute start-1.5 top-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium">Sudah diposting</span>{/if}
                   {#if chosen}<span class="bg-primary text-primary-foreground absolute end-1.5 top-1.5 grid size-6 place-items-center rounded-full"><Icon name="check" size={14} /></span>{/if}
                 </span>
-                <span class="grid min-w-0 gap-0.5">
+                <span class="grid min-w-0 gap-0.5 p-3">
                   <span class="line-clamp-2 text-sm leading-snug font-medium">{output.title || output.name}</span>
                   <span class="text-muted-foreground truncate text-xs">{kindText(output.kind, output.files)}</span>
                   <span class={cn("text-xs", output.stale ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400")}>{output.stale ? "Render lama" : "Siap"}</span>
@@ -130,7 +127,7 @@
   {/if}
 {/snippet}
 
-<div data-slot="page" class="grid gap-4">
+<div data-slot="page">
   <PageHeader title="Buat post" back={{ href: "/posts", label: "Publikasi" }} description="Post diunggah di latar belakang; statusnya tampil di halaman Publikasi." />
 
   <PostWizard accounts={data.accounts as any} {files} media={mediaCard} {payload} caption={data.selected?.caption || ""} captionKey={data.selected?.outputId || ""} busy={uploading > 0}

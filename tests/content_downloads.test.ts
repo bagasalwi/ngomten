@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { useFakeDb } from "./helpers/fake-db";
 import { workspaceLocals } from "./helpers/workspace-locals";
 
-// Unduhan (0044): downloads are recorded with the render they were, and the editor warns once the
+// Download (0044): downloads are recorded with the render they were, and the editor warns once the
 // output changed after a download.
 const output = { id: "out_1", contentId: "cnt_1", type: "video", config: {}, status: "rendered", activeRenderId: "rnd_2", name: "Instagram Reel", contentTitle: "Frieren", createdAt: new Date("2026-11-07T00:00:00Z") };
 let outputRows: any[] = [output];
@@ -43,9 +43,9 @@ describe("downloadFreshness", () => {
   });
   test("labels say when and who, WIB", () => {
     const at = "2026-11-07T07:20:00Z";
-    expect(downloadLabel({ downloadedAt: at, by: { name: "Bagas", username: "bagasalwi", token: null } }, new Date("2026-11-07T10:00:00Z"))).toBe("Diunduh 7 Nov 14.20 oleh @bagasalwi");
-    expect(downloadLabel({ downloadedAt: at, by: { name: "Bagas", username: "bagasalwi", token: "OpenBot" } }, new Date("2026-11-07T10:00:00Z"))).toBe("Diunduh 7 Nov 14.20 oleh token OpenBot");
-    expect(downloadLabel({ downloadedAt: at, channel: "manual", by: { name: "Bagas", username: "bagasalwi", token: null } }, new Date("2026-11-07T10:00:00Z"))).toBe("Ditandai diunduh 7 Nov 14.20 oleh @bagasalwi");
+    expect(downloadLabel({ downloadedAt: at, by: { name: "Bagas", username: "bagasalwi", token: null } }, new Date("2026-11-07T10:00:00Z"))).toBe("Di-download 7 Nov 14.20 oleh @bagasalwi");
+    expect(downloadLabel({ downloadedAt: at, by: { name: "Bagas", username: "bagasalwi", token: "OpenBot" } }, new Date("2026-11-07T10:00:00Z"))).toBe("Di-download 7 Nov 14.20 oleh token OpenBot");
+    expect(downloadLabel({ downloadedAt: at, channel: "manual", by: { name: "Bagas", username: "bagasalwi", token: null } }, new Date("2026-11-07T10:00:00Z"))).toBe("Ditandai di-download 7 Nov 14.20 oleh @bagasalwi");
     expect([...latestDownloadByOutput([{ id: "b", outputId: "o" }, { id: "a", outputId: "o" }]).values()].map((row) => row.id)).toEqual(["b"]);
   });
 });
@@ -120,8 +120,8 @@ describe("POST /api/content/<id>/downloads", () => {
   });
 });
 
-// Tandai sudah diunduh: renders taken before downloads were recorded (7 Nov 2026) or outside Ngomten.
-describe("Tandai sudah diunduh", () => {
+// Tandai sudah di-download: renders taken before downloads were recorded (7 Nov 2026) or outside Ngomten.
+describe("Tandai sudah di-download", () => {
   test("a manual download per rendered output, with its render, and one activity entry", async () => {
     const result = await markDownloaded({ workspaceId: "ws_mokultur", contentIds: ["cnt_1"], actor, note: "lama" });
     expect(result.skipped).toEqual([]);
@@ -132,7 +132,7 @@ describe("Tandai sudah diunduh", () => {
   test("skips contents already downloaded, without a render, or not in this workspace", async () => {
     downloadRows = [{ contentId: "cnt_1" }];
     expect((await markDownloaded({ workspaceId: "ws_mokultur", contentIds: ["cnt_1", "cnt_other"], actor })).skipped).toEqual([
-      { contentId: "cnt_1", reason: "Sudah diunduh." }, { contentId: "cnt_other", reason: "Konten tidak ditemukan." },
+      { contentId: "cnt_1", reason: "Sudah di-download." }, { contentId: "cnt_other", reason: "Konten tidak ditemukan." },
     ]);
     downloadRows = [];
     renderAssets = [];

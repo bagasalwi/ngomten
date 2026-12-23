@@ -194,7 +194,7 @@ export function renderEvent(input: { content: ContentRef; output: { id: string; 
     type: "render", workspaceId: input.content.workspaceId, userIds: [input.requestedBy, input.content.createdBy],
     message: {
       title: contentName(input.content.title),
-      body: input.ok ? `Render selesai · ${what}. Siap diunduh atau dipublikasikan.` : `Render gagal · ${what}. Buka editor untuk mencoba lagi.`,
+      body: input.ok ? `Render selesai · ${what}. Siap di-download atau dipublikasikan.` : `Render gagal · ${what}. Buka editor untuk mencoba lagi.`,
       url: `/content/${input.content.id}?output=${encodeURIComponent(input.output.id)}`,
       tag: `render-${input.output.id}`,
     },

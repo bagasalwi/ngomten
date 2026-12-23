@@ -75,7 +75,7 @@
     <Icon name={playing ? "pause" : "play"} size={14} />
   </button>
   {#if sound || $previewSound?.music}
-    <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} aria-label={$previewMuted ? "Nyalakan suara preview" : "Matikan suara preview"} aria-pressed={$previewMuted}
+    <button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} aria-label={$previewMuted ? "Nyalakan suara pratinjau" : "Matikan suara pratinjau"} aria-pressed={$previewMuted}
       title={$previewMuted ? "Suara mati: klik untuk menyalakan" : "Suara nyala: klik untuk mematikan"} onclick={() => previewMuted.update((muted) => !muted)}>
       <Icon name={$previewMuted ? "volume-off" : "volume"} size={14} />
     </button>

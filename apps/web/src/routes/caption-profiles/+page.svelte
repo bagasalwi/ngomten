@@ -1,20 +1,21 @@
 <script lang="ts">
   import { page } from "$app/stores";
-  import { untrack } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import { toast } from "svelte-sonner";
   import { assembleCaptionSystemPrompt } from "@ngomten/caption-engine";
   import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES, type ContentTypeId } from "@ngomten/caption-engine/src/content-types";
   import { DEFAULT_WORK_KINDS, WORK_KIND_IDS, type WorkKindId } from "@ngomten/caption-engine/src/work-kinds";
   import { EDITORIAL_MAX_RETRIES, EDITORIAL_RULES, defaultEditorialSwitches, type EditorialSwitches } from "@ngomten/caption-engine/src/editorial-rules";
   import type { FranchiseCopyright } from "@ngomten/caption-engine/src/franchise-copyright";
+  import FoldCard from "$lib/components/FoldCard.svelte";
+  import EmptyState from "$lib/components/EmptyState.svelte";
   import { Switch } from "$lib/components/ui/switch/index.js";
   import { EMPTY_CAPTION_STYLE, normalizeCaptionStyle, sameCaptionStyle, type CaptionStyle } from "@ngomten/caption-engine/src/style";
   import CaptionStyleFields from "$lib/components/caption/CaptionStyleFields.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
-  import * as Card from "$lib/components/ui/card/index.js";
+  import Segmented from "$lib/components/Segmented.svelte";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import * as NativeSelect from "$lib/components/ui/native-select/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
@@ -153,15 +154,22 @@
   // --- Tipe konten presets and style rules (app_settings, /api/caption-rules) ---
   const presetDraft = $state<Record<ContentTypeId, { headline: string; caption: string; tagline: string | null; category: string | null }>>(untrack(() => Object.fromEntries(CONTENT_TYPE_IDS.map((id) => [id, { headline: data.presets[id].headline, caption: data.presets[id].caption, tagline: data.presets[id].tagline, category: data.presets[id].category }])) as any));
   let presetsBusy = $state(false);
+  let savedPresets = $state(untrack(() => JSON.stringify(presetDraft)));
+  const presetsDirty = $derived(JSON.stringify(presetDraft) !== savedPresets);
+  const presetChanged = (id: ContentTypeId) => (["headline", "caption", "tagline"] as const).some((key) => (presetDraft[id][key] ?? null) !== (DEFAULT_CONTENT_TYPES[id][key] ?? null));
   // Jenis karya (work-kinds.ts): how a caption is written per kind and its filler hashtags, per workspace.
   const kindDraft = $state<Record<WorkKindId, { guidance: string; hashtags: string }>>(untrack(() => Object.fromEntries(WORK_KIND_IDS.map((id) => [id, { guidance: data.kinds[id].guidance, hashtags: data.kinds[id].hashtags.join(" ") }])) as any));
   let kindsBusy = $state(false);
+  let savedKinds = $state(untrack(() => JSON.stringify(kindDraft)));
+  const kindsDirty = $derived(JSON.stringify(kindDraft) !== savedKinds);
+  const kindChanged = (id: WorkKindId) => kindDraft[id].guidance !== DEFAULT_WORK_KINDS[id].guidance || kindDraft[id].hashtags !== DEFAULT_WORK_KINDS[id].hashtags.join(" ");
   async function saveKinds() {
     kindsBusy = true;
     try {
       const body = await request("/api/caption-rules", "PUT", { kinds: kindDraft });
       for (const id of WORK_KIND_IDS) kindDraft[id] = { guidance: body.kinds[id].guidance, hashtags: body.kinds[id].hashtags.join(" ") };
-      toast.success("Preset jenis karya tersimpan.");
+      savedKinds = JSON.stringify(kindDraft);
+      toast.success("Jenis karya disimpan.");
     } catch (err: any) { toast.error(err.message || "Preset jenis karya gagal disimpan."); } finally { kindsBusy = false; }
   }
   function resetKind(id: WorkKindId) {
@@ -171,13 +179,16 @@
     presetsBusy = true;
     try {
       await request("/api/caption-rules", "PUT", { presets: presetDraft });
-      toast.success("Preset tipe konten disimpan. Caption berikutnya memakainya.");
+      savedPresets = JSON.stringify(presetDraft);
+      toast.success("Tipe konten disimpan. Caption berikutnya memakainya.");
     } catch (err: any) { toast.error(err.message || "Preset gagal disimpan."); } finally { presetsBusy = false; }
   }
   function resetPreset(id: ContentTypeId) {
     presetDraft[id] = { headline: DEFAULT_CONTENT_TYPES[id].headline, caption: DEFAULT_CONTENT_TYPES[id].caption, tagline: DEFAULT_CONTENT_TYPES[id].tagline, category: DEFAULT_CONTENT_TYPES[id].category };
   }
   let bannedText = $state(untrack(() => data.rules.banned.join("\n")));
+  let savedBanned = $state(untrack(() => bannedText));
+  const bannedDirty = $derived(bannedText !== savedBanned);
   let examples = $state<any[]>(untrack(() => [...data.rules.examples].reverse()));
   let rulesBusy = $state(false);
   async function saveBanned() {
@@ -185,6 +196,7 @@
     try {
       const result = await request("/api/caption-rules", "PUT", { banned: bannedText.split("\n").map((line) => line.trim()).filter(Boolean) });
       bannedText = result.rules.banned.join("\n");
+      savedBanned = bannedText;
       toast.success("Daftar larangan disimpan.");
     } catch (err: any) { toast.error(err.message || "Daftar larangan gagal disimpan."); } finally { rulesBusy = false; }
   }
@@ -266,150 +278,167 @@
     <summary class="hover:text-foreground flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium">
       <Icon name="chevron-right" class="transition-transform group-open:rotate-90" />Prompt yang dikirim ke AI <span class="text-muted-foreground font-mono text-xs">({text.length} karakter)</span>
     </summary>
-    <pre class="bg-muted mt-2 max-h-80 overflow-y-auto rounded-lg border p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">{text}</pre>
+    <pre class="box-note mt-2 max-h-80 overflow-y-auto font-mono text-xs leading-relaxed whitespace-pre-wrap">{text}</pre>
   </details>
 {/snippet}
 
-<div data-slot="page" class="grid gap-6">
-  <PageHeader title="Profil caption" description={`Gaya caption untuk ${workspaceName}: prompt, format, gaya bahasa, penutup, dan kalimat penafian. Profil yang dipakai berlaku untuk setiap caption baru di workspace ini. Provider AI (model, kunci, pencarian web) diatur App Admin.`}>
+{#snippet unsaved()}<span class="text-muted-foreground me-auto inline-flex items-center gap-1.5 text-xs"><span class="size-2 rounded-full bg-amber-500" aria-hidden="true"></span>Belum disimpan</span>{/snippet}
+
+<!-- A setting among others: one row with what it is set to, opened to change it. -->
+{#snippet foldRow(id: string, title: string, hint: string, changed: boolean, body: Snippet)}
+  <details class="group" data-testid={id}>
+    <summary class="hover:bg-muted/40 flex min-h-12 cursor-pointer list-none items-center gap-3 px-3 py-2 [&::-webkit-details-marker]:hidden">
+      <span class="grid min-w-0 flex-1 gap-0.5"><span class="text-sm font-medium">{title}</span><span class="text-muted-foreground text-xs">{hint}</span></span>
+      {#if changed}<Badge variant="secondary">Diubah</Badge>{/if}
+      <Icon name="chevron-down" size={16} class="text-muted-foreground shrink-0 transition-transform group-open:rotate-180" />
+    </summary>
+    <div class="grid gap-3 px-3 pt-1 pb-3">{@render body()}</div>
+  </details>
+{/snippet}
+
+<div data-slot="page">
+  <PageHeader title="Profil caption" description={`Cara AI menulis caption di ${workspaceName}. Berlaku untuk caption berikutnya; provider AI-nya diatur App Admin.`}>
     {#snippet actions()}
       {#if profiles.length}<Button variant="outline" onclick={createStarter} disabled={busy === "new"}><Icon name="plus" />Profil baru</Button>{/if}
     {/snippet}
   </PageHeader>
 
-  <Card.Root>
-    <Card.Header>
-      <Card.Title>Gaya awal di editor</Card.Title>
-      <Card.Description>Nada, panjang, dan catatan untuk caption pertama dan isian awal di editor, menggantikan mode bawaan tipe konten (Berita untuk berita, Informatif untuk lainnya). Kosongkan agar mode itu yang dipakai. Prompt profil tidak berubah.</Card.Description>
-    </Card.Header>
-    <Card.Content>
-      <CaptionStyleFields bind:style={styleDraft} idPrefix="profile-style" disabled={styleBusy}>
-        {#snippet footer()}
-          <div class="flex flex-wrap items-center justify-end gap-2">
-            {#if styleChanged}<span class="text-muted-foreground me-auto inline-flex items-center gap-1.5 text-xs"><span class="size-2 rounded-full bg-amber-500" aria-hidden="true"></span>Belum disimpan</span>{/if}
-            {#if savedStyle}<Button variant="ghost" size="sm" onclick={forgetStyle} disabled={styleBusy}>Hapus gaya</Button>{/if}
-            <Button size="sm" onclick={saveStyle} disabled={styleBusy || !styleChanged}>{styleBusy ? "Menyimpan…" : "Simpan gaya"}</Button>
-          </div>
-        {/snippet}
-      </CaptionStyleFields>
-    </Card.Content>
-  </Card.Root>
+  <!-- The profile first: it is what every caption is written with. -->
+  {#if profiles.length}
+    {#each profiles as prof (prof.id)}
+      <FoldCard title={prof.name} titleId={`profile-${prof.id}`} note={prof.id === usedId ? "Dipakai untuk caption" : "Tidak dipakai"} data-testid="caption-profile">
+        {#snippet description()}{prof.description || `${languageLabel(prof.language)}, versi ${prof.version}`}{/snippet}
+        <div class="flex flex-wrap items-center gap-2">
+          <Badge variant={prof.id === usedId ? "secondary" : "outline"}>{prof.id === usedId ? "Dipakai untuk caption" : "Tidak dipakai"}</Badge>
+          <Badge variant="outline" class="font-mono font-normal">{prof.trigger}</Badge>
+          <span class="text-muted-foreground text-xs">{languageLabel(prof.language)} · versi {prof.version}</span>
+          <span class="flex gap-2 sm:ms-auto">
+            {#if prof.id !== usedId}<Button variant="ghost" size="sm" onclick={() => useProfile(prof)} disabled={busy === prof.id}>Pakai profil ini</Button>{/if}
+            <Button variant="outline" size="sm" onclick={() => openEditModal(prof)}><Icon name="pen" />Ubah</Button>
+          </span>
+        </div>
+        <dl class="box-flush divide-y text-sm">
+          {#each [["Format", prof.formatInstruction], ["Gaya", prof.styleInstruction], ["Penutup", prof.footerInstruction], ["Kalimat penafian", prof.disclaimer]] as [label, value] (label)}
+            <div class="grid gap-x-4 gap-y-0.5 px-3 py-2.5 sm:grid-cols-[9rem_minmax(0,1fr)]"><dt class="text-muted-foreground">{label}</dt><dd>{value || "Belum diisi"}</dd></div>
+          {/each}
+        </dl>
+        {@render promptPreview(assembleCaptionSystemPrompt(prof))}
+      </FoldCard>
+    {/each}
+  {:else}
+    <EmptyState card icon="captions" text="Belum ada profil caption, jadi caption memakai gaya standar."><Button variant="outline" onclick={createStarter} disabled={busy === "new"}><Icon name="plus" />Buat profil</Button></EmptyState>
+  {/if}
 
   <!-- What a new content's first caption does (workspace_prefs: firstCaption). -->
-  <Card.Root>
-    <Card.Header>
-      <Card.Title id="first-caption-title">Caption pertama</Card.Title>
-      <Card.Description>Saat konten baru dibuat, AI menulis 3 pilihan caption sekaligus. Tentukan apakah satu langsung dipakai, atau ketiganya ditampilkan untuk Anda pilih.</Card.Description>
-    </Card.Header>
-    <Card.Content class="grid gap-2">
-      <div class="bg-muted grid h-9 max-w-sm grid-cols-2 rounded-lg p-[3px] max-sm:h-11" role="radiogroup" aria-labelledby="first-caption-title">
-        {#each [["auto", "Pilih otomatis"], ["choose", "Tampilkan 3 pilihan"]] as const as [id, label] (id)}
-          <button type="button" role="radio" aria-checked={firstCaption === id} disabled={savingFirst} data-testid={`first-caption-${id}`} onclick={() => void saveFirstCaption(id)} class="text-muted-foreground aria-checked:bg-background aria-checked:text-foreground rounded-md text-sm font-medium aria-checked:shadow-sm">{label}</button>
-        {/each}
-      </div>
+  <FoldCard title="Caption pertama" titleId="first-caption-title" note={firstCaption === "auto" ? "Pilih otomatis" : "Tampilkan 3 pilihan"}
+    description="Untuk konten baru AI menulis tiga caption sekaligus: satu langsung dipakai, atau ketiganya ditampilkan untuk Anda pilih.">
+    <div class="grid gap-2">
+      <Segmented role="radiogroup" labelledby="first-caption-title" fill="phone" value={firstCaption} onselect={(next) => void saveFirstCaption(next)} disabled={savingFirst}
+        items={[{ value: "auto", label: "Pilih otomatis", testid: "first-caption-auto" }, { value: "choose", label: "Tampilkan 3 pilihan", testid: "first-caption-choose" }]} />
       <p class="text-muted-foreground text-xs">{firstCaption === "auto"
         ? "AI memakai pilihan yang paling cocok. Dua lainnya tetap bisa dibuka di Caption."
         : "Ketiga pilihan terbuka di atas panel Caption begitu konten siap. Saran AI dipakai sementara supaya judul desain terisi, sampai Anda memilih."}</p>
-    </Card.Content>
-  </Card.Root>
+    </div>
+  </FoldCard>
 
-  <Card.Root role="region" aria-labelledby="types-heading">
-    <Card.Header>
-      <Card.Title id="types-heading">Tipe konten</Card.Title>
-      <Card.Description>Dipilih saat Buat konten (Berita, Reupload adegan, Fan / AI) dan bisa diubah di Caption → Opsi lain, atau ditulis di Referensi (“Tipe: berita”). Tiap tipe mengatur pola judul, aturan caption, dan tagline desain; badge kedua (Anime / Film) ikut Identitas.</Card.Description>
-    </Card.Header>
-    <Card.Content class="grid gap-4">
-      {#each CONTENT_TYPE_IDS as id (id)}
-        <fieldset class="grid gap-3 rounded-lg border p-3 sm:grid-cols-12" data-testid={`preset-${id}`}>
-          <legend class="px-1 text-sm font-semibold">{DEFAULT_CONTENT_TYPES[id].label}</legend>
-          <p class="text-muted-foreground -mt-1 text-xs sm:col-span-12">{DEFAULT_CONTENT_TYPES[id].hint}</p>
-          <div class="grid gap-1.5 sm:col-span-6"><Label for={`preset-${id}-headline`}>Pola judul (instruksi untuk AI)</Label><Textarea id={`preset-${id}-headline`} rows={3} bind:value={presetDraft[id].headline} /></div>
-          <div class="grid gap-1.5 sm:col-span-6"><Label for={`preset-${id}-caption`}>Aturan caption</Label><Textarea id={`preset-${id}-caption`} rows={3} bind:value={presetDraft[id].caption} /></div>
-          <div class="grid gap-1.5 sm:col-span-4">
-            <Label for={`preset-${id}-tagline`}>Tagline desain</Label>
-            <Input id={`preset-${id}-tagline`} value={presetDraft[id].tagline ?? ""} placeholder="Kosong = tanpa tagline" disabled={presetDraft[id].tagline === null} oninput={(event) => (presetDraft[id].tagline = event.currentTarget.value)} />
-            <label class="text-muted-foreground inline-flex items-center gap-2 text-xs"><input type="checkbox" class="accent-primary size-3.5" checked={presetDraft[id].tagline === null} onchange={(event) => (presetDraft[id].tagline = event.currentTarget.checked ? null : "")} />Pakai tagline brand (diatur di halaman Brand)</label>
-          </div>
-          <div class="flex items-end justify-end sm:col-span-8"><Button variant="ghost" size="sm" onclick={() => resetPreset(id)}>Kembalikan bawaan</Button></div>
-        </fieldset>
-      {/each}
-      <div class="flex justify-end"><Button size="sm" onclick={savePresets} disabled={presetsBusy}>{presetsBusy ? "Menyimpan…" : "Simpan preset"}</Button></div>
-    </Card.Content>
-  </Card.Root>
-
-  <Card.Root role="region" aria-labelledby="kinds-heading">
-    <Card.Header>
-      <Card.Title id="kinds-heading">Jenis karya</Card.Title>
-      <Card.Description>Ditulis di Referensi (“Anime: Frieren”), dipilih di Caption → Opsi lain, atau ditebak dari teks bila kosong. Tiap jenis mengatur cara caption ditulis dan hashtag pengisi; blok data karya (Anime/Film, Studio, Genre/Status, Release) hanya untuk Anime dan Film. Badge kedua desain ikut jenisnya (Anime, Film, Series, Music, Game).</Card.Description>
-    </Card.Header>
-    <Card.Content class="grid gap-4">
-      {#each WORK_KIND_IDS as id (id)}
-        <fieldset class="grid gap-3 rounded-lg border p-3 sm:grid-cols-12" data-testid={`kind-${id}`}>
-          <legend class="px-1 text-sm font-semibold">{DEFAULT_WORK_KINDS[id].label}</legend>
-          <p class="text-muted-foreground -mt-1 text-xs sm:col-span-12">{DEFAULT_WORK_KINDS[id].hint}{DEFAULT_WORK_KINDS[id].dataBlock ? " · dengan blok data karya" : " · tanpa blok data karya"}{DEFAULT_WORK_KINDS[id].badge ? ` · badge ${DEFAULT_WORK_KINDS[id].badge}` : ""}</p>
-          <div class="grid gap-1.5 sm:col-span-8"><Label for={`kind-${id}-guidance`}>Cara menulis caption (instruksi untuk AI)</Label><Textarea id={`kind-${id}-guidance`} rows={4} bind:value={kindDraft[id].guidance} /></div>
-          <div class="grid gap-1.5 sm:col-span-4">
-            <Label for={`kind-${id}-hashtags`}>Hashtag pengisi</Label>
-            <Input id={`kind-${id}-hashtags`} bind:value={kindDraft[id].hashtags} placeholder="#jpop #musikjepang" />
-            <span class="text-muted-foreground text-xs">Dipakai bila AI menulis kurang dari 5 hashtag. Pisahkan dengan spasi.</span>
-          </div>
-          <div class="flex items-end justify-end sm:col-span-12"><Button variant="ghost" size="sm" onclick={() => resetKind(id)}>Kembalikan bawaan</Button></div>
-        </fieldset>
-      {/each}
-      <div class="flex justify-end"><Button size="sm" onclick={saveKinds} disabled={kindsBusy}>{kindsBusy ? "Menyimpan…" : "Simpan jenis karya"}</Button></div>
-    </Card.Content>
-  </Card.Root>
-
-  <Card.Root role="region" aria-labelledby="rules-heading">
-    <Card.Header>
-      <Card.Title id="rules-heading">Gaya: larangan dan contoh yang disetujui</Card.Title>
-      <Card.Description>Frasa di daftar ini tidak boleh ditulis AI; yang lolos ditandai "Frasa klise" di pilihan caption. Emoji hanya untuk nada Jenaka, penafian bahasa Inggris selalu dibuang. Contoh yang disetujui (dari "Tandai contoh bagus" di editor) dikirim ke AI sebagai acuan nada, maksimal 3 per caption, tipe yang sama didahulukan; contoh yang melanggar Aturan redaksi tidak dikirim.</Card.Description>
-    </Card.Header>
-    <Card.Content class="grid gap-5 lg:grid-cols-2">
-      <div class="grid gap-2">
-        <Label for="banned-phrases">Larangan (satu per baris)</Label>
-        <Textarea id="banned-phrases" rows={10} bind:value={bannedText} class="font-mono text-xs" />
+  <FoldCard title="Gaya awal di editor" note={savedStyle ? "Diatur sendiri" : "Ikut tipe konten"}
+    description="Nada, panjang, dan catatan yang sudah terisi saat menulis caption. Kosongkan supaya mengikuti tipe kontennya.">
+    <CaptionStyleFields bind:style={styleDraft} idPrefix="profile-style" disabled={styleBusy}>
+      {#snippet footer()}
         <div class="flex flex-wrap items-center justify-end gap-2">
+          {#if styleChanged}{@render unsaved()}{/if}
+          {#if savedStyle}<Button variant="ghost" size="sm" onclick={forgetStyle} disabled={styleBusy}>Hapus gaya</Button>{/if}
+          <Button size="sm" variant={styleChanged ? "default" : "outline"} onclick={saveStyle} disabled={styleBusy || !styleChanged}>{styleBusy ? "Menyimpan…" : "Simpan gaya"}</Button>
+        </div>
+      {/snippet}
+    </CaptionStyleFields>
+  </FoldCard>
+
+  <FoldCard title="Tipe konten" note={`${CONTENT_TYPE_IDS.length} tipe`} description="Pola judul, aturan caption, dan tagline desain untuk tiap tipe yang dipilih saat Buat konten.">
+    <div class="box-flush divide-y">
+      {#each CONTENT_TYPE_IDS as id (id)}
+        {#snippet body()}
+          <div class="grid gap-3 md:grid-cols-2">
+            <div class="grid content-start gap-1.5"><Label for={`preset-${id}-headline`}>Pola judul (instruksi untuk AI)</Label><Textarea id={`preset-${id}-headline`} rows={3} bind:value={presetDraft[id].headline} /></div>
+            <div class="grid content-start gap-1.5"><Label for={`preset-${id}-caption`}>Aturan caption</Label><Textarea id={`preset-${id}-caption`} rows={3} bind:value={presetDraft[id].caption} /></div>
+            <div class="grid content-start gap-1.5">
+              <Label for={`preset-${id}-tagline`}>Tagline desain</Label>
+              <Input id={`preset-${id}-tagline`} value={presetDraft[id].tagline ?? ""} placeholder="Kosong = tanpa tagline" disabled={presetDraft[id].tagline === null} oninput={(event) => (presetDraft[id].tagline = event.currentTarget.value)} />
+              <label class="text-muted-foreground inline-flex items-center gap-2 text-xs"><input type="checkbox" class="accent-primary size-3.5" checked={presetDraft[id].tagline === null} onchange={(event) => (presetDraft[id].tagline = event.currentTarget.checked ? null : "")} />Pakai tagline brand (diatur di halaman Brand)</label>
+            </div>
+          </div>
+          {#if presetChanged(id)}<Button variant="ghost" size="sm" class="justify-self-end" onclick={() => resetPreset(id)}>Kembalikan bawaan</Button>{/if}
+        {/snippet}
+        {@render foldRow(`preset-${id}`, DEFAULT_CONTENT_TYPES[id].label, DEFAULT_CONTENT_TYPES[id].hint, presetChanged(id), body)}
+      {/each}
+    </div>
+    <div class="flex items-center justify-end gap-2">{#if presetsDirty}{@render unsaved()}{/if}<Button size="sm" variant={presetsDirty ? "default" : "outline"} onclick={savePresets} disabled={presetsBusy || !presetsDirty}>{presetsBusy ? "Menyimpan…" : "Simpan tipe konten"}</Button></div>
+  </FoldCard>
+
+  <FoldCard title="Jenis karya" note={`${WORK_KIND_IDS.length} jenis`} description="Cara caption ditulis dan hashtag pengisi untuk tiap jenis karya (Anime, Film, Musik, …), ditebak dari teksnya atau dipilih di Caption.">
+    <div class="box-flush divide-y">
+      {#each WORK_KIND_IDS as id (id)}
+        {#snippet body()}
+          <div class="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <div class="grid content-start gap-1.5"><Label for={`kind-${id}-guidance`}>Cara menulis caption (instruksi untuk AI)</Label><Textarea id={`kind-${id}-guidance`} rows={4} bind:value={kindDraft[id].guidance} /></div>
+            <div class="grid content-start gap-1.5">
+              <Label for={`kind-${id}-hashtags`}>Hashtag pengisi</Label>
+              <Input id={`kind-${id}-hashtags`} bind:value={kindDraft[id].hashtags} placeholder="#jpop #musikjepang" />
+              <span class="text-muted-foreground text-xs">Dipakai bila AI menulis kurang dari 5 hashtag. Pisahkan dengan spasi.</span>
+            </div>
+          </div>
+          <p class="text-muted-foreground text-xs">{DEFAULT_WORK_KINDS[id].dataBlock ? "Caption memuat blok data karya" : "Tanpa blok data karya"}{DEFAULT_WORK_KINDS[id].badge ? `, badge desain ${DEFAULT_WORK_KINDS[id].badge}` : ""}.</p>
+          {#if kindChanged(id)}<Button variant="ghost" size="sm" class="justify-self-end" onclick={() => resetKind(id)}>Kembalikan bawaan</Button>{/if}
+        {/snippet}
+        {@render foldRow(`kind-${id}`, DEFAULT_WORK_KINDS[id].label, DEFAULT_WORK_KINDS[id].hint, kindChanged(id), body)}
+      {/each}
+    </div>
+    <div class="flex items-center justify-end gap-2">{#if kindsDirty}{@render unsaved()}{/if}<Button size="sm" variant={kindsDirty ? "default" : "outline"} onclick={saveKinds} disabled={kindsBusy || !kindsDirty}>{kindsBusy ? "Menyimpan…" : "Simpan jenis karya"}</Button></div>
+  </FoldCard>
+
+  <FoldCard title="Larangan dan contoh" note={`${examples.length} contoh disetujui`} description="Frasa yang tidak boleh ditulis AI, dan caption yang ditiru nadanya (dari “Tandai contoh bagus” di editor, paling banyak 3 per caption).">
+    <div class="grid gap-5 lg:grid-cols-2">
+      <div class="grid content-start gap-2">
+        <Label for="banned-phrases">Larangan (satu per baris)</Label>
+        <Textarea id="banned-phrases" rows={8} bind:value={bannedText} class="font-mono text-xs" />
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          {#if bannedDirty}{@render unsaved()}{/if}
           <Button variant="ghost" size="sm" onclick={() => (bannedText = data.defaultBanned.join("\n"))}>Kembalikan bawaan</Button>
-          <Button size="sm" onclick={saveBanned} disabled={rulesBusy}>{rulesBusy ? "Menyimpan…" : "Simpan larangan"}</Button>
+          <Button size="sm" variant={bannedDirty ? "default" : "outline"} onclick={saveBanned} disabled={rulesBusy || !bannedDirty}>{rulesBusy ? "Menyimpan…" : "Simpan larangan"}</Button>
         </div>
       </div>
       <div class="grid content-start gap-2">
-        <p class="text-sm font-medium">Contoh yang disetujui ({examples.length})</p>
+        <p class="text-sm font-medium">Contoh yang disetujui</p>
         {#if !examples.length}
-          <p class="text-muted-foreground text-sm">Belum ada. Di editor, buka caption yang kamu anggap bagus lalu tekan "Tandai contoh bagus".</p>
+          <p class="text-muted-foreground text-sm">Belum ada. Di editor, buka caption yang Anda anggap bagus lalu tekan “Tandai contoh bagus”.</p>
         {:else}
-          <ul class="grid gap-2">
+          <ul class="box-flush divide-y">
             {#each examples as example (example.id)}
-              <li class="bg-muted/50 grid gap-1 rounded-lg border p-3 text-sm">
-                <div class="flex flex-wrap items-center gap-2">
-                  {#if example.type}<Badge variant="secondary">{DEFAULT_CONTENT_TYPES[example.type as ContentTypeId]?.label ?? example.type}</Badge>{/if}
-                  {#if example.kind}<Badge variant="outline">{DEFAULT_WORK_KINDS[example.kind as WorkKindId]?.label ?? example.kind}</Badge>{/if}
-                  <span class="min-w-0 truncate font-medium">{example.headline || "(tanpa judul)"}</span>
-                  <Button variant="ghost" size="sm" class="ms-auto" onclick={() => removeExample(example.id)}>Hapus</Button>
+              <li class="grid gap-1 px-3 py-2.5 text-sm">
+                <div class="flex items-center gap-2">
+                  <span class="min-w-0 flex-1 truncate font-medium">{example.headline || "(tanpa judul)"}</span>
+                  <Button variant="ghost" size="icon-sm" class="text-muted-foreground -my-1 -me-1.5" onclick={() => removeExample(example.id)} aria-label={`Hapus contoh ${example.headline || "tanpa judul"}`}><Icon name="close" size={14} /></Button>
                 </div>
-                <p class="text-muted-foreground line-clamp-3 whitespace-pre-wrap">{example.caption}</p>
+                <p class="text-muted-foreground line-clamp-2 whitespace-pre-wrap">{example.caption}</p>
+                {#if example.type || example.kind}<span class="flex gap-1">{#if example.type}<Badge variant="outline" class="font-normal">{DEFAULT_CONTENT_TYPES[example.type as ContentTypeId]?.label ?? example.type}</Badge>{/if}{#if example.kind}<Badge variant="outline" class="font-normal">{DEFAULT_WORK_KINDS[example.kind as WorkKindId]?.label ?? example.kind}</Badge>{/if}</span>{/if}
               </li>
             {/each}
           </ul>
         {/if}
       </div>
-    </Card.Content>
-  </Card.Root>
+    </div>
+  </FoldCard>
 
-  <Card.Root role="region" aria-labelledby="editorial-heading" data-testid="editorial-rules">
-    <Card.Header>
-      <Card.Title id="editorial-heading">Aturan redaksi</Card.Title>
-      <Card.Description>Caption ditulis seolah konten milik media sendiri. Larangan yang aktif dikirim ke AI; pilihan caption yang melanggar ditulis ulang otomatis (paling banyak {EDITORIAL_MAX_RETRIES} kali), lalu kalimat yang masih melanggar dibuang. Matikan per tipe konten bila perlu, misalnya kredit @akun untuk Fan / AI.</Card.Description>
-    </Card.Header>
-    <Card.Content class="grid gap-3">
+  <FoldCard title="Aturan redaksi" titleId="editorial-heading" note={`${EDITORIAL_RULES.length} aturan`} data-testid="editorial-rules"
+    description={`Yang aktif dikirim ke AI. Pilihan yang melanggar ditulis ulang otomatis (paling banyak ${EDITORIAL_MAX_RETRIES} kali), lalu kalimat yang masih melanggar dibuang.`}>
+    <div class="box-flush divide-y">
       {#each EDITORIAL_RULES as rule (rule.id)}
-        <div role="group" aria-labelledby={`editorial-${rule.id}-label`} aria-describedby={`editorial-${rule.id}-hint`} class="grid gap-3 rounded-lg border p-3 md:grid-cols-12 md:items-center" data-testid={`editorial-${rule.id}`}>
-          <div class="grid gap-0.5 md:col-span-5">
+        <div role="group" aria-labelledby={`editorial-${rule.id}-label`} aria-describedby={`editorial-${rule.id}-hint`} class="grid gap-x-6 gap-y-2 px-3 py-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center" data-testid={`editorial-${rule.id}`}>
+          <div class="grid gap-0.5">
             <span id={`editorial-${rule.id}-label`} class="text-sm font-medium">{rule.label}</span>
             <span id={`editorial-${rule.id}-hint`} class="text-muted-foreground text-xs leading-snug">{rule.hint}</span>
           </div>
-          <div class="flex flex-wrap gap-x-5 gap-y-3 md:col-span-7 md:justify-end">
+          <div class="flex flex-wrap gap-x-5 gap-y-1">
             {#each CONTENT_TYPE_IDS as type (type)}
               <div class="flex min-h-9 items-center gap-2">
                 <Switch id={`editorial-${rule.id}-${type}`} bind:checked={editorialDraft[rule.id][type]} disabled={editorialBusy} />
@@ -419,100 +448,49 @@
           </div>
         </div>
       {/each}
-      <div class="flex flex-wrap items-center justify-end gap-2">
-        {#if editorialChanged}<span class="text-muted-foreground me-auto inline-flex items-center gap-1.5 text-xs"><span class="size-2 rounded-full bg-amber-500" aria-hidden="true"></span>Belum disimpan</span>{/if}
-        <Button variant="ghost" size="sm" onclick={() => (editorialDraft = defaultEditorialSwitches())} disabled={editorialBusy}>Kembalikan bawaan</Button>
-        <Button size="sm" onclick={saveEditorial} disabled={editorialBusy || !editorialChanged}>{editorialBusy ? "Menyimpan…" : "Simpan aturan"}</Button>
-      </div>
-    </Card.Content>
-  </Card.Root>
-
-  <Card.Root role="region" aria-labelledby="franchise-heading" data-testid="franchise-copyright">
-    <Card.Header>
-      <Card.Title id="franchise-heading">Hak cipta per franchise</Card.Title>
-      <Card.Description>Baris © di caption hanya diambil dari fakta terverifikasi, dari daftar ini (bila judul karya memuat salah satu kata pencocok), atau dari hasil pencarian web tentang karya itu sendiri. Selain itu dikosongkan, tidak ditebak.</Card.Description>
-    </Card.Header>
-    <Card.Content class="grid gap-3">
-      {#if franchiseError}<Alert.Root variant="destructive"><Icon name="x-circle" /><Alert.Description>{franchiseError}</Alert.Description></Alert.Root>{/if}
-      {#if !franchiseRows.length}
-        <p class="text-muted-foreground text-sm">Belum ada. Tambahkan franchise yang hak ciptanya sudah Anda pastikan.</p>
-      {:else}
-        <ul class="grid gap-2">
-          {#each franchiseRows as row, index (row.id)}
-            <li class="grid gap-2 rounded-lg border p-3 sm:grid-cols-12 sm:items-end">
-              <div class="grid gap-1.5 sm:col-span-4">
-                <Label for={`franchise-${row.id}-match`} class="text-xs">Kata pencocok (pisahkan dengan koma)</Label>
-                <Input id={`franchise-${row.id}-match`} bind:value={row.match} placeholder="Mis. Pokémon, Pokemon" aria-invalid={franchiseError && incompleteRow(row) ? "true" : undefined} />
-              </div>
-              <div class="grid gap-1.5 sm:col-span-7">
-                <Label for={`franchise-${row.id}-copyright`} class="text-xs">Baris hak cipta</Label>
-                <Input id={`franchise-${row.id}-copyright`} bind:value={row.copyright} placeholder="Mis. © Pokémon/Nintendo/Creatures/GAME FREAK" aria-invalid={franchiseError && incompleteRow(row) ? "true" : undefined} />
-              </div>
-              <div class="flex justify-end sm:col-span-1">
-                <Button variant="ghost" size="icon" aria-label={`Hapus franchise ${index + 1}`} onclick={() => (franchiseRows = franchiseRows.filter((item) => item.id !== row.id))} disabled={franchisesBusy}><Icon name="trash" /></Button>
-              </div>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-      <div class="flex flex-wrap items-center justify-end gap-2">
-        {#if franchisesChanged}<span class="text-muted-foreground me-auto inline-flex items-center gap-1.5 text-xs"><span class="size-2 rounded-full bg-amber-500" aria-hidden="true"></span>Belum disimpan</span>{/if}
-        <Button variant="outline" size="sm" onclick={addFranchise} disabled={franchisesBusy}><Icon name="plus" />Tambah franchise</Button>
-        <Button size="sm" onclick={saveFranchises} disabled={franchisesBusy || !franchisesChanged}>{franchisesBusy ? "Menyimpan…" : "Simpan hak cipta"}</Button>
-      </div>
-    </Card.Content>
-  </Card.Root>
-
-  {#if profiles.length}
-    <div class="grid gap-4">
-      {#each profiles as prof (prof.id)}
-        <Card.Root role="region" aria-label={`Caption profile ${prof.name}`}>
-          <Card.Header class="flex flex-wrap items-start gap-3">
-            <div class="grid min-w-0 gap-1.5">
-              <div class="flex flex-wrap items-center gap-2">
-                {#if prof.id === usedId}<Badge>Dipakai untuk caption</Badge>{/if}
-                <Badge variant="secondary" class="font-mono uppercase">Trigger: {prof.trigger}</Badge>
-                <span class="text-muted-foreground text-xs">{languageLabel(prof.language)} · versi {prof.version}</span>
-              </div>
-              <Card.Title class="text-lg">{prof.name}</Card.Title>
-            </div>
-            <div class="ml-auto flex gap-2">
-              {#if prof.id !== usedId}<Button variant="ghost" onclick={() => useProfile(prof)} disabled={busy === prof.id}>Pakai profil ini</Button>{/if}
-              <Button variant="outline" onclick={() => openEditModal(prof)}><Icon name="pen" />Ubah</Button>
-            </div>
-          </Card.Header>
-          <Card.Content class="grid gap-4">
-            {#if prof.description}<p class="text-muted-foreground text-sm">{prof.description}</p>{/if}
-            <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {#each [["Instruksi format", prof.formatInstruction], ["Instruksi gaya", prof.styleInstruction], ["Instruksi penutup", prof.footerInstruction], ["Kalimat penafian", prof.disclaimer]] as [label, value] (label)}
-                <div class="bg-muted/50 grid content-start gap-1 rounded-lg border p-3">
-                  <dt class="text-muted-foreground text-xs font-medium">{label}</dt>
-                  <dd class="text-sm">{value || "–"}</dd>
-                </div>
-              {/each}
-            </dl>
-            {@render promptPreview(assembleCaptionSystemPrompt(prof))}
-          </Card.Content>
-        </Card.Root>
-      {/each}
     </div>
-  {:else}
-    <Empty.Root class="border">
-      <Empty.Header>
-        <Empty.Media variant="icon"><Icon name="captions" /></Empty.Media>
-        <Empty.Title>Belum ada caption profile</Empty.Title>
-        <Empty.Description>Tanpa profil, caption memakai gaya standar. Buat profil awal lalu sesuaikan dengan suara media Anda.</Empty.Description>
-      </Empty.Header>
-      <Empty.Content><Button onclick={createStarter} disabled={busy === "new"}><Icon name="plus" />Buat profil awal</Button></Empty.Content>
-    </Empty.Root>
-  {/if}
+    <div class="flex flex-wrap items-center justify-end gap-2">
+      {#if editorialChanged}{@render unsaved()}{/if}
+      <Button variant="ghost" size="sm" onclick={() => (editorialDraft = defaultEditorialSwitches())} disabled={editorialBusy}>Kembalikan bawaan</Button>
+      <Button size="sm" variant={editorialChanged ? "default" : "outline"} onclick={saveEditorial} disabled={editorialBusy || !editorialChanged}>{editorialBusy ? "Menyimpan…" : "Simpan aturan"}</Button>
+    </div>
+  </FoldCard>
+
+  <FoldCard title="Hak cipta per franchise" titleId="franchise-heading" note={franchiseRows.length ? `${franchiseRows.length} franchise` : "Belum ada"} data-testid="franchise-copyright"
+    description="Baris © di caption diambil dari daftar ini, dari fakta terverifikasi, atau dari hasil pencarian web tentang karyanya. Selain itu dikosongkan, tidak ditebak.">
+    {#if franchiseError}<Alert.Root variant="destructive"><Icon name="x-circle" /><Alert.Description>{franchiseError}</Alert.Description></Alert.Root>{/if}
+    {#if !franchiseRows.length}
+      <p class="text-muted-foreground text-sm">Belum ada. Tambahkan franchise yang hak ciptanya sudah Anda pastikan.</p>
+    {:else}
+      <ul class="box-flush divide-y">
+        {#each franchiseRows as row, index (row.id)}
+          <li class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_auto]">
+            <div class="grid gap-1.5 max-sm:col-span-full">
+              <Label for={`franchise-${row.id}-match`} class="text-xs">Kata pencocok (pisahkan dengan koma)</Label>
+              <Input id={`franchise-${row.id}-match`} bind:value={row.match} placeholder="Mis. Pokémon, Pokemon" aria-invalid={franchiseError && incompleteRow(row) ? "true" : undefined} />
+            </div>
+            <div class="grid gap-1.5">
+              <Label for={`franchise-${row.id}-copyright`} class="text-xs">Baris hak cipta</Label>
+              <Input id={`franchise-${row.id}-copyright`} bind:value={row.copyright} placeholder="Mis. © Pokémon/Nintendo/Creatures/GAME FREAK" aria-invalid={franchiseError && incompleteRow(row) ? "true" : undefined} />
+            </div>
+            <Button variant="ghost" size="icon" class="text-muted-foreground" aria-label={`Hapus franchise ${index + 1}`} onclick={() => (franchiseRows = franchiseRows.filter((item) => item.id !== row.id))} disabled={franchisesBusy}><Icon name="close" /></Button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    <div class="flex flex-wrap items-center justify-end gap-2">
+      {#if franchisesChanged}{@render unsaved()}{/if}
+      <Button variant="outline" size="sm" onclick={addFranchise} disabled={franchisesBusy}><Icon name="plus" />Tambah franchise</Button>
+      <Button size="sm" variant={franchisesChanged ? "default" : "outline"} onclick={saveFranchises} disabled={franchisesBusy || !franchisesChanged}>{franchisesBusy ? "Menyimpan…" : "Simpan hak cipta"}</Button>
+    </div>
+  </FoldCard>
 </div>
 
 <Dialog.Root bind:open={editOpen} onOpenChange={(open) => { if (!open) saveError = ""; }}>
   <Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
     <form class="grid gap-6" onsubmit={handleSaveProfile} novalidate>
       <Dialog.Header>
-        <Dialog.Title>Ubah caption profile</Dialog.Title>
+        <Dialog.Title>Ubah profil caption</Dialog.Title>
         <Dialog.Description>Gaya dan susunan caption untuk {workspaceName}</Dialog.Description>
       </Dialog.Header>
       {#if saveError}<Alert.Root variant="destructive"><Icon name="x-circle" /><Alert.Description>{saveError}</Alert.Description></Alert.Root>{/if}
@@ -542,7 +520,7 @@
         <div class="sm:col-span-12">{@render promptPreview(assembled)}</div>
       </div>
       <Dialog.Footer>
-        <Button type="button" variant="outline" onclick={() => (editOpen = false)} disabled={isSaving}>Batal</Button>
+        <Button type="button" variant="ghost" onclick={() => (editOpen = false)} disabled={isSaving}>Batal</Button>
         <Button type="submit" disabled={isSaving}>
           {#if isSaving}<Icon name="loader" class="animate-spin" />Menyimpan…{:else}<Icon name="check" />Simpan perubahan{/if}
         </Button>

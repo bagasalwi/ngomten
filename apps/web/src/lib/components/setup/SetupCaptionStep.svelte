@@ -21,6 +21,7 @@
    * stays until another tone is picked.
    */
   import { tick } from "svelte";
+  import Segmented from "$lib/components/Segmented.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import * as NativeSelect from "$lib/components/ui/native-select/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
@@ -62,10 +63,6 @@
     const group = event.currentTarget as HTMLElement;
     void tick().then(() => group.querySelectorAll<HTMLElement>("[role=radio]")[next]?.focus());
   }
-  const card = (active: boolean) => cn(
-    "bg-card focus-visible:ring-ring/50 grid gap-1 rounded-xl border p-3 text-start transition-[border-color,box-shadow] outline-none focus-visible:ring-[3px]",
-    active ? "border-foreground/80 shadow-sm" : "hover:border-foreground/30",
-  );
   const hint = "text-muted-foreground text-xs";
 </script>
 
@@ -77,7 +74,7 @@
         onkeydown={(event) => radioKeys(event, toneChoices.map((choice) => choice.id), selectedTone, chooseTone)}>
         {#each toneChoices as choice (choice.id)}
           {@const active = selectedTone === choice.id}
-          <button type="button" role="radio" aria-checked={active} tabindex={active ? 0 : -1} class={card(active)} onclick={() => chooseTone(choice.id)} data-testid={`setup-tone-${choice.id}`}>
+          <button type="button" role="radio" aria-checked={active} tabindex={active ? 0 : -1} class="box-pick grid content-start gap-1" onclick={() => chooseTone(choice.id)} data-testid={`setup-tone-${choice.id}`}>
             <span class="text-sm font-medium">{choice.label}</span>
             <span class={hint}>{choice.hint}</span>
           </button>
@@ -88,15 +85,8 @@
 
     <div class="grid gap-2">
       <span class="text-sm font-medium" id="setup-address">Sapaan untuk pembaca</span>
-      <div class="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="setup-address" tabindex="-1"
-        onkeydown={(event) => radioKeys(event, CAPTION_ADDRESSES.map((item) => item.id), draft.address, (id) => (draft = { ...draft, address: id as CaptionAddressId }))}>
-        {#each CAPTION_ADDRESSES as item (item.id)}
-          {@const active = draft.address === item.id}
-          <button type="button" role="radio" aria-checked={active} tabindex={active ? 0 : -1} disabled={draft.tone === null}
-            class={cn("focus-visible:ring-ring/50 rounded-full border px-3 py-1.5 text-sm outline-none focus-visible:ring-[3px] disabled:opacity-50", active ? "border-foreground/80 bg-foreground text-background" : "hover:border-foreground/30")}
-            onclick={() => (draft = { ...draft, address: item.id })}>{item.label}</button>
-        {/each}
-      </div>
+      <Segmented role="radiogroup" labelledby="setup-address" class="max-sm:w-full" disabled={draft.tone === null} value={draft.address} onselect={(next) => (draft = { ...draft, address: next })}
+        items={CAPTION_ADDRESSES.map((item) => ({ value: item.id as CaptionAddressId, label: item.label }))} />
       {#if draft.tone === null}<span class={hint}>Pilih gaya bahasa dulu untuk mengatur sapaan.</span>{/if}
     </div>
 
@@ -130,7 +120,7 @@
     </div>
   </div>
 
-  <div class="bg-muted/40 grid gap-1.5 rounded-lg border p-3 text-sm lg:sticky lg:top-4" data-testid="setup-caption-sample">
+  <div class="box-note grid gap-1.5 lg:sticky lg:top-4" data-testid="setup-caption-sample">
     <span class="text-muted-foreground flex items-center gap-1.5 text-xs"><Icon name="message" size={13} />Contoh gaya (bukan hasil AI)</span>
     <p>{sample.line}</p>
     <p class="text-muted-foreground">{sample.tags}</p>

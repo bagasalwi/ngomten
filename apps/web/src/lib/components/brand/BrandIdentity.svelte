@@ -118,7 +118,7 @@
         </div>
         <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {#each MASCOT_POSES as pose (pose.key)}
-            <li class="grid min-w-0 content-start justify-items-start gap-2 rounded-lg border p-2">
+            <li class="box-tile grid min-w-0 content-start justify-items-start gap-2">
               {#if brand[pose.key]}
                 <span class="flex h-24 w-full items-center justify-center rounded-md bg-neutral-900 p-2"><img class="max-h-full max-w-full object-contain" src={brand[pose.key]} alt={`Maskot, ${pose.name.toLowerCase()}`} /></span>
               {:else}
@@ -194,7 +194,7 @@
   <Card.Root role="region" aria-labelledby="brand-texts">
     <Card.Header>
       <Card.Title id="brand-texts">Teks brand</Card.Title>
-      <Card.Description>Teks yang muncul di template dan caption bila output tidak mengisinya sendiri.</Card.Description>
+      <Card.Description>Teks yang muncul di template dan caption bila desain tidak mengisinya sendiri.</Card.Description>
     </Card.Header>
     <Card.Content class="grid gap-4 sm:grid-cols-2">
       <div class="grid gap-2">

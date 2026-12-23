@@ -54,12 +54,12 @@ const overflow = (page: any) => page.evaluate(() => document.documentElement.scr
 
 // --- Konten ---
 const file = (name: string, change: object = {}) => ({ outputId: `o_${name}`, name, kind: "video", stale: false, files: 1, href: "/api/x", ...change });
-const taken = { count: 1, at: "2026-12-20T05:00:00Z", by: null, channel: "web", label: "Diunduh 20 Des", freshness: "current", note: null };
+const taken = { count: 1, at: "2026-12-20T05:00:00Z", by: null, channel: "web", label: "Di-download 20 Des", freshness: "current", note: null };
 const row = (id: string, change: object = {}) => ({ id, title: id, displayTitle: `Judul ${id}`, stage: "rendered", pipelineStage: "rendered", contentStatus: "generated", sourceType: "x", sourceUrl: "https://x.com/a/status/1", outputCount: 1, renderedCount: 1, createdAt: "2026-12-20T03:00:00Z", updatedAt: "2026-12-20T03:00:00Z", downloads: [file("Reels")], downloaded: null, publication: null, ...change });
 const rows = [
   row("siap", { stage: "generated", pipelineStage: "caption_ready", renderedCount: 0, downloads: [] }),
   row("dirender"),
-  row("diunduh", { downloaded: taken }),
+  row("di-download", { downloaded: taken }),
   // Out, and edited after that: its file is of the older version.
   row("tayang", { stage: "generated", pipelineStage: "caption_ready", downloads: [file("Reels", { stale: true })], downloaded: taken, publication: { published: 2, lastPublishedAt: "2026-12-21T05:39:00Z", scheduled: 0, nextScheduledAt: null, nextScheduledPlatform: null, failed: 0, platforms: ["facebook", "instagram"], manual: [] } }),
 ];
@@ -78,7 +78,7 @@ test("Konten: ten controls instead of 21, and every other filter together behind
   await page.getByTestId("filters-toggle").click();
   const panel = page.getByTestId("filters-panel");
   expect(await panel.locator("select").count()).toBe(7);
-  expect((await panel.getByRole("group", { name: "Hari ini" }).getByRole("link").allInnerTexts()).map(words)).toEqual(["Dibuat 3", "Dirender 4", "Diunduh 0"]);
+  expect((await panel.getByRole("group", { name: "Hari ini" }).getByRole("link").allInnerTexts()).map(words)).toEqual(["Dibuat 3", "Dirender 4", "Di-download 0"]);
   // A choice works at once and the panel stays for the next one.
   await page.getByTestId("filter-kind").selectOption({ index: 1 });
   expect(await went()).toStartWith("/content?kind=");
@@ -103,8 +103,8 @@ test("Konten: one status a row, and a button only while something is left to do"
   const { page, sent, errors, close } = await open("konten", library());
   const line = (id: string) => page.getByRole("row").filter({ hasText: `Judul ${id}` });
   const read = async (id: string) => [words(await line(id).getByTestId("row-status").innerText()), (await seen(line(id).locator('[data-testid="row-render"], [data-testid="download"]')).allInnerTexts()).map(words)];
-  expect([await read("siap"), await read("dirender"), await read("diunduh"), await read("tayang")]).toEqual([
-    ["Siap render", ["Render"]], ["Dirender", ["Download"]], ["Dirender sudah diunduh", []], ["Tayang Facebook, Instagram", []],
+  expect([await read("siap"), await read("dirender"), await read("di-download"), await read("tayang")]).toEqual([
+    ["Siap render", ["Render"]], ["Dirender", ["Download"]], ["Dirender sudah di-download", []], ["Tayang Facebook, Instagram", []],
   ]);
   expect((await page.getByRole("columnheader").allInnerTexts()).map(words).filter(Boolean)).toEqual(["Konten", "Status", "Aksi"]);
   await line("siap").getByText("Dari X").filter({ visible: true }).waitFor();
@@ -190,7 +190,7 @@ test("Publikasi: a row per post with one state per platform; recent trouble is o
   await close();
 
   const nothing = await open("posts", publications({ posts: [], q: "zelda", counts: { all: 0, scheduled: 0, trouble: 0, live: 0 } }), { extra: "&path=/posts" });
-  await nothing.page.getByText("Tidak ada yang cocok").waitFor();
+  await nothing.page.getByText("Tidak ada post yang cocok.").waitFor();
   expect(await nothing.page.getByRole("link", { name: "Buat post" }).count()).toBe(1);
   await nothing.close();
   const phone = await open("posts", publications({ more: 60 }), { phone: true, extra: "&path=/posts" });

@@ -5,6 +5,7 @@
   import { page } from "$app/stores";
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
+  import Segmented from "$lib/components/Segmented.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
@@ -350,7 +351,7 @@
 
 {#snippet targetCard(platform: Platform, account: Account | null, ready: boolean)}
   {@const name = SOCIAL_PLATFORM_NAME[platform]}
-  <label class={cn("bg-card flex items-center gap-3 rounded-xl border p-3", ready ? "cursor-pointer has-[:checked]:border-foreground/80 has-[:checked]:shadow-sm" : "opacity-70")}>
+  <label class="box-pick flex items-center gap-3" data-off={!ready}>
     {#if platform === "instagram"}<Checkbox bind:checked={toInstagram} disabled={!ready} aria-label={`Kirim ke ${name}`} />{:else if platform === "facebook"}<Checkbox bind:checked={toFacebook} disabled={!ready} aria-label={`Kirim ke ${name}`} />{:else}<Checkbox bind:checked={toTiktok} disabled={!ready} aria-label={`Kirim ke ${name}`} />{/if}
     <Icon name={platform} size={20} />
     <span class="grid min-w-0 flex-1">
@@ -366,7 +367,7 @@
 {#snippet stepProblems(id: StepId)}
   {@const list = problemsAt(id)}
   {#if list.length && id !== "konten"}
-    <ul class="border-destructive/40 bg-destructive/5 text-destructive grid gap-1 rounded-lg border p-3 text-sm" data-testid={`problems-${id}`}>
+    <ul class="box-note border-destructive/40 bg-destructive/5 text-destructive grid gap-1" data-testid={`problems-${id}`}>
       {#each list as problem (problem.text)}<li class="flex items-start gap-2"><Icon name="alert-triangle" size={14} class="mt-0.5 shrink-0" />{problem.text}</li>{/each}
     </ul>
   {/if}
@@ -391,14 +392,14 @@
   {#if storyEnabled && !storyBlocked}
     <StoryPreview settings={storySettings} file={files[0] || null} thumbUrl={contentThumb} username={storyUsername} page={storyPage} {aspect} />
   {:else}
-    <p class="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-sm">Story mati untuk post ini.</p>
+    <p class="box-note text-muted-foreground text-center">Story mati untuk post ini.</p>
   {/if}
 {/snippet}
 
 {#if !igAccount && !ttAccount && !fbAccount}
   <Alert.Root><Icon name="info" /><Alert.Description>
     <span>Belum ada akun Instagram atau TikTok yang terhubung. {isAdmin ? "" : "Minta admin workspace menghubungkannya."}</span>
-    {#if isAdmin}<Button size="sm" variant="outline" class="text-foreground mt-2 w-fit" href="/publishing/mulai"><Icon name="sparkles" />Siapkan publikasi</Button>{/if}
+    {#if isAdmin}<Button size="sm" variant="outline" class="text-foreground mt-2 w-fit" href="/publishing/mulai"><Icon name="guide" />Siapkan publikasi</Button>{/if}
   </Alert.Description></Alert.Root>
 {/if}
 
@@ -426,16 +427,11 @@
             {@render targetCard("tiktok", ttAccount, ttReady)}
           </div>
           {#if toFeed}
-            <section class="grid gap-3 rounded-lg border p-3" aria-label={`Pilihan ${feedName}`}>
+            <section class="box-tile grid gap-3" aria-label={`Pilihan ${feedName}`}>
               <h3 class="flex items-center gap-2 text-sm font-semibold">{#if toInstagram}<Icon name="instagram" size={16} />{/if}{#if toFacebook}<Icon name="facebook" size={16} />{/if}{feedName}</h3>
             <div class="grid gap-2">
               <Label>Jenis post</Label>
-              <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label={`Jenis post ${feedName}`}>
-                {#each kinds as kind (kind.id)}
-                  <button type="button" role="radio" aria-checked={igKind === kind.id} onclick={() => (kindChoice = kind.id)}
-                    class="aria-checked:bg-primary aria-checked:text-primary-foreground hover:bg-muted rounded-md border px-2.5 py-1 text-sm aria-checked:border-transparent">{kind.label}</button>
-                {/each}
-              </div>
+              <Segmented role="radiogroup" label={`Jenis post ${feedName}`} items={kinds.map((kind) => ({ value: kind.id, label: kind.label }))} value={igKind} onselect={(next) => (kindChoice = next)} />
               <p class="text-muted-foreground text-xs">{igKind === "story" ? "Story tidak memakai caption dan hilang setelah 24 jam." : igKind === "carousel" ? `Carousel ${SOCIAL_LIMITS.instagram.carousel.minItems}–${SOCIAL_LIMITS.instagram.carousel.maxItems} foto/video.${toFacebook ? " Di Facebook jadi satu post berisi semua foto." : ""}` : "Dipilih otomatis dari media; ubah bila perlu."}</p>
             </div>
             {#if igKind !== "story" && toInstagram}
@@ -485,7 +481,7 @@
                 <div class="grid gap-2">
                   <Label for="music-q" class="flex items-center gap-2">Musik <span class="text-muted-foreground font-normal">(opsional, dari Instagram)</span></Label>
                   {#if music}
-                    <div class="bg-muted/40 grid gap-2 rounded-lg border p-2.5">
+                    <div class="box-note grid gap-2">
                       <div class="flex items-center gap-2.5">
                         {#if music.coverUrl}<img src={music.coverUrl} alt="" class="size-10 shrink-0 rounded object-cover" referrerpolicy="no-referrer" />{:else}<span class="bg-muted grid size-10 shrink-0 place-items-center rounded"><Icon name="music" size={16} /></span>{/if}
                         <span class="grid min-w-0 flex-1"><span class="truncate text-sm font-medium">{music.title}</span><span class="text-muted-foreground truncate text-xs">{music.artist}</span></span>
@@ -506,7 +502,7 @@
                       <Button type="submit" variant="outline" disabled={musicBusy || !musicQuery.trim()}>{musicBusy ? "Mencari…" : "Cari"}</Button>
                     </form>
                     {#if musicResults.length}
-                      <ul class="grid max-h-72 gap-1 overflow-y-auto rounded-lg border p-1" aria-label="Hasil musik">
+                      <ul class="box-tile grid max-h-72 gap-1 overflow-y-auto p-1" aria-label="Hasil musik">
                         {#each musicResults as track (track.id)}
                           <li class="hover:bg-muted/60 flex items-center gap-2.5 rounded-md p-1.5">
                             {#if track.coverUrl}<img src={track.coverUrl} alt="" class="size-9 shrink-0 rounded object-cover" loading="lazy" referrerpolicy="no-referrer" />{:else}<span class="bg-muted size-9 shrink-0 rounded"></span>{/if}
@@ -529,7 +525,7 @@
             </section>
           {/if}
           {#if toTiktok}
-            <section class="grid gap-2 rounded-lg border p-3 text-sm" aria-label="Pilihan TikTok">
+            <section class="box-tile grid gap-2 text-sm" aria-label="Pilihan TikTok">
               <h3 class="flex items-center gap-2 text-sm font-semibold"><Icon name="tiktok" size={16} />TikTok</h3>
               <details>
                 <summary class="text-muted-foreground hover:text-foreground w-fit cursor-pointer text-sm font-medium">Pilihan lain <span class="font-normal">(privasi, komentar, duet)</span></summary>
@@ -553,15 +549,8 @@
 
         {:else if current.id === "caption"}
           {#if toTiktok}
-            <div class="flex justify-end">
-        {#if toTiktok}
-          <div class="bg-muted grid h-8 grid-cols-[auto_auto] rounded-lg p-[3px]" role="tablist" aria-label="Caption per platform">
-            {#each [["main", toInstagram && toFacebook ? "Instagram & Facebook" : toFeed ? feedName : "Utama"], ["tiktok", "TikTok"]] as const as [id, label] (id)}
-              <button type="button" role="tab" aria-selected={captionTab === id} onclick={() => (captionTab = id)} class="text-muted-foreground aria-selected:bg-background aria-selected:text-foreground rounded-md px-3 text-xs font-medium aria-selected:shadow-sm">{label}</button>
-            {/each}
-          </div>
-        {/if}
-            </div>
+            <Segmented role="tablist" label="Caption per platform" class="justify-self-end" value={captionTab} onselect={(next) => (captionTab = next)}
+              items={[{ value: "main", label: toInstagram && toFacebook ? "Instagram & Facebook" : toFeed ? feedName : "Utama" }, { value: "tiktok", label: "TikTok" }]} />
           {/if}
         {#if captionTab === "tiktok" && toTiktok}
           <Label for="tt-caption" class="sr-only">Caption TikTok</Label>
@@ -574,7 +563,7 @@
             </span>
           </p>
           {#if ttCaptionEdited && /\n/.test(ttCaption.trim())}
-            <div class="bg-muted/50 grid gap-1 rounded-lg border p-3">
+            <div class="box-note grid gap-1">
               <span class="text-muted-foreground text-xs font-medium">Tampil di TikTok (tanpa baris baru)</span>
               <p class="line-clamp-4 text-sm break-words">{flattenForTiktok(ttCaption)}</p>
             </div>
@@ -603,7 +592,7 @@
           <div class="grid gap-2 @md:grid-cols-2" role="radiogroup" aria-label="Waktu publikasi">
             {#each [["now", "Sekarang", "Diunggah begitu Anda klik Kirim."], ["later", "Jadwalkan", `Pilih tanggal dan jam (${zoneLabel}).`]] as const as [id, label, text] (id)}
               <button type="button" role="radio" aria-checked={when === id} onclick={() => (when = id)}
-                class="bg-card hover:bg-muted/40 aria-checked:border-foreground/80 grid gap-0.5 rounded-xl border p-3 text-start aria-checked:shadow-sm">
+                class="box-pick grid gap-0.5">
                 <span class="flex items-center gap-2 text-sm font-medium"><Icon name={id === "now" ? "send" : "clock"} size={16} />{label}</span>
                 <span class="text-muted-foreground text-xs">{text}</span>
               </button>
@@ -637,7 +626,7 @@
           {#snippet captionValue()}<span class="line-clamp-2 break-words">{firstLine || "Tanpa caption"}</span><span class="text-muted-foreground block text-xs">{caption.length} karakter · {hashtagCount} hashtag</span>{/snippet}
           {#snippet storyValue()}{storySkipped ? "Tidak berlaku" : storyOn ? storyWhere : "Tanpa Story"}{/snippet}
           {#snippet waktuValue()}{whenText}{/snippet}
-          <dl class="divide-y rounded-lg border" data-testid="post-summary">
+          <dl class="box-flush divide-y" data-testid="post-summary">
             {@render row("Konten", "konten", kontenValue)}
             {@render row("Tujuan", "tujuan", tujuanValue)}
             {@render row("Caption", "caption", captionValue)}

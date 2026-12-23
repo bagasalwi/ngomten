@@ -30,7 +30,7 @@ test("Mokultur Music editor: auto lyrics search, panel edits, credit guard and a
     import CanvaEditor from './src/lib/components/CanvaEditor.svelte';
     import ConfirmHost from './src/lib/components/ConfirmHost.svelte';
     import './src/app.css';
-    // The root layout mounts this once; "Generate lirik" over existing lines asks through it.
+    // The root layout mounts this once; "Buat lirik" over existing lines asks through it.
     mount(ConfirmHost, { target: document.body });
     const config = JSON.parse(localStorage.getItem('music-config') || 'null') || { layoutStyle: 'song-lyrics', mediaAssetId: 'fixture' };
     (window as any).editor = mount(CanvaEditor, { target: document.getElementById('app')!, props: {
@@ -128,10 +128,10 @@ test("Mokultur Music editor: auto lyrics search, panel edits, credit guard and a
     await page.evaluate(() => (window as any).editor.renderSavedOutput());
     await page.waitForFunction(() => (window as any).renderRequested === true);
 
-    // "Generate lirik" sends the editor's song as a manual override; the hint says the title is for that.
-    await page.getByText("Dipakai untuk Generate lirik. Isi judul resmi lagu saja, bukan judul berita.").waitFor();
+    // "Buat lirik" sends the editor's song as a manual override; the hint says the title is for that.
+    await page.getByText("Dipakai saat lirik dibuat. Isi judul resmi lagu saja, bukan judul berita.").waitFor();
     expect(await page.getByRole("button", { name: "Cari lirik" }).count()).toBe(0);
-    await page.getByRole("button", { name: "Generate lirik" }).click();
+    await page.getByRole("button", { name: "Buat lirik" }).click();
     // Lines are already here (the first search filled them): replacing them asks first.
     await page.getByTestId("confirm-action").click();
     // The request itself (the saved "pending" can be replaced by "ready" at once when a poll timer of
@@ -149,7 +149,7 @@ test("Mokultur Music editor: auto lyrics search, panel edits, credit guard and a
     expect(await page.getByLabel("Judul lagu").inputValue()).toBe("夜に駆ける");
 
     // Karaoke romaji: romaji made before it gets its word parts from the romanizer, then fills with the line.
-    // A late "pending" from Generate lirik can still land after "ready"; the poll brings "ready" back.
+    // A late "pending" from Buat lirik can still land after "ready"; the poll brings "ready" back.
     await page.waitForFunction(() => { const c = JSON.parse(localStorage.getItem('music-config') || '{}'); return c.lyrics?.status === 'ready' && c.lyrics?.lines?.length === 3; }, undefined, { timeout: 15000 });
     await openTask(page, "Lirik");
     await page.getByLabel("Karaoke romaji").check();

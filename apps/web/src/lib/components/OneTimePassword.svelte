@@ -24,7 +24,7 @@
     <Alert.Title>Password ini hanya ditampilkan sekali</Alert.Title>
     <Alert.Description>Kirim lewat jalur pribadi (DM atau pesan langsung), bukan di grup. Saat masuk pertama kali, pemiliknya diminta membuat password sendiri.</Alert.Description>
   </Alert.Root>
-  <div class="bg-muted grid gap-1 rounded-lg border p-3">
+  <div class="box-note grid gap-1">
     <span class="text-muted-foreground text-xs">Email</span>
     <span class="font-mono text-sm break-all">{email}</span>
     <span class="text-muted-foreground mt-2 text-xs">Password sementara</span>

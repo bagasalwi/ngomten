@@ -1,0 +1,215 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createRequire } from "node:module";
+import { readFile, unlink, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { viteAliases } from "./helpers/vite-aliases";
+const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
+
+/** Step 4 of the front-end audit (docs/audit-frontend-2026-12-23.md): Template, Bank template, Profil caption and the App Admin's lists, one look and short on a phone. */
+const PORT = 3162, NAME = "one-system-validation";
+const root = resolve("apps/web"), files: string[] = [];
+const base = `http://127.0.0.1:${PORT}/${NAME}.html`;
+let server: any, browser: any;
+
+beforeAll(async () => {
+  const write = async (ext: string, body: string) => { const file = resolve(root, `${NAME}.${ext}`); files.push(file); await writeFile(file, body); return file; };
+  const stores = await write("stores.ts", `import { writable } from "svelte/store"; export const navigating = writable(null); export const updated = { ...writable(false), check: async () => false }; export const page = writable({ data: { user: { role: "admin" }, workspace: { id: "ws_uji", name: "Workspace uji", slug: "uji" }, workspaceRole: "admin", isAppAdmin: true, timeZone: "Asia/Jakarta" }, url: new URL("http://localhost/"), params: {}, route: { id: "" }, state: {}, form: null, status: 200, error: null });`);
+  const nav = await write("nav.ts", "export const goto = async (to: string) => { (window as any).went = to; }; export const invalidateAll = async () => { (window as any).refreshed = ((window as any).refreshed ?? 0) + 1; }; export const invalidate = async () => {}; export const beforeNavigate = () => {}; export const afterNavigate = () => {}; export const replaceState = () => {}; export const pushState = () => {}; export const onNavigate = () => {};");
+  await write("vite.ts", `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; import tailwindcss from "@tailwindcss/vite"; export default defineConfig({publicDir:"static",plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:${JSON.stringify({ ...viteAliases(root), "$app/stores": stores, "$app/navigation": nav })}},server:{host:"127.0.0.1",port:${PORT},strictPort:true,fs:{allow:["../.."]}},cacheDir:"node_modules/.vite-${NAME}"});`);
+  await write("html", `<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body class="px-4 py-4"><div id="app"></div><script type="module" src="/${NAME}.ts"></script></body></html>`);
+  const seed = JSON.parse(await readFile("packages/database/seeds/templates.json", "utf8")).templates.map((row: any) => ({ id: row.id, name: row.name, type: row.type }));
+  await write("ts", `
+    import { mount } from 'svelte';
+    import { DESIGN_PRESETS } from '@ngomten/template-engine'; import { DEFAULT_BANNED_PHRASES } from '@ngomten/caption-engine';
+    import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES } from '@ngomten/caption-engine/src/content-types'; import { DEFAULT_WORK_KINDS, WORK_KIND_IDS } from '@ngomten/caption-engine/src/work-kinds'; import { defaultEditorialSwitches } from '@ngomten/caption-engine/src/editorial-rules';
+    import Templates from './src/routes/templates/+page.svelte'; import Bank from './src/routes/template-bank/+page.svelte'; import Captions from './src/routes/caption-profiles/+page.svelte'; import Jobs from './src/routes/jobs/+page.svelte'; import Nodes from './src/routes/render-nodes/+page.svelte'; import Drafts from './src/routes/source-drafts/+page.svelte';
+    import StepBar from './src/lib/components/StepBar.svelte'; import ConfirmHost from './src/lib/components/ConfirmHost.svelte'; import { Toaster } from './src/lib/components/ui/sonner/index.js'; import './src/app.css';
+    const seed = ${JSON.stringify(seed)}, query = new URLSearchParams(location.search), view = query.get('view')!, props = JSON.parse(query.get('props') || '{}');
+    if (query.has('dark')) document.documentElement.classList.add('dark');
+    const design = (id: string, name: string, format: string, n = 0) => ({ id, name, doc: (DESIGN_PRESETS[n] as any).make(format), updatedAt: '2026-12-01' });
+    const row = (item: any, sort: number) => ({ ...item, bankName: item.name, displayName: null, isActive: true, bankActive: true, isEnabled: true, sort, defaultConfig: {}, hasSavedDefault: false, workspaceCount: 1 });
+    const make: Record<string, () => any> = {
+      templates: () => ({ templates: seed.filter((item: any) => !item.id.startsWith('tmpl_layers')).slice(0, 12).map(row), layerTemplates: [design('r1', 'Kaca · Lembar (Reels)', '9:16'), design('p1', 'Kaca · Lembar (Post)', '4:5'), design('p2', 'Poster malam', '4:5', 1)] }),
+      bank: () => ({ templates: seed.map(row).map((item: any, i: number) => ({ ...item, isActive: i !== 2 })) }),
+      captions: () => ({ profiles: [{ id: 'p', name: 'Caption berita', trigger: 'CAPTION', language: 'id', version: 2, isActive: true, description: 'Untuk berita', systemPrompt: 'Tulis.', formatInstruction: 'Tiga paragraf', styleInstruction: '', footerInstruction: '', disclaimer: '' }], captionStyle: null, firstCaption: 'auto',
+        presets: Object.fromEntries(CONTENT_TYPE_IDS.map((id) => [id, { ...DEFAULT_CONTENT_TYPES[id] }])), kinds: Object.fromEntries(WORK_KIND_IDS.map((id) => [id, { guidance: DEFAULT_WORK_KINDS[id].guidance, hashtags: DEFAULT_WORK_KINDS[id].hashtags }])),
+        rules: { banned: ['gempar'], examples: [{ id: 'e', headline: 'Contoh', caption: 'Isi contoh', type: null, kind: null }], editorial: defaultEditorialSwitches(), franchises: [] }, defaultBanned: [...DEFAULT_BANNED_PHRASES] }),
+      drafts: () => ({ drafts: [], total: 0, monitorId: '', monitors: [{ id: 'm', label: 'Kabar', inbox: 3 }], canManageSources: true, paused: false, templates: [], topics: [] }),
+    };
+    const views: any = { templates: Templates, bank: Bank, captions: Captions, jobs: Jobs, nodes: Nodes, drafts: Drafts, steps: StepBar };
+    mount(Toaster, { target: document.body }); mount(ConfirmHost, { target: document.body });
+    mount(views[view], { target: document.getElementById('app')!, props: view === 'steps' ? { steps: ['Nama', 'Logo', 'Warna', 'Font', 'Desain', 'Caption', 'Selesai'].map((label) => ({ id: label, label })), current: 1, onselect: (index: number) => ((window as any).step = index) } : { data: { ...make[view]?.(), ...props } } });
+  `);
+  server = Bun.spawn([process.execPath, "x", "vite", "--config", `${NAME}.vite.ts`], { cwd: root, stdout: "ignore", stderr: "ignore" });
+  browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
+  for (let attempt = 0; attempt < 80; attempt++) { try { if ((await fetch(base)).ok) break; } catch {} await Bun.sleep(500); }
+}, 60_000);
+afterAll(async () => { await browser?.close(); server?.kill(); for (const file of files) await unlink(file).catch(() => {}); });
+
+async function open(view: string, { props = {}, width = 1280, height = 900, ready = "h1" }: { props?: object; width?: number; height?: number; ready?: string } = {}) {
+  const phone = width < 768;
+  const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone, permissions: ["clipboard-read", "clipboard-write"] });
+  const sent: Array<[string, string, any]> = [], errors: string[] = [];
+  const page = await context.newPage();
+  page.on("pageerror", (error: Error) => errors.push(error.message));
+  await page.route("**/api/**", (route: any) => { const request = route.request(); if (request.method() !== "GET") sent.push([request.method(), new URL(request.url()).pathname, request.postDataJSON()]); return route.fulfill({ json: view === "captions" ? { presets: {}, kinds: {}, rules: { banned: [] } } : { template: { id: "baru" }, items: [], total: 0 } }); });
+  await page.goto(`${base}?view=${view}&props=${encodeURIComponent(JSON.stringify(props))}`);
+  await page.locator(ready).first().waitFor({ timeout: 40_000 }).catch((error: Error) => { throw new Error(`${error.message}\n${errors.join("\n")}`); });
+  return { page, sent, errors, close: () => context.close() };
+}
+const words = (text: string) => text.replace(/\s+/g, " ").trim();
+const overflow = (page: any) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+const screens = (page: any) => page.evaluate(() => document.documentElement.scrollHeight / innerHeight);
+
+test("Template: one card per design with a tag per size, one ⋯ each, and a click opens it", async () => {
+  const { page, sent, errors, close } = await open("templates");
+  const cards = page.getByTestId("template-cards").getByRole("article"), kaca = page.getByRole("article", { name: "Kaca · Lembar", exact: true });
+  expect(await cards.count()).toBe(14);
+  expect((await page.getByRole("group", { name: "Jenis template" }).getByRole("button").allInnerTexts()).map(words)).toEqual(["Semua 14", "Buatan 2", "Bawaan 12"]);
+  // Post and Reels on one card; each tag opens its own size, the card the first.
+  expect(await kaca.getByRole("link").evaluateAll((links: HTMLAnchorElement[]) => links.map((link) => [link.innerText, link.getAttribute("href")]))).toEqual([["Kaca · Lembar", "/templates/builder/p1"], ["Post 4:5", "/templates/builder/p1"], ["Reels 9:16", "/templates/builder/r1"]]);
+  const box = (await kaca.boundingBox())!;
+  expect(await page.evaluate(([x, y]: number[]) => (document.elementFromPoint(x, y)?.closest("a") as HTMLAnchorElement)?.getAttribute("href"), [box.x + box.width / 2, box.y + 60])).toBe("/templates/builder/p1");
+  expect(await cards.evaluateAll((all: HTMLElement[]) => Math.max(...all.map((card) => card.querySelectorAll('button[aria-haspopup="menu"]').length)))).toBe(1);
+
+  await kaca.getByRole("button", { name: "Opsi Kaca · Lembar" }).click();
+  expect((await page.getByRole("menuitem").allInnerTexts()).map(words)).toEqual(["Buat konten", "Edit Post 4:5", "Edit Reels 9:16", "Duplikat", "Buat versi Post 1:1", "Hapus"]);
+  await page.getByRole("menuitem", { name: "Buat versi Post 1:1" }).click();
+  await page.getByText("“Kaca · Lembar (1:1)” dibuat.").waitFor();
+  expect([sent.at(-1)![0], sent.at(-1)![1], sent.at(-1)![2].name, sent.at(-1)![2].doc.format]).toEqual(["POST", "/api/layer-templates", "Kaca · Lembar (1:1)", "1:1"]);
+  await kaca.getByRole("button", { name: "Opsi Kaca · Lembar" }).click();
+  await page.getByRole("menuitem", { name: "Duplikat" }).click();
+  await page.getByText("“Kaca · Lembar salinan” dibuat.").waitFor();
+  expect(sent.slice(-2).map((call) => call[2].name).sort()).toEqual(["Kaca · Lembar salinan (Post)", "Kaca · Lembar salinan (Reels)"]);
+
+  // Deleting asks which size; only what is ticked goes.
+  await kaca.getByRole("button", { name: "Opsi Kaca · Lembar" }).click();
+  await page.getByRole("menuitem", { name: "Hapus" }).click();
+  const dialog = page.getByTestId("design-delete");
+  await dialog.getByLabel("Post 4:5").click();
+  await dialog.getByRole("button", { name: "Hapus template" }).click();
+  await page.getByText("“Kaca · Lembar” Reels 9:16 dihapus.").waitFor();
+  expect(sent.at(-1)!.slice(0, 2)).toEqual(["DELETE", "/api/layer-templates/r1"]);
+
+  // Search finds a name or a size; the parts and the format narrow it.
+  await page.getByRole("searchbox", { name: "Cari template" }).fill("reels 9:16");
+  expect(await kaca.count()).toBe(1);
+  expect(await page.getByRole("article", { name: "Poster malam" }).count()).toBe(0);
+  await page.getByRole("searchbox", { name: "Cari template" }).fill("tidak ada");
+  await page.getByText("Tidak ada template yang cocok.").waitFor();
+  await page.getByRole("button", { name: "Tampilkan semua" }).click();
+  await page.getByRole("group", { name: "Jenis template" }).getByRole("button", { name: /Bawaan/ }).click();
+  expect(await cards.count()).toBe(12);
+  // One of the bank's opens large, with the way to use it.
+  await cards.first().getByRole("button").first().click();
+  await page.getByTestId("template-detail").getByRole("link", { name: "Buat konten" }).waitFor();
+  expect(errors).toEqual([]);
+  await close();
+
+  const phone = await open("templates", { width: 375, height: 667 });
+  const [first, second] = [(await phone.page.getByRole("article").nth(0).boundingBox())!, (await phone.page.getByRole("article").nth(1).boundingBox())!];
+  expect([first.y === second.y, await overflow(phone.page), (await screens(phone.page)) < 4]).toEqual([true, 0, true]);
+  await phone.close();
+}, 120_000);
+
+test("Bank template: a search, small cards, Ganti nama in ⋯; on a phone the families are rows", async () => {
+  const { page, sent, errors, close } = await open("bank");
+  await page.getByRole("searchbox", { name: "Cari template" }).fill("tmpl_reels_card");
+  const card = page.getByRole("article");
+  expect(await card.count()).toBe(1);
+  await card.getByRole("switch", { name: "Aktif di bank" }).click();
+  expect(sent.at(-1)).toEqual(["PATCH", "/api/template-bank/tmpl_reels_card", { isActive: false }]);
+  await card.getByRole("button", { name: /^Opsi/ }).click();
+  expect((await page.getByRole("menuitem").allInnerTexts()).map(words)).toEqual(["Ganti nama", "Salin ID"]);
+  await page.getByRole("menuitem", { name: "Ganti nama" }).click();
+  await page.getByLabel("Nama", { exact: true }).fill("Kartu");
+  await page.getByRole("button", { name: "Simpan nama" }).click();
+  await page.getByText("Nama di bank disimpan.").waitFor();
+  expect(sent.at(-1)).toEqual(["PATCH", "/api/template-bank/tmpl_reels_card", { name: "Kartu" }]);
+  await page.getByRole("searchbox", { name: "Cari template" }).fill("");
+  await page.getByRole("group", { name: "Status di bank" }).getByRole("button", { name: /Mati/ }).click();
+  expect(await card.count()).toBe(1);
+  expect(errors).toEqual([]);
+  await close();
+  const phone = await open("bank", { width: 375, height: 667 });
+  expect([await phone.page.getByRole("article").count(), (await screens(phone.page)) < 2, await overflow(phone.page)]).toEqual([0, true, 0]);
+  await phone.page.getByRole("button", { name: /^Cahaya/ }).click();
+  expect(await phone.page.getByRole("article").count()).toBeGreaterThan(10);
+  await phone.close();
+}, 90_000);
+
+test("Profil caption: a list of settings on a phone, folded rows for each type, and Simpan only when something changed", async () => {
+  const phone = await open("captions", { width: 375, height: 667 });
+  const heads = phone.page.locator('#app [data-slot="card"]');
+  expect((await heads.allInnerTexts()).map(words)).toEqual(["Caption berita Dipakai untuk caption", "Caption pertama Pilih otomatis", "Gaya awal di editor Ikut tipe konten", "Tipe konten 3 tipe", expect.stringMatching(/^Jenis karya \d+ jenis$/), "Larangan dan contoh 1 contoh disetujui", expect.stringMatching(/^Aturan redaksi \d+ aturan$/), "Hak cipta per franchise Belum ada"]);
+  expect([(await screens(phone.page)) < 2, await overflow(phone.page)]).toEqual([true, 0]);
+  await phone.page.getByRole("button", { name: "Caption pertama" }).click();
+  await phone.page.getByRole("radio", { name: "Tampilkan 3 pilihan" }).click();
+  await phone.page.getByText("Konten baru menampilkan 3 pilihan caption.").waitFor();
+  expect(phone.sent.at(-1)).toEqual(["PATCH", "/api/workspace-prefs", { firstCaption: "choose" }]);
+  await phone.close();
+
+  const { page, sent, errors, close } = await open("captions");
+  // A computer shows every card open; a type is one row until it is wanted.
+  expect(await page.getByLabel("Larangan (satu per baris)").isVisible()).toBe(true);
+  const row = page.getByTestId("preset-news"), save = page.getByRole("button", { name: "Simpan tipe konten" });
+  expect([await row.getByLabel("Aturan caption").isVisible(), await save.isDisabled(), await row.getByText("Diubah").count()]).toEqual([false, true, 0]);
+  await row.locator("summary").click();
+  await row.getByLabel("Aturan caption").fill("Singkat saja.");
+  expect([await save.isEnabled(), await row.getByText("Diubah").isVisible()]).toEqual([true, true]);
+  // Black is what is left to do: the save buttons without a change are quiet.
+  const ink = () => page.locator("button").evaluateAll((all: HTMLElement[]) => { const probe = document.createElement("i"); probe.style.background = "var(--primary)"; document.body.append(probe); const color = getComputedStyle(probe).backgroundColor; return all.filter((button) => getComputedStyle(button).backgroundColor === color && !button.matches('[role="switch"]')).map((button) => button.innerText.trim()); });
+  // The colour fades in: read it once it has settled.
+  for (let i = 0; i < 20 && !(await ink()).length; i++) await Bun.sleep(50);
+  expect(await ink()).toEqual(["Simpan tipe konten"]);
+  await save.click();
+  await page.getByText("Tipe konten disimpan.").waitFor();
+  expect(sent.at(-1)![2].presets.news.caption).toBe("Singkat saja.");
+  expect(await save.isDisabled()).toBe(true);
+  await row.getByRole("button", { name: "Kembalikan bawaan" }).click();
+  expect(await row.getByText("Diubah").count()).toBe(0);
+  expect(errors).toEqual([]);
+  await close();
+}, 90_000);
+
+test("Antrean proses: the content and how it went come first, the ID is folded", async () => {
+  const job = (id: string, change: object) => ({ id, type: "video.render", status: "completed", attempt: 1, maxAttempt: 3, error: null, createdAt: "2026-12-23T08:00:00Z", completedAt: null, title: "Trailer Zelda tayang", workspace: "Mokusei", ...change });
+  const { page, sent, errors, close } = await open("jobs", { width: 375, height: 667, props: { jobs: [job("job_1", {}), job("job_2", { type: "source-monitor.poll", title: null, workspace: null, status: "failed", attempt: 3, error: "HTTP 500" })] } });
+  const rows = page.getByTestId("job-row");
+  expect((await rows.allInnerTexts()).map(words)).toEqual(["Trailer Zelda tayang Render video · Mokusei · 23 Des, 15.00 Selesai", "Cek sumber otomatis 23 Des, 15.00 · percobaan 3 dari 3 Gagal Coba lagi"]);
+  expect([await page.getByText("job_1").isVisible(), await overflow(page)]).toEqual([false, 0]);
+  await rows.first().locator("summary").click();
+  expect(await page.getByText("job_1").isVisible()).toBe(true);
+  await rows.nth(1).getByRole("button", { name: "Coba lagi" }).click();
+  expect(sent).toEqual([["POST", "/api/jobs", { jobId: "job_2" }]]);
+  expect(errors).toEqual([]);
+  await close();
+}, 60_000);
+
+test("Mesin render: the rows stack and every button stays on the screen", async () => {
+  const props = { serverUrl: "https://uji.test", ffmpegInstall: { windows: "winget install Gyan.FFmpeg", linux: "sudo apt install ffmpeg", macos: "brew install ffmpeg" }, downloads: [{ file: "a.exe", label: "Windows (x64)", os: "windows", arch: "x64", version: "1.1.0", size: 90_000_000 }],
+    nodes: [{ id: "n", name: "PC Studio yang namanya cukup panjang", platform: "win32-x64", version: "1.1.0", cores: 12, ffmpeg: "ffmpeg version 9.0.2-full_build Copyright (c) 2000-2026 the FFmpeg developers", tasksDone: 4, lastSeenAt: "2026-12-22T08:00:00Z", createdAt: "2026-12-01T08:00:00Z", gpu: { name: "AMD Radeon", encoder: "AMD (AMF)" }, state: "offline" }],
+    tasks: [{ id: "t", renderId: "r", outputId: "o", status: "failed", nodeId: "n", progress: 0, error: "x", createdAt: "2026-12-22T08:00:00Z", claimedAt: null, completedAt: null, bench: false, report: null, nodeName: "PC Studio", output: { id: "o", name: "Reels Card", contentId: "c" } }] };
+  for (const width of [500, 375, 1280]) {
+    const { page, errors, close } = await open("nodes", { width, props });
+    for (const name of ["Cabut", "Download untuk Windows (x64)"]) { const box = (await page.getByRole("button", { name }).or(page.getByRole("link", { name })).first().boundingBox())!; expect([width, name, box.x >= 0 && box.x + box.width <= width]).toEqual([width, name, true]); }
+    expect([width, await overflow(page), await page.getByText("Copyright").count(), errors]).toEqual([width, 0, 0, []]);
+    await close();
+  }
+}, 90_000);
+
+test("one bar for a list, one step bar for the wizards", async () => {
+  const drafts = await open("drafts");
+  const middle = async (locator: any) => { const box = (await locator.boundingBox())!; return Math.round(box.y + box.height / 2); };
+  const parts = [drafts.page.getByRole("searchbox", { name: "Cari judul" }), drafts.page.getByRole("tablist", { name: "Status draft" }), drafts.page.getByRole("combobox", { name: "Sumber" })];
+  const heights = await Promise.all(parts.map(middle)), lefts = await Promise.all(parts.map(async (part) => (await part.boundingBox())!.x));
+  expect([Math.max(...heights) - Math.min(...heights) <= 1, lefts]).toEqual([true, [...lefts].sort((a, b) => a - b)]);
+  await drafts.close();
+  const steps = await open("steps", { width: 375, ready: "nav" });
+  const sizes = await steps.page.getByRole("button").evaluateAll((all: HTMLElement[]) => all.map((button) => button.getBoundingClientRect().height));
+  expect([sizes.length, Math.min(...sizes) >= 44]).toEqual([7, true]);
+  await steps.page.getByText("Logo · langkah 2 dari 7").waitFor();
+  await steps.page.getByTestId("step-Font").click();
+  expect(await steps.page.evaluate(() => (window as any).step)).toBe(3);
+  await steps.close();
+}, 60_000);

@@ -10,10 +10,10 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   await outputInWorkspace(params.id, requireWorkspace(locals).workspace.id);
   const [output] = await db.select().from(schema.contentOutputs).where(eq(schema.contentOutputs.id, params.id)).limit(1);
   if (output?.templateId === "tmpl_news_new_images") {
-    throw error(400, "Template News New memakai satu komposisi gambar dan tidak mendukung slide tambahan.");
+    throw error(400, "Template News New memakai satu komposisi gambar dan tidak mendukung halaman tambahan.");
   }
   if (output?.templateId === RANKING_LIST_ID) {
-    throw error(400, "Ranking List memakai satu gambar; tambahkan baris di daftar, bukan slide.");
+    throw error(400, "Ranking List memakai satu gambar; tambahkan baris di daftar, bukan halaman.");
   }
   if (output?.templateId === LAYERS_TEMPLATE_ID && (output.config as Record<string, any>)?.imageMode !== "carousel") {
     throw error(400, "Gambar tunggal berisi satu halaman.");
@@ -22,7 +22,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   const slideType = body.templateSlideType || "textImage";
   // Which of these a template offers is checked by contentEngine.addSlide (its slideTypes).
   const allowedTypes = ["cover", "textImage", "fullImage", "quote", "closing", "twoImage", "grid4", "imageCaption", "textOnly", "photos", "textPhotos", "product", "eventCover", "eventMoment", "eventStats", "eventSpotlight", "eventRundown", "eventRecap"];
-  if (!allowedTypes.includes(slideType)) throw error(400, "Tipe slide tidak valid.");
+  if (!allowedTypes.includes(slideType)) throw error(400, "Jenis halaman tidak valid.");
   const imageError = validateSlideImageReferences(body.content);
   if (imageError) throw error(400, imageError);
 

@@ -67,7 +67,7 @@
   </form>
   {#if error}<p class="text-destructive text-sm" role="alert">{error}</p>{/if}
   {#if added.length}
-    <ul class="divide-y rounded-lg border text-sm" aria-live="polite">
+    <ul class="box-flush divide-y text-sm" aria-live="polite">
       {#each added as person (person.email)}
         <li class="grid gap-1.5 px-3 py-2">
           <span class="flex flex-wrap items-baseline gap-x-2"><span class="font-medium">{person.name}</span><span class="text-muted-foreground text-xs">{person.note}</span></span>

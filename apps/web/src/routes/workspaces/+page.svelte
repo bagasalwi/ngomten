@@ -1,11 +1,11 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
   import { toast } from "svelte-sonner";
+  import EmptyState from "$lib/components/EmptyState.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import * as NativeSelect from "$lib/components/ui/native-select/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
@@ -23,8 +23,8 @@
 
   const ROLE_LABEL: Record<Role, string> = { admin: "Admin", creator: "Creator" };
   const ROLE_HINT: Record<Role, string> = {
-    admin: "Mengatur default template, brand kit, caption profile, sumber otomatis dan akun publikasi.",
-    creator: "Membuat, mengedit, merender dan mengunduh konten.",
+    admin: "Mengatur default template, brand kit, profil caption, sumber otomatis dan akun publikasi.",
+    creator: "Membuat, mengedit, merender dan men-download konten.",
   };
 
   const workspaces = $derived((data.workspaces || []) as Workspace[]);
@@ -184,20 +184,13 @@
 
 <svelte:head><title>Workspace · Ngomten</title></svelte:head>
 
-<div data-slot="page" class="grid gap-6">
+<div data-slot="page">
   <PageHeader title="Workspace" description="Setiap media punya workspace sendiri. Tambahkan akun yang sudah ada sebagai admin atau creator.">
     {#snippet actions()}{#if workspaces.length}<Button onclick={openCreate}><Icon name="plus" />Buat workspace</Button>{/if}{/snippet}
   </PageHeader>
 
   {#if workspaces.length === 0}
-    <Empty.Root class="border">
-      <Empty.Header>
-        <Empty.Media variant="icon"><Icon name="workspace" /></Empty.Media>
-        <Empty.Title>Belum ada workspace</Empty.Title>
-        <Empty.Description>Buat workspace pertama untuk media Anda.</Empty.Description>
-      </Empty.Header>
-      <Empty.Content><Button onclick={openCreate}><Icon name="plus" />Buat workspace</Button></Empty.Content>
-    </Empty.Root>
+    <EmptyState card icon="workspaces" text="Belum ada workspace di aplikasi ini."><Button onclick={openCreate}><Icon name="plus" />Buat workspace</Button></EmptyState>
   {/if}
 
   {#each workspaces as workspace (workspace.id)}
@@ -213,7 +206,7 @@
           </form>
         {:else}
           <div class="grid flex-1 gap-1">
-            <Card.Title id={`ws-${workspace.id}`} class="flex items-center gap-2 text-base"><Icon name="workspace" />{workspace.name}</Card.Title>
+            <Card.Title id={`ws-${workspace.id}`} class="flex items-center gap-2"><Icon name="workspace" />{workspace.name}</Card.Title>
             <Card.Description><span class="font-mono">{workspace.slug}</span> · {workspace.members.length} anggota</Card.Description>
           </div>
           <Button variant="ghost" onclick={() => startRename(workspace)}><Icon name="edit" />Ganti nama</Button>
@@ -226,7 +219,7 @@
       {#if workspace.members.length}
         <ul class="divide-y">
           {#each workspace.members as member (member.userId)}
-            <li class="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3">
+            <li class="flex flex-wrap items-center gap-x-3 gap-y-2 px-(--card-spacing) py-3">
               <div class="w-full min-w-0 md:w-auto md:flex-1">
                 <div class="flex items-center gap-2 font-medium">{member.name}{#if member.appRole === "admin"}<Badge variant="secondary">App Admin</Badge>{/if}</div>
                 <div class="text-muted-foreground truncate text-xs">@{member.username} · {member.email}</div>
@@ -242,10 +235,10 @@
           {/each}
         </ul>
       {:else}
-        <p class="text-muted-foreground px-6 py-4 text-sm">Belum ada anggota.</p>
+        <p class="text-muted-foreground px-(--card-spacing) py-4 text-sm">Belum ada anggota.</p>
       {/if}
 
-      <form class="bg-muted/40 grid grid-cols-[1fr_auto] items-end gap-3 border-t px-6 py-4 md:grid-cols-[1fr_auto_auto]" onsubmit={(event) => addMember(event, workspace)}>
+      <form class="bg-muted/40 grid grid-cols-[1fr_auto] items-end gap-3 border-t px-(--card-spacing) py-4 md:grid-cols-[1fr_auto_auto]" onsubmit={(event) => addMember(event, workspace)}>
         <div class="col-span-2 grid gap-2 md:col-span-1">
           <Label for={`add-user-${workspace.id}`}>Tambah akun</Label>
           <NativeSelect.Root id={`add-user-${workspace.id}`} class="w-full" bind:value={addUser[workspace.id]}>
@@ -275,7 +268,7 @@
         {#if deleteTarget}
           <Dialog.Description>
             Semua isi workspace ini terhapus permanen: <strong class="text-foreground">{deleteTarget.contentCount} konten</strong> beserta output, file render dan caption,
-            juga brand kit, caption profile, sumber otomatis, akun publikasi dan default template.
+            juga brand kit, profil caption, sumber otomatis, akun publikasi dan default template.
             {deleteTarget.members.length} anggota dikeluarkan, tetapi akunnya tetap ada. Tindakan ini tidak bisa dibatalkan.
           </Dialog.Description>
         {/if}

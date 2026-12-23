@@ -68,14 +68,14 @@
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || body.message || "Link gagal diimpor.");
       if (body.status === "completed" && body.asset) return finish(body.asset);
-      importMessage = "Mengunduh video dari link… Ini bisa beberapa menit.";
+      importMessage = "Men-download video dari link… Ini bisa beberapa menit.";
       const started = Date.now();
       const check = async () => {
         try {
           const res = await fetch(`/api/content/${contentId}/assets/import?jobId=${encodeURIComponent(body.jobId)}`);
           const state = await res.json().catch(() => ({}));
           if (res.ok && state.status === "completed" && state.asset) return finish(state.asset);
-          if (!res.ok || state.status === "failed") { importMessage = state.error || state.message || "Video tidak dapat diunduh dari link ini."; importing = false; return; }
+          if (!res.ok || state.status === "failed") { importMessage = state.error || state.message || "Video tidak dapat di-download dari link ini."; importing = false; return; }
         } catch { /* keep polling */ }
         if (Date.now() - started > 25 * 60_000) { importMessage = "Impor terlalu lama. Coba lagi nanti."; importing = false; return; }
         poll = setTimeout(check, 3000);
@@ -137,7 +137,7 @@
 </section>
 
 <style>
-  .upload-box { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem; border: 1px dashed color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); border-radius: .75rem; }
+  .upload-box { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem; border: 1px dashed color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); border-radius: calc(var(--radius) * 1.4); }
   .upload-box label { min-height: 2.75rem; }
 
   .rc-link__row { display: flex; gap: .5rem; }

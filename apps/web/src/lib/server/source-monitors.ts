@@ -28,7 +28,7 @@ export function monitorKinds(env: Record<string, string | undefined> = process.e
   return [
     // Off where the server turns YouTube links off (DISABLED_VIDEO_PLATFORMS): its videos cannot be downloaded there.
     parseDisabledVideoPlatforms(env.DISABLED_VIDEO_PLATFORMS).includes("youtube")
-      ? { kind: "youtube", enabled: false, note: "Dimatikan di server ini: YouTube menolak unduhan dari server." }
+      ? { kind: "youtube", enabled: false, note: "Dimatikan di server ini: YouTube menolak download dari server." }
       : { kind: "youtube", enabled: true },
     { kind: "rss", enabled: true },
     { kind: "x", enabled: true, beta: true, note: "Lewat layanan publik FxTwitter (tanpa API berbayar). Bisa gagal sementara jika layanan itu dibatasi." },

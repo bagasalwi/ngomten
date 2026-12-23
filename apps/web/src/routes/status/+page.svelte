@@ -30,7 +30,7 @@
 
 <svelte:head><title>Status sistem · Ngomten</title></svelte:head>
 
-<div data-slot="page" class="grid gap-6">
+<div data-slot="page">
   <PageHeader title="Status sistem" description="Apa yang sudah siap di server ini dan apa yang belum, lengkap dengan cara membereskannya.">
     {#snippet actions()}
       <Button variant="outline" onclick={refresh} disabled={refreshing}><Icon name={refreshing ? "loader" : "refresh"} class={refreshing ? "animate-spin" : ""} />Periksa lagi</Button>
@@ -52,7 +52,7 @@
         </Card.Header>
         <ul class="divide-y">
           {#each checks as check (check.id)}
-            <li class="grid gap-1.5 px-6 py-4 sm:grid-cols-[14rem_1fr_auto] sm:items-start sm:gap-4" data-check={check.id}>
+            <li class="grid gap-1.5 px-(--card-spacing) py-4 sm:grid-cols-[14rem_1fr_auto] sm:items-start sm:gap-4" data-check={check.id}>
               <span class="font-medium">{check.label}</span>
               <div class="grid min-w-0 gap-1">
                 <p class="text-sm break-words">{check.detail}</p>

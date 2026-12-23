@@ -64,7 +64,7 @@ describe("music layouts: validation", () => {
       expect(validateMusicTemplate(c, { forRender: true })).toBeNull();
       expect(resolveMusicTemplate({ layoutStyle: layout.slug }).layoutStyle).toBe(layout.slug);
       expect(validateMusicLayout({ ...c, creditLine: " " }, { forRender: true })).toBe("Isi baris kredit/sumber lagu sebelum render.");
-      expect(validateMusicLayout({ ...c, lyrics: { status: "pending", lines: [] } }, { forRender: true })).toContain("Generate lirik");
+      expect(validateMusicLayout({ ...c, lyrics: { status: "pending", lines: [] } }, { forRender: true })).toContain("Lirik masih dibuat");
       expect(validateMusicLayout({ ...c, boxWidth: 100 })).toContain("Lebar");
       expect(validateMusicLayout({ ...c, accentColor: "red" })).toContain("hex");
       expect(validateMusicLayout({ ...c, lyricsFontFamily: "Comic Sans" })).toBe("Font lirik: pilihan tidak valid.");

@@ -98,7 +98,7 @@
 <Card.Root role="region" aria-labelledby="transcription-settings-title">
   <Card.Header class="flex flex-wrap items-start gap-3">
     <div class="grid gap-1.5">
-      <Card.Title id="transcription-settings-title" class="flex items-center gap-2 text-base"><Icon name="audio" />Transkripsi audio</Card.Title>
+      <Card.Title id="transcription-settings-title" class="flex items-center gap-2"><Icon name="audio" />Transkripsi audio</Card.Title>
       <Card.Description>Mesin yang mengubah ucapan di video menjadi subtitle otomatis dan lirik berwaktu.</Card.Description>
     </div>
     <StatusBadge class="ml-auto" label={isApi ? "API" : "whisper.cpp lokal"} />

@@ -589,9 +589,9 @@ export const transcripts = mysqlTable("transcripts", {
 }, (table) => [index("transcripts_content_kind_idx").on(table.contentId, table.kind)]);
 
 /**
- * Unduhan (0044): one row per download of an output's render (editor, Konten list, bulk ZIP,
+ * Download (0044): one row per download of an output's render (editor, Konten list, bulk ZIP,
  * Simpan / Bagikan, or POST /api/content/<id>/downloads). render_id is the active render at that
- * moment, so a later edit or render shows "Versi yang diunduh sudah berbeda".
+ * moment, so a later edit or render shows "Versi yang di-download sudah berbeda".
  * channel: web | share | api. kind: video | cover | carousel | image.
  */
 export const contentDownloads = mysqlTable("content_downloads", {

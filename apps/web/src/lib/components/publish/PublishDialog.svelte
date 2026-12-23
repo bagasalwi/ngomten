@@ -67,7 +67,7 @@
 
 {#snippet media()}
   {#if selected}
-    <div class="flex items-center gap-3 rounded-lg border p-3">
+    <div class="box-tile flex items-center gap-3">
       <Icon name={selected.kind === "video" ? "video" : selected.kind === "carousel" ? "carousel" : "image"} size={18} />
       <span class="grid min-w-0 flex-1">
         <span class="truncate text-sm font-medium">{selected.name}</span>

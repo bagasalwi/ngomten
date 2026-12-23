@@ -110,7 +110,7 @@ describe("content list kind filter and sort", () => {
   });
 });
 
-// Unduhan (0044): ?downloaded=true|false.
+// Download (0044): ?downloaded=true|false.
 describe("Konten ?downloaded filter", () => {
   function fixture() {
     const sqlite = new Database(":memory:");

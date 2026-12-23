@@ -149,7 +149,7 @@
 
 <svelte:head><title>Akun · Ngomten</title></svelte:head>
 
-<div data-slot="page" class="mx-auto grid w-full max-w-2xl gap-6">
+<div data-slot="page" class="max-w-3xl">
   <PageHeader title="Akun" description="Profil, password, verifikasi dua langkah, dan riwayat masuk akun Anda." />
 
   <Card.Root role="region" aria-labelledby="profile-title">
@@ -183,7 +183,7 @@
             <p class={profileErrors.currentPassword ? "text-destructive text-xs" : "text-muted-foreground text-xs"}>{profileErrors.currentPassword || "Mengganti email butuh password Anda."}</p>
           </div>
         {/if}
-        <div class="flex justify-end"><Button type="submit" disabled={!profileDirty || profileBusy} aria-busy={profileBusy}>{#if profileBusy}<Icon name="loader" class="animate-spin" />{/if}Simpan profil</Button></div>
+        <div class="flex justify-end"><Button type="submit" variant={profileDirty ? "default" : "outline"} disabled={!profileDirty || profileBusy} aria-busy={profileBusy}>{#if profileBusy}<Icon name="loader" class="animate-spin" />{/if}Simpan profil</Button></div>
       </form>
     </Card.Content>
   </Card.Root>
@@ -202,7 +202,7 @@
           {#if passwordErrors.currentPassword}<p class="text-destructive text-xs" role="alert">{passwordErrors.currentPassword}</p>{/if}
         </div>
         <NewPasswordFields bind:password bind:confirmPassword errors={passwordErrors} idPrefix="account" />
-        <div class="flex justify-end"><Button type="submit" disabled={passwordBusy || !password} aria-busy={passwordBusy}>{#if passwordBusy}<Icon name="loader" class="animate-spin" />{/if}Ganti password</Button></div>
+        <div class="flex justify-end"><Button type="submit" variant={password ? "default" : "outline"} disabled={passwordBusy || !password} aria-busy={passwordBusy}>{#if passwordBusy}<Icon name="loader" class="animate-spin" />{/if}Ganti password</Button></div>
       </form>
     </Card.Content>
   </Card.Root>
@@ -222,7 +222,7 @@
         {#if settingUp}
           <TwoFactorSetup username={data.profile.username} onCancel={() => (settingUp = false)} onEnabled={() => (justEnabled = true)} onDone={finishSetup} />
         {:else}
-          <div><Button onclick={() => (settingUp = true)} data-testid="two-factor-start"><Icon name="shield-check" />Aktifkan</Button></div>
+          <div><Button variant="outline" onclick={() => (settingUp = true)} data-testid="two-factor-start"><Icon name="shield-check" />Aktifkan</Button></div>
         {/if}
       {:else}
         <p class="text-sm" data-testid="two-factor-codes-left">
@@ -269,7 +269,7 @@
     {#if data.signIns.length}
       <ul class="divide-y border-t" data-testid="sign-in-history">
         {#each data.signIns as event (event.id)}
-          <li class="flex items-start gap-3 px-6 py-3">
+          <li class="flex items-start gap-3 px-(--card-spacing) py-3">
             <Icon name={/iPhone|Android|iPad/.test(event.device) ? "smartphone" : "monitor"} class="text-muted-foreground mt-0.5" />
             <div class="grid min-w-0 flex-1 gap-0.5">
               <p class="flex flex-wrap items-center gap-x-2 text-sm font-medium">
@@ -282,7 +282,7 @@
         {/each}
       </ul>
     {:else}
-      <p class="text-muted-foreground border-t px-6 py-4 text-sm">Belum ada catatan. Riwayat mulai tercatat dari masuk berikutnya.</p>
+      <p class="text-muted-foreground border-t px-(--card-spacing) py-4 text-sm">Belum ada catatan. Riwayat mulai tercatat dari masuk berikutnya.</p>
     {/if}
   </Card.Root>
 </div>

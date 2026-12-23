@@ -24,9 +24,9 @@ describe("the status of a content in the list", () => {
   });
   test("the stage, with what happened to the file", () => {
     expect(read()).toEqual(["success", "Dirender", ""]);
-    expect(read({ downloaded: taken("current") })).toEqual(["success", "Dirender", "sudah diunduh"]);
-    expect(read({ downloaded: taken("current", "manual") })[2]).toBe("ditandai diunduh");
-    expect(rowStatus(row({ stage: "generated", downloaded: taken("edited") }))).toMatchObject({ label: "Siap render", detail: "versi lama diunduh", attention: true });
+    expect(read({ downloaded: taken("current") })).toEqual(["success", "Dirender", "sudah di-download"]);
+    expect(read({ downloaded: taken("current", "manual") })[2]).toBe("ditandai di-download");
+    expect(rowStatus(row({ stage: "generated", downloaded: taken("edited") }))).toMatchObject({ label: "Siap render", detail: "versi lama di-download", attention: true });
     expect(read({ stage: "generated", outputCount: 3, renderedCount: 1 })).toEqual(["info", "Siap render", "1 dari 3 dirender"]);
     expect(read({ stage: "draft", isProcessing: true })).toEqual(["neutral", "Draft", "sedang disiapkan"]);
     expect(read({ stage: "generated" }, { rendering: true })).toEqual(["info", "Merender…", ""]);
@@ -34,7 +34,7 @@ describe("the status of a content in the list", () => {
   test("without its files a content is not Siap render", () => {
     const gone = { stage: "generated", mediaPurgedAt: "2026-12-14", downloads: [] };
     expect(withoutFiles(row(gone))).toBe(true);
-    expect(read({ ...gone, downloaded: taken("edited") })).toEqual(["warning", "File dihapus", "versi lama diunduh"]);
+    expect(read({ ...gone, downloaded: taken("edited") })).toEqual(["warning", "File dihapus", "versi lama di-download"]);
   });
 });
 

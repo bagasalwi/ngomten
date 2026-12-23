@@ -120,7 +120,7 @@
       {#if showEmphasis}
         <div class="col-span-6">
           <HexColorControl label="Warna penekanan" value={(headline as any).emphasisColor || '#AD171C'} on:change={e => setStyle('headline','emphasisColor',e.detail)} />
-          <p class="text-muted-foreground text-xs mt-1">Tulis **kata** pada judul untuk memberi teks tebal dan warna penekanan.</p>
+          <p class="text-muted-foreground text-xs mt-1">Untuk kata judul yang ditebalkan.</p>
         </div>
       {/if}
       {#if showDecorations}
@@ -141,7 +141,7 @@
           <select aria-label="Ketebalan kata tebal" class="{ui.select}" value={String((headline as any).emphasisWeight ?? "auto")} on:change={(event) => setStyle("headline", "emphasisWeight", event.currentTarget.value === "auto" ? "auto" : Number(event.currentTarget.value))}><option value="auto">Otomatis</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option><option value="800">Extra bold</option><option value="900">Black</option></select>
         </label>
       </div>
-      <p class="text-muted-foreground col-span-12 -mt-2 text-xs">Untuk kata yang ditulis **seperti ini**. Otomatis: satu tingkat di atas judul (Regular → Medium).</p>
+      <p class="text-muted-foreground col-span-12 -mt-2 text-xs">Untuk kata yang ditebalkan. Otomatis: satu tingkat di atas judul (Regular → Medium).</p>
       {#if headline.fontFamily === 'lilita-one'}
         <div class="col-span-12"><p class="text-muted-foreground text-xs">Lilita One memiliki satu bobot asli. Bold memakai penebalan dari browser. Pilih Barlow Condensed untuk pilihan bobot asli Regular hingga Black.</p></div>
       {/if}
@@ -335,7 +335,7 @@
   .esc-group { padding-top: .75rem; border-top: 1px solid var(--border); }
 
   .type-references { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
-  .type-reference { display: grid; gap: .35rem; padding: .65rem .3rem; border: 1px solid var(--border); border-radius: .5rem; text-align: center; color: var(--foreground); background: var(--muted); font-size: .75rem; font-weight: 600; cursor: pointer; }
+  .type-reference { display: grid; gap: .35rem; padding: .65rem .3rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); text-align: center; color: var(--foreground); background: var(--muted); font-size: .75rem; font-weight: 600; cursor: pointer; }
   .type-reference span { font-size: 1.5rem; line-height: 1.1; }
   .type-reference:hover { border-color: var(--primary); }
   .type-reference:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

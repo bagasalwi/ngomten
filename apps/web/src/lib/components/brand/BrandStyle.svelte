@@ -1,11 +1,11 @@
 <script lang="ts">
+  import EmptyState from "$lib/components/EmptyState.svelte";
   import WorkspaceFontOptions from "$lib/components/WorkspaceFontOptions.svelte";
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as NativeSelect from "$lib/components/ui/native-select/index.js";
@@ -165,7 +165,7 @@
   }
 
   async function deleteKit(record: BrandKitRecord) {
-    const confirmed = await confirmAction({ title: "Hapus brand kit?", description: `“${record.name}” akan dihapus permanen. Output yang sudah memakai brand kit ini tidak berubah.`, confirmLabel: "Hapus", destructive: true });
+    const confirmed = await confirmAction({ title: "Hapus brand kit?", description: `“${record.name}” akan dihapus permanen. Desain yang sudah memakai brand kit ini tidak berubah.`, confirmLabel: "Hapus", destructive: true });
     if (!confirmed) return;
     try {
       await request(`/api/brand-kits/${record.id}`, "DELETE");
@@ -212,7 +212,8 @@
         <p class="text-muted-foreground text-sm">Paket gaya siap pakai. Yang <strong class="text-foreground font-medium">default</strong> otomatis dipakai konten baru; konten lain bisa memilih dari menu editor.</p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" onclick={fromPalette}><Icon name="sparkles" size={15} />Dari palet brand</Button>
+        <!-- With no kit yet this is the empty state's button. -->
+        {#if kits.length}<Button variant="outline" size="sm" onclick={fromPalette}><Icon name="palette" size={15} />Dari palet brand</Button>{/if}
         <Button size="sm" onclick={() => openEditor(undefined, undefined, "")}><Icon name="plus" size={15} />Brand kit baru</Button>
       </div>
     </div>
@@ -222,8 +223,8 @@
     {#if kits.length}
       <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {#each kits as record (record.id)}
-          <Card.Root class="gap-0 py-0" role="article" aria-label={`Brand kit ${record.name}`}>
-            <div class="grid flex-1 content-start gap-3 p-4">
+          <article class="box-flush flex flex-col" aria-label={`Brand kit ${record.name}`}>
+            <div class="grid flex-1 content-start gap-3 p-3">
               <div class="flex items-start gap-2">
                 <h3 class="min-w-0 flex-1 truncate font-medium">{record.name}</h3>
                 {#if record.isDefault}<Badge variant="secondary">Default</Badge>{/if}
@@ -242,18 +243,11 @@
               <p class="text-muted-foreground text-xs">Logo: {LOGO_LABELS[record.config.logo.variant]} · Footer: {FOOTER_LABELS[record.config.footer.type]}{record.config.footer.type === "text" && record.config.footer.text ? ` “${record.config.footer.text}”` : ""}{record.isDefault ? (record.config.newImages ? " · Video dan gambar baru" : " · Video baru") : ""}</p>
             </div>
             <div class="border-t p-2"><Button variant="ghost" size="sm" class="w-full" onclick={() => openEditor(record)}><Icon name="edit" size={15} />Ubah brand kit</Button></div>
-          </Card.Root>
+          </article>
         {/each}
       </div>
     {:else if !loadError}
-      <Empty.Root class="border">
-        <Empty.Header>
-          <Empty.Media variant="icon"><Icon name="palette" /></Empty.Media>
-          <Empty.Title>Belum ada brand kit</Empty.Title>
-          <Empty.Description>Mulai dari palet brand di atas, lalu sesuaikan untuk rubrik atau kampanye lain.</Empty.Description>
-        </Empty.Header>
-        <Empty.Content><Button variant="outline" onclick={fromPalette}><Icon name="sparkles" />Buat dari palet brand</Button></Empty.Content>
-      </Empty.Root>
+      <EmptyState card icon="palette" text="Belum ada brand kit untuk rubrik atau kampanye."><Button variant="outline" onclick={fromPalette}><Icon name="palette" />Dari palet brand</Button></EmptyState>
     {/if}
   </section>
 </div>
@@ -353,7 +347,7 @@
             <div class="grid gap-3">
             <div class="flex items-start gap-2">
               <Checkbox id="brand-kit-default" bind:checked={isDefault} class="mt-0.5" />
-              <Label for="brand-kit-default" class="grid gap-1 font-normal"><span>Jadikan brand kit default</span><span class="text-muted-foreground text-xs">Otomatis dipakai untuk video baru. Output yang sudah ada tidak berubah.</span></Label>
+              <Label for="brand-kit-default" class="grid gap-1 font-normal"><span>Jadikan brand kit default</span><span class="text-muted-foreground text-xs">Otomatis dipakai untuk video baru. Desain yang sudah ada tidak berubah.</span></Label>
             </div>
             <div class="flex items-start gap-2 ps-6">
               <Checkbox id="brand-kit-new-images" checked={kit.newImages === true} disabled={!isDefault} onCheckedChange={(checked) => (kit = { ...kit, newImages: checked === true ? true : undefined })} class="mt-0.5" />

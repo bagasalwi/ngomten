@@ -46,7 +46,7 @@
       <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" title="Kembalikan posisi, fokus, dan zoom media" disabled={!framingMoved} on:click={() => dispatch("change", { ...value, ...FRAME_RESET[kind] })}><Icon name="refresh" size={13} />Reset</button>
     {/if}
   </div>
-  {#if section === "media"}<p class="text-muted-foreground text-xs" data-task="media" data-task-adv>Media dipotong mengisi bingkainya. Atur fokus dan zoom untuk memilih bagian yang tampil, atau geser dan tarik sudut bingkai langsung di preview.</p>{/if}
+  {#if section === "media"}<p class="text-muted-foreground text-xs" data-task="media" data-task-adv>Media dipotong mengisi bingkainya. Atur fokus dan zoom untuk memilih bagian yang tampil, atau geser dan tarik sudut bingkai langsung di pratinjau.</p>{/if}
   {#if section === "style"}<DesignBrandFields fields={REELS_DESIGN_FIELDS[kind]} {config} onpatch={(patch) => dispatch("change", { ...value, ...patch })} onpart={focusGroup} />{/if}
   {#each groups as group (group)}
     <!-- Focusing a field selects the element it edits in the preview. -->

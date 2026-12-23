@@ -63,7 +63,7 @@
     onShare?: () => void;
     /** With primaryAction "publish": sharing leads (carousels while Instagram carousels are paused). */
     shareFirst?: boolean;
-    /** After a download starts (the editor refreshes "Diunduh" and offers "Tandai sudah diposting"). */
+    /** After a download starts (the editor refreshes "Di-download" and offers "Tandai sudah diposting"). */
     onDownload?: (via: "link" | "files") => void;
     /** Batalkan (a render that can be stopped: a video on the server). Absent: no button. */
     onCancel?: () => void | Promise<void>;
@@ -152,7 +152,7 @@
         </DropdownMenu.Trigger>
         <DropdownMenu.Content align="end" class="min-w-56" portalProps={{ to: host }}>
           {#if stale}<DropdownMenu.Label class="text-muted-foreground text-xs font-normal">Hasil render sebelum desain diubah</DropdownMenu.Label>{/if}
-          {#if lead !== "download"}{@render downloadItem(stale ? "Unduh versi lama" : downloadText)}{/if}
+          {#if lead !== "download"}{@render downloadItem(stale ? "Download versi lama" : downloadText)}{/if}
           {#if onPublish && lead !== "publish"}<DropdownMenu.Item data-testid="publish" onSelect={() => onPublish?.()}><Icon name="send" />Publikasikan</DropdownMenu.Item>{/if}
           {#if onShare && lead !== "share"}<DropdownMenu.Item data-testid="share" onSelect={() => onShare?.()}><Icon name="share" />Simpan / bagikan</DropdownMenu.Item>{/if}
           <DropdownMenu.Separator />
@@ -160,11 +160,11 @@
           {#if lead !== "render"}<DropdownMenu.Item data-testid="render-again" disabled={blocked} title={blocked ? blockedReason : undefined} onSelect={() => void onRender()}><Icon name="refresh" />Render ulang</DropdownMenu.Item>{/if}
           {#if coverFile}
             <DropdownMenu.Item data-testid="download-cover">
-              {#snippet child({ props })}<a {...props} href={coverFile.href} download={coverFile.filename} onclick={() => onDownload?.("link")}><Icon name="image" />Unduh cover<span class="text-muted-foreground ms-auto text-xs">JPEG</span></a>{/snippet}
+              {#snippet child({ props })}<a {...props} href={coverFile.href} download={coverFile.filename} onclick={() => onDownload?.("link")}><Icon name="image" />Download cover<span class="text-muted-foreground ms-auto text-xs">JPEG</span></a>{/snippet}
             </DropdownMenu.Item>
           {/if}
           {#if files.length > 1 && downloadHref}
-            <DropdownMenu.Item data-testid="download-zip">{#snippet child({ props })}<a {...props} href={downloadHref} onclick={() => onDownload?.("link")}><Icon name="folder" />Unduh satu ZIP</a>{/snippet}</DropdownMenu.Item>
+            <DropdownMenu.Item data-testid="download-zip">{#snippet child({ props })}<a {...props} href={downloadHref} onclick={() => onDownload?.("link")}><Icon name="folder" />Download satu ZIP</a>{/snippet}</DropdownMenu.Item>
           {/if}
           {#if onMarkPosted}
             <DropdownMenu.Separator />
@@ -176,6 +176,6 @@
   {:else}
     {@render leadButton()}
     <!-- Present (disabled) before the render is ready, so it is clear where the file will be. -->
-    <Button variant="outline" class="max-lg:hidden" disabled aria-disabled="true" data-testid="download-mp4" title="Bisa diunduh setelah render selesai"><Icon name="download" size={15} />Download</Button>
+    <Button variant="outline" class="max-lg:hidden" disabled aria-disabled="true" data-testid="download-mp4" title="Bisa di-download setelah render selesai"><Icon name="download" size={15} />Download</Button>
   {/if}
 </div>

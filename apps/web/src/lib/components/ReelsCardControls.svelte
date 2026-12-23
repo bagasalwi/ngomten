@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { buttonVariants } from "$lib/components/ui/button/index.js";
   import TimeWindowFields from "./TimeWindowFields.svelte";
   import DesignField from "./DesignField.svelte";
   import FooterField from "./editor/FooterField.svelte";
@@ -60,9 +61,9 @@
     <p class="text-muted-foreground text-xs">Logo tetap terlihat setelah kartu selesai. Badge, judul, kredit, dan footer mengikuti waktu kartu.</p>
     {#if config.cardVisible && config.cardBottom < REELS_CAPTION_ZONE}
       <!-- The apps cover the bottom 420 px with the caption, account and buttons. -->
-      <div class="grid gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-xs" role="note">
+      <div class="box-note grid gap-2 border-amber-500/50 bg-amber-500/10 text-xs" role="note">
         <p><strong>Bagian bawah kartu tertutup di Instagram/TikTok.</strong> Kartu turun {REELS_CAPTION_ZONE - config.cardBottom} px ke area caption (420 px terbawah layar), jadi baris bawah kartu tidak terlihat di aplikasi. Nyalakan "Ruler caption" untuk melihatnya.</p>
-        <button type="button" class="justify-self-start rounded-md border bg-background px-3 py-1.5 font-medium" on:click={() => update("cardBottom", REELS_SAFE_CARD_BOTTOM)}>Naikkan ke area aman</button>
+        <button type="button" class={buttonVariants({ variant: "outline", size: "sm", class: "justify-self-start" })} on:click={() => update("cardBottom", REELS_SAFE_CARD_BOTTOM)}>Naikkan ke area aman</button>
       </div>
     {/if}
   {:else}

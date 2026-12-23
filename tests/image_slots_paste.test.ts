@@ -83,7 +83,7 @@ describe("createImageSlots", () => {
     expect(get(slots).status).toEqual({ tone: "error", text: IMAGE_SLOT_MESSAGES.notImageFile });
     // Two empty slots and nothing selected: ask for a click first.
     await slots.paste([png()]);
-    expect(get(slots).status).toEqual({ tone: "hint", text: "Klik kotak gambar di preview dulu, lalu tempel lagi." });
+    expect(get(slots).status).toEqual({ tone: "hint", text: "Klik kotak gambar di pratinjau dulu, lalu tempel lagi." });
     await slots.paste([png(10, "image/svg+xml")], { slot: "rows.0.still" });
     expect(get(slots).status?.text).toBe(IMAGE_SLOT_MESSAGES.format);
     await slots.paste([png()], { slot: "rows.2.still", source: "drop" });

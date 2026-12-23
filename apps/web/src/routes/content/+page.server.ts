@@ -21,7 +21,7 @@ export const load: PageServerLoad = async ({ url, locals, cookies }) => {
   const view = cookies.get(CONTENT_VIEW_COOKIE) === "grid" ? "grid" : "table";
   const [list, shortcuts] = await Promise.all([
     listContents({ ...query, limit: 24 }),
-    // Hari ini · Dirender · Diunduh · Dirender, belum diunduh (not in Tempat sampah).
+    // Hari ini · Dirender · Di-download · Dirender, belum di-download (not in Tempat sampah).
     trash ? null : quickCounts(workspace.id),
   ]);
   // Who moved each content to the trash, by name.

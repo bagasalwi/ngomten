@@ -1,37 +1,53 @@
 <script lang="ts">
+  /**
+   * Template: the designs this workspace makes content with, its own and the bank's. One card per
+   * design: a design drawn as Post and as Reels has a tag for each. A card opens the design; what
+   * else can be done with it is in its "⋯".
+   */
   import { goto, invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
   import { toast } from "svelte-sonner";
   import { confirmAction } from "$lib/confirm.svelte";
-  import { imageDesignForTemplate, easyImageTemplate, isReelsCoverTemplate } from "@ngomten/template-engine";
-  import TemplatePreview from "$lib/components/TemplatePreview.svelte";
-  import LayerTemplatePreview from "$lib/components/builder/LayerTemplatePreview.svelte";
-  import NearView from "$lib/components/NearView.svelte";
-  import { DESIGN_IMAGE_ACCEPT, LAYER_FORMATS, MAX_LAYER_PAGES, layerDocFromImages, resizeLayerDoc, type LayerDoc, type LayerFormat } from "@ngomten/template-engine";
+  import { DESIGN_IMAGE_ACCEPT, MAX_LAYER_PAGES, easyImageTemplate, imageDesignForTemplate, isReelsCoverTemplate, layerDocFromImages, resizeLayerDoc, type LayerFormat } from "@ngomten/template-engine";
   import { designNameFromFile, uploadDesignImages } from "$lib/design-images";
-  import { TEMPLATE_FORMATS, templateFormat, templateFormatLabel, templateSize } from "$lib/template-catalog";
+  import { DESIGN_FORMATS, groupDesigns, templateTag, versionName, type DesignCard, type DesignRow } from "$lib/template-cards";
+  import { TEMPLATE_FORMATS, templateFormat, templateSize } from "$lib/template-catalog";
+  import EmptyState from "$lib/components/EmptyState.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
+  import SearchField from "$lib/components/SearchField.svelte";
   import Segmented from "$lib/components/Segmented.svelte";
+  import TemplateShot from "$lib/components/TemplateShot.svelte";
+  import { Badge, badgeVariants } from "$lib/components/ui/badge/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
+  import * as NativeSelect from "$lib/components/ui/native-select/index.js";
   import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
+  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
 
   let { data } = $props();
 
   type Row = { id: string; name: string; bankName: string; displayName: string | null; type: string; isActive: boolean; bankActive: boolean; isEnabled: boolean; sort: number; defaultConfig: Record<string, any>; hasSavedDefault: boolean };
-  const templates = $derived((data.templates || []) as Row[]);
-  // This workspace's templates (in its order) and how many more the bank has (Pilih template).
-  const mine = $derived(templates.filter((template) => template.isEnabled));
-  const addable = $derived(templates.filter((template) => !template.isEnabled && template.bankActive));
+  // The bank's templates this workspace uses, in its own order, and the designs drawn here.
+  const mine = $derived(((data.templates || []) as Row[]).filter((template) => template.isEnabled));
+  const designs = $derived(groupDesigns((data.layerTemplates || []) as DesignRow[]));
 
-  let filter = $state("all");
-  const visible = $derived(mine.filter((template) => filter === "all" || templateFormat(template) === filter));
+  let search = $state("");
+  let tab = $state<"all" | "own" | "bank">("all");
+  let format = $state("all");
+  const term = $derived(search.trim().toLowerCase());
+  const matches = (text: string) => !term || text.toLowerCase().includes(term);
+  const shownDesigns = $derived(designs.filter((design) => matches(`${design.name} ${design.versions.map((version) => version.tag).join(" ")}`)
+    && (format === "all" || design.versions.some((version) => (version.format === "9:16") === (format === "video")))));
+  const shownBank = $derived(mine.filter((template) => matches(`${template.name} ${template.bankName} ${templateTag(template)}`) && (format === "all" || templateFormat(template) === format)));
+  const tabs = $derived([{ value: "all" as const, label: "Semua", count: designs.length + mine.length }, { value: "own" as const, label: "Buatan", count: designs.length }, { value: "bank" as const, label: "Bawaan", count: mine.length }]);
+  const nothing = $derived((tab === "bank" || !shownDesigns.length) && (tab === "own" || !shownBank.length));
+  const filtered = $derived(Boolean(term) || format !== "all");
+  function showAll() { search = ""; format = "all"; tab = "all"; }
+
   let busy = $state("");
-
   async function call(url: string, method: string, body: unknown) {
     const response = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const payload = await response.json().catch(() => ({}));
@@ -46,17 +62,19 @@
       toast.success(success, undo ? { action: { label: "Urungkan", onClick: undo } } : undefined);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Permintaan gagal.");
+      // Part of it may have gone through (one of two sizes): show what there is now.
+      await invalidateAll();
     } finally {
       busy = "";
     }
   }
 
   const add = (template: Row) => run(template.id, () => call(`/api/templates/${template.id}/enabled`, "PATCH", { isEnabled: true }), `“${template.name}” ditambahkan ke workspace.`);
-  const remove = (template: Row) => run(template.id, () => call(`/api/templates/${template.id}/enabled`, "PATCH", { isEnabled: false }), `“${template.name}” dihapus dari workspace. Output yang sudah ada tetap bisa diedit dan dirender.`, () => void add(template));
+  const remove = (template: Row) => run(template.id, () => call(`/api/templates/${template.id}/enabled`, "PATCH", { isEnabled: false }), `“${template.name}” dihapus dari workspace. Desain yang sudah dibuat tetap bisa diedit dan dirender.`, () => void add(template));
   // The workspace's saved default for a template is emptied (the template's built-in design is
   // what remains). It replaces a saved design, so it asks first.
   async function resetDefault(template: Row) {
-    if (!(await confirmAction({ title: `Kembalikan default “${template.name}”?`, description: "Default yang disimpan workspace ini dihapus. Output baru memakai desain bawaan template; output yang sudah ada tidak berubah.", confirmLabel: "Kembalikan" }))) return;
+    if (!(await confirmAction({ title: `Kembalikan default “${template.name}”?`, description: "Default yang disimpan workspace ini dihapus. Konten baru memakai desain bawaan template; konten yang sudah ada tidak berubah.", confirmLabel: "Kembalikan" }))) return;
     await run(template.id, () => call(`/api/templates/${template.id}/default-config`, "DELETE", {}), `Default “${template.name}” kembali ke bawaan.`);
   }
   function move(template: Row, step: -1 | 1) {
@@ -89,27 +107,34 @@
     }
   }
 
-  // Template builder designs of this workspace.
-  type LayerRow = { id: string; name: string; doc: LayerDoc; updatedAt: string | Date };
-  const layerTemplates = $derived((data.layerTemplates || []) as LayerRow[]);
-  let deleting = $state<LayerRow | null>(null);
+  // A bank template opens large, with what it is for.
+  let shown = $state<Row | null>(null);
+  let showOpen = $state(false);
+  const openBank = (template: Row) => { shown = template; showOpen = true; };
+  const makeHref = (template: Row) => (imageDesignForTemplate(template.id) && easyImageTemplate(template.id) ? `/content/new?mode=template&template=${template.id}` : "/content/new");
+
+  // --- Designs drawn in the builder ---
+  let deleting = $state<DesignCard | null>(null);
   let deleteOpen = $state(false);
-  function askDelete(template: LayerRow) { deleting = template; deleteOpen = true; }
+  let deleteIds = $state<string[]>([]);
+  function askDelete(design: DesignCard) { deleting = design; deleteIds = design.versions.map((version) => version.id); deleteOpen = true; }
   async function confirmDelete() {
-    if (!deleting) return;
-    const template = deleting;
+    if (!deleting || !deleteIds.length) return;
+    const design = deleting, ids = [...deleteIds], gone = design.versions.filter((version) => ids.includes(version.id));
     deleteOpen = false;
-    await run(template.id, () => call(`/api/layer-templates/${template.id}`, "DELETE", {}), `“${template.name}” dihapus. Konten yang sudah dibuat dengannya tetap utuh.`);
+    await run(design.key, () => Promise.all(ids.map((id) => call(`/api/layer-templates/${id}`, "DELETE", {}))),
+      `“${design.name}”${gone.length < design.versions.length ? ` ${gone.map((version) => version.tag).join(", ")}` : ""} dihapus. Konten yang sudah dibuat dengannya tetap utuh.`);
   }
 
-  /**
-   * A copy of a design, as it is or on another canvas ("Buat ukuran lain"): a new template of its
-   * own, so the original and the content made from it stay as they are.
-   */
-  function copyLayerTemplate(template: LayerRow, format?: LayerFormat) {
-    const name = `${template.name} (${format ?? "salinan"})`.slice(0, 120);
-    return run(template.id, () => call("/api/layer-templates", "POST", { name, doc: format ? resizeLayerDoc(template.doc, format) : template.doc }),
-      format ? `“${name}” dibuat. Buka untuk merapikan tata letaknya di ukuran baru.` : `“${name}” dibuat.`);
+  /** A copy of the design, every size of it. The original and its content stay as they are. */
+  function duplicate(design: DesignCard) {
+    const name = `${design.name} salinan`;
+    return run(design.key, () => Promise.all(design.versions.map((version) => call("/api/layer-templates", "POST", { name: design.versions.length > 1 ? versionName(name, version.format) : name.slice(0, 120), doc: version.doc }))), `“${name}” dibuat.`);
+  }
+  /** The same design on another canvas: a version of its own on this card. */
+  function addSize(design: DesignCard, format: LayerFormat) {
+    const name = versionName(design.name, format);
+    return run(design.key, () => call("/api/layer-templates", "POST", { name, doc: resizeLayerDoc(design.versions[0].doc, format) }), `“${name}” dibuat. Buka untuk merapikan tata letaknya di ukuran baru.`);
   }
 
   /**
@@ -132,123 +157,128 @@
       importing = false;
     }
   }
-
 </script>
 
 <svelte:head><title>Template · Ngomten</title></svelte:head>
 
-<div data-slot="page" class="grid gap-6">
-  <PageHeader title="Template" description={`Template yang dipakai ${$page.data.workspace?.name || "workspace ini"}. Creator hanya melihat template di daftar ini, dengan urutan dan nama di sini. Default template disimpan dari editor (menu ⋯ → “Jadikan default template”) dan bisa dikembalikan ke bawaan dari menu ⋯ kartunya di sini.`}>
+<div data-slot="page">
+  <PageHeader title="Template" listFirst description={`Desain yang bisa dipakai saat membuat konten di ${$page.data.workspace?.name || "workspace ini"}.`}>
     {#snippet actions()}
-      <Button variant="outline" href="/brand"><Icon name="brand" />Brand &amp; brand kit</Button>
-      {#if mine.length}<Button variant="outline" href="/templates/pilih"><Icon name="add-template" />Pilih template</Button>{/if}
+      <Button variant="outline" href="/templates/pilih" class="max-md:hidden">Pilih dari bank</Button>
+      <Button href="/templates/builder/new"><Icon name="plus" />Buat template</Button>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "icon" })} aria-label="Opsi halaman Template"><Icon name={importing ? "loader" : "more"} class={importing ? "is-spinning" : ""} /></DropdownMenu.Trigger>
+        <DropdownMenu.Content align="end" class="w-60">
+          <DropdownMenu.Item class="md:hidden">{#snippet child({ props })}<a {...props} href="/templates/pilih"><Icon name="add-template" />Pilih dari bank</a>{/snippet}</DropdownMenu.Item>
+          <DropdownMenu.Item disabled={importing} onSelect={() => importInput?.click()} data-testid="import-design"><Icon name="upload" />Impor dari Canva atau Figma</DropdownMenu.Item>
+          <DropdownMenu.Item>{#snippet child({ props })}<a {...props} href="/templates/logo"><Icon name="stamp" />Ukuran logo</a>{/snippet}</DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
+      <input bind:this={importInput} type="file" class="sr-only" tabindex="-1" aria-hidden="true" multiple accept={DESIGN_IMAGE_ACCEPT}
+        onchange={(e) => { const files = Array.from(e.currentTarget.files || []); e.currentTarget.value = ""; void importDesign(files); }} />
     {/snippet}
   </PageHeader>
 
-  <section class="grid gap-3" aria-labelledby="layer-templates-heading">
-    <div class="flex flex-wrap items-end justify-between gap-2">
-      <div class="grid gap-0.5">
-        <h2 id="layer-templates-heading" class="text-base font-semibold">Template buatan</h2>
-        <p class="text-muted-foreground text-sm">Desain yang kamu gambar sendiri: kotak, bentuk, teks, foto, dan video yang terisi dari konten. Untuk gambar tunggal, carousel (beberapa halaman), dan Reels (9:16). Desain dari Canva atau Figma bisa diimpor sebagai latar.</p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <Button variant="outline" disabled={importing} onclick={() => importInput?.click()} data-testid="import-design"><Icon name={importing ? "loader" : "upload"} class={importing ? "is-spinning" : ""} />{importing ? "Mengimpor…" : "Impor desain"}</Button>
-        <Button href="/templates/builder/new"><Icon name="plus" />Buat template</Button>
-      </div>
-      <input bind:this={importInput} type="file" class="sr-only" tabindex="-1" aria-hidden="true" multiple accept={DESIGN_IMAGE_ACCEPT}
-        onchange={(e) => { const files = Array.from(e.currentTarget.files || []); e.currentTarget.value = ""; void importDesign(files); }} />
+  <section class="@container/alat" aria-label="Cari dan saring template">
+    <div class="flex flex-wrap items-center gap-2">
+      <SearchField id="template-search" label="Cari template" placeholder="Cari nama…" bind:value={search} onsearch={() => {}} slash class="flex-1 basis-40 @2xl/alat:max-w-80" />
+      <Segmented label="Jenis template" items={tabs} bind:value={tab} fill="phone" class="order-last basis-full @2xl/alat:order-none @2xl/alat:basis-auto" />
+      <NativeSelect.Root aria-label="Format template" bind:value={format} class="w-40 @2xl/alat:ms-auto">
+        {#each TEMPLATE_FORMATS as item (item.value)}<NativeSelect.Option value={item.value}>{item.value === "all" ? "Semua format" : item.label}</NativeSelect.Option>{/each}
+      </NativeSelect.Root>
     </div>
-    {#if layerTemplates.length}
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {#each layerTemplates as template (template.id)}
-          <article class="bg-card flex flex-col overflow-hidden rounded-xl border" aria-label={`Template ${template.name}`}>
-            <a href={`/templates/builder/${template.id}`} class="bg-muted grid h-72 place-items-center border-b p-4" aria-label={`Edit ${template.name}`}>
-              <NearView class="pointer-events-none h-full max-w-full rounded-lg" style={`aspect-ratio: ${LAYER_FORMATS[template.doc.format].width} / ${LAYER_FORMATS[template.doc.format].height}`}><LayerTemplatePreview doc={template.doc} /></NearView>
-            </a>
-            <div class="grid flex-1 content-start gap-1 p-4">
-              <h3 class="font-semibold">{template.name}</h3>
-              <p class="text-muted-foreground text-xs">{["Gambar tunggal", ...(template.doc.pages?.length ? [`Carousel ${template.doc.pages.length + 1} halaman`] : []), ...(template.doc.format === "9:16" ? ["Reels"] : [])].join(" · ")} · {LAYER_FORMATS[template.doc.format].label}</p>
-            </div>
-            <div class="flex gap-2 border-t p-3">
-              <Button variant="outline" class="flex-1" href={`/content/new?mode=template&layer=${template.id}`}><Icon name="plus" />Buat konten</Button>
-              <Button variant="outline" href={`/templates/builder/${template.id}`}><Icon name="edit" />Edit</Button>
-              <!-- The same row as the built-in cards: the main actions, everything else in the menu. -->
-              <DropdownMenu.Root>
-                <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "icon" })} aria-label={`Opsi ${template.name}`}><Icon name="more" /></DropdownMenu.Trigger>
-                <DropdownMenu.Content align="end" side="top" class="w-60">
-                  <DropdownMenu.Item disabled={!!busy} onSelect={() => copyLayerTemplate(template)}><Icon name="copy" />Duplikat</DropdownMenu.Item>
-                  <DropdownMenu.Separator />
-                  <DropdownMenu.Label>Buat ukuran lain</DropdownMenu.Label>
-                  {#each Object.entries(LAYER_FORMATS).filter(([key]) => key !== template.doc.format) as [key, format] (key)}
-                    <DropdownMenu.Item disabled={!!busy} onSelect={() => copyLayerTemplate(template, key as LayerFormat)}><Icon name="copy-plus" />{format.label}</DropdownMenu.Item>
-                  {/each}
-                  <DropdownMenu.Separator />
-                  <DropdownMenu.Item variant="destructive" disabled={!!busy} onSelect={() => askDelete(template)}><Icon name="trash" />Hapus</DropdownMenu.Item>
-                </DropdownMenu.Content>
-              </DropdownMenu.Root>
+  </section>
+
+  {#if nothing}
+    <EmptyState card icon="templates" text={filtered ? "Tidak ada template yang cocok." : tab === "own" ? "Belum ada template buatan." : tab === "bank" ? "Belum ada template bawaan yang dipilih dari bank." : "Belum ada template di workspace ini."}>
+      {#if filtered}<Button variant="outline" onclick={showAll}>Tampilkan semua</Button>
+      {:else if tab === "own"}<Button variant="outline" href="/templates/builder/new"><Icon name="plus" />Buat template</Button>
+      {:else}<Button variant="outline" href="/templates/pilih"><Icon name="add-template" />Pilih dari bank</Button>{/if}
+    </EmptyState>
+  {:else}
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" data-testid="template-cards">
+      {#if tab !== "bank"}
+        {#each shownDesigns as design (design.key)}
+          {@const first = design.versions[0]}
+          <article class="box-flush focus-within:border-foreground/30 hover:border-foreground/30 relative flex flex-col transition-colors" aria-label={design.name}>
+            <TemplateShot doc={first.doc} />
+            <div class="flex flex-1 flex-col gap-2 p-3">
+              <div class="flex items-start gap-1">
+                <!-- The whole card is the link; its tags and "⋯" lie above it. -->
+                <h2 class="min-w-0 flex-1 text-sm leading-snug font-medium"><a href={`/templates/builder/${first.id}`} class="text-foreground no-underline outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50">{design.name}</a></h2>
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger class={buttonVariants({ variant: "ghost", size: "icon-sm", class: "text-muted-foreground relative z-1 -my-1.5 -me-1.5" })} aria-label={`Opsi ${design.name}`} disabled={busy === design.key}><Icon name={busy === design.key ? "loader" : "more"} class={busy === design.key ? "is-spinning" : ""} /></DropdownMenu.Trigger>
+                  <DropdownMenu.Content align="end" class="w-60">
+                    <DropdownMenu.Item>{#snippet child({ props })}<a {...props} href={`/content/new?mode=template&layer=${first.id}`}><Icon name="plus" />Buat konten</a>{/snippet}</DropdownMenu.Item>
+                    {#each design.versions as version (version.id)}
+                      <DropdownMenu.Item>{#snippet child({ props })}<a {...props} href={`/templates/builder/${version.id}`}><Icon name="edit" />Edit {design.versions.length > 1 ? version.tag : "desain"}</a>{/snippet}</DropdownMenu.Item>
+                    {/each}
+                    <DropdownMenu.Item disabled={!!busy} onSelect={() => duplicate(design)}><Icon name="copy" />Duplikat</DropdownMenu.Item>
+                    {#each DESIGN_FORMATS.filter((item) => !design.versions.some((version) => version.format === item.format)) as item (item.format)}
+                      <DropdownMenu.Item disabled={!!busy} onSelect={() => addSize(design, item.format)}><Icon name="copy-plus" />Buat versi {item.tag}</DropdownMenu.Item>
+                    {/each}
+                    <DropdownMenu.Separator />
+                    <DropdownMenu.Item variant="destructive" disabled={!!busy} onSelect={() => askDelete(design)}><Icon name="trash" />Hapus</DropdownMenu.Item>
+                  </DropdownMenu.Content>
+                </DropdownMenu.Root>
+              </div>
+              <div class="mt-auto flex flex-wrap gap-1">
+                {#each design.versions as version (version.id)}
+                  <a href={`/templates/builder/${version.id}`} class={badgeVariants({ variant: "outline", class: "relative z-1 font-normal no-underline max-md:h-7" })} aria-label={`Edit ${design.name}, ${version.tag}`}>{version.tag}</a>
+                {/each}
+                {#if (first.doc.pages?.length ?? 0) > 0}<Badge variant="outline" class="font-normal">{(first.doc.pages?.length ?? 0) + 1} halaman</Badge>{/if}
+              </div>
             </div>
           </article>
         {/each}
-      </div>
-    {:else}
-      <div class="text-muted-foreground rounded-xl border border-dashed p-6 text-sm">Belum ada template buatan. Klik <strong class="text-foreground">Buat template</strong> untuk mulai dari contoh desain, atau <strong class="text-foreground">Impor desain</strong> untuk membawa desain dari Canva atau Figma (ekspor sebagai PNG atau JPG).</div>
-    {/if}
-  </section>
-
-  <h2 class="text-base font-semibold">Template bawaan</h2>
-  <div class="flex flex-wrap items-center gap-2">
-    <Segmented label="Filter format template" items={TEMPLATE_FORMATS} bind:value={filter} />
-    <span class="text-muted-foreground ml-auto text-sm tabular-nums">{mine.length} template aktif · {addable.length} lagi di bank</span>
-  </div>
-
-  {#if visible.length}
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      {#each visible as template (template.id)}
-        {@const design = imageDesignForTemplate(template.id)}
-        {@const position = mine.findIndex((item) => item.id === template.id)}
-        <article class="bg-card flex flex-col overflow-hidden rounded-xl border" aria-label={`Template ${template.name}`}>
-          <!-- Same preview height on every card; the width follows the format (9:16 or 4:5). -->
-          <div class="bg-muted pointer-events-none grid h-72 place-items-center border-b p-4">
-            <div class="catalog-frame h-full max-w-full overflow-hidden rounded-lg" style:aspect-ratio={`${templateSize(template).w} / ${templateSize(template).h}`}><NearView class="h-full"><TemplatePreview {template} /></NearView></div>
-          </div>
-          <div class="grid flex-1 content-start gap-1 p-4">
-            <h2 class="font-semibold">{template.name}</h2>
-            <p class="text-muted-foreground text-xs">{templateFormatLabel(template)} · {templateSize(template).w} × {templateSize(template).h}{#if template.displayName}{" · "}bank: {template.bankName}{/if}</p>
-            {#if !template.bankActive}<p class="text-xs text-amber-700 dark:text-amber-400">Dinonaktifkan di bank oleh App Admin; tidak bisa dipilih untuk output baru.</p>{/if}
-          </div>
-          <!-- One row: the main action, everything else (rename, order, remove) in the menu. -->
-          <div class="flex gap-2 border-t p-3">
-            {#if isReelsCoverTemplate(template.id)}
-              <p class="text-muted-foreground flex-1 self-center text-xs">Dipakai di editor Reels: Cover → Desain.</p>
-            {:else}
-              <Button variant="outline" class="flex-1" href={design && easyImageTemplate(template.id) ? `/content/new?mode=template&template=${template.id}` : "/content/new"}><Icon name="plus" />Buat konten</Button>
-            {/if}
-            <DropdownMenu.Root>
-              <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "icon" })} aria-label={`Opsi ${template.name}`}><Icon name="more" /></DropdownMenu.Trigger>
-              <DropdownMenu.Content align="end" side="top" class="w-56">
-                <DropdownMenu.Item onSelect={() => openRename(template)}><Icon name="edit" />Ganti nama</DropdownMenu.Item>
-                <DropdownMenu.Item disabled={position <= 0 || !!busy} onSelect={() => move(template, -1)}><Icon name="arrow-up" />Pindah ke atas</DropdownMenu.Item>
-                <DropdownMenu.Item disabled={position >= mine.length - 1 || !!busy} onSelect={() => move(template, 1)}><Icon name="arrow-down" />Pindah ke bawah</DropdownMenu.Item>
-                {#if template.hasSavedDefault}<DropdownMenu.Item disabled={!!busy} onSelect={() => resetDefault(template)}><Icon name="undo" />Kembalikan default bawaan</DropdownMenu.Item>{/if}
-                <DropdownMenu.Separator />
-                <DropdownMenu.Item variant="destructive" disabled={!!busy} onSelect={() => remove(template)}><Icon name="trash" />Hapus dari workspace</DropdownMenu.Item>
-              </DropdownMenu.Content>
-            </DropdownMenu.Root>
-          </div>
-        </article>
-      {/each}
+      {/if}
+      {#if tab !== "own"}
+        {#each shownBank as template (template.id)}
+          {@const position = mine.findIndex((item) => item.id === template.id)}
+          <article class="box-flush focus-within:border-foreground/30 hover:border-foreground/30 relative flex flex-col transition-colors" aria-label={template.name}>
+            <TemplateShot {template} dim={!template.bankActive} />
+            <div class="flex flex-1 flex-col gap-2 p-3">
+              <div class="flex items-start gap-1">
+                <h2 class="min-w-0 flex-1 text-sm leading-snug font-medium"><button type="button" onclick={() => openBank(template)} class="text-start outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50">{template.name}</button></h2>
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger class={buttonVariants({ variant: "ghost", size: "icon-sm", class: "text-muted-foreground relative z-1 -my-1.5 -me-1.5" })} aria-label={`Opsi ${template.name}`} disabled={busy === template.id}><Icon name={busy === template.id ? "loader" : "more"} class={busy === template.id ? "is-spinning" : ""} /></DropdownMenu.Trigger>
+                  <DropdownMenu.Content align="end" class="w-60">
+                    {#if !isReelsCoverTemplate(template.id)}<DropdownMenu.Item>{#snippet child({ props })}<a {...props} href={makeHref(template)}><Icon name="plus" />Buat konten</a>{/snippet}</DropdownMenu.Item>{/if}
+                    <DropdownMenu.Item onSelect={() => openRename(template)}><Icon name="edit" />Ganti nama</DropdownMenu.Item>
+                    <DropdownMenu.Item disabled={position <= 0 || !!busy} onSelect={() => move(template, -1)}><Icon name="arrow-up" />Pindah ke depan</DropdownMenu.Item>
+                    <DropdownMenu.Item disabled={position >= mine.length - 1 || !!busy} onSelect={() => move(template, 1)}><Icon name="arrow-down" />Pindah ke belakang</DropdownMenu.Item>
+                    {#if template.hasSavedDefault}<DropdownMenu.Item disabled={!!busy} onSelect={() => resetDefault(template)}><Icon name="undo" />Kembalikan default bawaan</DropdownMenu.Item>{/if}
+                    <DropdownMenu.Separator />
+                    <DropdownMenu.Item variant="destructive" disabled={!!busy} onSelect={() => remove(template)}><Icon name="trash" />Hapus dari workspace</DropdownMenu.Item>
+                  </DropdownMenu.Content>
+                </DropdownMenu.Root>
+              </div>
+              <div class="mt-auto flex flex-wrap gap-1"><Badge variant="outline" class="font-normal">{templateTag(template)}</Badge></div>
+              {#if !template.bankActive}<p class="text-xs text-amber-700 dark:text-amber-400">Dimatikan App Admin, tidak bisa dipilih untuk konten baru.</p>{/if}
+            </div>
+          </article>
+        {/each}
+      {/if}
     </div>
-  {:else}
-    <Empty.Root class="border">
-      <Empty.Header>
-        <Empty.Media variant="icon"><Icon name="templates" /></Empty.Media>
-        <Empty.Title>{mine.length ? "Tidak ada template untuk format ini" : "Belum ada template di workspace ini"}</Empty.Title>
-        <Empty.Description>Pilih dulu template dari bank. Creator hanya bisa memakai template yang ada di sini.</Empty.Description>
-      </Empty.Header>
-      <Empty.Content><Button variant="outline" href="/templates/pilih"><Icon name="add-template" />Pilih template</Button></Empty.Content>
-    </Empty.Root>
   {/if}
 </div>
+
+<Dialog.Root bind:open={showOpen}>
+  <Dialog.Content class="sm:max-w-md" data-testid="template-detail">
+    {#if shown}
+      <Dialog.Header>
+        <Dialog.Title>{shown.name}</Dialog.Title>
+        <Dialog.Description>{templateTag(shown)} · {templateSize(shown).w} × {templateSize(shown).h}{shown.displayName ? ` · nama di bank: ${shown.bankName}` : ""}</Dialog.Description>
+      </Dialog.Header>
+      <div class="box-flush"><TemplateShot template={shown} class="h-[52dvh] border-b-0 md:h-[52dvh]" /></div>
+      {#if isReelsCoverTemplate(shown.id)}<p class="text-muted-foreground text-sm">Dipakai di editor Reels, di Cover → Desain.</p>{/if}
+      <Dialog.Footer>
+        <Button variant="ghost" onclick={() => (showOpen = false)}>Tutup</Button>
+        {#if !isReelsCoverTemplate(shown.id) && shown.bankActive}<Button href={makeHref(shown)}><Icon name="plus" />Buat konten</Button>{/if}
+      </Dialog.Footer>
+    {/if}
+  </Dialog.Content>
+</Dialog.Root>
 
 <Dialog.Root bind:open={renameOpen}>
   <Dialog.Content>
@@ -261,26 +291,30 @@
         {#if renameError}<p class="text-destructive text-xs" role="alert">{renameError}</p>{/if}
       </div>
       <Dialog.Footer>
-        <Button type="button" variant="outline" onclick={() => (renameOpen = false)}>Batal</Button>
+        <Button type="button" variant="ghost" onclick={() => (renameOpen = false)}>Batal</Button>
         <Button type="submit">Simpan nama</Button>
       </Dialog.Footer>
     </form>
   </Dialog.Content>
 </Dialog.Root>
 
-<style>
-  .catalog-frame :global(.template-preview-placeholder) { height: 100%; max-height: none; border: 1px dashed var(--border); border-radius: .5rem; }
-</style>
-
 <Dialog.Root bind:open={deleteOpen}>
-  <Dialog.Content class="sm:max-w-md">
+  <Dialog.Content class="sm:max-w-md" data-testid="design-delete">
     <Dialog.Header>
       <Dialog.Title>Hapus “{deleting?.name}”?</Dialog.Title>
-      <Dialog.Description>Template hilang dari daftar dan tidak bisa dipakai untuk konten baru. Konten yang sudah dibuat dengannya tetap bisa diedit dan dirender.</Dialog.Description>
+      <Dialog.Description>Tidak bisa dipakai lagi untuk konten baru. Konten yang sudah dibuat dengannya tetap bisa diedit dan dirender.</Dialog.Description>
     </Dialog.Header>
+    {#if deleting && deleting.versions.length > 1}
+      <fieldset class="grid gap-2">
+        <legend class="mb-2 text-sm font-medium">Yang dihapus</legend>
+        {#each deleting.versions as version (version.id)}
+          <label class="flex min-h-9 items-center gap-2 text-sm"><Checkbox checked={deleteIds.includes(version.id)} onCheckedChange={(on) => (deleteIds = on === true ? [...deleteIds, version.id] : deleteIds.filter((id) => id !== version.id))} />{version.tag}</label>
+        {/each}
+      </fieldset>
+    {/if}
     <Dialog.Footer>
-      <Button variant="outline" onclick={() => (deleteOpen = false)}>Batal</Button>
-      <Button variant="destructive" onclick={confirmDelete}>Hapus template</Button>
+      <Button variant="ghost" onclick={() => (deleteOpen = false)}>Batal</Button>
+      <Button variant="destructive" onclick={confirmDelete} disabled={!deleteIds.length}>Hapus template</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

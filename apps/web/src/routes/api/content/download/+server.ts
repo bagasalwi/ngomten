@@ -21,8 +21,8 @@ const MAX_BYTES = 3.5 * 1024 ** 3;
 export const GET: RequestHandler = async ({ url, locals, request }) => {
   const { workspace } = requireWorkspace(locals);
   const ids = [...new Set((url.searchParams.get("ids") || "").split(",").map((id) => id.trim()).filter(Boolean))];
-  if (!ids.length) throw error(400, "Pilih konten yang ingin diunduh.");
-  if (ids.length > BULK_DOWNLOAD_LIMIT) throw error(400, `Maksimal ${BULK_DOWNLOAD_LIMIT} konten sekali unduh.`);
+  if (!ids.length) throw error(400, "Pilih konten yang ingin di-download.");
+  if (ids.length > BULK_DOWNLOAD_LIMIT) throw error(400, `Maksimal ${BULK_DOWNLOAD_LIMIT} konten sekali download.`);
   const owned = await db.select({ id: schema.contents.id, title: schema.contents.title }).from(schema.contents)
     .where(and(inArray(schema.contents.id, ids), eq(schema.contents.workspaceId, workspace.id), isNull(schema.contents.deletedAt)));
   const downloads = await contentDownloads(owned.map((row) => row.id));

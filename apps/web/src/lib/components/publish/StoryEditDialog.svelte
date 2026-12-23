@@ -81,7 +81,7 @@
           {#if enabled && !refused}
             <StoryPreview {settings} file={edit.file} username={account?.username || null} page={account?.page || null} {aspect} />
           {:else}
-            <p class="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-sm">Story mati untuk post ini.</p>
+            <p class="box-note text-muted-foreground text-center">Story mati untuk post ini.</p>
           {/if}
         </div>
       </div>

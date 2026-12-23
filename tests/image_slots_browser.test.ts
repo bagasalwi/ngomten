@@ -183,7 +183,7 @@ describe.skipIf(!allowed)("Image slots in the Ranking List editor (browser)", ()
       // Every row's still is a slot; no placeholder while all rows have images.
       expect(await frame.locator("[data-slot]").evaluateAll((els: Element[]) => els.map((el) => el.getAttribute("data-slot")))).toEqual(["rows.0.still", "rows.1.still", "rows.2.still", "rows.3.still"]);
       expect(await frame.locator(".ms-slot-ph").count()).toBe(0);
-      await bar(page).getByText("Klik gambar di preview untuk menggantinya, atau tempel dengan Ctrl+V.").waitFor();
+      await bar(page).getByText("Klik gambar di pratinjau untuk menggantinya, atau tempel dengan Ctrl+V.").waitFor();
 
       // 1. Click row 2's still in the preview: outline over it, its row highlighted and opened.
       await frame.locator('[data-slot="rows.1.still"]').click({ position: { x: 150, y: 20 } });
@@ -277,7 +277,7 @@ describe.skipIf(!allowed)("Image slots in the Ranking List editor (browser)", ()
       await frame.locator('[data-slot="rows.0.still"][data-slot-empty]').waitFor();
       await page.keyboard.press("Escape");
       await page.evaluate(PASTE, { pngs: [await base64(fx.pngs[2])] });
-      await bar(page).getByText("Klik kotak gambar di preview dulu, lalu tempel lagi.").waitFor();
+      await bar(page).getByText("Klik kotak gambar di pratinjau dulu, lalu tempel lagi.").waitFor();
       // 8. Drop a file on row 1's still (in the frame).
       await frame.evaluate(DROP, { b64: await base64(fx.pngs[2]), target: '[data-slot="rows.0.still"]' });
       await bar(page).getByText("Gambar baris 1 diganti.").waitFor({ timeout: 20_000 });

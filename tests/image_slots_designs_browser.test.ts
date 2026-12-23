@@ -280,7 +280,7 @@ describe.skipIf(!allowed)("Image slots in the editorial image templates (browser
 
       // Nothing selected and no required slot empty: a paste asks for a click first.
       await page.evaluate(PASTE, { pngs: [await base64(fx.pngs[3])] });
-      await bar(page).getByText("Klik kotak gambar di preview dulu, lalu tempel lagi.").waitFor();
+      await bar(page).getByText("Klik kotak gambar di pratinjau dulu, lalu tempel lagi.").waitFor();
 
       // Gambar 2: click its button, paste.
       await frame.locator(`[data-slot="${S(sid, "secondaryImage")}"]`).click();

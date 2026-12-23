@@ -74,7 +74,7 @@
 
 <style>
   .facts-list { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
-  .facts-item { display: grid; gap: .35rem; padding: .75rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--card); }
+  .facts-item { display: grid; gap: .35rem; padding: .75rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); background: var(--card); }
   .facts-item.is-draft { border-color: light-dark(#b45309, #fbbf24); }
   .facts-item__head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-height: 2.75rem; }
   .facts-item__tools { display: inline-flex; gap: .125rem; margin-left: auto; }

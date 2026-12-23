@@ -3,13 +3,14 @@
   import { page } from "$app/stores";
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
+  import SearchField from "$lib/components/SearchField.svelte";
+  import EmptyState from "$lib/components/EmptyState.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import OneTimePassword from "$lib/components/OneTimePassword.svelte";
   import * as Avatar from "$lib/components/ui/avatar/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
   import * as Table from "$lib/components/ui/table/index.js";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
@@ -18,7 +19,6 @@
   import { Label } from "$lib/components/ui/label/index.js";
   import { confirmAction } from "$lib/confirm.svelte";
   import { memberActionError } from "$lib/member-rules";
-  import { cn } from "$lib/utils.js";
 
   type Role = "admin" | "creator";
   type Member = { userId: string; name: string; username: string | null; email: string; role: Role; appAdmin: boolean; otherWorkspaces: number; createdHere: boolean; joinedAt: string | Date };
@@ -36,7 +36,7 @@
   const adminCount = $derived(members.filter((member) => member.role === "admin").length);
 
   const ROLES: Array<{ id: Role; label: string; body: string; icon: string }> = [
-    { id: "creator", label: "Creator", icon: "pen", body: "Membuat, mengedit, merender, dan mengunduh konten." },
+    { id: "creator", label: "Creator", icon: "pen", body: "Membuat, mengedit, merender, dan men-download konten." },
     { id: "admin", label: "Admin", icon: "shield", body: "Semua yang Creator bisa, plus template, brand, sumber otomatis, profil caption, akun publikasi, dan anggota." },
   ];
   const refusal = (member: Member, action: "role" | "remove" | "password") => memberActionError(data.actor, member, action);
@@ -153,7 +153,7 @@
 
 <svelte:head><title>Anggota · Ngomten</title></svelte:head>
 
-<div data-slot="page" class="grid gap-6">
+<div data-slot="page">
   <PageHeader title="Anggota" description={`Siapa saja yang bisa masuk ke ${workspaceName}, dan apa yang boleh mereka lakukan.`}>
     {#snippet actions()}<Button onclick={openAdd}><Icon name="plus" />Tambah anggota</Button>{/snippet}
   </PageHeader>
@@ -161,7 +161,7 @@
   <!-- The two roles, in the user's words. -->
   <section class="grid gap-3 sm:grid-cols-2" aria-label="Peran di workspace">
     {#each ROLES as item (item.id)}
-      <div class="bg-card flex gap-3 rounded-xl border p-4">
+      <div class="box-tile flex gap-3">
         <span class="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-lg"><Icon name={item.icon} size={16} /></span>
         <span class="grid gap-0.5">
           <span class="flex items-center gap-2 font-medium">{item.label}<span class="text-muted-foreground text-xs font-normal tabular-nums">{item.id === "admin" ? adminCount : members.length - adminCount} orang</span></span>
@@ -172,24 +172,15 @@
   </section>
 
   <section class="flex flex-wrap items-center gap-2" aria-label="Cari anggota">
-    <div class="relative min-w-0 basis-full md:basis-80">
-      <Label class="sr-only" for="member-search">Cari anggota</Label>
-      <Icon name="search" size={16} class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2" />
-      <Input id="member-search" type="search" bind:value={search} placeholder="Cari nama atau email…" autocomplete="off" class="bg-background h-9 pl-8" />
-    </div>
+    <SearchField id="member-search" label="Cari anggota" placeholder="Cari nama atau email…" bind:value={search} onsearch={() => {}} slash class="flex-1 basis-40 md:max-w-80" />
     <span class="text-muted-foreground text-sm tabular-nums md:ms-auto">{members.length} anggota{invites.length ? ` · ${invites.length} diundang` : ""}</span>
   </section>
 
-  <div class="bg-card overflow-hidden rounded-lg border" role="region" aria-label="Daftar anggota">
+  <div class="box-flush" role="region" aria-label="Daftar anggota">
     {#if visible.length === 0 && visibleInvites.length === 0}
-      <Empty.Root class="border-0">
-        <Empty.Header>
-          <Empty.Media variant="icon"><Icon name="users" /></Empty.Media>
-          <Empty.Title>{search ? "Tidak ada yang cocok" : "Belum ada anggota"}</Empty.Title>
-          <Empty.Description>{search ? "Coba nama atau email lain." : "Tambahkan tim Anda lewat email."}</Empty.Description>
-        </Empty.Header>
-        {#if !search}<Empty.Content><Button onclick={openAdd}><Icon name="plus" />Tambah anggota</Button></Empty.Content>{/if}
-      </Empty.Root>
+      <EmptyState icon="users" text={search ? "Tidak ada anggota yang cocok." : "Belum ada anggota di workspace ini."}>
+        {#if search}<Button variant="outline" onclick={() => (search = "")}>Tampilkan semua</Button>{:else}<Button onclick={openAdd}><Icon name="plus" />Tambah anggota</Button>{/if}
+      </EmptyState>
     {:else}
       <Table.Root class="table-fixed">
         <Table.Header class="bg-muted/40">
@@ -210,13 +201,13 @@
                   <span class="grid min-w-0 gap-0.5">
                     <span class="flex min-w-0 items-center gap-1.5 font-medium"><span class="truncate">{member.name}</span>{#if self}<span class="text-muted-foreground shrink-0 text-xs font-normal">(Anda)</span>{/if}</span>
                     <span class="text-muted-foreground truncate text-xs">{member.email}</span>
-                    <span class="flex gap-1 sm:hidden"><Badge variant={member.role === "admin" ? "default" : "secondary"}>{member.role === "admin" ? "Admin" : "Creator"}</Badge></span>
+                    <span class="flex gap-1 sm:hidden"><Badge variant={member.role === "admin" ? "secondary" : "outline"}>{member.role === "admin" ? "Admin" : "Creator"}</Badge></span>
                   </span>
                 </div>
               </Table.Cell>
               <Table.Cell class="max-sm:hidden">
                 <span class="flex flex-wrap items-center gap-1">
-                  <Badge variant={member.role === "admin" ? "default" : "secondary"}>{member.role === "admin" ? "Admin" : "Creator"}</Badge>
+                  <Badge variant={member.role === "admin" ? "secondary" : "outline"}>{member.role === "admin" ? "Admin" : "Creator"}</Badge>
                   {#if member.appAdmin}<Badge variant="outline" title="App Admin: mengelola seluruh aplikasi">App Admin</Badge>{/if}
                 </span>
               </Table.Cell>
@@ -302,7 +293,7 @@
         <div class="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Peran">
           {#each ROLES as item (item.id)}
             <button type="button" role="radio" aria-checked={role === item.id} onclick={() => (role = item.id)}
-              class={cn("focus-visible:ring-ring/50 grid gap-1 rounded-lg border p-3 text-start outline-none focus-visible:ring-[3px]", role === item.id ? "border-foreground/80 shadow-sm" : "hover:border-foreground/30")}>
+              class="box-pick grid content-start gap-1">
               <span class="flex items-center gap-2 text-sm font-medium"><Icon name={item.icon} size={15} />{item.label}</span>
               <span class="text-muted-foreground text-xs">{item.body}</span>
             </button>

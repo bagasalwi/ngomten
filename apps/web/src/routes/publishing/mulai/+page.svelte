@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import { page } from "$app/stores";
   import { toast } from "svelte-sonner";
-  import BackLink from "$lib/components/BackLink.svelte";
+  import PageHeader from "$lib/components/PageHeader.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import StepBar from "$lib/components/StepBar.svelte";
   import MetaGuideArt, { type GuideStep } from "$lib/components/publish/MetaGuideArt.svelte";
@@ -212,7 +212,7 @@
     {#if lookup && lookup.accounts.length > 1 && next !== "fix"}
       <div class="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Akun Instagram">
         {#each lookup.accounts as choice (choice.igUserId)}
-          <label class="bg-card has-[:checked]:border-foreground/80 flex cursor-pointer items-center gap-3 rounded-lg border p-3 has-[:checked]:shadow-sm">
+          <label class="box-pick flex items-center gap-3">
             <input type="radio" class="accent-foreground" name={`ig-choice-${target === first ? "first" : "long"}`} value={choice.igUserId} checked={target.choice === choice.igUserId} onchange={() => (target.choice = choice.igUserId)} />
             <span class="grid min-w-0"><span class="truncate text-sm font-medium">@{choice.username}</span><span class="text-muted-foreground truncate text-xs">Halaman {choice.pageName}</span></span>
           </label>
@@ -222,14 +222,8 @@
   {/if}
 {/snippet}
 
-<div data-slot="page" class="grid gap-6">
-  <header class="grid gap-3">
-    <BackLink href="/publishing" label="Akun publikasi" />
-    <h1 class="font-serif text-4xl leading-[1.05] font-normal tracking-tight text-balance md:text-5xl">
-      {#if current.id === "selesai"}Publikasi <em class="font-semibold">siap.</em>{:else}Siapkan <em class="font-semibold">publikasi.</em>{/if}
-    </h1>
-    <p class="text-muted-foreground max-w-2xl text-base">Hubungkan Instagram{data.metaToken ? ", Facebook," : ""} dan TikTok sekali, lalu post langsung dari Ngomten.</p>
-  </header>
+<div data-slot="page">
+  <PageHeader title={current.id === "selesai" ? "Publikasi siap" : "Siapkan publikasi"} back={{ href: "/publishing", label: "Akun publikasi" }} description={`Hubungkan Instagram${data.metaToken ? ", Facebook," : ""} dan TikTok sekali, lalu post langsung dari Ngomten.`} />
 
   {#if !data.isAdmin}
     <Alert.Root><Icon name="info" /><Alert.Description>Minta admin workspace menghubungkan akun.</Alert.Description></Alert.Root>
@@ -247,12 +241,12 @@
       <Card.Content class="grid grid-cols-[minmax(0,1fr)] gap-5">
         {#if current.id === "akun"}
           <div class="grid gap-3 sm:grid-cols-2">
-            <label class="bg-card has-[:checked]:border-foreground/80 flex cursor-pointer items-start gap-3 rounded-xl border p-4 has-[:checked]:shadow-sm">
+            <label class="box-pick flex items-start gap-3">
               <Checkbox bind:checked={wantInstagram} aria-label="Siapkan Instagram" class="mt-0.5" />
               <Icon name="instagram" size={22} />
               <span class="grid min-w-0 gap-0.5"><span class="text-sm font-medium">Instagram</span><span class="text-muted-foreground text-xs">{connectedText(byPlatform("instagram"))}</span></span>
             </label>
-            <label class={cn("bg-card flex items-start gap-3 rounded-xl border p-4", data.tiktokEnabled ? "has-[:checked]:border-foreground/80 cursor-pointer has-[:checked]:shadow-sm" : "opacity-70")}>
+            <label class="box-pick flex items-start gap-3" data-off={!data.tiktokEnabled}>
               <Checkbox bind:checked={wantTiktok} disabled={!data.tiktokEnabled} aria-label="Siapkan TikTok" class="mt-0.5" />
               <Icon name="tiktok" size={22} />
               <span class="grid min-w-0 gap-0.5"><span class="text-sm font-medium">TikTok</span><span class="text-muted-foreground text-xs">{data.tiktokEnabled ? connectedText(byPlatform("tiktok")) : "Belum tersedia di server ini"}</span></span>
@@ -264,7 +258,7 @@
 
         {:else if current.id === "persiapan"}
           {#snippet prepItem(key: "professional" | "page" | "app", title: string, how: string[])}
-            <li class="grid gap-2 rounded-lg border p-3">
+            <li class="box-tile grid gap-2">
               <label class="flex cursor-pointer items-start gap-3">
                 <Checkbox bind:checked={prep[key]} class="mt-0.5" aria-label={title} />
                 <span class="text-sm font-medium">{title}</span>
@@ -305,18 +299,18 @@
               <ol class="grid gap-3">
                 {#each GUIDE as item, n (item.art)}
                   <li>
-                    <button type="button" class={cn("hover:bg-muted/50 grid w-full grid-cols-[1.75rem_minmax(0,1fr)] gap-3 rounded-lg border p-3 text-start", guideAt === n && "border-foreground/60 bg-muted/40")} aria-current={guideAt === n ? "step" : undefined} onclick={() => (guideAt = n)}>
-                      <span class={cn("grid size-7 place-items-center rounded-full text-xs font-semibold tabular-nums", guideAt === n ? "bg-primary text-primary-foreground" : "bg-muted")}>{n + 1}</span>
+                    <button type="button" class="box-pick grid w-full grid-cols-[1.75rem_minmax(0,1fr)] gap-3" aria-current={guideAt === n ? "step" : undefined} onclick={() => (guideAt = n)}>
+                      <span class="bg-muted grid size-7 place-items-center rounded-full text-xs font-semibold tabular-nums">{n + 1}</span>
                       <span class="grid gap-1">
                         <span class="text-sm font-medium">{item.title}</span>
                         <span class="text-muted-foreground text-sm">{item.text}{#if item.art === "copy"}{" "}<code class="bg-muted rounded px-1">EAA</code>{/if}</span>
                       </span>
                     </button>
                     {#if item.art === "explorer"}
-                      <Button class="mt-2 ms-10 w-fit" size="sm" href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer">Buka Graph API Explorer<Icon name="external-link" size={14} /></Button>
+                      <Button variant="outline" class="mt-2 ms-10 w-fit" size="sm" href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer">Buka Graph API Explorer<Icon name="external-link" size={14} /></Button>
                     {:else if item.art === "permissions"}
                       <div class="mt-2 ms-10 flex flex-wrap items-center gap-1.5">
-                        {#each PERMISSIONS as permission (permission)}<code class="bg-muted rounded-md border px-2 py-0.5 text-xs">{permission}</code>{/each}
+                        {#each PERMISSIONS as permission (permission)}<code class="bg-muted rounded px-2 py-0.5 text-xs">{permission}</code>{/each}
                         <Button variant="outline" size="sm" onclick={copyPermissions}><Icon name="copy" size={14} />Salin semua nama izin</Button>
                       </div>
                     {/if}
@@ -367,7 +361,7 @@
           {@const ig = byPlatform("instagram")}
           {@const fb = byPlatform("facebook")}
           {@const tt = byPlatform("tiktok")}
-          <dl class="divide-y rounded-lg border" data-testid="publish-summary">
+          <dl class="box-flush divide-y" data-testid="publish-summary">
             <div class="grid gap-1 p-3 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:items-center">
               <dt class="flex items-center gap-2 text-sm font-medium"><Icon name="instagram" size={16} />Instagram</dt>
               <dd class="text-sm">{connectedText(ig)}</dd>

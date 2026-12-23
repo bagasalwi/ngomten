@@ -77,10 +77,10 @@
       {#if data.images.length}
         <div class="grid gap-1">
           <h3 class="text-sm font-semibold">Gambar dari artikel</h3>
-          <p class="text-muted-foreground text-xs">Yang berhasil diunduh ada di Media konten dan bisa dipilih di panel Gambar.</p>
+          <p class="text-muted-foreground text-xs">Yang berhasil di-download ada di Media konten dan bisa dipilih di panel Gambar.</p>
           <ul class="m-0 flex list-none flex-wrap gap-2 p-0">
             {#each data.images as image (image.url)}
-              <li><a href={image.url} target="_blank" rel="noopener noreferrer" class="block size-20 overflow-hidden rounded-md border" title={image.assetId ? "Tersimpan di Media" : "Tidak bisa diunduh"}><img src={image.url} alt="" class="size-full object-cover" loading="lazy" referrerpolicy="no-referrer" /></a></li>
+              <li><a href={image.url} target="_blank" rel="noopener noreferrer" class="block size-20 overflow-hidden rounded-md border" title={image.assetId ? "Tersimpan di Media" : "Tidak bisa di-download"}><img src={image.url} alt="" class="size-full object-cover" loading="lazy" referrerpolicy="no-referrer" /></a></li>
             {/each}
           </ul>
         </div>

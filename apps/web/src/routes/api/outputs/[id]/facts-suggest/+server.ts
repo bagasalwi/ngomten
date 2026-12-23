@@ -24,7 +24,7 @@ export const POST: RequestHandler = async ({ params, locals }) => {
   const [output] = await db.select({ contentId: schema.contentOutputs.contentId, templateId: schema.contentOutputs.templateId, config: schema.contentOutputs.config }).from(schema.contentOutputs).where(eq(schema.contentOutputs.id, params.id)).limit(1);
   if (!output) throw error(404, "Output not found");
   const config = (output.config || {}) as Record<string, any>;
-  if (!isReelsFacts(output.templateId) && !isReelsFacts(config.layoutStyle)) return json({ error: "Output ini tidak memakai template Fakta." }, { status: 400 });
+  if (!isReelsFacts(output.templateId) && !isReelsFacts(config.layoutStyle)) return json({ error: "Desain ini tidak memakai template Fakta." }, { status: 400 });
   const contentId = output.contentId;
 
   const [content] = await db.select({ title: schema.contents.title, sourceText: schema.contents.sourceText, context: schema.contents.context }).from(schema.contents).where(eq(schema.contents.id, contentId)).limit(1);

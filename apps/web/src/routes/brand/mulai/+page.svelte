@@ -3,7 +3,8 @@
   import { page } from "$app/stores";
   import { onMount, tick, untrack } from "svelte";
   import { toast } from "svelte-sonner";
-  import BackLink from "$lib/components/BackLink.svelte";
+  import PageHeader from "$lib/components/PageHeader.svelte";
+  import StepBar from "$lib/components/StepBar.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import TemplatePreview from "$lib/components/TemplatePreview.svelte";
   import HexColorControl from "$lib/components/HexColorControl.svelte";
@@ -338,10 +339,6 @@
   });
 
   const hint = "text-muted-foreground text-xs";
-  const choiceCard = (active: boolean) => cn(
-    "bg-card focus-visible:ring-ring/50 grid gap-2 rounded-xl border p-3 text-start transition-[border-color,box-shadow] outline-none focus-visible:ring-[3px]",
-    active ? "border-foreground/80 shadow-sm" : "hover:border-foreground/30",
-  );
 </script>
 
 <svelte:head><title>Siapkan workspace · Ngomten</title></svelte:head>
@@ -376,15 +373,8 @@
   </div>
 {/snippet}
 
-<div data-slot="page" class="grid gap-6">
-  <!-- The dashboard's voice: a serif title with the workspace name in the bold italic. -->
-  <header class="grid gap-3">
-    <BackLink href="/brand" label="Brand" />
-    <h1 class="font-serif text-4xl leading-[1.05] font-normal tracking-tight text-balance md:text-5xl">
-      Siapkan <em class="font-semibold">{name.trim() || "workspace"}.</em>
-    </h1>
-    <p class="text-muted-foreground max-w-2xl text-base">Nama, logo, warna, font, desain, dan caption dalam enam langkah. Setiap langkah boleh dilewati, dan semuanya bisa diubah lagi nanti.</p>
-  </header>
+<div data-slot="page">
+  <PageHeader title={`Siapkan ${name.trim() || "workspace"}`} back={{ href: "/brand", label: "Brand" }} description="Nama, logo, warna, font, desain, dan caption, satu per satu. Setiap langkah boleh dilewati, dan semuanya bisa diubah lagi nanti." />
 
   {#if done}
     <Card.Root role="region" aria-labelledby="setup-done-title" data-testid="setup-done">
@@ -414,41 +404,24 @@
       </Alert.Root>
     {/if}
 
-    <!-- Steps: a bar per step, filled up to the current one; every step can be opened. On phones
-         only the current step is named. -->
-    <nav id="setup-steps" aria-label="Langkah panduan" class="scroll-mt-20">
-      <ol class="grid grid-cols-7 gap-1.5 sm:gap-2">
-        {#each STEPS as item, index (item.id)}
-          <li>
-            <button type="button" class="focus-visible:ring-ring/50 grid w-full gap-1.5 rounded-md py-1 text-start outline-none focus-visible:ring-[3px]" aria-current={index === step ? "step" : undefined} onclick={() => go(index)}>
-              <span class={cn("h-1 rounded-full", index <= step ? "bg-primary" : "bg-muted")} aria-hidden="true"></span>
-              <span class={cn("flex items-center gap-1 text-xs whitespace-nowrap", index === step ? "text-foreground font-medium max-sm:col-span-full" : "text-muted-foreground max-sm:sr-only")}>
-                <span class="tabular-nums max-sm:hidden">{index + 1}.</span>{item.label}
-                {#if index < step}<Icon name="check" size={12} /><span class="sr-only">(dilewati atau selesai)</span>{/if}
-              </span>
-            </button>
-          </li>
-        {/each}
-      </ol>
-    </nav>
+    <StepBar id="setup-steps" label="Langkah panduan" steps={STEPS} current={step} onselect={go} />
 
     <div class="grid items-start gap-4 lg:grid-cols-12">
       <Card.Root class={cn("min-w-0", wide ? "lg:col-span-12" : "lg:col-span-7")} role="region" aria-labelledby="setup-step-title" data-testid={`setup-step-${current.id}`}>
         <Card.Header>
-          <span class="text-muted-foreground text-xs tabular-nums">{step < LAST ? `Langkah ${step + 1} dari ${LAST}` : "Langkah terakhir"}</span>
           <Card.Title id="setup-step-title" tabindex={-1} class="text-lg outline-none">{current.title}</Card.Title>
           <Card.Description>{current.description}</Card.Description>
         </Card.Header>
 
         <Card.Content class="grid grid-cols-[minmax(0,1fr)] gap-5">
           {#if current.id === "nama"}
-            <div class="bg-muted/40 grid gap-2 rounded-lg border p-3" data-testid="setup-website">
+            <div class="box-note grid gap-2" data-testid="setup-website">
               <Label for="setup-website">Website</Label>
               <div class="flex flex-wrap gap-2">
                 <Input id="setup-website" class="min-w-0 flex-1 basis-48" value={brand.website} placeholder="namamedia.com" maxlength={100} autocomplete="off" inputmode="url"
                   oninput={(event) => (brand = { ...brand, website: event.currentTarget.value })}
                   onkeydown={(event) => { if (event.key === "Enter") { event.preventDefault(); void importWebsite(); } }} />
-                <Button variant="outline" onclick={importWebsite} disabled={siteBusy || !brand.website.trim()} data-testid="setup-website-import"><Icon name="sparkles" size={15} />{siteBusy ? "Membaca…" : "Isi dari website"}</Button>
+                <Button variant="outline" onclick={importWebsite} disabled={siteBusy || !brand.website.trim()} data-testid="setup-website-import"><Icon name="website" size={15} />{siteBusy ? "Membaca…" : "Isi dari website"}</Button>
               </div>
               <span class={hint} aria-live="polite">{siteNote || "Ngomten membaca logo, warna tema, dan akun media sosial dari halaman depan website Anda. Hanya kolom yang masih kosong yang diisi."}</span>
               {#if siteName}
@@ -507,9 +480,9 @@
                 onkeydown={(event) => radioKeys(event, paletteChoices.map((choice) => choice.id), selectedPalette, (index) => usePalette(paletteChoices[index].colors))}>
                 {#each paletteChoices as choice, index (choice.id)}
                   {@const active = selectedPalette === choice.id}
-                  <button type="button" role="radio" aria-checked={active} tabindex={active || (!selectedPalette && index === 0) ? 0 : -1} class={choiceCard(active)} onclick={() => usePalette(choice.colors)} data-testid={`palette-${choice.id}`}>
+                  <button type="button" role="radio" aria-checked={active} tabindex={active || (!selectedPalette && index === 0) ? 0 : -1} class="box-pick grid gap-2" onclick={() => usePalette(choice.colors)} data-testid={`palette-${choice.id}`}>
                     <span class="flex h-8 overflow-hidden rounded-md border" aria-hidden="true">{#each swatches(choice.colors) as color, i (i)}<span class="flex-1" style:background={color}></span>{/each}</span>
-                    <span class="flex items-center gap-1.5 text-sm font-medium">{#if choice.id === "logo"}<Icon name="sparkles" size={14} />{/if}{choice.label}</span>
+                    <span class="text-sm font-medium">{choice.label}</span>
                   </button>
                 {/each}
               </div>
@@ -541,7 +514,7 @@
                 onkeydown={(event) => radioKeys(event, pairIds, fontPairId, (index) => { const pair = SETUP_FONT_PAIRS[index]; style = { ...style, headlineFont: pair.headline, bodyFont: pair.body }; })}>
                 {#each SETUP_FONT_PAIRS as pair (pair.id)}
                   {@const active = fontPairId === pair.id}
-                  <button type="button" role="radio" aria-checked={active} tabindex={active || (!fontPairId && pair.id === "netral") ? 0 : -1} class={cn(choiceCard(active), "gap-1")} onclick={() => (style = { ...style, headlineFont: pair.headline, bodyFont: pair.body })}>
+                  <button type="button" role="radio" aria-checked={active} tabindex={active || (!fontPairId && pair.id === "netral") ? 0 : -1} class="box-pick grid gap-1" onclick={() => (style = { ...style, headlineFont: pair.headline, bodyFont: pair.body })}>
                     <span class="flex items-baseline justify-between gap-2">
                       <span class="truncate text-2xl leading-tight font-bold" style:font-family={fontStackOf(pair.headline)}>Judul berita</span>
                       <span class="text-muted-foreground shrink-0 text-xs font-medium">{pair.label}</span>
@@ -574,11 +547,11 @@
             <SetupCaptionStep bind:draft={captionDraft} {manualStyle} />
 
           {:else}
-            <dl class="divide-y rounded-lg border">
+            <dl class="box-flush divide-y">
               {#each [
                 { label: "Nama", go: 0 }, { label: "Akun", go: 0 }, { label: "Logo", go: 1 }, { label: "Warna", go: 2 }, { label: "Font", go: 3 }, { label: "Desain", go: 4 }, { label: "Caption", go: 5 },
               ] as row (row.label)}
-                <div class="flex items-center gap-3 px-4 py-2.5">
+                <div class="flex items-center gap-3 px-3 py-2.5">
                   <dt class="text-muted-foreground w-16 shrink-0 text-sm">{row.label}</dt>
                   <dd class="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm">
                     {#if row.label === "Nama"}<span class="truncate font-medium">{name.trim() || "—"}</span>
@@ -598,7 +571,7 @@
                 </div>
               {/each}
             </dl>
-            <div class="flex items-start gap-2 rounded-lg border p-3">
+            <div class="flex items-start gap-2">
               <Checkbox id="setup-new-images" data-testid="setup-new-images" checked={newImages} onCheckedChange={(checked) => (newImagesChoice = checked === true)} class="mt-0.5" />
               <Label for="setup-new-images" class="grid gap-1 font-normal">
                 <span>Pakai juga untuk gambar dan carousel baru</span>

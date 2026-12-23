@@ -206,7 +206,7 @@
   async function assignSlot(slot: string, file: File) {
     const target = parseRankingSlot(slot);
     const rowId = target ? rows[target.index]?.id : undefined;
-    if (!target || !rowId) throw new Error("Baris ini sudah tidak ada. Pilih gambar lain di preview.");
+    if (!target || !rowId) throw new Error("Baris ini sudah tidak ada. Pilih gambar lain di pratinjau.");
     if (target.part === "still") {
       if (!uploadImage) throw new Error("Gambar tidak bisa diunggah di sini.");
       const asset = await uploadImage(file);
@@ -262,7 +262,7 @@
         maxLength={RANKING_TEXT_LIMITS.title}
         placeholder="WEEKLY ANIME RATING"
         emphasis="warna aksen"
-        hint="Tulis **kata** untuk warna aksen. Teks mengecil otomatis agar muat."
+        hint="Kata yang ditebalkan memakai warna aksen. Teks mengecil otomatis agar muat."
         {disabled}
       />
       <div class="ins-label" role="group" aria-labelledby={id("parts-label")}>
@@ -482,7 +482,7 @@
   .rk-danger:hover:not(:disabled), .rk-danger:focus-visible { color: var(--destructive); }
   .rk-add { width: 100%; min-height: 2.75rem; }
   .rk-rows { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
-  .rk-row { display: grid; gap: .5rem; min-width: 0; padding: .5rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--card); }
+  .rk-row { display: grid; gap: .5rem; min-width: 0; padding: .5rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); background: var(--card); }
   .rk-row.is-open { border-color: color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); }
   /* The row of the image slot selected in the preview: ink (DESIGN.md: selected states are ink). */
   .rk-row.is-slot { border-color: var(--foreground); box-shadow: 0 0 0 1px var(--foreground); }

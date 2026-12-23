@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import { goto, invalidateAll } from "$app/navigation";
   import { toast } from "svelte-sonner";
+  import EmptyState from "$lib/components/EmptyState.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import LinkTabs from "$lib/components/LinkTabs.svelte";
@@ -12,7 +13,6 @@
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
@@ -300,7 +300,7 @@
   const summary = $derived([
     { label: "Total storage", value: formatBytes(totalBytes), hint: `${(data.totalStorageCount || 0) + data.library.files} file aktif` },
     { label: "Sumber konten", value: data.localCount || 0, hint: "gambar dan video unggahan" },
-    { label: "Hasil render", value: data.renderedCount || 0, hint: "siap diunduh" },
+    { label: "Hasil render", value: data.renderedCount || 0, hint: "siap di-download" },
     { label: "Pustaka", value: data.library.files, hint: data.library.files ? formatBytes(data.library.bytes) : "belum ada file" },
   ]);
 </script>
@@ -313,7 +313,7 @@
   <AssetMenu sort={data.sort} options={sortOptions} trashFiles={data.trash.files} trashHref={href({ tab: "trash" })} onsort={(value) => filterTo({ sort: value })} class={className} />
 {/snippet}
 
-<div data-slot="page" class="grid gap-4 md:gap-6">
+<div data-slot="page">
   <PageHeader title={tab === "trash" ? "Tempat sampah" : "Aset"} listFirst={tab !== "trash"} back={tab === "trash" ? { href: "/assets", label: "Aset" } : undefined}
     description={tab === "trash" ? `File yang dihapus tetap tersimpan ${days} hari, lalu terhapus permanen.${data.trash.files ? ` Sekarang ${data.trash.files} file, ${formatBytes(data.trash.bytes)}.` : ""}` : "Semua file workspace: sumber dan hasil render tiap konten, plus Pustaka untuk file yang dipakai berulang."}>
     {#snippet actions()}
@@ -335,7 +335,7 @@
   <p class="text-muted-foreground -mt-2 text-sm tabular-nums md:hidden" data-testid="asset-totals">{formatBytes(totalBytes)} · {data.localCount || 0} sumber · {data.renderedCount || 0} hasil render · {data.library.files} di Pustaka</p>
   <div class="grid grid-cols-4 gap-2 max-md:hidden" aria-label="Ringkasan aset" role="group">
     {#each summary as item (item.label)}
-      <div class="bg-card grid gap-0.5 rounded-xl border px-4 py-3">
+      <div class="box-tile grid gap-0.5">
         <span class="text-muted-foreground text-xs">{item.label}</span>
         <span class="text-xl font-semibold tabular-nums">{item.value}</span>
         <span class="text-muted-foreground truncate text-xs">{item.hint}</span>
@@ -350,11 +350,11 @@
     <!-- Housekeeping, not what the page is opened for: one line until it is wanted. -->
     <Card.Root class="gap-0 py-0" role="region" aria-labelledby="heavy-videos-title">
       <details class="group" data-testid="heavy-videos">
-      <summary class="hover:bg-muted/40 flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-2.5 md:px-6 [&::-webkit-details-marker]:hidden">
+      <summary class="hover:bg-muted/40 flex min-h-12 cursor-pointer list-none items-center gap-3 px-(--card-spacing) py-2.5 [&::-webkit-details-marker]:hidden">
         <span class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2"><strong id="heavy-videos-title" class="text-sm font-medium">Video sumber besar</strong><span class="text-muted-foreground text-xs tabular-nums">{heavyVideos.length} video, {formatBytes(data.heavy.totalBytes)}</span></span>
         <Icon name="chevron-down" size={16} class="text-muted-foreground shrink-0 transition-transform group-open:rotate-180" />
       </summary>
-      <div class="flex flex-wrap items-center gap-3 border-t px-4 py-3 md:px-6">
+      <div class="flex flex-wrap items-center gap-3 border-t px-(--card-spacing) py-3">
         <p class="text-muted-foreground flex-1 basis-64 text-sm">Video dari konten lebih dari 30 hari lalu. Perkecil ke 720p untuk menghemat ruang; desain tetap memakai videonya dan masih bisa dirender ulang.</p>
         {#if heavyWaiting.length > 1}
           <Button variant="outline" size="sm" onclick={() => slim(heavyWaiting.map((video: any) => video.id))} disabled={slimming !== null}>
@@ -364,7 +364,7 @@
       </div>
       <ul class="divide-y border-t">
         {#each heavyVideos.slice(0, 12) as video (video.id)}
-          <li class="flex flex-wrap items-center gap-3 px-4 py-3 md:px-6">
+          <li class="flex flex-wrap items-center gap-3 px-(--card-spacing) py-3">
             <Icon name="film" size={18} class="text-muted-foreground shrink-0" />
             <div class="grid min-w-0 flex-1 gap-0.5">
               <a href="/content/{video.contentId}" class="truncate text-sm font-medium hover:underline">{video.contentTitle}</a>
@@ -388,15 +388,9 @@
   {#if tab === "trash"}
     <section class="grid gap-3" aria-label="File di Tempat sampah">
       {#if data.trashed.length === 0}
-        <Empty.Root class="bg-card rounded-lg border">
-          <Empty.Header>
-            <Empty.Media variant="icon"><Icon name="trash" /></Empty.Media>
-            <Empty.Title>Tempat sampah kosong</Empty.Title>
-            <Empty.Description>File yang dihapus dari Aset muncul di sini dan bisa dipulihkan selama {days} hari.</Empty.Description>
-          </Empty.Header>
-        </Empty.Root>
+        <EmptyState card icon="trash" text={`Tempat sampah kosong: file yang dihapus tersimpan di sini selama ${days} hari.`} />
       {:else}
-        <ul class="bg-card divide-y rounded-lg border" data-testid="trash-list">
+        <ul class="box-flush divide-y" data-testid="trash-list">
           {#each data.trashed as entry (entry.id)}
             <li class="flex flex-wrap items-center gap-3 px-4 py-3">
               <span class="bg-muted text-muted-foreground grid size-11 shrink-0 place-items-center overflow-hidden rounded-md border">
@@ -460,12 +454,12 @@
     </section>
 
     {#if selected.size > 0}
-      <div class="bg-muted/60 flex min-h-11 flex-wrap items-center gap-2 rounded-lg border px-3 py-1.5 text-sm" role="toolbar" aria-label="Aksi untuk file terpilih" data-testid="asset-bulk">
+      <div class="bg-muted/60 flex min-h-11 flex-wrap items-center gap-2 rounded-xl border px-3 py-1.5 text-sm" role="toolbar" aria-label="Aksi untuk file terpilih" data-testid="asset-bulk">
         <span class="font-medium tabular-nums">{selected.size} dipilih</span>
         <Button variant="ghost" size="sm" onclick={() => (selected = new Set())}>Batal</Button>
         <span class="ms-auto flex flex-wrap items-center gap-2">
           {#if selectedFiles.some((file) => file.isStored)}
-            <a href={zipHref} download class={buttonVariants({ variant: "outline", size: "sm" })} title="Satu ZIP berisi file yang dipilih"><Icon name="download" size={15} />Unduh ZIP</a>
+            <a href={zipHref} download class={buttonVariants({ variant: "outline", size: "sm" })} title="Satu ZIP berisi file yang dipilih"><Icon name="download" size={15} />Download ZIP</a>
           {/if}
           {#if tab === "library"}<Button variant="outline" size="sm" onclick={() => askMove(selectedFiles)}><Icon name="folder" size={15} />Koleksi</Button>{/if}
           <Button variant="outline" size="sm" class="hover:text-destructive" onclick={() => void removeFiles(selectedFiles)} disabled={working} data-testid="bulk-delete"><Icon name="trash" size={15} />Hapus</Button>
@@ -474,21 +468,14 @@
     {/if}
 
     {#if files.length === 0 && !(tab === "library" && !isFiltered)}
-      <Empty.Root class="bg-card rounded-lg border">
-        <Empty.Header>
-          <Empty.Media variant="icon"><Icon name="assets" /></Empty.Media>
-          <Empty.Title>{isFiltered ? "Tidak ada file yang cocok" : "Belum ada file"}</Empty.Title>
-          <Empty.Description>{isFiltered ? "Ubah kata pencarian atau hapus filter." : "File sumber dan hasil render muncul di sini setelah ada konten."}</Empty.Description>
-        </Empty.Header>
-        {#if isFiltered}<Empty.Content><Button variant="outline" href={href({ q: "", type: "all", filter: "all", folder: "" })}>Hapus filter</Button></Empty.Content>{/if}
-      </Empty.Root>
+      <EmptyState card icon="assets" text={isFiltered ? "Tidak ada file yang cocok." : "Belum ada file: sumber dan hasil render muncul di sini."}>{#if isFiltered}<Button variant="outline" href={href({ q: "", type: "all", filter: "all", folder: "" })}>Tampilkan semua</Button>{/if}</EmptyState>
     {:else}
       <div class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6" data-testid="asset-grid">
         {#if tab === "library"}
           <button type="button" onclick={() => fileInput?.click()} disabled={uploading > 0}
             ondragover={(event) => { event.preventDefault(); dragging = true; }} ondragleave={() => (dragging = false)}
             ondrop={(event) => { event.preventDefault(); dragging = false; void uploadFiles(event.dataTransfer?.files); }}
-            class={cn("text-muted-foreground hover:text-foreground hover:border-foreground/40 focus-visible:ring-ring/50 grid min-h-44 place-content-center justify-items-center gap-2 rounded-xl border border-dashed p-4 text-center text-sm outline-none focus-visible:ring-[3px]", dragging && "border-foreground bg-muted text-foreground")}>
+            class={cn("text-muted-foreground hover:text-foreground hover:border-foreground/40 focus-visible:ring-ring/50 grid min-h-44 place-content-center justify-items-center gap-2 rounded-xl border border-dashed p-3 text-center text-sm outline-none focus-visible:ring-[3px]", dragging && "border-foreground bg-muted text-foreground")}>
             <Icon name={uploading ? "loader" : "upload"} size={22} class={uploading ? "animate-spin" : ""} />
             <span class="text-foreground font-medium">{uploading ? `Mengunggah ${uploading} file…` : "Unggah file"}</span>
             <span class="text-xs">{data.folder && data.folder !== "-" ? `Masuk koleksi “${data.folder}”. ` : ""}Gambar sampai 20 MB, video sampai 95 MB. Bisa juga seret ke sini.</span>
@@ -536,7 +523,7 @@
       <form class="grid gap-4" onsubmit={submitName}>
         <Dialog.Header>
           <Dialog.Title>{nameDialog.mode === "rename" ? "Ganti nama" : nameDialog.files.length === 1 ? "Pindahkan ke koleksi" : `Pindahkan ${nameDialog.files.length} file ke koleksi`}</Dialog.Title>
-          <Dialog.Description>{nameDialog.mode === "rename" ? "Nama ini tampil di daftar dan dipakai saat file diunduh. Filenya sendiri tidak berubah." : "Pilih koleksi yang ada atau ketik nama baru. Kosongkan untuk mengeluarkan dari koleksi."}</Dialog.Description>
+          <Dialog.Description>{nameDialog.mode === "rename" ? "Nama ini tampil di daftar dan dipakai saat file di-download. Filenya sendiri tidak berubah." : "Pilih koleksi yang ada atau ketik nama baru. Kosongkan untuk mengeluarkan dari koleksi."}</Dialog.Description>
         </Dialog.Header>
         <div class="grid gap-1.5">
           <Label for="asset-name-field">{nameDialog.mode === "rename" ? "Nama file" : "Koleksi"}</Label>

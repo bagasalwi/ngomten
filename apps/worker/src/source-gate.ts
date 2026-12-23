@@ -20,7 +20,7 @@ export function missingXMedia({ unreadable, downloaded, listed }: XMediaCheck): 
   }
   const listsVideo = listed.some((media) => media.type === "video");
   if (listsVideo && downloaded.length > 0 && !downloaded.some((media) => media.type === "video")) {
-    return "Video di post X ini tidak bisa diunduh dari server.";
+    return "Video di post X ini tidak bisa di-download dari server.";
   }
   return null;
 }

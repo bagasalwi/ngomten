@@ -73,7 +73,7 @@ describe("missingXMedia", () => {
   });
 
   it("asks when the post's video did not download but its photos did", () => {
-    expect(missingXMedia({ unreadable: null, downloaded: [{ type: "image" }], listed: [{ type: "video" }, { type: "image" }] })).toBe("Video di post X ini tidak bisa diunduh dari server.");
+    expect(missingXMedia({ unreadable: null, downloaded: [{ type: "image" }], listed: [{ type: "video" }, { type: "image" }] })).toBe("Video di post X ini tidak bisa di-download dari server.");
   });
 
   it("goes ahead with a downloaded video, even when the post could not be read", () => {

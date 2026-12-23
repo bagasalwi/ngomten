@@ -70,7 +70,7 @@ export async function resolveWhisperLocal(localModel: string, env: Record<string
       return { bin, modelPath, model, threads };
     }
   }
-  throw new Error(`Model whisper tidak ditemukan (${candidates[0]}). Unduh model ggml ke ${whisperModelsDir(env)} atau set WHISPER_MODEL_PATH.`);
+  throw new Error(`Model whisper tidak ditemukan (${candidates[0]}). Download model ggml ke ${whisperModelsDir(env)} atau set WHISPER_MODEL_PATH.`);
 }
 
 /** Arguments for whisper-cli: full JSON with token timings, non-speech tokens suppressed. */

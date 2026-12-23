@@ -18,6 +18,7 @@
 
 <script lang="ts">
   import { onMount, untrack } from "svelte";
+  import Segmented from "$lib/components/Segmented.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
@@ -227,12 +228,7 @@
     <section class="grid gap-2" aria-label={source === "library" ? "Pustaka" : "Gambar di konten ini"}>
       <div class="flex min-h-8 items-center gap-2">
         {#if library && !libraryOnly}
-          <div class="bg-muted inline-flex h-8 items-center rounded-lg p-[3px]" role="group" aria-label="Sumber gambar">
-            {#each [["content", "Di konten ini"], ["library", "Pustaka"]] as const as [key, label] (key)}
-              <button type="button" aria-pressed={source === key} onclick={() => showSource(key)} data-testid={`picker-source-${key}`}
-                class="text-muted-foreground hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground focus-visible:ring-ring/50 inline-flex h-full items-center rounded-md px-2.5 text-sm font-medium outline-none focus-visible:ring-[3px] aria-pressed:shadow-sm">{label}</button>
-            {/each}
-          </div>
+          <Segmented label="Sumber gambar" value={source} onselect={showSource} items={[{ value: "content", label: "Di konten ini", testid: "picker-source-content" }, { value: "library", label: "Pustaka", testid: "picker-source-library" }]} />
           <span class="flex-1"></span>
         {:else}
           <h3 class="flex-1 text-sm font-medium">{libraryOnly ? "Pustaka" : "Gambar di konten ini"}</h3>

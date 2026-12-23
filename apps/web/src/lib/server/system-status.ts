@@ -118,12 +118,12 @@ async function serverChecks(root: string): Promise<StatusCheck[]> {
   const beat = await workerHeartbeat().catch(() => ({ at: null, alive: false, lanes: [] as string[] }));
   checks.push(beat.alive
     ? { id: "worker", group: "Server", label: "Worker", state: "ok", detail: `Berjalan (terakhir terlihat ${ago(beat.at!)}; jalur: ${beat.lanes.join(", ") || "utama"}).` }
-    : { id: "worker", group: "Server", label: "Worker", state: "fail", detail: beat.at ? `Tidak terlihat sejak ${ago(beat.at)}.` : "Belum pernah terlihat.", fix: "Tanpa worker tidak ada yang diproses: unduhan, caption, dan render diam. Nyalakan layanan ngomten-worker (systemctl start ngomten-worker) dan lihat lognya." });
+    : { id: "worker", group: "Server", label: "Worker", state: "fail", detail: beat.at ? `Tidak terlihat sejak ${ago(beat.at)}.` : "Belum pernah terlihat.", fix: "Tanpa worker tidak ada yang diproses: download, caption, dan render diam. Nyalakan layanan ngomten-worker (systemctl start ngomten-worker) dan lihat lognya." });
   const [[stuck]] = await db.execute(sql`SELECT COUNT(*) AS n FROM jobs WHERE status = 'pending' AND scheduled_at < UTC_TIMESTAMP() - INTERVAL 15 MINUTE`) as any;
   const waiting = Number(stuck?.n || 0);
   checks.push(waiting
-    ? { id: "queue", group: "Server", label: "Antrian proses", state: "warn", detail: `${waiting} pekerjaan menunggu lebih dari 15 menit.`, fix: "Biasanya worker mati atau sangat sibuk. Lihat Antrian proses.", href: "/jobs" }
-    : { id: "queue", group: "Server", label: "Antrian proses", state: "ok", detail: "Tidak ada yang tertahan." });
+    ? { id: "queue", group: "Server", label: "Antrean proses", state: "warn", detail: `${waiting} pekerjaan menunggu lebih dari 15 menit.`, fix: "Biasanya worker mati atau sangat sibuk. Lihat Antrean proses.", href: "/jobs" }
+    : { id: "queue", group: "Server", label: "Antrean proses", state: "ok", detail: "Tidak ada yang tertahan." });
 
   // Storage.
   const settings = readStorageSettings();
@@ -215,7 +215,7 @@ async function toolChecks(): Promise<StatusCheck[]> {
   const ytVersion = await toolVersion(ytdlp, ["--version"]);
   checks.push(ytVersion
     ? { id: "yt-dlp", group: "Alat", label: "yt-dlp (impor link video)", state: "ok", detail: `Versi ${ytVersion} (${ytdlp}).` }
-    : { id: "yt-dlp", group: "Alat", label: "yt-dlp (impor link video)", state: "warn", detail: "Tidak ditemukan: video dari link TikTok, Facebook, dan X tidak bisa diunduh.", fix: "Jalankan deploy/install-yt-dlp.sh sebagai user layanan, atau isi YT_DLP_PATH." });
+    : { id: "yt-dlp", group: "Alat", label: "yt-dlp (impor link video)", state: "warn", detail: "Tidak ditemukan: video dari link TikTok, Facebook, dan X tidak bisa di-download.", fix: "Jalankan deploy/install-yt-dlp.sh sebagai user layanan, atau isi YT_DLP_PATH." });
 
   const transcription = await getTranscriptionConfig().catch(() => null);
   if (transcription?.provider === "openai-compatible") {
@@ -254,7 +254,7 @@ async function serviceChecks(): Promise<StatusCheck[]> {
 
   // Publishing: the key that encrypts sessions, then the local service.
   if (!secretsConfigured()) {
-    checks.push({ id: "publishing", group: "Layanan", label: "Posting ke Instagram/TikTok", state: "off", detail: "Tidak diatur: hasil render diunduh dan diposting sendiri.", fix: "Opsional: pasang apps/social-service dan isi SOCIAL_SECRETS_KEY, SOCIAL_SERVICE_TOKEN di .env (docs/social-publishing.md)." });
+    checks.push({ id: "publishing", group: "Layanan", label: "Posting ke Instagram/TikTok", state: "off", detail: "Tidak diatur: hasil render di-download dan diposting sendiri.", fix: "Opsional: pasang apps/social-service dan isi SOCIAL_SECRETS_KEY, SOCIAL_SERVICE_TOKEN di .env (docs/social-publishing.md)." });
   } else {
     const base = (process.env.SOCIAL_SERVICE_URL || "http://127.0.0.1:3021").replace(/\/$/, "");
     const up = await fetch(`${base}/health`, { signal: AbortSignal.timeout(2500) }).then((response) => response.ok, () => false);

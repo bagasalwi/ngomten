@@ -48,13 +48,13 @@
   .tpl-group__count { font-weight: 400; font-variant-numeric: tabular-nums; }
   /* Three cards a row in the panel at its usual width, more as it widens (and on a phone's sheet). */
   .tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr)); gap: .5rem; }
-  .tpl-card { display: grid; align-content: start; gap: .25rem; min-width: 0; padding: .25rem .25rem .375rem; border: 1px solid var(--border); border-radius: .625rem; background: var(--card); color: var(--foreground); text-align: left; cursor: pointer; }
+  .tpl-card { display: grid; align-content: start; gap: 0; min-width: 0; overflow: hidden; padding: 0; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); background: var(--card); color: var(--foreground); text-align: left; cursor: pointer; }
   .tpl-card:hover { border-color: color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); }
   .tpl-card:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   .tpl-card:disabled { cursor: progress; opacity: .7; }
-  .tpl-card[aria-pressed="true"] { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); cursor: default; }
-  .tpl-card__art { display: grid; place-items: center; overflow: hidden; width: 100%; border-radius: .375rem; background: var(--muted); pointer-events: none; }
+  .tpl-card[aria-pressed="true"] { border-color: var(--foreground); box-shadow: 0 0 0 1px var(--foreground); cursor: default; }
+  .tpl-card__art { display: grid; place-items: center; overflow: hidden; width: 100%; background: var(--muted); pointer-events: none; }
   .tpl-card__art > :global(*) { width: 100%; }
-  .tpl-card__name { display: -webkit-box; overflow: hidden; padding: 0 .125rem; font-size: .75rem; font-weight: 600; line-height: 1.3; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
-  .tpl-card__mark { padding: 0 .125rem; font-size: .6875rem; font-weight: 600; }
+  .tpl-card__name { display: -webkit-box; overflow: hidden; margin: .375rem .5rem; font-size: .75rem; font-weight: 600; line-height: 1.3; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+  .tpl-card__mark { margin: -.25rem .5rem .375rem; font-size: .6875rem; font-weight: 600; }
 </style>

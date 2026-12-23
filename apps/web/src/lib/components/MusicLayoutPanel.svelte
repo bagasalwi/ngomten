@@ -17,15 +17,15 @@
   const TITLE: Record<string, { label: string; hint: string; show: boolean; part: string }> = {
     "now-playing": { label: "Judul di pemutar (opsional)", hint: "Teks besar di bawah sampul. Kosongkan untuk memakai judul lagu.", show: true, part: "player" },
     "big-lyrics": { label: "Judul di pil lagu (opsional)", hint: "Teks di pil bawah. Kosongkan untuk memakai judul lagu.", show: true, part: "pill" },
-    vinyl: { label: "Judul atas (opsional)", hint: "Judul besar di atas piringan, misalnya judul berita. Tulis **kata** untuk menyorot. Kosongkan untuk menyembunyikan.", show: true, part: "title" },
+    vinyl: { label: "Judul atas (opsional)", hint: "Judul besar di atas piringan, misalnya judul berita. Kata yang ditebalkan disorot. Kosongkan untuk menyembunyikan.", show: true, part: "title" },
     "anime-credit": { label: "", hint: "", show: false, part: "credits" },
-    "lyric-meaning": { label: "Judul (opsional)", hint: "Tulis **kata** untuk menebalkan. Kosongkan untuk \"Lagu (judul) dari (artis)\".", show: true, part: "header" },
+    "lyric-meaning": { label: "Judul (opsional)", hint: "Kosongkan untuk \"Lagu (judul) dari (artis)\".", show: true, part: "header" },
   };
   $: title = TITLE[kind];
   function set(key: string, next: unknown) { dispatch("change", { ...value, [key]: next }); }
 </script>
 
-<MusicLyricsPanel {value} {outputId} {save} on:change cardTitleLabel={title.label} cardTitleHint={title.hint} showCardTitle={title.show} showBadge={false}
+<MusicLyricsPanel {value} {outputId} {save} on:change cardTitleLabel={title.label} cardTitleHint={title.hint} cardTitleBold={kind === "vinyl" || kind === "lyric-meaning"} showCardTitle={title.show} showBadge={false}
   focusPart={(part) => musicLayoutSelection.set(part === "lyrics" ? "lyrics" : title.part)}>
   <svelte:fragment slot="extra">
     {#if kind === "anime-credit"}
@@ -57,7 +57,7 @@
         <div class="ins-label" on:focusin={() => musicLayoutSelection.set("note")}>
           <label for="ml-note">Catatan (opsional)</label>
           <textarea id="ml-note" class="{ui.textarea}" rows="3" maxlength={MUSIC_LAYOUT_TEXT_LIMITS.note} value={c.note || ""} placeholder="Konteks adegan atau makna baris ini" aria-describedby="ml-note-hint" on:input={(e) => set("note", e.currentTarget.value)}></textarea>
-          <span class="text-muted-foreground text-xs" id="ml-note-hint">Tampil di bawah lirik untuk output ini saja.</span>
+          <span class="text-muted-foreground text-xs" id="ml-note-hint">Tampil di bawah lirik untuk desain ini saja.</span>
         </div>
         <p class="text-muted-foreground text-xs mb-0">Arti tiap baris diketik sendiri di Baris lirik (kolom Terjemahan) dan muncul di kotak sorot saat baris dinyanyikan.</p>
       </section>

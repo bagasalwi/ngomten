@@ -68,14 +68,14 @@
   {#if files.length && !onpick}
     <ul class="grid grid-cols-3 gap-2 sm:grid-cols-5" aria-label="File dipilih">
       {#each files as file, index (file)}
-        <li class="bg-card relative min-w-0 overflow-hidden rounded-lg border" data-testid="chosen-file">
+        <li class="box-flush relative min-w-0" data-testid="chosen-file">
           {#if file.type.startsWith("image/") && !unreadable.includes(file)}
             <img src={previews.of(file)} alt="" class="aspect-square w-full object-cover" onerror={() => (unreadable = [...unreadable, file])} />
           {:else}
             <span class="bg-muted text-muted-foreground grid aspect-square w-full place-items-center"><Icon name={file.type.startsWith("video/") ? "film" : file.type.startsWith("image/") ? "image" : "file-text"} size={24} /></span>
           {/if}
           <Button variant="secondary" size="icon-sm" class="bg-background/90 absolute end-1 top-1 rounded-full border shadow-xs" {disabled} aria-label={`Hapus ${file.name}`} onclick={() => set(files.filter((other) => other !== file))}><Icon name="close" size={14} /></Button>
-          <p class="grid p-1.5 text-[11px]"><span class="truncate" title={file.name}>{files.length > 1 ? `${index + 1}. ` : ""}{file.name}</span><span class="text-muted-foreground tabular-nums">{formatBytes(file.size)}</span></p>
+          <p class="grid p-2 text-xs"><span class="truncate" title={file.name}>{files.length > 1 ? `${index + 1}. ` : ""}{file.name}</span><span class="text-muted-foreground tabular-nums">{formatBytes(file.size)}</span></p>
         </li>
       {/each}
     </ul>

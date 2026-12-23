@@ -14,6 +14,6 @@ export const POST: RequestHandler = async (event) => {
   const content = await contentInWorkspace(event.params.id, requireWorkspace(event.locals).workspace.id);
   const [output] = await db.select({ id: schema.contentOutputs.id }).from(schema.contentOutputs)
     .where(and(eq(schema.contentOutputs.id, event.params.outputId), eq(schema.contentOutputs.contentId, content.id))).limit(1);
-  if (!output) throw error(404, "Output tidak ditemukan di konten ini.");
+  if (!output) throw error(404, "Desain tidak ditemukan di konten ini.");
   return renderOutput({ ...event, params: { id: output.id } } as any);
 };

@@ -21,7 +21,7 @@
 {#if variant === "full"}
   <nav class="grid grid-cols-2 gap-2 md:grid-cols-3" aria-label={label}>
     {#each actions as action (action.id)}
-      <a class="bg-card hover:bg-accent focus-visible:ring-ring/50 flex min-w-0 items-center gap-3 rounded-xl border p-4 text-card-foreground no-underline transition-colors outline-none focus-visible:ring-[3px]" href={action.href} aria-keyshortcuts={action.key.toUpperCase()}>
+      <a class="box-pick flex min-w-0 items-center gap-3" href={action.href} aria-keyshortcuts={action.key.toUpperCase()}>
         <span class="text-muted-foreground" aria-hidden="true"><Icon name={action.icon} size={20} /></span>
         <span class="min-w-0 flex-1">
           <span class="block truncate text-sm font-medium">{action.label}</span>
@@ -33,7 +33,7 @@
   </nav>
 {:else}
   <!-- One quiet toolbar row; scrolls sideways on phones with a fade at the edge. -->
-  <nav class="bg-card no-scrollbar flex items-center gap-1 overflow-x-auto rounded-lg border p-1 max-sm:mask-r-from-85%" aria-label={label}>
+  <nav class="box-tile no-scrollbar flex items-center gap-1 overflow-x-auto p-1 max-sm:mask-r-from-85%" aria-label={label}>
     <span class="text-muted-foreground shrink-0 px-2 text-xs font-medium whitespace-nowrap">{label}</span>
     {#each actions as action (action.id)}
       <a class="hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring/50 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-foreground no-underline outline-none focus-visible:ring-[3px]" href={action.href} aria-keyshortcuts={action.key.toUpperCase()}>

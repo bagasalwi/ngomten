@@ -42,7 +42,7 @@
 
 <section class="ins-section">
   <TitleField id="clean-reel-quote" label="Kutipan" rows={3} maxLength={220} value={value.headline || ""} onChange={(next) => set({ headline: next })}
-    emphasis="huruf tebal" hint="Enter untuk baris baru. Pilih kata lalu Tebalkan, atau tulis **kata**." suggestion={aiHeadline} />
+    emphasis="huruf tebal" hint="Enter untuk baris baru. Pilih kata lalu Tebalkan." suggestion={aiHeadline} />
   <label class="ins-check" data-task="judul"><input type="checkbox" checked={c.quoteMarks} on:change={(event) => set({ quoteMarks: event.currentTarget.checked })} />Pakai tanda kutip (“ ”)</label>
   <SizeField label="Ukuran kutipan" value={c.headlineSize} min={CLEAN_REEL_LIMITS.headlineSize.min} max={CLEAN_REEL_LIMITS.headlineSize.max} step={2} hint="Kutipan panjang mengecil sendiri supaya muat di atas video." data-task="judul" data-task-adv onchange={(next) => set({ headlineSize: next })} />
 </section>

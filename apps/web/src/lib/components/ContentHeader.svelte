@@ -19,7 +19,7 @@
 </script>
 
 <header class="content-header">
-  <a href={backHref} class="{buttonVariants({ size: "icon" })} content-header__back" aria-label="Kembali ke daftar konten" title="Kembali ke daftar konten"><Icon name="arrow-left" size={18} /></a>
+  <a href={backHref} class="{buttonVariants({ variant: "outline", size: "icon" })} content-header__back" aria-label="Kembali ke daftar konten" title="Kembali ke daftar konten"><Icon name="arrow-left" size={18} /></a>
   <div class="content-header__title">
     <h1 {title}>{title}</h1>
     {#if status || subtitle}
@@ -47,7 +47,7 @@
 </header>
 
 <style>
-  .content-header { --header-button: 2.5rem; display: flex; min-width: 0; align-items: center; gap: .75rem; padding: .25rem 0 .75rem; border-bottom: 1px solid var(--border); }
+  .content-header { --header-button: 2.25rem; display: flex; min-width: 0; align-items: center; gap: .75rem; padding: .25rem 0 .75rem; border-bottom: 1px solid var(--border); }
   .content-header__back { flex-shrink: 0; width: var(--header-button); height: var(--header-button); border-radius: .625rem; }
   .content-header__title { display: grid; min-width: 0; flex: 1; }
   .content-header__title h1 { margin: 0; overflow: hidden; font-size: 1.125rem; font-weight: 700; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }

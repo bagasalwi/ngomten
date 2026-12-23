@@ -172,7 +172,7 @@
 
 <svelte:head><title>Pengaturan · Ngomten</title></svelte:head>
 
-<div data-slot="page" class="grid gap-6">
+<div data-slot="page">
   <PageHeader title="Pengaturan sistem" description="Provider AI, transkripsi, penyimpanan, dan pembaruan aplikasi untuk semua workspace." />
 
   <div class="grid items-start gap-4 2xl:grid-cols-3">
@@ -180,7 +180,7 @@
       <Card.Root role="region" aria-labelledby="ai-settings-title">
         <Card.Header class="flex flex-wrap items-start gap-3">
           <div class="grid gap-1.5">
-            <Card.Title id="ai-settings-title" class="flex items-center gap-2 text-base"><Icon name="sparkles" />AI untuk caption</Card.Title>
+            <Card.Title id="ai-settings-title" class="flex items-center gap-2"><Icon name="sparkles" />AI untuk caption</Card.Title>
             <Card.Description>Provider LLM, endpoint API, API key, model, dan parameter untuk pembuatan caption otomatis.</Card.Description>
           </div>
           <div class="ml-auto flex items-center gap-2">
@@ -212,7 +212,7 @@
               {#each aiPresets as preset (preset.id)}
                 {@const isSelected = aiFormData.provider === preset.provider && (preset.id === "gemini-sumopod") === /gemini/i.test(aiFormData.model)}
                 <button type="button" onclick={() => selectAiPreset(preset)} aria-pressed={isSelected}
-                  class={cn("focus-visible:ring-ring/50 grid content-start gap-1 rounded-lg border p-3 text-left outline-none transition-colors focus-visible:ring-[3px]", isSelected ? "border-primary ring-primary ring-1" : "hover:bg-accent")}>
+                  class="box-pick grid content-start gap-1">
                   <span class="flex items-center justify-between text-sm font-semibold">{preset.name}{#if isSelected}<Icon name="check" size={14} />{/if}</span>
                   <span class="text-muted-foreground text-xs leading-snug">{preset.desc}</span>
                   <span class="text-muted-foreground mt-1 truncate font-mono text-xs">{preset.model}</span>
@@ -263,7 +263,7 @@
             </div>
           </div>
 
-          <div class="grid gap-4 rounded-lg border p-4">
+          <div class="grid gap-4 border-t pt-6">
             <div class="flex items-start gap-3">
               <Switch id="ai-web-search" bind:checked={aiFormData.webSearch} class="mt-0.5" />
               <Label for="ai-web-search" class="grid gap-1 font-normal">
@@ -301,7 +301,7 @@
             {#if isTestingAi}<Icon name="loader" class="animate-spin" />Menguji koneksi…{:else}<Icon name="activity" />Tes koneksi AI{/if}
           </Button>
           <Button onclick={saveAiSettings} disabled={isTestingAi || isSavingAi}>
-            {#if isSavingAi}<Icon name="loader" class="animate-spin" />Menyimpan…{:else}<Icon name="sparkles" />Simpan konfigurasi AI{/if}
+            {#if isSavingAi}<Icon name="loader" class="animate-spin" />Menyimpan…{:else}<Icon name="check" />Simpan konfigurasi AI{/if}
           </Button>
         </Card.Footer>
       </Card.Root>
@@ -316,14 +316,14 @@
 
       <Card.Root class="gap-0 py-0" role="region" aria-labelledby="infra-title">
         <Card.Header class="border-b py-4">
-          <Card.Title id="infra-title" class="text-base">Akses media</Card.Title>
+          <Card.Title id="infra-title">Akses media</Card.Title>
           <Card.Description>Alamat publik untuk file media yang dibaca crawler jejaring sosial.</Card.Description>
         </Card.Header>
         <dl>
-          <div class="grid gap-1 px-6 py-3">
+          <div class="grid gap-1 px-(--card-spacing) py-3">
             <dt class="text-muted-foreground text-xs font-medium">Public base URL (crawler media)</dt>
             <dd class="font-mono text-sm font-medium break-all">{envConfig.publicAppUrl}</dd>
-            <dd class="text-muted-foreground text-xs">Dipakai untuk menyajikan file media yang bisa diunduh.</dd>
+            <dd class="text-muted-foreground text-xs">Dipakai untuk menyajikan file media yang bisa di-download.</dd>
           </div>
         </dl>
       </Card.Root>
@@ -333,7 +333,7 @@
       <Card.Root class="border-destructive/40" role="region" aria-labelledby="danger-title">
         <Card.Header class="flex flex-wrap items-start gap-3">
           <div class="grid gap-1.5">
-            <Card.Title id="danger-title" class="text-base">Kelola data</Card.Title>
+            <Card.Title id="danger-title">Kelola data</Card.Title>
             <Card.Description>Penghapusan massal konten editorial dan pembersihan media storage.</Card.Description>
           </div>
           <Badge variant="outline" class="text-destructive border-destructive/40 ml-auto">Zona berbahaya</Badge>
@@ -341,7 +341,7 @@
         <Card.Content class="grid gap-3">
           <div class="grid gap-1">
             <h2 class="text-sm font-semibold">Hapus semua konten {$page.data.workspace?.name || ""}</h2>
-            <p class="text-muted-foreground text-xs">Menghapus seluruh konten workspace aktif ({$page.data.workspace?.name || "-"}): output video &amp; carousel, AI caption, riwayat publikasi, dan file medianya. Workspace lain tidak tersentuh.</p>
+            <p class="text-muted-foreground text-xs">Menghapus seluruh konten workspace aktif ({$page.data.workspace?.name || "-"}): desain video &amp; carousel, AI caption, riwayat publikasi, dan file medianya. Workspace lain tidak tersentuh.</p>
           </div>
           <Button variant="outline" class="text-destructive hover:text-destructive w-fit" onclick={handleDeleteAllContent} disabled={!$page.data.workspace || isDeletingAll}>
             <Icon name={isDeletingAll ? "loader" : "trash"} class={isDeletingAll ? "animate-spin" : ""} />{isDeletingAll ? "Menghapus semua…" : "Hapus semua konten"}

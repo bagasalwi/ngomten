@@ -87,7 +87,7 @@
   {/if}
 
   {#each slots as slot (slot.key)}
-    <div class="grid gap-2 rounded-lg border p-3">
+    <div class="box-tile grid gap-2">
       <div class="flex items-center gap-3">
         <span class="bg-muted relative size-12 shrink-0 overflow-hidden rounded-md">
           {#if slot.url}<img src={slot.url} alt="" class="absolute inset-0 size-full object-cover" style:object-position="{slot.x}% {slot.y}%" />{:else}<Icon name="image" size={18} class="text-muted-foreground absolute top-1/2 left-1/2 -translate-1/2" />{/if}
@@ -141,7 +141,7 @@
 </div>
 
 <style>
-  .layout-choice { display: grid; justify-items: center; gap: .35rem; padding: .5rem .25rem; border: 1px solid var(--border); border-radius: .6rem; background: var(--background); color: var(--foreground); font-size: .6875rem; font-weight: 500; line-height: 1.2; text-align: center; cursor: pointer; }
+  .layout-choice { display: grid; justify-items: center; gap: .35rem; padding: .5rem .25rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); background: var(--background); color: var(--foreground); font-size: .6875rem; font-weight: 500; line-height: 1.2; text-align: center; cursor: pointer; }
   .layout-choice:hover { border-color: var(--foreground); }
   .layout-choice.is-on { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); }
   /* Small drawings of each arrangement. */

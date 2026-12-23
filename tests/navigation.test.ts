@@ -23,7 +23,7 @@ describe("where you are", () => {
   const settings = AREAS.find((area) => area.key === "workspace")!, app = AREAS.find((area) => area.key === "app")!;
   test("every settings page is a tab of its area and marks the area in the menu", () => {
     expect(settings.tabs.map((tab) => tab.label)).toEqual(["Akun publikasi", "Profil caption", "Sumber otomatis", "Link in bio", "Ukuran logo", "Anggota", "Token API"]);
-    expect(app.tabs.map((tab) => tab.label)).toEqual(["Status sistem", "Antrian proses", "Workspace", "Pengguna", "Bank template", "Mesin render", "Pengaturan sistem"]);
+    expect(app.tabs.map((tab) => tab.label)).toEqual(["Status sistem", "Antrean proses", "Workspace", "Pengguna", "Bank template", "Mesin render", "Pengaturan sistem"]);
     for (const area of AREAS) for (const tab of area.tabs) expect([tab.href, tabsAt(tab.href)?.key, activeHref(tab.href)]).toEqual([tab.href, area.key, area.tabs[0].href]);
   });
   test("a guide inside an area keeps it marked, without the tabs", () => {

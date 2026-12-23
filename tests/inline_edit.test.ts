@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { comparableText, editFontSize, editSurface, isDoublePress, isInlineTextTask, matchField, pickField, toggleEmphasis } from "../apps/web/src/lib/inline-edit";
+import { comparableText, editFontSize, editSurface, isDoublePress, isInlineTextTask, matchField, pickField } from "../apps/web/src/lib/inline-edit";
 
 describe("typing in place: which panel field a text in the preview belongs to", () => {
   test("texts compare without emphasis marks, case, spaces or punctuation", () => {
@@ -71,24 +71,6 @@ describe("typing in place: how the field looks", () => {
     // A phone zooms the page when a field's text is under 16 px.
     expect(editFontSize(9, true)).toBe(16);
     expect(editFontSize(40, true)).toBe(40);
-  });
-});
-
-describe("typing in place: Ctrl + B in a title", () => {
-  test("the selection is wrapped in emphasis marks", () => {
-    expect(toggleEmphasis("Momen Terakhir Naruto", 6, 14)).toEqual({ value: "Momen **Terakhir** Naruto", start: 8, end: 16 });
-  });
-
-  test("a selection that is already marked is unwrapped", () => {
-    expect(toggleEmphasis("Momen **Terakhir** Naruto", 8, 16)).toEqual({ value: "Momen Terakhir Naruto", start: 6, end: 14 });
-  });
-
-  test("with no selection the word at the cursor is taken", () => {
-    expect(toggleEmphasis("Momen Terakhir Naruto", 9, 9)).toEqual({ value: "Momen **Terakhir** Naruto", start: 8, end: 16 });
-  });
-
-  test("a cursor between words changes nothing", () => {
-    expect(toggleEmphasis("Momen  Naruto", 6, 6)).toEqual({ value: "Momen  Naruto", start: 6, end: 6 });
   });
 });
 

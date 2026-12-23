@@ -55,9 +55,9 @@
   {#if duration > 0}
     {#if pieces.length > 1}
       <!-- Susunan: the pieces in the order they play. -->
-      <ol class="m-0 grid list-none gap-1.5 p-0" aria-label="Bagian video, sesuai urutan tayang" data-testid="piece-list">
+      <ol class="box-flush m-0 list-none divide-y" aria-label="Bagian video, sesuai urutan tayang" data-testid="piece-list">
         {#each pieces as piece, index (`${piece.start}-${piece.end}`)}
-          <li class="flex items-center gap-2 rounded-md border py-1 ps-3 pe-1">
+          <li class="flex items-center gap-2 py-1 ps-3 pe-1">
             <span class="font-semibold tabular-nums">{index + 1}</span>
             <button type="button" class="min-w-0 flex-1 truncate text-start text-sm tabular-nums" title="Lihat bagian ini" on:click={() => reelsPreviewSeek.set(piece.start)}>{clockLabel(piece.start)} – {clockLabel(piece.end)}</button>
             <button type="button" class={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label="Putar bagian {index + 1} lebih awal" title="Lebih awal" disabled={index === 0} on:click={() => apply(movePiece(c, index, -1, length))}><Icon name="arrow-up" size={14} /></button>

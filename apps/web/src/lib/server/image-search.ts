@@ -126,10 +126,10 @@ export async function downloadWebImage(url: string, options: PublicFetchOptions 
     response = await publicFetch(url, { headers: { "User-Agent": "Ngomten/1.0", Accept: "image/jpeg,image/png,image/webp,*/*;q=0.5" }, signal: AbortSignal.timeout(30_000) }, options);
   } catch (cause) {
     if (cause instanceof PublicUrlError) throw new WebImageError("Alamat gambar ini tidak bisa dibuka dari server. Pilih gambar lain.", 400);
-    throw new WebImageError(`Gambar ini tidak bisa diunduh sekarang. ${PASTE_HINT}`, 502);
+    throw new WebImageError(`Gambar ini tidak bisa di-download sekarang. ${PASTE_HINT}`, 502);
   }
   if (response.status === 404 || response.status === 410) throw new WebImageError("Gambar ini sudah tidak ada di situsnya. Pilih gambar lain.");
-  if (!response.ok) throw new WebImageError(`Situs ini menolak unduhan otomatis. ${PASTE_HINT}`);
+  if (!response.ok) throw new WebImageError(`Situs ini menolak download otomatis. ${PASTE_HINT}`);
   if (Number(response.headers.get("content-length") || 0) > WEB_IMAGE_MAX_BYTES) {
     await response.body?.cancel().catch(() => undefined);
     throw new WebImageError(TOO_LARGE);
@@ -153,6 +153,6 @@ export async function downloadWebImage(url: string, options: PublicFetchOptions 
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
   const type = imageType(bytes);
-  if (!type) throw new WebImageError(`Yang diunduh bukan gambar JPG, PNG, atau WebP. ${PASTE_HINT}`);
+  if (!type) throw new WebImageError(`Yang di-download bukan gambar JPG, PNG, atau WebP. ${PASTE_HINT}`);
   return { bytes, ...type };
 }

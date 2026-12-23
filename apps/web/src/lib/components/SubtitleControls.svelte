@@ -309,7 +309,7 @@
   .subtitle-controls { display: flex; flex-direction: column; gap: .75rem; }
   .subtitle-generate { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
   .subtitle-lines { display: flex; flex-direction: column; gap: .5rem; max-height: 24rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-  .subtitle-line { display: flex; flex-direction: column; gap: .35rem; padding: .5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+  .subtitle-line { display: flex; flex-direction: column; gap: .35rem; padding: .5rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); background: var(--card); }
   .subtitle-line:focus-within { border-color: var(--foreground); }
   .subtitle-line__times { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto auto; align-items: center; gap: .35rem; color: var(--muted-foreground); }
   .subtitle-line__times :global(input) { color: var(--foreground); }

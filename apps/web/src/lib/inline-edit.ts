@@ -12,6 +12,9 @@ import { isEditorTaskId, type EditorTaskId } from "$lib/editor-tasks";
  */
 export const INLINE_EDIT_EVENT = "studio-inline-edit";
 
+/** A field of the panel: a plain one, or a title's BoldField, which has a `value` of its own. */
+export type PanelField = HTMLInputElement | HTMLTextAreaElement | (HTMLElement & { value: string; disabled?: boolean; readOnly?: boolean });
+
 /** Where the text is on screen and how it is set, in the page's own pixels. */
 export interface InlineEditLook {
   left: number; top: number; width: number; height: number;
@@ -95,22 +98,6 @@ export function editSurface(color: string): "dark" | "light" {
 
 /** The size to type at: as shown, but readable (and 16 px on phones, where a smaller field zooms the page). */
 export const editFontSize = (shown: number, phone: boolean) => Math.max(phone ? 16 : 13, Math.round(shown * 10) / 10);
-
-/**
- * Ctrl + B in a title: the selection (or the word at the cursor) is wrapped in **…**, or unwrapped
- * when it already is. The same rule as the panel's Tebalkan button.
- */
-export function toggleEmphasis(text: string, start: number, end: number): { value: string; start: number; end: number } {
-  if (start === end) {
-    while (start > 0 && !/\s/.test(text[start - 1])) start--;
-    while (end < text.length && !/\s/.test(text[end])) end++;
-    if (start === end) return { value: text, start, end };
-  }
-  const before = text.slice(0, start), picked = text.slice(start, end), after = text.slice(end);
-  if (picked.startsWith("**") && picked.endsWith("**") && picked.length > 4) return { value: before + picked.slice(2, -2) + after, start, end: end - 4 };
-  if (before.endsWith("**") && after.startsWith("**")) return { value: before.slice(0, -2) + picked + after.slice(2), start: start - 2, end: end - 2 };
-  return { value: `${before}**${picked}**${after}`, start: start + 2, end: end + 2 };
-}
 
 /** Letters or digits: what makes a text a text (a lone quotation mark or a bullet is decoration). */
 export const hasWords = (value: string | null | undefined) => /[\p{L}\p{N}]/u.test(value || "");

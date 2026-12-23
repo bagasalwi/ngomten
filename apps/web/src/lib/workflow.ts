@@ -64,7 +64,7 @@ export function getOutputRenderState(output: (OutputLike & { type?: string | nul
 export const outputStatusLabel: Record<OutputRenderState, string> = {
   idle: "Belum dirender",
   rendering: "Merender",
-  rendered: "Siap diunduh",
+  rendered: "Dirender",
   stale: "Perlu render ulang",
   failed: "Render gagal",
 };

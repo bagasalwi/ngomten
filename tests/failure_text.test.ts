@@ -21,9 +21,9 @@ describe("why a link could not be imported", () => {
   });
   test("what we wrote ourselves is shown as it is", () => {
     for (const ours of [
-      "Media terlalu besar. Batas impor adalah 300 MB.", "Video di post X ini tidak bisa diunduh dari server.", "Link video tidak didukung.",
+      "Media terlalu besar. Batas impor adalah 300 MB.", "Video di post X ini tidak bisa di-download dari server.", "Link video tidak didukung.",
       "Playlist dan live stream tidak didukung. Gunakan link ke satu video yang sudah selesai.", "Format video dari sumber tidak didukung.",
-      "yt-dlp belum terpasang di server, jadi video dari link ini tidak bisa diunduh. App Admin: jalankan deploy/install-yt-dlp.sh atau isi YT_DLP_PATH (lihat Status sistem).",
+      "yt-dlp belum terpasang di server, jadi video dari link ini tidak bisa di-download. App Admin: jalankan deploy/install-yt-dlp.sh atau isi YT_DLP_PATH (lihat Status sistem).",
       "Source tidak dapat diproses.", "Batas unggah adalah 500 MB. Buka lagi di editor setelah diperkecil.", "Ekspor belum selesai, elemen video masih disiapkan.", "File dari sumber tidak berisi video yang dapat diproses.",
     ]) expect(importing(ours)).toEqual({ text: ours, detail: null });
   });

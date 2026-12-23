@@ -28,7 +28,7 @@ describe("work that is waiting", () => {
   add("baru", "2026-12-23"); add("batas", "2026-12-10"); // 14 days with today in it
   add("lama", "2026-12-09"); add("lebih_lama", "2026-10-01");
   add("tanpa_file", "2026-12-22", { purged: true }); add("tayang", "2026-12-22", { posted: "published" }); add("terjadwal", "2026-12-22", { posted: "scheduled" });
-  add("diunduh", "2026-12-22", { downloaded: true }); add("arsip", "2026-12-22", { archived: true }); add("jadi", "2026-12-22", { rendered: true }); add("tetangga", "2026-12-22", { workspace: "lain" });
+  add("di-download", "2026-12-22", { downloaded: true }); add("arsip", "2026-12-22", { archived: true }); add("jadi", "2026-12-22", { rendered: true }); add("tetangga", "2026-12-22", { workspace: "lain" });
   add("tanpa_caption", "2026-12-21", { caption: false, status: "draft" }); add("tanpa_caption_lama", "2026-11-01", { caption: false, status: "draft" });
   const queries = openWorkQueries("ws", NOW);
   const count = (half: { counts: any; stage: string | null }) => countOf(rows(db, half.counts), half.stage);

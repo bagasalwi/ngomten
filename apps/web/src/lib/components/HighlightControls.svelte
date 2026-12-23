@@ -79,7 +79,7 @@
     <div class="grid grid-cols-12 gap-x-2 gap-y-2">
       {#each fields as field (field.key)}{@render control(field)}{/each}
     </div>
-    <p class="text-muted-foreground text-xs">Atau geser video, judul, label, dan logo langsung di preview. Klik salah satunya untuk memperbesar atau memperkecil.</p>
+    <p class="text-muted-foreground text-xs">Atau geser video, judul, label, dan logo langsung di pratinjau. Klik salah satunya untuk memperbesar atau memperkecil.</p>
   </section>
 {:else}
   <div class="ins-section">
@@ -99,6 +99,6 @@
 {/if}
 
 <style>
-  .upload-box { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem; border: 1px dashed color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); border-radius: .75rem; }
+  .upload-box { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem; border: 1px dashed color-mix(in oklab, var(--muted-foreground) 45%, var(--border)); border-radius: calc(var(--radius) * 1.4); }
   .partner-thumb { height: 2rem; max-width: 7.5rem; object-fit: contain; }
 </style>

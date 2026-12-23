@@ -25,7 +25,7 @@
 </div>
 
 <style>
-  .sel-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem .75rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--card); }
+  .sel-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem .75rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); background: var(--card); }
   .sel-bar__name { font-size: .8125rem; font-weight: 700; }
   .sel-bar__value { min-width: 4.25rem; text-align: center; font-size: .8125rem; font-weight: 600; }
   .sel-bar__hint { color: var(--muted-foreground); font-size: .75rem; }

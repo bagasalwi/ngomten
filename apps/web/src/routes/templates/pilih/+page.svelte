@@ -7,14 +7,16 @@
   import { beforeNavigate, goto, invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
   import { toast } from "svelte-sonner";
-  import Icon from "$lib/components/Icon.svelte";
+  import EmptyState from "$lib/components/EmptyState.svelte";
+  import FoldGroup from "$lib/components/FoldGroup.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import SaveBar from "$lib/components/SaveBar.svelte";
+  import SearchField from "$lib/components/SearchField.svelte";
   import Segmented from "$lib/components/Segmented.svelte";
   import TemplateChoiceCard from "$lib/components/TemplateChoiceCard.svelte";
   import { Button } from "$lib/components/ui/button/index.js";
-  import * as Empty from "$lib/components/ui/empty/index.js";
-  import { Input } from "$lib/components/ui/input/index.js";
+  import * as NativeSelect from "$lib/components/ui/native-select/index.js";
+  import { groupFamilies } from "$lib/template-cards";
   import { TEMPLATE_FORMATS, templateFormat } from "$lib/template-catalog";
 
   let { data } = $props();
@@ -38,6 +40,7 @@
     && (picked === "all" || chosenIds.has(template.id) === (picked === "on"))
     && template.name.toLowerCase().includes(search.trim().toLowerCase())));
   const filtered = $derived(visible.length < templates.length);
+  let opened = $state(new Set<string>());
 
   const toggle = (id: string, on: boolean) => { chosen = on ? [...chosen.filter((item) => item !== id), id] : chosen.filter((item) => item !== id); };
   function setVisible(on: boolean) {
@@ -86,42 +89,41 @@
 
 <svelte:head><title>Pilih template · Ngomten</title></svelte:head>
 
-<div class="grid gap-6">
-  <PageHeader title="Pilih template" back={{ href: "/templates", label: "Template" }} description={`Centang template yang dipakai ${$page.data.workspace?.name || "workspace ini"}. Hanya yang dicentang muncul saat membuat konten dan di editor. Konten yang sudah dibuat dengan template lain tetap utuh.`} />
+<div data-slot="page">
+  <PageHeader title="Pilih template" back={{ href: "/templates", label: "Template" }} description={`Centang template yang dipakai ${$page.data.workspace?.name || "workspace ini"}. Hanya yang dicentang muncul saat membuat konten; konten yang sudah ada tidak berubah.`} />
 
-  <div class="grid gap-3">
+  <section class="@container/alat grid gap-2" aria-label="Cari dan saring template">
     <div class="flex flex-wrap items-center gap-2">
-      <div class="relative w-full sm:w-64">
-        <Icon name="search" size={16} class="text-muted-foreground pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2" />
-        <Input type="search" bind:value={search} placeholder="Cari nama template" aria-label="Cari template" autocomplete="off" class="bg-background h-9 ps-8" />
-      </div>
-      <Segmented label="Filter format template" items={TEMPLATE_FORMATS} bind:value={format} />
-      <Segmented label="Filter pilihan" items={PICKED} bind:value={picked} />
+      <SearchField id="choice-search" label="Cari template" placeholder="Cari nama…" bind:value={search} onsearch={() => {}} slash class="flex-1 basis-40 @2xl/alat:max-w-80" />
+      <Segmented label="Filter pilihan" items={PICKED} bind:value={picked} fill="phone" class="order-last basis-full @2xl/alat:order-none @2xl/alat:basis-auto" />
+      <NativeSelect.Root aria-label="Format template" bind:value={format} class="w-40 @2xl/alat:ms-auto">
+        {#each TEMPLATE_FORMATS as item (item.value)}<NativeSelect.Option value={item.value}>{item.value === "all" ? "Semua format" : item.label}</NativeSelect.Option>{/each}
+      </NativeSelect.Root>
     </div>
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <p class="text-sm" role="status"><strong class="font-semibold tabular-nums">{chosen.length}</strong> <span class="text-muted-foreground tabular-nums">dari {templates.length} template dipilih</span></p>
-      <div class="flex gap-1">
+    <div class="flex min-h-9 flex-wrap items-center justify-between gap-x-3">
+      <p class="text-sm" role="status"><strong class="font-semibold tabular-nums">{chosen.length}</strong> <span class="text-muted-foreground tabular-nums">dari {templates.length} dipilih</span></p>
+      <div class="-me-2.5 flex">
         <Button variant="ghost" size="sm" disabled={!visible.length} onclick={() => setVisible(true)}>{filtered ? "Pilih yang tampil" : "Pilih semua"}</Button>
         <Button variant="ghost" size="sm" disabled={!visible.length} onclick={() => setVisible(false)}>{filtered ? "Kosongkan yang tampil" : "Kosongkan"}</Button>
       </div>
     </div>
-  </div>
+  </section>
 
   {#if visible.length}
-    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" role="group" aria-label="Template di bank">
-      {#each visible as template (template.id)}
-        <TemplateChoiceCard {template} checked={chosenIds.has(template.id)} uses={data.usage[template.id]} automatic={data.automatic[template.id]} onToggle={(on) => toggle(template.id, on)} />
+    <div class="grid gap-2 md:gap-8" role="group" aria-label="Template di bank">
+      {#each groupFamilies(visible) as family (family.name)}
+        <!-- Phones: a family is one row until it is opened; what a search or a filter found is open. -->
+        <FoldGroup title={family.name} note={`${family.templates.filter((template) => chosenIds.has(template.id)).length} dari ${family.templates.length} dipilih`} bind:open={() => filtered || opened.has(family.name), (on) => (opened = new Set(on ? [...opened, family.name] : [...opened].filter((name) => name !== family.name)))}>
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {#each family.templates as template (template.id)}
+              <TemplateChoiceCard {template} checked={chosenIds.has(template.id)} uses={data.usage[template.id]} automatic={data.automatic[template.id]} onToggle={(on) => toggle(template.id, on)} />
+            {/each}
+          </div>
+        </FoldGroup>
       {/each}
     </div>
   {:else}
-    <Empty.Root class="border">
-      <Empty.Header>
-        <Empty.Media variant="icon"><Icon name="templates" /></Empty.Media>
-        <Empty.Title>Tidak ada template yang cocok</Empty.Title>
-        <Empty.Description>Ubah kata pencarian atau filternya.</Empty.Description>
-      </Empty.Header>
-      <Empty.Content><Button variant="outline" onclick={() => { search = ""; format = "all"; picked = "all"; }}>Tampilkan semua</Button></Empty.Content>
-    </Empty.Root>
+    <EmptyState card icon="templates" text="Tidak ada template yang cocok."><Button variant="outline" onclick={() => { search = ""; format = "all"; picked = "all"; }}>Tampilkan semua</Button></EmptyState>
   {/if}
 
   <SaveBar label="Simpan pilihan template" {dirty} {saving} error={formError} saveLabel="Simpan pilihan" onsave={save} ondiscard={discard}><strong class="text-foreground font-medium tabular-nums">{chosen.length} template aktif</strong>{added ? ` · ${added} ditambah` : ""}{removed ? ` · ${removed} dimatikan` : ""} · belum disimpan</SaveBar>

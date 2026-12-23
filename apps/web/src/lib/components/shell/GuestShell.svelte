@@ -16,8 +16,8 @@
   <section class="bg-foreground text-background relative hidden flex-col justify-between overflow-hidden p-10 lg:flex" aria-label="Ngomten">
     <a href="/" class="text-background w-fit no-underline [--mark-n:var(--foreground)]" aria-label="Ngomten, halaman depan"><Wordmark class="text-2xl" /></a>
     <div class="relative z-10 grid max-w-xl gap-5">
-      <span class="font-mono text-xs tracking-[.08em] uppercase opacity-60">Content studio</span>
-      <p class="mb-4 font-serif text-5xl leading-[1.05] font-normal tracking-tight text-balance xl:text-6xl">Kelola kontenmu dalam <em class="pen-line font-semibold">satu ruang.</em></p>
+      <span class="font-mono text-xs tracking-[.08em] uppercase opacity-60">Studio konten</span>
+      <p class="mb-4 font-serif text-5xl leading-[1.05] font-normal tracking-tight text-balance xl:text-6xl">Kelola konten Anda dalam <em class="pen-line font-semibold">satu ruang.</em></p>
       <p class="mb-4 max-w-md text-base leading-relaxed opacity-70">Dari link, foto, atau video jadi Reels, carousel, dan post. Render dan simpan dalam satu klik.</p>
     </div>
     <!-- The three frames the editor makes: 9:16, 4:5 and 1:1. -->

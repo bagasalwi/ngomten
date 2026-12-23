@@ -32,14 +32,14 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
   if (body.kind !== undefined && !DOWNLOAD_KINDS.includes(body.kind)) throw error(400, "kind harus video, cover, carousel, atau image.");
   if (body.note !== undefined && body.note !== null && typeof body.note !== "string") throw error(400, "note harus berupa teks.");
   const rendered = (await contentDownloads([content.id])).get(content.id) || [];
-  if (!rendered.length) throw error(409, "Konten ini belum punya hasil render untuk diunduh.");
+  if (!rendered.length) throw error(409, "Konten ini belum punya hasil render untuk di-download.");
   let output = rendered[0];
   if (body.outputId !== undefined) {
     const found = rendered.find((item) => item.outputId === body.outputId);
-    if (!found) throw error(404, "Output itu tidak ada di konten ini atau belum dirender.");
+    if (!found) throw error(404, "Desain itu tidak ada di konten ini atau belum dirender.");
     output = found;
   } else if (rendered.length > 1) {
-    throw error(400, `Konten ini punya ${rendered.length} output yang sudah dirender. Sebutkan outputId: ${rendered.map((item) => item.outputId).join(", ")}.`);
+    throw error(400, `Konten ini punya ${rendered.length} desain yang sudah dirender. Sebutkan outputId: ${rendered.map((item) => item.outputId).join(", ")}.`);
   }
   const recorded = await recordDownload({
     workspaceId: workspace.id, contentId: content.id, outputId: output.outputId, renderId: output.renderId,

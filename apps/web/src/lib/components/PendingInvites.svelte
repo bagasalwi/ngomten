@@ -34,7 +34,7 @@
 {#if open.length}
   <section class="grid gap-2" aria-label="Undangan workspace">
     {#each open as invite (invite.workspaceId)}
-      <div class="bg-card flex flex-wrap items-center gap-3 rounded-xl border p-4">
+      <div class="box-tile flex flex-wrap items-center gap-3">
         <span class="bg-muted text-muted-foreground grid size-9 shrink-0 place-items-center rounded-lg"><Icon name="workspace" size={18} /></span>
         <span class="grid min-w-0 flex-1 basis-56 gap-0.5 text-start">
           <span class="font-medium">Undangan ke {invite.workspaceName}</span>

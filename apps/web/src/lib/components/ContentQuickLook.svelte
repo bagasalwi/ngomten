@@ -75,7 +75,7 @@
                 <StatusBadge tone={statusOf(output.status).tone} label={statusOf(output.status).label} />
               </div>
               {#if renders.length === 0}
-                <p class="text-muted-foreground bg-muted/50 rounded-lg border border-dashed px-3 py-4 text-center text-sm">Belum ada hasil render.</p>
+                <p class="box-note text-muted-foreground text-center">Belum ada hasil render.</p>
               {:else if renders[0].type === "video"}
                 <!-- svelte-ignore a11y_media_has_caption -->
                 <video src="/api/storage/{renders[0].storageKey}" controls preload="metadata" playsinline class="mx-auto max-h-[50vh] rounded-lg bg-black" poster="/api/assets/{renders[0].id}/thumbnail"></video>
@@ -97,7 +97,7 @@
               {#if detail.caption}<Button variant="outline" size="sm" onclick={copyCaption}><Icon name="copy" />Salin caption</Button>{/if}
             </div>
             {#if detail.caption}
-              <p class="bg-muted/50 max-h-48 overflow-y-auto rounded-lg border px-3 py-2.5 text-sm whitespace-pre-wrap">{detail.caption}</p>
+              <p class="box-note max-h-48 overflow-y-auto whitespace-pre-wrap">{detail.caption}</p>
             {:else}
               <p class="text-muted-foreground text-sm">Belum ada caption.</p>
             {/if}

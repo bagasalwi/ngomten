@@ -137,17 +137,17 @@
 <Card.Root class="gap-0 py-0" role="region" aria-labelledby="storage-title" data-testid="storage-settings">
   <Card.Header class="flex flex-wrap items-start gap-3 border-b py-4">
     <div class="grid gap-1.5">
-      <Card.Title id="storage-title" class="text-base">Penyimpanan</Card.Title>
+      <Card.Title id="storage-title">Penyimpanan</Card.Title>
       <Card.Description>Tempat media konten, hasil render, dan unggahan disimpan: disk server atau bucket S3 (Cloudflare R2, Amazon S3, MinIO).</Card.Description>
     </div>
     <StatusBadge class="ml-auto" tone={badge.tone} label={badge.label} />
   </Card.Header>
 
   {#if !info}
-    <p class="text-muted-foreground px-6 py-4 text-sm" role={loadError ? "alert" : "status"}>{loadError || "Memuat penyimpanan…"}</p>
+    <p class="text-muted-foreground px-(--card-spacing) py-4 text-sm" role={loadError ? "alert" : "status"}>{loadError || "Memuat penyimpanan…"}</p>
   {:else}
     <dl class="divide-y border-b">
-      <div class="grid gap-1 px-6 py-3">
+      <div class="grid gap-1 px-(--card-spacing) py-3">
         <dt class="text-muted-foreground text-xs font-medium">File baru disimpan di</dt>
         {#if info.active === "s3" && shown}
           <dd class="text-sm"><span class="font-medium">{providerName(shown.provider)}</span> · bucket <span class="font-mono">{shown.bucket}</span></dd>
@@ -158,7 +158,7 @@
         {/if}
       </div>
       {#if info.local}
-        <div class="grid gap-1 px-6 py-3">
+        <div class="grid gap-1 px-(--card-spacing) py-3">
           <dt class="text-muted-foreground text-xs font-medium">Masih di disk server</dt>
           <dd class="text-sm">{info.local.files.toLocaleString("id-ID")} file · {mb(info.local.bytes)}</dd>
         </div>
@@ -166,9 +166,9 @@
     </dl>
 
     {#if envManaged}
-      <p class="text-muted-foreground px-6 py-4 text-sm">Penyimpanan diatur di <code class="bg-muted rounded px-1 font-mono text-xs">.env</code> (<code class="bg-muted rounded px-1 font-mono text-xs">STORAGE_DRIVER</code>). Ubah di sana; pengaturan di halaman ini tidak dipakai selama itu terisi.</p>
+      <p class="text-muted-foreground px-(--card-spacing) py-4 text-sm">Penyimpanan diatur di <code class="bg-muted rounded px-1 font-mono text-xs">.env</code> (<code class="bg-muted rounded px-1 font-mono text-xs">STORAGE_DRIVER</code>). Ubah di sana; pengaturan di halaman ini tidak dipakai selama itu terisi.</p>
     {:else}
-      <div class="grid gap-5 px-6 py-5">
+      <div class="grid gap-5 px-(--card-spacing) py-5">
         {#if !info.secretsReady}
           <Alert.Root variant="destructive" role="alert">
             <Icon name="warning" />
@@ -189,7 +189,7 @@
             {#each PROVIDERS as provider (provider.id)}
               {@const on = form.provider === provider.id}
               <button type="button" onclick={() => choose(provider.id)} aria-pressed={on}
-                class={cn("focus-visible:ring-ring/50 grid content-start gap-1 rounded-lg border p-3 text-left outline-none transition-colors focus-visible:ring-[3px]", on ? "border-primary ring-primary ring-1" : "hover:bg-accent")}>
+                class="box-pick grid content-start gap-1">
                 <span class="flex items-center justify-between text-sm font-semibold">{provider.name}{#if on}<Icon name="check" size={14} />{/if}</span>
                 <span class="text-muted-foreground text-xs leading-snug">{provider.desc}</span>
               </button>
@@ -253,7 +253,7 @@
     {#if info.active === "s3" && (info.local?.files || info.migration.phase !== "idle")}
       {@const m = info.migration}
       {@const pct = m.total ? Math.round((m.done / m.total) * 100) : 0}
-      <div class="grid gap-3 border-t px-6 py-5" data-testid="storage-migration">
+      <div class="grid gap-3 border-t px-(--card-spacing) py-5" data-testid="storage-migration">
         <div class="grid gap-1">
           <h3 class="text-sm font-semibold">Pindahkan file lama ke bucket</h3>
           <p class="text-muted-foreground text-sm">File yang sudah ada di server disalin ke bucket di latar belakang; file yang sudah ada di bucket dilewati. Kalau terhenti, jalankan lagi untuk melanjutkan. Setelah semua tersalin, salinan di server bisa dihapus untuk melegakan disk.</p>

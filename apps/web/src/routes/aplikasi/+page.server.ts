@@ -10,7 +10,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   return {
     downloads: await listAndroidDownloads(),
     pageUrl,
-    // Scanned with the phone's camera: the same page there (sign in), then Unduh APK.
+    // Scanned with the phone's camera: the same page there (sign in), then Download APK.
     qrDataUrl: await QRCode.toDataURL(pageUrl, { margin: 1, width: 288, errorCorrectionLevel: "M", color: { dark: "#1a1a1a", light: "#ffffff" } }),
   };
 };

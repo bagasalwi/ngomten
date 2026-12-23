@@ -66,7 +66,7 @@ const chip = (page: any) => page.getByTestId("output-readiness").getByRole("butt
 const buttons = (page: any) => page.locator(".studio-header").evaluate((header: HTMLElement) => [...header.querySelectorAll<HTMLElement>("a, button")].filter((item) => item.checkVisibility() && !item.closest(".studio-header__title")).length);
 
 const CONTENT_MENU = ["Ringkasan dan riwayat", "Sumber", "Ganti nama", "Tambah desain", "Duplikat, juga sebagai 4:5", "Terapkan brand kit…", "Jadikan default template", "Layar penuh", "Cek kualitas sumber"];
-const FILE_MENU = ["Publikasikan", "Simpan / bagikan", "Putar hasil", "Render ulang", "Unduh cover JPEG", "Tandai sudah diposting"];
+const FILE_MENU = ["Publikasikan", "Simpan / bagikan", "Putar hasil", "Render ulang", "Download cover JPEG", "Tandai sudah diposting"];
 
 test("a finished reel: at most seven buttons, two menus, and no action in both", async () => {
   const { page, errors, close } = await open({ publications: [post] });
@@ -83,7 +83,7 @@ test("a finished reel: at most seven buttons, two menus, and no action in both",
   expect(first.filter((line) => second.includes(line))).toEqual([]);
   expect(await page.getByTestId("download-mp4").getAttribute("href")).toBe("/api/outputs/video/download");
   // What went: marking as final, and the second copies of Download, Caption and Salin caption.
-  for (const gone of ["Tandai final", "Unduh hasil render", "Salin caption", "Daur ulang jadi draft baru"]) expect([gone, [...first, ...second].includes(gone)]).toEqual([gone, false]);
+  for (const gone of ["Tandai final", "Download hasil render", "Salin caption", "Daur ulang jadi draft baru"]) expect([gone, [...first, ...second].includes(gone)]).toEqual([gone, false]);
   expect(errors).toEqual([]);
   await close();
 }, 90_000);
@@ -95,7 +95,7 @@ test("the button is the next step: Render, Render ulang after a change, how far 
   const changed = await open({ outputs: [reel({ status: "ready" })] });
   expect(await changed.page.getByTestId("render").innerText()).toBe("Render ulang");
   await changed.page.getByTestId("download-more").click();
-  expect(await lines(changed.page)).toEqual(["Unduh versi lama", "Publikasikan", "Simpan / bagikan", "Putar hasil", "Unduh cover JPEG", "Tandai sudah diposting"]);
+  expect(await lines(changed.page)).toEqual(["Download versi lama", "Publikasikan", "Simpan / bagikan", "Putar hasil", "Download cover JPEG", "Tandai sudah diposting"]);
   await changed.close();
   // The workspace setting "Publikasikan" after a render: Download is the first line of the menu then.
   const publish = await open({ primary: "publish" });
@@ -114,7 +114,7 @@ test("notices wait in the chip, each with its own button, and nothing stands abo
   expect(words(await chip(page).innerText())).toMatch(/^\d perlu dicek$/);
   await chip(page).click();
   const list = page.getByRole("dialog", { name: "Perlu dicek" });
-  for (const [id, title, action] of [["files-purged", "Hasil render dan video sumber sudah dihapus", "Buat ulang"], ["download-changed", "Versi yang diunduh sudah berbeda", "Lihat unduhan"], ["content-archived", "Konten ini di Arsip", "Keluarkan dari Arsip"]]) {
+  for (const [id, title, action] of [["files-purged", "Hasil render dan video sumber sudah dihapus", "Buat ulang"], ["download-changed", "Versi yang di-download sudah berbeda", "Lihat riwayat"], ["content-archived", "Konten ini di Arsip", "Keluarkan dari Arsip"]]) {
     const item = list.getByTestId(id);
     expect([id, await item.locator("strong").innerText(), await item.getByRole("button").innerText()]).toEqual([id, title, action]);
   }

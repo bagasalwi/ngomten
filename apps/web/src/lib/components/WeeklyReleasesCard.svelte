@@ -147,7 +147,7 @@
 <Card.Root class="gap-0 py-0" role="region" aria-labelledby="weekly-heading">
   <Card.Header class="flex items-start justify-between gap-3 border-b py-4">
     <div class="grid gap-1">
-      <Card.Title id="weekly-heading" class="text-base">Rilis minggu ini</Card.Title>
+      <Card.Title id="weekly-heading">Rilis minggu ini</Card.Title>
       <Card.Description>Anime yang tayang minggu ini jadi satu draft carousel di Konten: cover, satu halaman per anime (judul, hari dan jam {zoneLabel}, episode, cover dari AniList) dan penutup. Tidak ada yang dipublikasikan otomatis.</Card.Description>
     </div>
     {#if overview}
@@ -168,7 +168,7 @@
         </Alert.Root>
       {/if}
 
-      <div class="flex items-start gap-3 rounded-lg border p-4">
+      <div class="flex items-start gap-3">
         <Switch id="weekly-enabled" bind:checked={form.enabled} class="mt-0.5" disabled={!templates.length && !form.enabled} />
         <Label for="weekly-enabled" class="grid min-w-0 gap-1 font-normal">
           <span class="font-medium">Buat otomatis setiap minggu</span>
@@ -214,7 +214,7 @@
       </div>
       <p class="text-muted-foreground -mt-2 text-xs">Diambil dari AniList: serial TV dan ONA yang tayang minggu itu, yang paling populer, lalu diurutkan sesuai jadwal. Konten dewasa selalu dilewati. Gambar cover disimpan di media konten.</p>
 
-      <div class="bg-muted/40 grid gap-2 rounded-lg border p-3 text-sm" aria-live="polite">
+      <div class="box-note grid gap-2" aria-live="polite">
         {#if overview.settings.enabled && overview.nextRunAt}
           <p class="flex items-center gap-2"><Icon name="clock" class="text-muted-foreground" />Berikutnya: <span class="tabular-nums">{wib(overview.nextRunAt)}</span></p>
         {:else}

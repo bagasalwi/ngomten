@@ -25,7 +25,7 @@
       {#each sections as section (section.title)}
         <section class="grid gap-2">
           <h3 class="text-muted-foreground text-xs font-medium">{section.title}</h3>
-          <ul class="divide-y rounded-lg border text-sm">
+          <ul class="box-flush divide-y text-sm">
             {#each section.rows as row (row.label)}
               <li class="flex items-center justify-between gap-4 px-3 py-2">
                 <span>{row.label}</span>

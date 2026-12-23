@@ -9,7 +9,7 @@ const IDS_MAX = 500;
 const QUERY_MAX = 1000;
 
 /**
- * Tandai sudah diunduh. POST { ids: [...] } (at most 500), or { query: "downloaded=ready&date=7d" }
+ * Tandai sudah di-download. POST { ids: [...] } (at most 500), or { query: "downloaded=ready&date=7d" }
  * for everything a Konten filter lists (at most 1000; `more` says others are left), with an
  * optional `note`. Each rendered output gets a "manual" download; contents already downloaded or
  * with nothing rendered are skipped. Answers { marked, skipped, downloadIds, more } — downloadIds

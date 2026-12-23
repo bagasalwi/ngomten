@@ -30,7 +30,7 @@ export async function importLinkedMedia(payload: MediaImportPayload, deps: Media
   const downloaded = await deps.download(url);
   try {
     const media = downloaded.media[0];
-    if (!media) throw new Error("Video tidak dapat diunduh dari link ini.");
+    if (!media) throw new Error("Video tidak dapat di-download dari link ini.");
     const storageKey = StoragePath.sourceMedia(contentId, `link-${assetId.slice(-16)}-${media.filename}`);
     await deps.putFile(storageKey, media.filePath, media.contentType);
     await deps.insertAsset({

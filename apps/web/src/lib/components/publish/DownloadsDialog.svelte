@@ -10,7 +10,7 @@
   import { CHANNEL_LABEL, KIND_LABEL, downloadLabel, freshnessMessage, type DownloadEntry } from "$lib/downloads";
 
   /**
-   * Unduhan: every time this content's renders were downloaded (who, when, how), newest first,
+   * Download: every time this content's renders were downloaded (who, when, how), newest first,
    * with a note per download ("diposting manual ke IG akun X") that a person or an agent fills.
    * `onChange` gets the content's downloads after a note is saved.
    */
@@ -50,16 +50,16 @@
 <Dialog.Root bind:open>
   <Dialog.Content class="max-h-[90dvh] gap-4 overflow-y-auto sm:max-w-lg" data-testid="downloads-dialog">
     <Dialog.Header>
-      <Dialog.Title>Unduhan</Dialog.Title>
-      <Dialog.Description>Siapa yang mengunduh hasil render ini dan kapan. Tambahkan catatan, misalnya akun tempat video diposting.</Dialog.Description>
+      <Dialog.Title>Riwayat download</Dialog.Title>
+      <Dialog.Description>Siapa yang men-download hasil render ini dan kapan. Tambahkan catatan, misalnya akun tempat video diposting.</Dialog.Description>
     </Dialog.Header>
     {#if downloads.length === 0}
-      <p class="text-muted-foreground text-sm">Belum pernah diunduh.</p>
+      <p class="text-muted-foreground text-sm">Belum pernah di-download.</p>
     {:else}
       <ol class="grid gap-3">
         {#each downloads as download (download.id)}
           {@const changed = download.freshness === "edited" || download.freshness === "rerendered"}
-          <li class="grid gap-2 rounded-lg border p-3" data-testid="download-entry">
+          <li class="box-tile grid gap-2" data-testid="download-entry">
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-sm font-medium">{downloadLabel(download)}</span>
               {#if changed}<StatusBadge tone="warning" label="Versi lama" />{/if}
@@ -81,7 +81,7 @@
     {/if}
     <Alert.Root>
       <Icon name="info" />
-      <Alert.Description>Unduhan dicatat otomatis dari Download, Unduh cover, dan Simpan / Bagikan.</Alert.Description>
+      <Alert.Description>Dicatat otomatis dari Download, Download cover, dan Simpan / Bagikan.</Alert.Description>
     </Alert.Root>
   </Dialog.Content>
 </Dialog.Root>

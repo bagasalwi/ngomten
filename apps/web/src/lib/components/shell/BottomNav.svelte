@@ -7,7 +7,8 @@
 
   const sidebar = Sidebar.useSidebar();
   const moreActive = $derived(!items.some((item) => isActive(item.href)));
-  const itemClass = "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-[0.6875rem] font-semibold text-muted-foreground no-underline hover:bg-accent hover:text-accent-foreground data-active:bg-primary data-active:text-primary-foreground";
+  // Where you are: ink words under a line on the bar's own edge. The filled ink block is the page's main button, never this.
+  const itemClass = "relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-[0.6875rem] font-semibold text-muted-foreground no-underline hover:text-foreground data-active:text-foreground data-active:before:absolute data-active:before:inset-x-3 data-active:before:-top-1.5 data-active:before:h-0.5 data-active:before:bg-foreground";
 </script>
 
 <nav class="bg-background/95 fixed inset-x-0 bottom-0 z-30 border-t px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden" aria-label="Mobile primary navigation">
