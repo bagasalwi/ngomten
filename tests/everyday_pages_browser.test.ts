@@ -43,7 +43,7 @@ async function open(view: string, props: object, { phone = false, extra = "", co
   const sent: Array<[string, string, any]> = [], errors: string[] = [];
   const page = await ctx.newPage();
   page.on("pageerror", (error: Error) => errors.push(error.message));
-  await page.route("**/api/**", (route: any) => { const request = route.request(); let body = null; try { body = request.postDataJSON(); } catch { /* a form or none */ } if (request.method() !== "GET") sent.push([request.method(), new URL(request.url()).pathname, body]); return route.fulfill({ json: { content: { id: "c_baru" }, outputs: [], created: true } }); });
+  await page.route("**/api/**", (route: any) => { const request = route.request(); let body = null; try { body = request.postDataJSON(); } catch { /* a form or none */ } if (request.method() !== "GET") sent.push([request.method(), new URL(request.url()).pathname, body]); return route.fulfill({ json: { content: { id: "c_baru" }, outputs: [], created: true, restorable: ["fb2"], posts: 2, restored: 1 } }); });
   await page.goto(`${base}?view=${view}&props=${encodeURIComponent(JSON.stringify(props))}${extra}`);
   await page.locator('#app :is(h1, [data-slot="card"])').first().waitFor({ timeout: 25_000 }).catch((error: Error) => { throw new Error(`${error.message}\n${errors.join("\n")}`); });
   return { page, sent, errors, ctx, went: () => page.evaluate(() => (window as any).went), close: () => ctx.close() };
@@ -197,6 +197,51 @@ test("Publikasi: a row per post with one state per platform; recent trouble is o
   expect(await phone.page.getByRole("link", { name: "Muat lagi" }).getAttribute("href")).toBe("/posts?n=60");
   expect([await overflow(phone.page), phone.errors]).toEqual([0, []]);
   await phone.close();
+}, 90_000);
+
+test("Publikasi: what did not go out is cancelled there, one or all of it, and Urungkan puts it back", async () => {
+  const trouble = (change: object = {}) => publications({ view: "trouble", counts: { all: 6, scheduled: 1, trouble: 2, live: 3 }, posts: (publications().posts as any[]).filter((item) => ["gagal", "lama"].includes(item.id)), ...change });
+  const at = (status = "trouble") => ({ extra: `&path=${encodeURIComponent(`/posts?status=${status}`)}` });
+  const { page, sent, errors, close } = await open("posts", trouble(), at());
+  const line = (id: string) => page.getByTestId("post-row").filter({ hasText: new RegExp(`(Judul|Caption) ${id}`) });
+  // Only the platform that failed has the two answers; the one that is out has none.
+  expect((await line("gagal").getByTestId("post-detail").getByRole("listitem").allInnerTexts()).map(words)).toEqual([expect.stringMatching(/^Instagram Tayang Tayang/), "Facebook Gagal Coba lagi Batalkan Halaman menolak videonya."]);
+  await line("gagal").getByRole("button", { name: "Batalkan" }).click();
+  await page.getByText("Post ke Facebook dibatalkan.").waitFor();
+  expect(sent.at(-1)!.slice(0, 2)).toEqual(["POST", "/api/social/posts/gagal/targets/fb2/cancel"]);
+  await page.getByRole("button", { name: "Urungkan" }).click();
+  await page.waitForTimeout(150);
+  expect(sent.at(-1)).toEqual(["POST", "/api/social/posts/restore", { targetIds: ["fb2"] }]);
+  // All of it at once: asked first, as it goes past what is on the screen.
+  await page.getByTestId("trouble-notice").getByRole("button", { name: "Batalkan 2 post" }).click();
+  const ask = page.getByRole("alertdialog");
+  expect(words(await ask.innerText())).toMatch(/^Batalkan 2 post\? .*Yang sudah tayang tetap tayang\..* Kembali Batalkan 2 post$/);
+  const before = sent.length;
+  await ask.getByRole("button", { name: "Kembali" }).click();
+  await page.waitForTimeout(150);
+  expect(sent.length).toBe(before);
+  await page.getByTestId("trouble-notice").getByRole("button").click();
+  await ask.getByRole("button", { name: "Batalkan 2 post" }).click();
+  await page.getByText("2 post dibatalkan.").waitFor();
+  expect(sent.at(-1)).toEqual(["POST", "/api/social/posts/cancel", { q: "" }]);
+  expect(errors).toEqual([]);
+  await close();
+
+  // One post has its own button; the other tabs are not about this.
+  for (const [data, path] of [[trouble({ counts: { all: 4, scheduled: 0, trouble: 1, live: 3 } }), at()], [publications(), at("all")]] as const) {
+    const other = await open("posts", data, path);
+    expect(await other.page.getByTestId("trouble-notice").count()).toBe(0);
+    await other.close();
+  }
+  // Cancelled: said in one quiet word, the reason stays readable, nothing to press.
+  const phone = await open("posts", publications({ posts: [post("batal", [target("tt", "tiktok", "cancelled", { error: "TikTok menolak post ini." })])] }), { phone: true, extra: "&path=/posts" });
+  expect(words(await phone.page.getByTestId("platform-tiktok").innerText())).toBe("TikTok: Dibatalkan");
+  await phone.page.getByTestId("post-row").getByRole("button", { expanded: false }).first().click();
+  expect((await phone.page.getByTestId("post-detail").getByRole("listitem").allInnerTexts()).map(words)).toEqual(["TikTok Dibatalkan TikTok menolak post ini."]);
+  await phone.close();
+  const small = await open("posts", trouble(), { phone: true, ...at() });
+  expect([await overflow(small.page), small.errors]).toEqual([0, []]);
+  await small.close();
 }, 90_000);
 
 // --- Buat konten ---

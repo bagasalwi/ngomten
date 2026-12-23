@@ -312,6 +312,51 @@ export async function retryHeldTargets(accountId: string, workspaceId: string) {
   return targets.length;
 }
 
+/** Did not go out, or nobody knows: what Publikasi lists under "Perlu dicek". */
+const TROUBLE = ["failed", "needs_action"];
+type Publication = typeof schema.publications.$inferSelect;
+
+/**
+ * Batalkan on targets that did not go out: nothing is sent any more and they leave "Perlu dicek".
+ * What each one was, and since when, stays in its notes for Urungkan. Returns the ones it cancelled:
+ * a target somebody is trying again by now is left alone.
+ */
+export async function giveUpTargets(targets: Publication[]): Promise<string[]> {
+  const cancelled: string[] = [];
+  for (const target of targets) {
+    if (!TROUBLE.includes(target.status)) continue;
+    const givenUp = { status: target.status, updatedAt: new Date(target.updatedAt).toISOString() };
+    const [result] = await db.update(schema.publications).set({ status: "cancelled", updatedAt: new Date(), responseMetadata: { ...jsonObject(target.responseMetadata), givenUp } })
+      .where(and(eq(schema.publications.id, target.id), eq(schema.publications.status, target.status)));
+    if (result.affectedRows) cancelled.push(target.id);
+  }
+  return cancelled;
+}
+
+/** Batalkan for every target of these posts that did not go out. */
+export async function giveUpPosts(workspaceId: string, postIds: string[]) {
+  if (!postIds.length) return [];
+  return giveUpTargets(await db.select().from(schema.publications)
+    .where(and(eq(schema.publications.workspaceId, workspaceId), inArray(schema.publications.postId, postIds), inArray(schema.publications.status, TROUBLE))));
+}
+
+/** Urungkan: each target is what it was, its date included (old trouble is not news again). */
+export async function restoreTargets(workspaceId: string, ids: string[]): Promise<number> {
+  if (!ids.length) return 0;
+  const targets = await db.select().from(schema.publications)
+    .where(and(eq(schema.publications.workspaceId, workspaceId), inArray(schema.publications.id, ids), eq(schema.publications.status, "cancelled")));
+  let restored = 0;
+  for (const target of targets) {
+    const { givenUp, ...notes } = jsonObject(target.responseMetadata);
+    const updatedAt = new Date(givenUp?.updatedAt);
+    if (target.status !== "cancelled" || !TROUBLE.includes(givenUp?.status) || Number.isNaN(updatedAt.getTime())) continue;
+    const [result] = await db.update(schema.publications).set({ status: givenUp.status, updatedAt, responseMetadata: Object.keys(notes).length ? notes : null })
+      .where(and(eq(schema.publications.id, target.id), eq(schema.publications.status, "cancelled")));
+    restored += result.affectedRows ? 1 : 0;
+  }
+  return restored;
+}
+
 /** Moves the queued targets of a post to a new time (the old jobs see the new time and skip). */
 export async function reschedulePost(postId: string, workspaceId: string, scheduledAt: Date) {
   if (scheduledAt.getTime() < Date.now() + 60_000) throw new PostInputError("Jadwal minimal 1 menit dari sekarang.");

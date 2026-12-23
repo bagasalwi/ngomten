@@ -44,15 +44,15 @@ describe("the list the server makes", () => {
     statuses.forEach((status, index) => db.query("INSERT INTO publications VALUES (?,?,?,?)").run(`${id}_${index}`, id, title ? `c_${id}` : null, status));
   };
   add("tayang", 20, ["published", "published"], { title: "Trailer Zelda" }); add("sebagian", 21, ["published", "needs_action"], { title: "Loki" }); add("gagal", 19, ["failed"]);
-  add("jadwal", 22, ["queued"], { caption: "Diskon 100% hari ini" }); add("dikirim", 23, ["published", "processing"]); add("batal", 18, ["cancelled"]); add("tetangga", 23, ["published"], { workspace: "lain" });
+  add("jadwal", 22, ["queued"], { caption: "Diskon 100% hari ini" }); add("dikirim", 23, ["published", "processing"]); add("batal", 18, ["cancelled"]); add("separuh", 17, ["published", "cancelled"]); add("tetangga", 23, ["published"], { workspace: "lain" });
   const run = (query: { toSQL(): { sql: string; params: unknown[] } }) => { const { sql, params } = query.toSQL(); return db.query(sql).values(...(params as any[])) as any[][]; };
   const list = (change: object = {}) => run(buildPostListQueries({ workspaceId: "ws", ...change }).ids).map(([id]) => id);
   const counts = (change: object = {}) => run(buildPostListQueries({ workspaceId: "ws", ...change }).counts)[0].map(Number);
 
   test("newest first; each post is in one view, and the counts say the same", () => {
-    expect(list()).toEqual(["dikirim", "jadwal", "sebagian", "tayang", "gagal", "batal"]);
-    expect([list({ view: "scheduled" }), list({ view: "trouble" }), list({ view: "live" })]).toEqual([["dikirim", "jadwal"], ["sebagian", "gagal"], ["tayang"]]);
-    expect(counts()).toEqual([6, 2, 2, 1]);
+    expect(list()).toEqual(["dikirim", "jadwal", "sebagian", "tayang", "gagal", "batal", "separuh"]);
+    expect([list({ view: "scheduled" }), list({ view: "trouble" }), list({ view: "live" })]).toEqual([["dikirim", "jadwal"], ["sebagian", "gagal"], ["tayang", "separuh"]]);
+    expect(counts()).toEqual([7, 2, 2, 2]);
   });
   test("search reads the caption and the content's title, wildcards as typed", () => {
     expect([list({ q: "zelda" }), list({ q: "100%" }), list({ q: "%" }), list({ q: "caption gagal" })]).toEqual([["tayang"], ["jadwal"], ["jadwal"], ["gagal"]]);

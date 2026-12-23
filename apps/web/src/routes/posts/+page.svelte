@@ -96,12 +96,45 @@
       if (!ok) return;
       body = { confirmNotPosted: true };
     }
-    if (action === "cancel" && !(await confirmAction({ title: "Batalkan post ini?", description: `Post ke ${NAME[target.platform]} tidak akan diunggah.`, confirmLabel: "Batalkan", destructive: true }))) return;
+    if (action === "cancel" && !(await confirmAction({ title: "Batalkan post ini?", description: `Post ke ${NAME[target.platform]} tidak akan diunggah.`, confirmLabel: "Batalkan post", cancelLabel: "Kembali", destructive: true }))) return;
     const response = await fetch(`/api/social/posts/${post.id}/targets/${target.id}/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) { toast.error(result.error || "Gagal."); return; }
     toast.success(action === "retry" ? "Dicoba lagi." : "Dibatalkan.");
     await invalidateAll();
+  }
+
+  // --- Batalkan what did not go out: one target (undo over confirm), or everything under Perlu dicek ---
+  const failed = (target: Target) => target.status === "failed" || target.status === "needs_action";
+  const send = (path: string, body: object = {}) => fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then(async (response) => ({ ok: response.ok, result: await response.json().catch(() => ({})) }), () => ({ ok: false, result: {} as Record<string, any> }));
+  const undo = (targetIds: string[]) => ({ action: { label: "Urungkan", onClick: async () => {
+    if (!(await send("/api/social/posts/restore", { targetIds })).ok) toast.error("Belum bisa dikembalikan. Coba lagi.");
+    await invalidateAll();
+  } } });
+  let givingUp = $state(false);
+  async function giveUp(post: Post, target: Target) {
+    givingUp = true;
+    const { ok, result } = await send(`/api/social/posts/${post.id}/targets/${target.id}/cancel`);
+    if (ok) toast.success(`${target.options?.storyOf ? "Story" : "Post"} ke ${NAME[target.platform]} dibatalkan.`, undo(result.restorable ?? []));
+    else toast.error(result.error || "Belum bisa dibatalkan. Coba lagi.");
+    await invalidateAll();
+    givingUp = false;
+  }
+  async function giveUpAll() {
+    const count = data.counts.trouble;
+    const sure = await confirmAction({
+      title: `Batalkan ${count} post?`,
+      description: "Yang gagal atau belum jelas tidak dikirim lagi dan keluar dari Perlu dicek. Yang sudah tayang tetap tayang.",
+      confirmLabel: `Batalkan ${count} post`, cancelLabel: "Kembali",
+    });
+    if (!sure) return;
+    givingUp = true;
+    const { ok, result } = await send("/api/social/posts/cancel", { q: data.q || "" });
+    if (ok) toast.success(`${result.posts} post dibatalkan.`, undo(result.restorable ?? []));
+    else toast.error(result.error || "Belum bisa dibatalkan. Coba lagi.");
+    await invalidateAll();
+    givingUp = false;
   }
 
   // --- Kirim ke Instagram / Kirim ke Facebook: a post that is out elsewhere, sent there too ---
@@ -194,6 +227,14 @@
       </EmptyState>
     {:else}
     <div class="grid gap-3">
+      {#if data.view === "trouble" && data.counts.trouble > 1}
+        <!-- A list of old failures: closed in one go. A single one has its own Batalkan. -->
+        <div class="box-note flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="trouble-notice">
+          <Icon name="info" size={16} class="text-muted-foreground shrink-0 max-sm:hidden" />
+          <p class="text-muted-foreground min-w-0 flex-1 basis-64 text-sm">Sudah tidak perlu dikirim? Semuanya bisa dibatalkan sekaligus.</p>
+          <Button variant="outline" size="sm" disabled={givingUp} onclick={() => void giveUpAll()}><Icon name="x-circle" size={15} />Batalkan {data.counts.trouble} post</Button>
+        </div>
+      {/if}
       <ul class="box-flush divide-y" aria-label="Post">
         {#each posts as post (post.id)}
           {@const open = opened.has(post.id)}
@@ -265,12 +306,15 @@
                         <StatusBadge tone={status.tone} label={status.label} class="bg-background" />
                         <span class="ms-auto flex gap-1">
                           {#if target.postUrl && target.options?.storyOf}<Button variant="ghost" size="sm" href={target.postUrl} target="_blank" rel="noreferrer"><Icon name="external-link" size={14} />Lihat</Button>{/if}
-                          {#if target.status === "failed" || target.status === "needs_action"}<Button variant="outline" size="sm" onclick={() => act(post, target, "retry")}>Coba lagi</Button>{/if}
+                          {#if failed(target)}
+                            <Button variant="outline" size="sm" onclick={() => act(post, target, "retry")}>Coba lagi</Button>
+                            <Button variant="ghost" size="sm" disabled={givingUp} onclick={() => giveUp(post, target)}>Batalkan</Button>
+                          {/if}
                           {#if target.status === "queued"}<Button variant="ghost" size="sm" onclick={() => act(post, target, "cancel")}>Batalkan</Button>{/if}
                           {#if target.manual && target.outputId}<Button variant="ghost" size="sm" onclick={() => unmark(post, target)}>Hapus tanda</Button>{/if}
                         </span>
                       </div>
-                      {#if target.error && target.status !== "published"}<p class={cn("text-xs", target.status === "queued" ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400")}>{target.error}</p>{/if}
+                      {#if target.error && target.status !== "published"}<p class={cn("text-xs", failed(target) ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>{target.error}</p>{/if}
                       {#if target.options?.collaborators?.length}<p class="text-muted-foreground text-xs">Kolaborator: @{target.options.collaborators.join(", @")}{target.options.shareToFacebook ? " · juga ke Facebook" : ""}</p>{:else if target.options?.shareToFacebook}<p class="text-muted-foreground text-xs">Juga ke Facebook</p>{/if}
                       {#if storyEditable(post, target)}
                         <p class="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs" data-testid="story-line">
