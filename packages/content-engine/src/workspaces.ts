@@ -4,9 +4,9 @@
  * contents.workspace_id; template defaults come from workspace_templates.
  */
 import { db, schema, getActiveCaptionProfile, getWorkspaceBrandRow, type CaptionProfileRow } from "@ngomten/database";
-import { readCaptionRules, readContentTypePresets, readWorkKindPresets } from "@ngomten/database";
+import { readCaptionRules, readContentTypePresets, readTemplateLogoSize, readWorkKindPresets } from "@ngomten/database";
 import { mergeContentTypePresets, mergeWorkKindPresets, normalizeStyleRules, type CaptionStyleRules, type ContentTypeId, type ContentTypePreset, type WorkKindId, type WorkKindPreset } from "@ngomten/caption-engine";
-import { normalizeBrand, type WorkspaceBrand } from "@ngomten/template-engine";
+import { normalizeBrand, normalizeLogoSize, withLogoSize, type WorkspaceBrand } from "@ngomten/template-engine";
 import { STARTER_CAPTION_PROFILE, type CaptionProfileInput } from "@ngomten/caption-engine";
 import { and, eq } from "drizzle-orm";
 
@@ -15,8 +15,9 @@ export type TemplateRow = typeof schema.templates.$inferSelect;
  * A bank template as one workspace sees it: its defaults, whether the workspace took it from the
  * bank (isEnabled), its order and its display name. isActive is true only when it is active in
  * the bank AND enabled in the workspace; bankActive is the App Admin's global flag alone.
+ * hasSavedDefault: the workspace saved a default of its own ("Jadikan default").
  */
-export type WorkspaceTemplate = TemplateRow & { isEnabled: boolean; sort: number; displayName: string | null; bankName: string; bankActive: boolean };
+export type WorkspaceTemplate = TemplateRow & { isEnabled: boolean; sort: number; displayName: string | null; bankName: string; bankActive: boolean; hasSavedDefault: boolean };
 
 /** The workspace's brand identity (empty brand when it has none, or no such workspace). */
 export async function workspaceBrand(workspaceId: string | null | undefined, database = db): Promise<WorkspaceBrand> {
@@ -74,12 +75,24 @@ export async function workspaceIdForJobPayload(payload: Record<string, unknown> 
   return null;
 }
 
-/** The workspace's saved defaults for one template; {} when it has none (code defaults still apply). */
-export async function workspaceTemplateDefaults(workspaceId: string | null | undefined, templateId: string | null | undefined, database = db): Promise<Record<string, any>> {
+/** The size of the logo in the workspace's templates (Template → Ukuran logo): a share of each design's own, 1 when not set. */
+export async function workspaceLogoSize(workspaceId: string | null | undefined, database = db): Promise<number> {
+  return workspaceId ? normalizeLogoSize(await readTemplateLogoSize(workspaceId, database)) : 1;
+}
+
+/** What the workspace saved for one template, as stored; {} when it saved nothing. To change it; new content starts from workspaceTemplateDefaults. */
+export async function savedTemplateDefaults(workspaceId: string | null | undefined, templateId: string | null | undefined, database = db): Promise<Record<string, any>> {
   if (!workspaceId || !templateId) return {};
   const [row] = await database.select({ defaultConfig: schema.workspaceTemplates.defaultConfig }).from(schema.workspaceTemplates)
     .where(and(eq(schema.workspaceTemplates.workspaceId, workspaceId), eq(schema.workspaceTemplates.templateId, templateId))).limit(1);
   return (row?.defaultConfig as Record<string, any>) || {};
+}
+
+/** What new content of a template starts from in a workspace (code defaults still apply under it): its saved default, with the workspace's logo size where that holds none. */
+export async function workspaceTemplateDefaults(workspaceId: string | null | undefined, templateId: string | null | undefined, database = db): Promise<Record<string, any>> {
+  if (!workspaceId || !templateId) return {};
+  const [saved, logoSize] = await Promise.all([savedTemplateDefaults(workspaceId, templateId, database), workspaceLogoSize(workspaceId, database)]);
+  return withLogoSize(templateId, saved, logoSize);
 }
 
 /**
@@ -96,12 +109,14 @@ export async function isTemplateEnabledInWorkspace(workspaceId: string, template
 
 /**
  * The bank as a workspace sees it, in the workspace's order (its templates first, by sort; the
- * rest of the bank after). `defaultConfig` is the workspace's own default (empty when it has
- * none), so pages and editors that read template.defaultConfig keep working, and `name` is the
- * workspace's display name when it set one (`bankName` keeps the bank's).
+ * rest of the bank after). `defaultConfig` is what new content starts from in this workspace (as
+ * workspaceTemplateDefaults; `asSaved` gives the stored default alone), so pages and editors that
+ * read template.defaultConfig show it, and `name` is the workspace's display name when it set one
+ * (`bankName` keeps the bank's).
  */
-export async function listWorkspaceTemplates(workspaceId: string, database = db): Promise<WorkspaceTemplate[]> {
-  const [templates, overrides] = await Promise.all([
+export async function listWorkspaceTemplates(workspaceId: string, database = db, { asSaved = false } = {}): Promise<WorkspaceTemplate[]> {
+  const [logoSize, templates, overrides] = await Promise.all([
+    asSaved ? 1 : workspaceLogoSize(workspaceId, database),
     database.select().from(schema.templates),
     database.select().from(schema.workspaceTemplates).where(eq(schema.workspaceTemplates.workspaceId, workspaceId)),
   ]);
@@ -111,12 +126,14 @@ export async function listWorkspaceTemplates(workspaceId: string, database = db)
     const own = byTemplate.get(template.id);
     const isEnabled = Boolean(own?.isEnabled);
     const displayName = own?.displayName?.trim() || null;
+    const saved = (own?.defaultConfig as Record<string, any>) || {};
     return {
       ...template,
       name: displayName || template.name,
       bankName: template.name,
       displayName,
-      defaultConfig: (own?.defaultConfig as Record<string, any>) || {},
+      defaultConfig: withLogoSize(template.id, saved, logoSize),
+      hasSavedDefault: Object.keys(saved).length > 0,
       isActive: Boolean(template.isActive) && isEnabled,
       bankActive: Boolean(template.isActive),
       isEnabled,

@@ -160,7 +160,7 @@ export async function defaultCoverDeps(storage: RenderCoverDeps["storage"]): Pro
       // The workspace's own logo (Stiker covers draw it; no logo when the workspace has none).
       const [content] = await db.select({ workspaceId: schema.contents.workspaceId }).from(schema.contents).where(eq(schema.contents.id, contentId)).limit(1);
       const files = await resolveBrandAssets(await loadWorkspaceBrand(content?.workspaceId), storage as StorageProvider);
-      const html = reelsCoverHtml({ templateId: cover.templateId || "", title: cover.title, badge: cover.badge, subtitle: cover.subtitle, rubrik: cover.rubrik, theme: cover.theme, imageUrl: photo, logoUrl: files.primaryLogo, brand: files.brand });
+      const html = reelsCoverHtml({ templateId: cover.templateId || "", title: cover.title, badge: cover.badge, subtitle: cover.subtitle, rubrik: cover.rubrik, theme: cover.theme, logoScale: cover.logoScale, imageUrl: photo, logoUrl: files.primaryLogo, brand: files.brand });
       await withBrowserContext(renderBrowserPool, { viewport: { width: COVER_WIDTH, height: COVER_HEIGHT }, deviceScaleFactor: 1 }, async (context) => {
         const page = await context.newPage();
         await page.setContent(html, { waitUntil: "load" });

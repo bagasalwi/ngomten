@@ -94,7 +94,7 @@
   import StudioShell from "./StudioShell.svelte";
   import MoreMenu from "./MoreMenu.svelte";
   import BrandKitApply from "./BrandKitApply.svelte";
-  import { applyBrandKit, revertBrandKit, type BrandKitRecord } from "@ngomten/template-engine";
+  import { applyBrandKit, ownLogoSize, revertBrandKit, setLogoSize, type BrandKitRecord } from "@ngomten/template-engine";
   import {
     REELS_CARD_ID, MUSIC_LYRICS_ID, HIGHLIGHT_ID, LOGO_CHOICE_LABELS, FOOTER_CHOICE_LABELS, brandAssets, brandCategory, brandGaps,
     brandHandleLine, brandLabel, brandLogos, brandSocialFooterHtml, brandTemplateDefaults, resolveTemplateConfig,
@@ -520,7 +520,7 @@
   $: secondaryAsset = isReelsCompare(config.layoutStyle) ? secondaryChoices.find((a) => a.id === config.secondaryAssetId) || null : null;
   $: coverImageAssets = (assets || []).filter((a) => a.type === "image" && !isRenderedRole(a.role));
   // Cover designs (Bincang's Reels covers) the workspace has switched on.
-  $: coverTemplates = (templates || []).filter((template: any) => template.isActive && isReelsCoverTemplate(template.id)).map((template: any) => ({ id: template.id, name: template.name }));
+  $: coverTemplates = (templates || []).filter((template: any) => template.isActive && isReelsCoverTemplate(template.id)).map((template: any) => ({ id: template.id, name: template.name, logoScale: ownLogoSize(template.id, template.defaultConfig) ?? undefined }));
   $: previewBadge = (config.category || "BERITA").split(/[,/]/).map((value: string) => value.trim()).find(Boolean) || "BERITA";
   $: renderedVideoAsset = (assets || []).find((a) => a.outputId === output?.id && a.role === "render" && (!output?.activeRenderId || a.renderId === output.activeRenderId) && (a.type === "video" || a.mimeType?.includes("video")));
   $: renderedCoverAsset = renderedVideoAsset ? (assets || []).find((a) => a.outputId === output?.id && a.role === "cover" && a.renderId === renderedVideoAsset.renderId) || null : null;
@@ -915,6 +915,9 @@
     if (aiHeadline && (!config.headline || config.headline === "JUDUL BERITA UTAMA" || config.headline.includes("he said the word") || config.headline.includes("🗣"))) {
       config.headline = aiHeadline;
     }
+    // The logo at the size this workspace's template has (its own, or Template → Ukuran logo).
+    const logoSize = ownLogoSize(activeTemplateId, templates.find(t => t.id === activeTemplateId)?.defaultConfig);
+    if (logoSize !== null) config = setLogoSize(activeTemplateId, config, logoSize) as typeof config;
     triggerAutoSave();
   }
 

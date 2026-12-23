@@ -2,15 +2,17 @@ import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { db, schema } from "@ngomten/database";
 import { and, eq, sql } from "drizzle-orm";
-import { workspaceTemplateDefaults } from "@ngomten/content-engine";
+import { savedTemplateDefaults, workspaceLogoSize } from "@ngomten/content-engine";
 import { isSameOrigin } from "$lib/server/users";
 import { requireWorkspaceAdmin } from "$lib/server/workspace";
 import {
   isCleanReel, validateCleanReel,
   isReelsCard, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, isHighlight, validateHighlight, isReelsDesign, validateReelsDesign,
+  keepOrFollowLogoSize,
   pickTemplateDefaultConfig,
   resolveTemplateConfig,
   validateTemplateDefaultConfig,
+  withLogoSize,
 } from "@ngomten/template-engine";
 
 /**
@@ -33,7 +35,7 @@ export const PATCH: RequestHandler = async ({ locals, params, request, url }) =>
   if (!template.isActive) return json({ error: "Template is inactive" }, { status: 409 });
 
   const designConfig = pickTemplateDefaultConfig(body.config);
-  const current = await workspaceTemplateDefaults(workspace.id, template.id);
+  const [current, logoSize] = await Promise.all([savedTemplateDefaults(workspace.id, template.id), workspaceLogoSize(workspace.id)]);
   const defaultConfig = resolveTemplateConfig(template.slug, current, designConfig);
   if (isReelsCard(template.id)) {
     const issue = validateReelsCard(defaultConfig);
@@ -59,15 +61,17 @@ export const PATCH: RequestHandler = async ({ locals, params, request, url }) =>
     const issue = validateReelsDesign(defaultConfig);
     if (issue) return json({ error: issue }, { status: 400 });
   }
+  // A logo at the workspace's size (Template → Ukuran logo) keeps following it; any other size becomes this template's own.
+  const saved = keepOrFollowLogoSize(template.id, defaultConfig, logoSize);
   try {
     const now = new Date();
     await db.insert(schema.workspaceTemplates)
-      .values({ workspaceId: workspace.id, templateId: template.id, defaultConfig, isEnabled: true, createdAt: now, updatedAt: now })
-      .onDuplicateKeyUpdate({ set: { defaultConfig, updatedAt: now } });
+      .values({ workspaceId: workspace.id, templateId: template.id, defaultConfig: saved, isEnabled: true, createdAt: now, updatedAt: now })
+      .onDuplicateKeyUpdate({ set: { defaultConfig: saved, updatedAt: now } });
     // The catalogue revision still advances, as before, so new outputs record a new template version.
     await db.update(schema.templates).set({ version: sql.raw("version + 1"), updatedAt: now }).where(eq(schema.templates.id, template.id));
     const [updated] = await db.select({ id: schema.templates.id, slug: schema.templates.slug, version: schema.templates.version }).from(schema.templates).where(eq(schema.templates.id, template.id)).limit(1);
-    return json({ template: { ...updated, defaultConfig, workspaceId: workspace.id } });
+    return json({ template: { ...updated, defaultConfig: withLogoSize(template.id, saved, logoSize), workspaceId: workspace.id } });
   } catch (error) {
     console.error("Template default save failed", error);
     return json({ error: "Unable to save template default" }, { status: 500 });

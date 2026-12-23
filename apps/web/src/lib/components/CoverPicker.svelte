@@ -27,7 +27,7 @@
   /** Cover JPEG of the active render, if any. */
   export let renderedCover: { storageKey: string; originalFilename?: string | null } | null = null;
   /** Cover designs active in the workspace (Bincang's Reels covers); none hides "Desain". */
-  export let coverTemplates: Array<{ id: string; name: string }> = [];
+  export let coverTemplates: Array<{ id: string; name: string; logoScale?: number }> = [];
   /** The Reel's main media (its source video frames feed a design's photo). */
   export let sourceAsset: { id: string; type: string } | null = null;
   /** The content's title: a new design starts with it. */
@@ -73,12 +73,15 @@
       else pendingUploadMode = true;
     } else if (mode === "design") {
       dispatch("change", {
-        mode, templateId: coverTemplates[0]?.id, title: contentTitle.slice(0, 120), badge: "", subtitle: "",
+        mode, templateId: coverTemplates[0]?.id, ...coverLogo(coverTemplates[0]?.id), title: contentTitle.slice(0, 120), badge: "", subtitle: "",
         ...(sourceAsset ? { assetId: sourceAsset.id } : imageAssets[0] ? { assetId: imageAssets[0].id } : {}),
         ...(sourceAsset?.type === "video" ? { timeSeconds: Number(Math.max(minSeconds, previewTime).toFixed(2)) } : {}),
       });
     } else dispatch("change", { mode: "auto" });
   }
+
+  /** The logo at the size the workspace gave this cover design (Template → Ukuran logo). */
+  const coverLogo = (templateId: string | undefined) => ({ logoScale: coverTemplates.find((template) => template.id === templateId)?.logoScale });
 
   // --- Desain: a cover template with its texts; the photo is a frame of the source video or an image ---
   function setDesign(patch: Partial<OutputCoverConfig>) {
@@ -91,7 +94,7 @@
   /** Off for a cover the mascot fills. */
   $: designPhoto = !(cover.mode === "design" && cover.templateId) || reelsCoverNeedsPhoto(cover.templateId);
   $: designFields = designFamily ? familyPageEditor(designFamily, "cover", null).fields : designKind === "stiker" ? STIKER_FIELD_LABELS.reels : designLayout ? BINCANG_FIELD_LABELS[designLayout] : undefined;
-  $: designStyle = (() => { try { return cover.mode === "design" && cover.templateId ? reelsCoverStyle(cover.templateId, cover.rubrik, cover.theme) : null; } catch { return null; } })();
+  $: designStyle = (() => { try { return cover.mode === "design" && cover.templateId ? reelsCoverStyle(cover.templateId, cover.rubrik, cover.theme, cover.logoScale) : null; } catch { return null; } })();
   $: designOnVideo = cover.mode === "design" && designPhoto && Boolean(sourceAsset && sourceAsset.type === "video" && cover.assetId === sourceAsset.id && videoSrc);
   $: designImage = cover.mode === "design" && !designOnVideo ? imageAssets.find((asset) => asset.id === cover.assetId) : undefined;
   // The photo comes straight from the source video: any second of it, cut or not.
@@ -192,7 +195,7 @@
     <div class="cover-picker__controls">
       {#if activeMode === "design"}
         <label class="ins-label">Desain
-          <select class="{ui.select}" value={cover.templateId || ""} on:change={(event) => setDesign({ templateId: event.currentTarget.value })}>
+          <select class="{ui.select}" value={cover.templateId || ""} on:change={(event) => setDesign({ templateId: event.currentTarget.value, ...coverLogo(event.currentTarget.value) })}>
             {#each coverTemplates as template (template.id)}<option value={template.id}>{template.name}</option>{/each}
             {#if cover.templateId && !coverTemplates.some((template) => template.id === cover.templateId)}<option value={cover.templateId} disabled>Desain tidak aktif</option>{/if}
           </select>

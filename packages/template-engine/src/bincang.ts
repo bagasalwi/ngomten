@@ -116,6 +116,8 @@ export interface ReelsCoverInput {
   templateId: string; title?: string; badge?: string; subtitle?: string; rubrik?: string; theme?: string; imageUrl?: string; imageSlots?: boolean;
   /** The workspace's main logo (a data URI when rendering) and its brand, for the dark version. */
   logoUrl?: string; brand?: WorkspaceBrand;
+  /** The logo's size (1 = the design's own), from the workspace's Ukuran logo when the cover was made. */
+  logoScale?: number;
 }
 
 /** The design that draws a Reels cover template: Bincang's covers, the Stiker kit's, Cahaya's or Arcade's. */
@@ -128,7 +130,11 @@ export function reelsCoverDesign(templateId: string): "bincang" | "stiker" | "ca
 export const reelsCoverNeedsPhoto = (templateId: string): boolean => (cahayaLayoutFor(templateId) || arcadeLayoutFor(templateId)) !== "reels-maskot";
 
 /** The page style a Reels cover is drawn with: its template's (layout, palette, logo). */
-export function reelsCoverStyle(templateId: string, rubrik?: string, theme?: string): Record<string, any> {
+export function reelsCoverStyle(templateId: string, rubrik?: string, theme?: string, logoScale?: number): Record<string, any> {
+  const style = plainCoverStyle(templateId, rubrik, theme);
+  return logoScale && logoScale !== 1 ? { ...style, logoScale } : style;
+}
+function plainCoverStyle(templateId: string, rubrik?: string, theme?: string): Record<string, any> {
   const design = reelsCoverDesign(templateId);
   if (design === "cahaya") return { chLayout: cahayaLayoutFor(templateId), chTheme: theme === "terang" ? "terang" : "gelap", chRubrik: "berita", headline: { autoFit: true } };
   if (design === "arcade") return { arLayout: arcadeLayoutFor(templateId), arRubrik: "berita", headline: { autoFit: true } };
@@ -140,7 +146,7 @@ export function reelsCoverStyle(templateId: string, rubrik?: string, theme?: str
 
 /** A Reels cover design as a 1080 × 1920 document (the worker's cover step; the editor previews the same). */
 export function reelsCoverHtml(input: ReelsCoverInput): string {
-  const style = reelsCoverStyle(input.templateId, input.rubrik, input.theme);
+  const style = reelsCoverStyle(input.templateId, input.rubrik, input.theme, input.logoScale);
   const design = reelsCoverDesign(input.templateId);
   if (design === "cahaya" || design === "arcade") {
     const page = { slideType: "cover", headline: input.title || "", summary: input.subtitle || "", badge: input.badge || "", imageUrl: input.imageUrl, style, imageSlots: input.imageSlots, logoUrl: input.logoUrl, brand: input.brand };

@@ -21,7 +21,7 @@
 
   let { data } = $props();
 
-  type Row = { id: string; name: string; bankName: string; displayName: string | null; type: string; isActive: boolean; bankActive: boolean; isEnabled: boolean; sort: number; defaultConfig: Record<string, any> };
+  type Row = { id: string; name: string; bankName: string; displayName: string | null; type: string; isActive: boolean; bankActive: boolean; isEnabled: boolean; sort: number; defaultConfig: Record<string, any>; hasSavedDefault: boolean };
   const templates = $derived((data.templates || []) as Row[]);
   // This workspace's templates (in its order) and how many more the bank has (Pilih template).
   const mine = $derived(templates.filter((template) => template.isEnabled));
@@ -140,6 +140,7 @@
   <PageHeader title="Template" description={`Template yang dipakai ${$page.data.workspace?.name || "workspace ini"}. Creator hanya melihat template di daftar ini, dengan urutan dan nama di sini. Default template disimpan dari editor (menu ⋯ → “Jadikan default template”) dan bisa dikembalikan ke bawaan dari menu ⋯ kartunya di sini.`}>
     {#snippet actions()}
       <Button variant="outline" href="/brand"><Icon name="brand" />Brand &amp; brand kit</Button>
+      <Button variant="outline" href="/templates/logo"><Icon name="stamp" />Ukuran logo</Button>
       <Button href="/templates/pilih"><Icon name="add-template" />Pilih template</Button>
     {/snippet}
   </PageHeader>
@@ -228,7 +229,7 @@
                 <DropdownMenu.Item onSelect={() => openRename(template)}><Icon name="edit" />Ganti nama</DropdownMenu.Item>
                 <DropdownMenu.Item disabled={position <= 0 || !!busy} onSelect={() => move(template, -1)}><Icon name="arrow-up" />Pindah ke atas</DropdownMenu.Item>
                 <DropdownMenu.Item disabled={position >= mine.length - 1 || !!busy} onSelect={() => move(template, 1)}><Icon name="arrow-down" />Pindah ke bawah</DropdownMenu.Item>
-                {#if Object.keys(template.defaultConfig || {}).length}<DropdownMenu.Item disabled={!!busy} onSelect={() => resetDefault(template)}><Icon name="undo" />Kembalikan default bawaan</DropdownMenu.Item>{/if}
+                {#if template.hasSavedDefault}<DropdownMenu.Item disabled={!!busy} onSelect={() => resetDefault(template)}><Icon name="undo" />Kembalikan default bawaan</DropdownMenu.Item>{/if}
                 <DropdownMenu.Separator />
                 <DropdownMenu.Item variant="destructive" disabled={!!busy} onSelect={() => remove(template)}><Icon name="trash" />Hapus dari workspace</DropdownMenu.Item>
               </DropdownMenu.Content>

@@ -1,6 +1,7 @@
-import { db, schema } from "@ngomten/database";
-import { and, eq, inArray, max } from "drizzle-orm";
-import { workspaceTemplateDefaults } from "@ngomten/content-engine";
+import { db, schema, writeTemplateLogoSize } from "@ngomten/database";
+import { and, eq, inArray, max, sql } from "drizzle-orm";
+import { savedTemplateDefaults } from "@ngomten/content-engine";
+import { setLogoSize } from "@ngomten/template-engine";
 
 /**
  * Adds a bank template to a workspace (isEnabled true) or removes it (false). Removing keeps the
@@ -15,7 +16,7 @@ export async function setWorkspaceTemplateEnabled(workspaceId: string, templateI
     .where(and(eq(schema.workspaceTemplates.workspaceId, workspaceId), eq(schema.workspaceTemplates.isEnabled, true)));
   const sort = isEnabled && !own?.isEnabled ? Number(last ?? -1) + 1 : undefined;
   await db.insert(schema.workspaceTemplates)
-    .values({ workspaceId, templateId, defaultConfig: await workspaceTemplateDefaults(workspaceId, templateId), isEnabled, sort: sort ?? 0, createdAt: now, updatedAt: now })
+    .values({ workspaceId, templateId, defaultConfig: await savedTemplateDefaults(workspaceId, templateId), isEnabled, sort: sort ?? 0, createdAt: now, updatedAt: now })
     .onDuplicateKeyUpdate({ set: { isEnabled, ...(sort !== undefined ? { sort } : {}), updatedAt: now } });
 }
 
@@ -38,6 +39,27 @@ export async function saveWorkspaceTemplateChoice(workspaceId: string, { enable,
       const row = known.get(templateId);
       if (!row || (row.isEnabled && row.sort === sort)) continue;
       await tx.update(own).set({ isEnabled: true, sort, updatedAt: now }).where(and(eq(own.workspaceId, workspaceId), eq(own.templateId, templateId)));
+    }
+  });
+}
+
+/**
+ * Saves Template → Ukuran logo: the size of every template that has none of its own (`size`), and
+ * per template a size of its own or null to follow the workspace again (`own`). Only the logo size
+ * in a saved default changes; the rest of it, and content that exists, stay. All or nothing.
+ */
+export async function saveWorkspaceLogoSize(workspaceId: string, { size, own = {} }: { size?: number; own?: Record<string, number | null> }) {
+  const now = new Date();
+  const rows = schema.workspaceTemplates;
+  await db.transaction(async (tx) => {
+    if (size !== undefined) await writeTemplateLogoSize(workspaceId, size, tx as unknown as typeof db);
+    for (const [templateId, value] of Object.entries(own)) {
+      const where = and(eq(rows.workspaceId, workspaceId), eq(rows.templateId, templateId));
+      const [row] = await tx.select({ defaultConfig: rows.defaultConfig }).from(rows).where(where).limit(1).for("update");
+      if (!row) continue;
+      await tx.update(rows).set({ defaultConfig: setLogoSize(templateId, row.defaultConfig || {}, value), updatedAt: now }).where(where);
+      // As with a saved default: new outputs record a new template version.
+      await tx.update(schema.templates).set({ version: sql.raw("version + 1"), updatedAt: now }).where(eq(schema.templates.id, templateId));
     }
   });
 }

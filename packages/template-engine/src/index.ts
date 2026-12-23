@@ -76,6 +76,7 @@ export * from "./glass-presets";
 export * from "./creative-presets";
 export * from "./design-presets";
 export * from "./design-tones";
+export * from "./logo-size";
 import { POP_CULTURE_REELS } from "./editorial-designs";
 
 export interface SlideTypeDefinition {

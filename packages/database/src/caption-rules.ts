@@ -13,17 +13,17 @@ const CAPTION_RULES_KEY = (workspaceId: string) => `caption_rules:${workspaceId}
 /** `work_kinds:<workspaceId>`: edits to the Jenis karya presets (caption-engine/work-kinds.ts): guidance and filler hashtags per kind. */
 const WORK_KINDS_KEY = (workspaceId: string) => `work_kinds:${workspaceId}`;
 
-async function readSetting(key: string): Promise<unknown> {
-  const [row] = await db.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, key)).limit(1);
+async function readSetting(key: string, database = db): Promise<unknown> {
+  const [row] = await database.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, key)).limit(1);
   if (!row) return null;
   if (typeof row.value === "string") { try { return JSON.parse(row.value); } catch { return null; } }
   return row.value;
 }
 
-async function writeSetting(key: string, value: Record<string, any>, description: string): Promise<void> {
-  const [existing] = await db.select({ key: appSettings.key }).from(appSettings).where(eq(appSettings.key, key)).limit(1);
-  if (existing) await db.update(appSettings).set({ value, updatedAt: new Date() }).where(eq(appSettings.key, key));
-  else await db.insert(appSettings).values({ key, value, description, updatedAt: new Date() });
+async function writeSetting(key: string, value: Record<string, any>, description: string, database = db): Promise<void> {
+  const [existing] = await database.select({ key: appSettings.key }).from(appSettings).where(eq(appSettings.key, key)).limit(1);
+  if (existing) await database.update(appSettings).set({ value, updatedAt: new Date() }).where(eq(appSettings.key, key));
+  else await database.insert(appSettings).values({ key, value, description, updatedAt: new Date() });
 }
 
 export const readContentTypePresets = (workspaceId: string) => readSetting(CONTENT_TYPES_KEY(workspaceId));
@@ -42,3 +42,8 @@ export const writeWorkspacePrefs = (workspaceId: string, value: Record<string, a
 const TEXT_STYLES_KEY = (workspaceId: string) => `text_styles:${workspaceId}`;
 export const readTextStyles = (workspaceId: string) => readSetting(TEXT_STYLES_KEY(workspaceId));
 export const writeTextStyles = (workspaceId: string, value: Record<string, any>) => writeSetting(TEXT_STYLES_KEY(workspaceId), value, "Saved title styles of a workspace (Reels editor)");
+
+/** `template_logo_size:<workspaceId>`: { size } of the logo in all the workspace's templates (Template → Ukuran logo). */
+const LOGO_SIZE_KEY = (workspaceId: string) => `template_logo_size:${workspaceId}`;
+export const readTemplateLogoSize = (workspaceId: string, database = db) => readSetting(LOGO_SIZE_KEY(workspaceId), database);
+export const writeTemplateLogoSize = (workspaceId: string, size: number, database = db) => writeSetting(LOGO_SIZE_KEY(workspaceId), { size }, "Logo size of a workspace's templates (share of each design's own)", database);
