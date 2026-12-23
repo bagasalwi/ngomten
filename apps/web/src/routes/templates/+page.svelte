@@ -6,6 +6,7 @@
   import { imageDesignForTemplate, easyImageTemplate, isReelsCoverTemplate } from "@ngomten/template-engine";
   import TemplatePreview from "$lib/components/TemplatePreview.svelte";
   import LayerTemplatePreview from "$lib/components/builder/LayerTemplatePreview.svelte";
+  import NearView from "$lib/components/NearView.svelte";
   import { DESIGN_IMAGE_ACCEPT, LAYER_FORMATS, MAX_LAYER_PAGES, layerDocFromImages, resizeLayerDoc, type LayerDoc, type LayerFormat } from "@ngomten/template-engine";
   import { designNameFromFile, uploadDesignImages } from "$lib/design-images";
   import { TEMPLATE_FORMATS, templateFormat, templateFormatLabel, templateSize } from "$lib/template-catalog";
@@ -163,7 +164,7 @@
         {#each layerTemplates as template (template.id)}
           <article class="bg-card flex flex-col overflow-hidden rounded-xl border" aria-label={`Template ${template.name}`}>
             <a href={`/templates/builder/${template.id}`} class="bg-muted grid h-72 place-items-center border-b p-4" aria-label={`Edit ${template.name}`}>
-              <span class="pointer-events-none block h-full max-w-full overflow-hidden rounded-lg" style:aspect-ratio={`${LAYER_FORMATS[template.doc.format].width} / ${LAYER_FORMATS[template.doc.format].height}`}><LayerTemplatePreview doc={template.doc} /></span>
+              <NearView class="pointer-events-none h-full max-w-full rounded-lg" style={`aspect-ratio: ${LAYER_FORMATS[template.doc.format].width} / ${LAYER_FORMATS[template.doc.format].height}`}><LayerTemplatePreview doc={template.doc} /></NearView>
             </a>
             <div class="grid flex-1 content-start gap-1 p-4">
               <h3 class="font-semibold">{template.name}</h3>
@@ -209,7 +210,7 @@
         <article class="bg-card flex flex-col overflow-hidden rounded-xl border" aria-label={`Template ${template.name}`}>
           <!-- Same preview height on every card; the width follows the format (9:16 or 4:5). -->
           <div class="bg-muted pointer-events-none grid h-72 place-items-center border-b p-4">
-            <div class="catalog-frame h-full max-w-full overflow-hidden rounded-lg" style:aspect-ratio={`${templateSize(template).w} / ${templateSize(template).h}`}><TemplatePreview {template} /></div>
+            <div class="catalog-frame h-full max-w-full overflow-hidden rounded-lg" style:aspect-ratio={`${templateSize(template).w} / ${templateSize(template).h}`}><NearView class="h-full"><TemplatePreview {template} /></NearView></div>
           </div>
           <div class="grid flex-1 content-start gap-1 p-4">
             <h2 class="font-semibold">{template.name}</h2>

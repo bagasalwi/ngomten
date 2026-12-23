@@ -6,7 +6,8 @@
  */
 import { getContext, setContext } from "svelte";
 import { readable, writable, type Readable, type Writable } from "svelte/store";
-import { EMPTY_BRAND, type WorkspaceBrand } from "@ngomten/template-engine";
+// The file, not the engine's index: every page has this module, and the index is all designs.
+import { EMPTY_BRAND, type WorkspaceBrand } from "@ngomten/template-engine/src/brand";
 
 export const WORKSPACE_BRAND_CONTEXT = Symbol.for("ngomten.workspace-brand");
 

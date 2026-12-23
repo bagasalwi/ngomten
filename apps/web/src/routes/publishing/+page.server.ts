@@ -34,6 +34,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     instagramWindow: instagramWindowEnabled(),
     primaryActionAfterRender: (await workspacePrefs(workspace.id)).primaryActionAfterRender,
     metaToken,
-    metaQuota: metaToken && secretsConfigured() ? await tokenQuota(workspace.id) : null,
+    // Not awaited: Meta takes half a second or more, and the page must not wait for it.
+    metaQuota: metaToken && secretsConfigured() ? tokenQuota(workspace.id) : null,
   };
 };

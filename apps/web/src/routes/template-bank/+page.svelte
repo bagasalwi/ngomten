@@ -3,6 +3,8 @@
   import { toast } from "svelte-sonner";
   import { getBuiltInTemplateDefaults, isReelsCoverTemplate } from "@ngomten/template-engine";
   import TemplatePreview from "$lib/components/TemplatePreview.svelte";
+  import NearView from "$lib/components/NearView.svelte";
+  import { templateSize } from "$lib/template-catalog";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import Segmented from "$lib/components/Segmented.svelte";
@@ -78,7 +80,10 @@
   <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
     {#each visible as template (template.id)}
       <article class="bg-card flex flex-col overflow-hidden rounded-xl border" aria-label={`Bank ${template.name}`}>
-        <div class={cn("bg-muted pointer-events-none border-b p-4", !template.isActive && "opacity-55")}><TemplatePreview {template} /></div>
+        <!-- Same preview height on every card, as on the Template page. -->
+        <div class={cn("bg-muted pointer-events-none grid h-72 place-items-center border-b p-4", !template.isActive && "opacity-55")}>
+          <NearView class="h-full max-w-full rounded-lg" style={`aspect-ratio: ${templateSize(template).w} / ${templateSize(template).h}`}><TemplatePreview {template} /></NearView>
+        </div>
         <div class="grid flex-1 content-start gap-1 p-4">
           <div class="flex items-start gap-2">
             <h2 class="flex-1 font-semibold">{template.name}</h2>

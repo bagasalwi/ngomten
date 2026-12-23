@@ -1,12 +1,11 @@
 <script lang="ts">
   /**
    * One bank template to tick (Template → Pilih template): its preview, name and how often the
-   * workspace used it. The whole card is the checkbox's label. The preview is mounted only near
-   * the view: the bank has more designs than a phone can draw at once.
+   * workspace used it. The whole card is the checkbox's label.
    */
   import TemplatePreview from "$lib/components/TemplatePreview.svelte";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
-  import { inView } from "$lib/in-view";
+  import NearView from "$lib/components/NearView.svelte";
   import { templateFormatLabel, templateSize } from "$lib/template-catalog";
   import { TEMPLATE_USAGE_DAYS } from "$lib/template-usage";
   import { cn } from "$lib/utils.js";
@@ -16,7 +15,6 @@
     template: Template; checked: boolean; uses?: number; automatic?: string[]; onToggle: (checked: boolean) => void;
   } = $props();
 
-  let near = $state(false);
   const size = $derived(templateSize(template));
   const hintId = $derived(`choice-hint-${template.id}`);
 </script>
@@ -25,10 +23,8 @@
   "bg-card focus-within:ring-ring/50 grid cursor-pointer content-start gap-2 rounded-xl border p-2 transition-[border-color,box-shadow] focus-within:ring-[3px]",
   checked ? "border-foreground/80 shadow-sm" : "hover:border-foreground/30",
 )}>
-  <span class="bg-muted pointer-events-none grid h-48 place-items-center overflow-hidden rounded-lg p-2" aria-hidden="true" use:inView={{ onChange: (visible) => (near = visible), margin: "600px 0px" }}>
-    <span class={cn("block h-full max-w-full overflow-hidden rounded-md", !near && "bg-background/60")} style:aspect-ratio={`${size.w} / ${size.h}`}>
-      {#if near}<TemplatePreview {template} baseWidth={180} />{/if}
-    </span>
+  <span class="bg-muted pointer-events-none grid h-48 place-items-center overflow-hidden rounded-lg p-2" aria-hidden="true">
+    <NearView class="h-full max-w-full rounded-md" style={`aspect-ratio: ${size.w} / ${size.h}`}><TemplatePreview {template} baseWidth={180} /></NearView>
   </span>
   <span class="flex items-start gap-2">
     <Checkbox {checked} onCheckedChange={(value) => onToggle(value === true)} class="mt-0.5" aria-describedby={hintId} />

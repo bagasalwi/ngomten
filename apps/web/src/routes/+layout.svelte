@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { customFontFace } from "@ngomten/template-engine";
+  // The engine's own files, not its index: the index would send every design to every page.
+  import { customFontFace } from "@ngomten/template-engine/src/custom-fonts";
   import { setAppTimeZone } from "@ngomten/shared/src/timezone";
   import Wordmark from "$lib/components/shell/Wordmark.svelte";
   import "../app.css";
@@ -19,7 +20,7 @@
   import ThemeMenu from "$lib/components/shell/ThemeMenu.svelte";
   import { GO_TARGETS, QUICK_ACTIONS, isTypingTarget } from "$lib/shortcuts";
   import type { LayoutData } from "./$types";
-  import { EMPTY_BRAND } from "@ngomten/template-engine";
+  import { EMPTY_BRAND } from "@ngomten/template-engine/src/brand";
   import { provideWorkspaceBrand } from "$lib/workspace-brand";
   import { onMount } from "svelte";
   import { startPwa } from "$lib/pwa";

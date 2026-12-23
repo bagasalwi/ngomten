@@ -20,7 +20,7 @@
   import TiktokConnect from "$lib/components/publish/TiktokConnect.svelte";
 
   type Account = { id: string; platform: "instagram" | "facebook" | "tiktok"; displayName: string; username: string | null; proxyHint: string | null; status: string; statusMessage: string | null; lastPublishedAt: string | null; lastUsedAt: string | null; credentialExpiresAt?: string | Date | null; metadata?: Record<string, any> | null };
-  let { data }: { data: { accounts: Account[]; enabled: boolean; tiktokEnabled: boolean; tiktokWindow: boolean; instagramWindow: boolean; held: Record<string, number>; primaryActionAfterRender: "download" | "publish"; metaToken: boolean; metaQuota: { used: number; limit: number } | null } } = $props();
+  let { data }: { data: { accounts: Account[]; enabled: boolean; tiktokEnabled: boolean; tiktokWindow: boolean; instagramWindow: boolean; held: Record<string, number>; primaryActionAfterRender: "download" | "publish"; metaToken: boolean; metaQuota: Promise<{ used: number; limit: number } | null> | { used: number; limit: number } | null } } = $props();
 
   // Setelah render: the editor's main button once a render is ready (Download by default).
   let primaryAction = $state<"download" | "publish">(untrack(() => data.primaryActionAfterRender));
@@ -360,7 +360,9 @@
               {/if}
               <dt>Terakhir tayang</dt><dd class="text-foreground">{when(account.lastPublishedAt)}</dd>
               {#if token}
-                {#if data.metaQuota && platform.id === "instagram"}<dt>Kuota API 24 jam</dt><dd class="text-foreground tabular-nums">{data.metaQuota.used}/{data.metaQuota.limit} post</dd>{/if}
+                {#if data.metaQuota && platform.id === "instagram"}
+                  {#await data.metaQuota}<dt>Kuota API 24 jam</dt><dd>Memuat…</dd>{:then quota}{#if quota}<dt>Kuota API 24 jam</dt><dd class="text-foreground tabular-nums">{quota.used}/{quota.limit} post</dd>{/if}{/await}
+                {/if}
               {:else}
                 <dt>Proxy</dt><dd class="text-foreground font-mono text-xs">{account.proxyHint || "Tidak dipakai"}</dd>
               {/if}

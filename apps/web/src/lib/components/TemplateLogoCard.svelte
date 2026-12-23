@@ -7,7 +7,7 @@
   import SizeField from "$lib/components/editor/SizeField.svelte";
   import TemplatePreview from "$lib/components/TemplatePreview.svelte";
   import { Switch } from "$lib/components/ui/switch/index.js";
-  import { inView } from "$lib/in-view";
+  import NearView from "$lib/components/NearView.svelte";
   import { templateFormatLabel, templateSize } from "$lib/template-catalog";
   import { TEMPLATE_USAGE_DAYS } from "$lib/template-usage";
   import { cn } from "$lib/utils.js";
@@ -26,16 +26,13 @@
   } = $props();
 
   const uid = $props.id();
-  let near = $state(false);
   const frame = $derived(templateSize(template));
   const shown = $derived({ ...template, defaultConfig: setLogoSize(template.id, template.defaultConfig, own ?? drawn) });
 </script>
 
 <article data-testid={`logo-${template.id}`} aria-label={template.name} class={cn("bg-card grid content-start gap-3 rounded-xl border p-2", own !== null && "border-foreground/50")}>
-  <div class="bg-muted pointer-events-none grid h-64 place-items-center overflow-hidden rounded-lg p-2" aria-hidden="true" use:inView={{ onChange: (visible) => (near = visible), margin: "600px 0px" }}>
-    <span class={cn("block h-full max-w-full overflow-hidden rounded-md", !near && "bg-background/60")} style:aspect-ratio={`${frame.w} / ${frame.h}`}>
-      {#if near}<TemplatePreview template={shown} baseWidth={240} />{/if}
-    </span>
+  <div class="bg-muted pointer-events-none grid h-64 place-items-center overflow-hidden rounded-lg p-2" aria-hidden="true">
+    <NearView class="h-full max-w-full rounded-md" style={`aspect-ratio: ${frame.w} / ${frame.h}`}><TemplatePreview template={shown} baseWidth={240} /></NearView>
   </div>
   <div class="grid gap-2 px-1 pb-1">
     <div class="grid gap-0.5">
