@@ -209,8 +209,14 @@ EOF
   fi
 
   step build "Membangun aplikasi"
-  # The bundle needs ~1.8 GB of JS heap, right at Node's default limit on a 4 GB server (10 Dec 2026).
-  (cd apps/web && NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=2560}" "$BUN" run build) || fail "Build gagal."
+  # The build sets its own heap and memory limit (apps/web/scripts/build.ts): one that needs more is
+  # stopped with 137 or 134, and the server keeps running.
+  (cd apps/web && "$BUN" run build)
+  case $? in
+    0) ;;
+    134 | 137) fail "Build gagal: memori server tidak cukup." ;;
+    *) fail "Build gagal." ;;
+  esac
 
   step start "Menyalakan layanan"
   services start || fail "Layanan tidak bisa dinyalakan."

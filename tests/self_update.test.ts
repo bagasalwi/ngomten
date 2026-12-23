@@ -52,7 +52,8 @@ function lab(): Lab {
   stub("curl", `[ -f "${root}/FAIL_HEALTH" ] && exit 22; exit 0`);
   stub("mysqldump", `echo "-- dump of $*"`);
   stub("mysql", `if [ "$2" = "-N" ]; then echo testdb; exit 0; fi\nsql=$(cat)\ncase "$sql" in *BROKEN*) exit 1;; esac\nexit 0`);
-  stub("bun", `if [ "$1" = run ] && [ "$2" = build ]; then\n  grep -q BREAK version.txt && exit 1\n  mkdir -p build && echo "build of $(cat version.txt)" > build/index.js\nfi\nexit 0`);
+  // bun: the build, and scripts/db-migrate.ts (names every new file as "-- name", stops at a broken one).
+  stub("bun", `if [ "$2" = scripts/db-migrate.ts ]; then\n  for f in packages/database/drizzle/*.sql; do\n    n=$(basename "$f"); [ "$n" = 0001_first.sql ] && continue\n    grep -q BROKEN "$f" && { echo "Migrasi $n gagal."; exit 1; }\n    echo "-- $n"\n  done\nfi\nif [ "$1" = run ] && [ "$2" = build ]; then\n  echo "heap:$NODE_OPTIONS" >> "${root}/build-env"\n  grep -q MEMORY version.txt && exit 137\n  grep -q BREAK version.txt && exit 1\n  mkdir -p build && echo "build of $(cat version.txt)" > build/index.js\nfi\nexit 0`);
 
   return {
     root, server, author, bin,
@@ -72,7 +73,7 @@ function lab(): Lab {
     },
   };
 }
-const kinds = (calls: string[]) => calls.map((call) => call.split(" ").slice(0, call.startsWith("systemctl") ? 3 : call.startsWith("bun") ? 3 : 1).join(" "));
+const kinds = (calls: string[]) => calls.map((call) => call.replace(/^bun --env-file=\S+ scripts\//, "bun run ")).map((call) => call.split(" ").slice(0, call.startsWith("systemctl") ? 3 : call.startsWith("bun") ? 3 : 1).join(" "));
 
 describe("scripts/self-update.sh", () => {
   let at: Lab;
@@ -90,7 +91,7 @@ describe("scripts/self-update.sh", () => {
     const { code, status } = at.run();
     expect(code).toBe(0);
     expect(at.head()).toBe(target);
-    expect(kinds(at.calls())).toEqual(["systemctl --user stop", "bun install --frozen-lockfile", "bun run build", "systemctl --user start", "curl"]);
+    expect(kinds(at.calls())).toEqual(["systemctl --user stop", "bun install --frozen-lockfile", "bun run seed-templates.ts", "bun run build", "systemctl --user start", "curl"]);
     expect(at.calls()[0]).toBe("systemctl --user stop ngomten-web ngomten-worker");
     expect(at.calls().at(-1)).toContain("http://127.0.0.1:3999/login");
     expect(status).toMatchObject({ state: "done", step: "done", to: target, backup: "", migrations: [], rolledBack: false });
@@ -103,7 +104,7 @@ describe("scripts/self-update.sh", () => {
     at.push({ "packages/database/drizzle/0003_third.sql": "CREATE TABLE c (id int);\n", "packages/database/drizzle/0002_second.sql": "CREATE TABLE b (id int);\n", "packages/database/drizzle/notes.md": "not a migration\n" }, "with migrations");
     const { code, status } = at.run();
     expect(code).toBe(0);
-    expect(kinds(at.calls())).toEqual(["mysql", "systemctl --user stop", "mysqldump", "bun install --frozen-lockfile", "mysql", "mysql", "bun run build", "systemctl --user start", "curl"]);
+    expect(kinds(at.calls())).toEqual(["mysql", "systemctl --user stop", "mysqldump", "bun install --frozen-lockfile", "bun run db-migrate.ts", "bun run seed-templates.ts", "bun run build", "systemctl --user start", "curl"]);
     expect(status.migrations).toEqual(["0002_second.sql", "0003_third.sql"]);
     expect(status.backup).toMatch(/^backups\/ngomten-before-update-\d{8}-\d{6}\.sql\.gz$/);
     expect(existsSync(join(at.server, status.backup))).toBe(true);
@@ -122,6 +123,17 @@ describe("scripts/self-update.sh", () => {
     expect(kinds(at.calls()).slice(-3)).toEqual(["bun install --frozen-lockfile", "systemctl --user start", "curl"]);
     expect(status).toMatchObject({ state: "failed", step: "build", rolledBack: true });
     expect(status.message).toBe("Build gagal. Aplikasi berjalan lagi di versi sebelumnya.");
+  });
+
+  test("a build stopped for lack of memory says so; the updater leaves the limits to the build itself", () => {
+    const before = at.head();
+    at.push({ "apps/web/version.txt": "MEMORY\n" }, "too big for this server");
+    const { code, status } = at.run({ NODE_OPTIONS: "" });
+    expect(code).toBe(1);
+    expect(at.head()).toBe(before);
+    expect(readFileSync(join(at.server, "apps/web/build/index.js"), "utf8")).toBe("build of one\n");
+    expect(status.message).toBe("Build gagal: memori server tidak cukup. Aplikasi berjalan lagi di versi sebelumnya.");
+    expect(readFileSync(join(at.root, "build-env"), "utf8")).toBe("heap:\n");
   });
 
   test("a failed migration stops there, names the backup, and returns to the previous version", () => {

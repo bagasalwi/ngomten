@@ -103,10 +103,13 @@ Keduanya hanya untuk database baru.
 ## 7. Build
 
 ```bash
-NODE_OPTIONS=--max-old-space-size=2560 bun run build
+bun run build
 ```
 
-Butuh sekitar 2 GB memori; di server 4 GB batas di atas mencegah build berhenti di tengah.
+Butuh sekitar 2,7 GB memori dan swap yang bebas, selama 2–3 menit. Di Linux dengan systemd, build
+berjalan dalam batas: paling banyak memori bebas dikurangi 350 MB dan 70% swap bebas, prioritas rendah,
+15 menit. Kalau kurang, yang berhenti hanya build-nya ("memori tidak cukup"); aplikasi dan database
+tetap jalan. Server 4 GB perlu swap 2 GB. Tanpa systemd (Docker, macOS) build berjalan tanpa batas.
 
 ## 8. Layanan
 
@@ -173,7 +176,7 @@ cd ~/ngomten && git pull --ff-only
 bun install --frozen-lockfile
 bun run db:status && bun run db:migrate
 bun scripts/seed-templates.ts --catalogue-only    # template bawaan baru saja, tanpa workspace
-NODE_OPTIONS=--max-old-space-size=2560 bun run build
+bun run build
 systemctl --user restart ngomten-web ngomten-worker
 ```
 
