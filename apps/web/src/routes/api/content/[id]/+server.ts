@@ -9,6 +9,7 @@ import { WorkIdentitySchema, workIdentityFromMetadata } from "@ngomten/shared";
 import { contentEngine } from "@ngomten/content-engine";
 import { and, eq, desc, asc, inArray } from "drizzle-orm";
 import { loadContentBrief } from "$lib/server/content-brief";
+import { contentFilesQuery } from "$lib/server/content-files";
 import { contentInWorkspace, requireWorkspace } from "$lib/server/workspace";
 import { listDownloads } from "$lib/server/content-downloads";
 import { contentPipeline } from "$lib/server/content-pipeline";
@@ -27,11 +28,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
     .where(eq(schema.contentOutputs.contentId, params.id))
     .orderBy(desc(schema.contentOutputs.createdAt));
 
-  const assets = await db
-    .select()
-    .from(schema.mediaAssets)
-    .where(eq(schema.mediaAssets.contentId, params.id))
-    .orderBy(desc(schema.mediaAssets.createdAt));
+  const assets = await contentFilesQuery(params.id);
 
   const captions = await db
     .select()

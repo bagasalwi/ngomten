@@ -228,7 +228,8 @@ export const mediaAssets = mysqlTable("media_assets", {
   /** The file's size, filled by the asset inventory scan (0047); null until the first scan. */
   sizeBytes: bigint("size_bytes", { mode: "number" }),
   metadata: json("metadata").$type<Record<string, any>>(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  /** Named by the app when the code gives none: the database's own default is the server's clock, not UTC (0054). */
+  createdAt: timestamp("created_at").defaultNow().$defaultFn(() => new Date()).notNull(),
 }, (table) => [
   index("assets_created_idx").on(table.createdAt, table.id),
   index("assets_role_created_idx").on(table.role, table.createdAt, table.id),

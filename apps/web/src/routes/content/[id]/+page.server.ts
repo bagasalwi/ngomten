@@ -2,6 +2,7 @@ import { articleSourceFor } from "$lib/server/article-source";
 import { templateUsageCounts } from "$lib/server/template-usage";
 import { orderByUsage } from "$lib/template-usage";
 import { loadContentBrief } from "$lib/server/content-brief";
+import { contentFilesQuery } from "$lib/server/content-files";
 import type { PageServerLoad } from "./$types";
 import { db, getAiConfig, schema } from "@ngomten/database";
 import { webSearchRoute } from "@ngomten/caption-engine/src/web-search";
@@ -33,11 +34,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     .where(inArray(schema.carouselSlides.outputId, outputs.map((output) => output.id)))
     .orderBy(asc(schema.carouselSlides.position));
 
-  const assets = await db
-    .select()
-    .from(schema.mediaAssets)
-    .where(eq(schema.mediaAssets.contentId, params.id))
-    .orderBy(desc(schema.mediaAssets.createdAt));
+  const assets = await contentFilesQuery(params.id);
 
   const captions = await db
     .select()
