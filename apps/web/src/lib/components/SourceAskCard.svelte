@@ -3,10 +3,10 @@
   import { untrack } from "svelte";
   import Icon from "$lib/components/Icon.svelte";
   import FailureDetail from "$lib/components/FailureDetail.svelte";
+  import FileDrop from "$lib/components/FileDrop.svelte";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
-  import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { uploadContentAsset, UploadError } from "$lib/upload";
@@ -27,11 +27,6 @@
   let failure = $state("");
 
   const ready = $derived(files.length > 0 && reference.trim().length > 0);
-
-  function pick(event: Event & { currentTarget: HTMLInputElement }) {
-    files = Array.from(event.currentTarget.files || []);
-    failure = "";
-  }
 
   async function prepare() {
     if (!ready) return;
@@ -79,8 +74,8 @@
   <Card.Content class="grid gap-4">
     <div class="grid gap-2">
       <Label for="source-ask-files">Video atau foto</Label>
-      <Input id="source-ask-files" type="file" multiple accept="video/*,image/*,.mp4,.mov,.m4v,.webm,.mkv" onchange={pick} disabled={busy !== ""} aria-describedby="source-ask-files-hint" />
-      <p id="source-ask-files-hint" class="text-muted-foreground text-xs">Simpan videonya dari post itu ke perangkat, lalu pilih di sini. Video MP4, MOV, atau WebM; foto boleh lebih dari satu.</p>
+      <FileDrop id="source-ask-files" multiple accept="video/*,image/*,.mp4,.mov,.m4v,.webm,.mkv" bind:files onchange={() => (failure = "")} disabled={busy !== ""}
+        label="Pilih video atau foto" hint="Simpan videonya dari post itu ke perangkat, lalu pilih di sini. Video MP4, MOV, atau WebM; foto boleh lebih dari satu." />
     </div>
     <div class="grid gap-2">
       <Label for="source-ask-reference">Referensi</Label>

@@ -86,17 +86,15 @@ test("Setelah tayang is switched on with care, and Konten filters what went live
     expect([(await shortcut.innerText()).replace(/\s+/g, " "), await shortcut.getAttribute("href")]).toEqual(["Sudah dipublikasikan 21", "/content?posted=yes"]);
     expect(await page.getByTestId("shortcut-archived").getAttribute("href")).toBe("/content?archived=only");
     if (shots) await page.screenshot({ path: resolve(shots, "konten.png") });
-    await page.getByTestId("filter-posted").click();
-    await page.getByTestId("filter-posted-yes").waitFor();
+    await page.getByTestId("filters-toggle").click();
+    await page.getByTestId("filter-posted").selectOption("yes");
     if (shots) await page.screenshot({ path: resolve(shots, "menu.png") });
-    await page.getByTestId("filter-posted-yes").click();
     expect(await went()).toBe("/content?posted=yes");
-    // The menu stays open for a second choice (Arsip is in it too).
-    if (!(await page.getByTestId("filter-archived-only").isVisible())) await page.getByTestId("filter-posted").click();
-    await page.getByTestId("filter-archived-only").click();
+    // The panel stays open for a second choice (Arsip is in it too).
+    await page.getByTestId("filter-archived").selectOption("only");
     expect(await went()).toBe("/content?archived=only");
     await page.keyboard.press("Escape");
-    await page.getByTestId("filter-archived-only").waitFor({ state: "hidden" });
+    await page.getByTestId("filters-panel").waitFor({ state: "hidden" });
     // Archived rows are badged; the menus offer the way in and out.
     expect(await page.getByTestId("archived-badge").filter({ visible: true }).count()).toBeGreaterThan(0);
     sent.length = 0;
@@ -110,10 +108,10 @@ test("Setelah tayang is switched on with care, and Konten filters what went live
     expect([await page.getByTestId("unarchive").count(), await page.getByTestId("archive").count()]).toEqual([1, 0]);
     await page.keyboard.press("Escape");
 
-    // The filter that is set: on the button, on its shortcut (a second tap clears it), and an empty Arsip says how to use it.
+    // The filter that is set: counted on the button, marked on its shortcut (a second tap clears it), and an empty Arsip says how to use it.
     await open({ posted: "yes" });
     await shortcut.waitFor();
-    expect([await page.getByTestId("filter-posted").innerText(), await shortcut.getAttribute("aria-current"), await shortcut.getAttribute("href")]).toEqual(["Sudah dipublikasikan", "true", "/content"]);
+    expect([await page.getByTestId("filters-count").innerText(), await shortcut.getAttribute("aria-current"), await shortcut.getAttribute("href")]).toEqual(["1", "true", "/content"]);
     await open({ archived: "only", contents: [], total: 0, counts: { all: 0, draft: 0, generated: 0, rendered: 0 } });
     await page.getByText("Arsip kosong").waitFor();
     for (const extra of ["", "&dark"]) {

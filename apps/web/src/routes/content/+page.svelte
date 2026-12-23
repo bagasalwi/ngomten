@@ -7,9 +7,14 @@
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import SkipLink from "$lib/components/shell/SkipLink.svelte";
-  import StatusBadge, { TONE_FROM_COLOR } from "$lib/components/StatusBadge.svelte";
-  // Publikasi column ("Tayang · Instagram (manual)"); the editor's badge uses the same summary.
+  import SearchField from "$lib/components/SearchField.svelte";
+  import LinkTabs from "$lib/components/LinkTabs.svelte";
+  import ContentFilters from "$lib/components/content/ContentFilters.svelte";
+  import ContentMenu from "$lib/components/content/ContentMenu.svelte";
+  import StatusBadge from "$lib/components/StatusBadge.svelte";
   import { publicationState } from "$lib/publication-summary";
+  import { rowAction, rowStatus, sourceLabel, withoutFiles, type RowStatus } from "$lib/content-row";
+  import { IsMobile } from "$lib/hooks/is-mobile.svelte.js";
   import ContentThumb from "$lib/components/ContentThumb.svelte";
   import ContentQuickLook from "$lib/components/ContentQuickLook.svelte";
   import * as Table from "$lib/components/ui/table/index.js";
@@ -19,24 +24,21 @@
   import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
-  import { Kbd } from "$lib/components/ui/kbd/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
   import { cn } from "$lib/utils.js";
   import { confirmAction } from "$lib/confirm.svelte";
-  import { workflowStageLabel } from "$lib/workflow";
-  import { freshnessMessage, type DownloadFreshness } from "$lib/downloads";
-  import { DATE_FIELDS, DATE_FIELD_LABEL, DATE_FIELD_SHORT, DATE_PRESETS, DATE_PRESET_LABEL, DOWNLOAD_FILTERS, DOWNLOAD_FILTER_HINT, DOWNLOAD_FILTER_LABEL, dateFilterLabel, dateParams, downloadParam, isDatePreset, type DateField, type DateFilter, type DownloadFilterKey } from "$lib/content-filters";
-  import { DEFAULT_WORK_KINDS, WORK_KIND_IDS } from "@ngomten/caption-engine/src/work-kinds";
+  import { ARCHIVED_OPTIONS, DATE_FIELD_LABEL, DATE_FIELD_SHORT, DOWNLOAD_FILTER_LABEL, FILES_OPTIONS, KIND_OPTIONS, POSTED_OPTIONS, dateFilterLabel, dateParams, downloadParam, optionLabel, type DateField, type DateFilter, type DownloadFilterKey } from "$lib/content-filters";
+  import { DEFAULT_WORK_KINDS } from "@ngomten/caption-engine/src/work-kinds";
 
   let { data } = $props();
   // The app's zone (APP_TIMEZONE, default Asia/Jakarta) for dates and times on this page.
   const timeZone = $derived(String($page.data?.timeZone || DEFAULT_TIME_ZONE));
 
   const stageTabs = [
-    { key: "all", label: "Semua", short: "Semua" },
-    { key: "draft", label: "Draft", short: "Draft" },
-    { key: "generated", label: "Siap render", short: "Siap" },
-    { key: "rendered", label: "Dirender", short: "Selesai" },
+    { key: "all", label: "Semua" },
+    { key: "draft", label: "Draft" },
+    { key: "generated", label: "Siap render" },
+    { key: "rendered", label: "Dirender" },
   ] as const;
   /** Daur ulang: a new draft from this content (designs, media, identity), then straight to its editor. */
   let recyclingId = $state("");
@@ -54,25 +56,6 @@
       recyclingId = "";
     }
   }
-
-  const kindOptions = [
-    { key: "all", label: "Semua jenis", icon: "content" },
-    { key: "reel", label: "Reel", icon: "video" },
-    { key: "carousel", label: "Carousel", icon: "carousel" },
-    { key: "image", label: "Gambar", icon: "image" },
-    { key: "recycle", label: "Siap daur ulang", icon: "recycle" },
-    // Sample text left as if final, no headline, or no caption yet (Render waits for these).
-    { key: "incomplete", label: "Perlu dilengkapi", icon: "alert-triangle" },
-    { key: "failed", label: "Render gagal", icon: "x-circle" },
-  ] as const;
-  const sortOptions = [
-    { key: "newest", label: "Terbaru dibuat" },
-    { key: "oldest", label: "Terlama dibuat" },
-    { key: "updated", label: "Baru diperbarui" },
-  ] as const;
-  const stageLabel: Record<string, string> = workflowStageLabel;
-  const stageColor: Record<string, string> = { draft: "secondary", generated: "blue", rendered: "green" };
-  const stageTone = (stage: string) => TONE_FROM_COLOR[stageColor[stage] || "secondary"];
 
   let searchTerm = $state(untrack(() => data.q || ""));
   let searchInput = $state<HTMLInputElement | null>(null);
@@ -126,9 +109,6 @@
     const query = listParams(change).toString();
     return `/content${query ? `?${query}` : ""}`;
   }
-  /** File (Hapus file / Buat ulang): in the Unduhan menu, combined with the download filter. */
-  const FILES_FILTER_LABEL = { kept: "File masih ada", purged: "File dihapus" } as const;
-  const FILES_FILTER_HINT = { kept: "Media dan hasil render masih tersimpan.", purged: "File sudah dihapus; bisa dibuat ulang dari link-nya." } as const;
   const filterTo = (change: Partial<Filters>) => goto(listUrl(change), { noScroll: true, keepFocus: true });
 
   let searchTimer: ReturnType<typeof setTimeout>;
@@ -144,25 +124,6 @@
     searchTerm = "";
     void goto(listUrl({ stage: "all", kind: "all", work: "all", downloaded: "all", posted: "all", files: "all", archived: "hide", date: null, dateBy: "created", q: "" }), { noScroll: true });
   }
-
-  // --- Publikasi: went live, has a post waiting, or neither. ---
-  const postedOptions = [
-    { key: "yes", label: "Sudah dipublikasikan", hint: "Tayang lewat Ngomten atau ditandai sudah diposting, termasuk yang di Arsip" },
-    { key: "scheduled", label: "Terjadwal", hint: "Ada post yang menunggu jadwal atau sedang dikirim" },
-    { key: "no", label: "Belum dipublikasikan", hint: "Belum tayang dan belum dijadwalkan" },
-  ] as const;
-  const postedLabel = (key: string) => postedOptions.find((option) => option.key === key)?.label ?? "Publikasi";
-  /** Arsip: finished contents, out of the list by themselves; in the Publikasi menu. */
-  const archivedOptions = [
-    { key: "hide", label: "Tanpa arsip", hint: "Kecuali saat mencari atau menyaring yang sudah dipublikasikan" },
-    { key: "all", label: "Dengan arsip", hint: "Semua konten, yang di Arsip juga" },
-    { key: "only", label: "Arsip saja", hint: "Yang sudah selesai dan dikeluarkan dari daftar" },
-  ] as const;
-  const archivedLabel = (key: string) => archivedOptions.find((option) => option.key === key)?.label ?? "Arsip";
-  const publicationFilterLabel = $derived([data.posted === "all" ? "" : postedLabel(data.posted), data.archived === "hide" ? "" : archivedLabel(data.archived)].filter(Boolean).join(" · ") || "Publikasi");
-
-  // --- Phones: the five filter menus fold behind one "Filter" button; what is set shows as chips. ---
-  let filtersOpen = $state(false);
 
   // --- Tampilan tersimpan: a named set of filters, kept in this browser per workspace. ---
   type SavedView = { name: string; query: string };
@@ -206,15 +167,14 @@
 
   // --- Tanggal: presets, picked days, and which day counts (made, rendered, downloaded). ---
   const dateLabel = $derived(data.date ? `${dateFilterLabel(data.date, new Date(), timeZone)}${data.dateBy !== "created" ? ` · ${DATE_FIELD_SHORT[data.dateBy as DateField]}` : ""}` : "Tanggal");
-  const dateValue = $derived(!data.date ? "all" : isDatePreset(data.date.key) ? data.date.key : "custom");
   const activeChips = $derived([
-    ...(data.kind !== "all" ? [{ key: "kind", label: kindOptions.find((option) => option.key === data.kind)?.label ?? data.kind, clear: { kind: "all" } }] : []),
+    ...(data.kind !== "all" ? [{ key: "kind", label: optionLabel(KIND_OPTIONS, data.kind), clear: { kind: "all" } }] : []),
     ...(data.work !== "all" ? [{ key: "work", label: DEFAULT_WORK_KINDS[data.work as keyof typeof DEFAULT_WORK_KINDS]?.label ?? data.work, clear: { work: "all" } }] : []),
     ...(data.date ? [{ key: "date", label: dateLabel, clear: { date: null, dateBy: "created" } }] : []),
     ...(data.downloaded !== "all" ? [{ key: "downloaded", label: DOWNLOAD_FILTER_LABEL[data.downloaded as DownloadFilterKey], clear: { downloaded: "all" } }] : []),
-    ...(data.posted !== "all" ? [{ key: "posted", label: postedLabel(data.posted), clear: { posted: "all" } }] : []),
-    ...(data.files !== "all" ? [{ key: "files", label: FILES_FILTER_LABEL[data.files as "kept" | "purged"], clear: { files: "all" } }] : []),
-    ...(data.archived !== "hide" ? [{ key: "archived", label: archivedLabel(data.archived), clear: { archived: "hide" } }] : []),
+    ...(data.posted !== "all" ? [{ key: "posted", label: optionLabel(POSTED_OPTIONS, data.posted), clear: { posted: "all" } }] : []),
+    ...(data.files !== "all" ? [{ key: "files", label: optionLabel(FILES_OPTIONS, data.files), clear: { files: "all" } }] : []),
+    ...(data.archived !== "hide" ? [{ key: "archived", label: optionLabel(ARCHIVED_OPTIONS, data.archived), clear: { archived: "hide" } }] : []),
   ] as Array<{ key: string; label: string; clear: Partial<Filters> }>);
   let dateDialogOpen = $state(false);
   let pickFrom = $state("");
@@ -233,21 +193,30 @@
     void filterTo({ date: { key: from === to ? "day" : "range", from, to } });
   }
 
-  // --- Pintasan: today's work and what is still to download, workspace-wide; a tap again clears. ---
+  // --- Pintasan: ready-made views with workspace-wide counts; a tap again clears. "Hari ini" sits in the filter panel. ---
   const todayFilter = $derived<DateFilter>({ key: "today", from: data.today, to: data.today });
-  const shortcuts = $derived(data.shortcuts ? [
-    { key: "created", label: "Dibuat hari ini", count: data.shortcuts.createdToday, change: { date: todayFilter, dateBy: "created", downloaded: "all" }, active: data.date?.key === "today" && data.dateBy === "created" && data.downloaded === "all" },
-    { key: "rendered", label: "Dirender hari ini", count: data.shortcuts.renderedToday, change: { date: todayFilter, dateBy: "rendered", downloaded: "all" }, active: data.date?.key === "today" && data.dateBy === "rendered" && data.downloaded === "all" },
-    { key: "downloaded", label: "Diunduh hari ini", count: data.shortcuts.downloadedToday, change: { date: todayFilter, dateBy: "downloaded", downloaded: "all" }, active: data.date?.key === "today" && data.dateBy === "downloaded" && data.downloaded === "all" },
-    { key: "ready", label: "Dirender, belum diunduh", count: data.shortcuts.ready, change: { date: null, dateBy: "created", downloaded: "ready", files: "all" }, active: !data.date && data.downloaded === "ready" },
-    { key: "posted", label: "Sudah dipublikasikan", count: data.shortcuts.published, change: { date: null, dateBy: "created", downloaded: "all", posted: "yes" }, active: !data.date && data.posted === "yes" && data.downloaded === "all" && data.archived === "hide" },
-    ...(data.shortcuts.archived ? [{ key: "archived", label: "Arsip", count: data.shortcuts.archived, change: { date: null, dateBy: "created", downloaded: "all", archived: "only" }, active: !data.date && data.archived === "only" && data.posted === "all" && data.downloaded === "all" }] : []),
-    // Only once something had its files removed: the way back to Buat ulang.
-    ...(data.shortcuts.purged ? [{ key: "purged", label: "File dihapus", count: data.shortcuts.purged, change: { date: null, dateBy: "created", downloaded: "all", files: "purged" }, active: !data.date && data.files === "purged" && data.downloaded === "all" }] : []),
-  ] : []);
+  type View = { key: string; label: string; count: number; change: Partial<Filters>; active: boolean; covers: string[] };
+  const todayViews = $derived((data.shortcuts ? [
+    { key: "created", label: "Dibuat", count: data.shortcuts.createdToday },
+    { key: "rendered", label: "Dirender", count: data.shortcuts.renderedToday },
+    { key: "downloaded", label: "Diunduh", count: data.shortcuts.downloadedToday },
+  ] : []).map((view) => {
+    const active = data.date?.key === "today" && data.dateBy === view.key && data.downloaded === "all";
+    return { ...view, active, href: viewUrl({ active, change: { date: todayFilter, dateBy: view.key } }) };
+  }));
+  // Only what has something in it, or is the view that is open now.
+  const shortcuts = $derived((data.shortcuts ? [
+    { key: "ready", label: "Belum diunduh", count: data.shortcuts.ready, change: { downloaded: "ready" }, active: !data.date && data.downloaded === "ready", covers: ["downloaded"] },
+    { key: "posted", label: "Sudah dipublikasikan", count: data.shortcuts.published, change: { posted: "yes" }, active: !data.date && data.posted === "yes" && data.downloaded === "all" && data.archived === "hide", covers: ["posted"] },
+    { key: "archived", label: "Arsip", count: data.shortcuts.archived, change: { archived: "only" }, active: !data.date && data.archived === "only" && data.posted === "all" && data.downloaded === "all", covers: ["archived"] },
+  ] as View[] : []).filter((view) => view.count || view.active));
   /** A shortcut is a whole view: it clears the other filters (its count is workspace-wide). */
-  const shortcutUrl = (shortcut: (typeof shortcuts)[number]) =>
-    listUrl({ stage: "all", kind: "all", work: "all", posted: "all", files: "all", archived: "hide", q: "", ...(shortcut.active ? { date: null, dateBy: "created", downloaded: "all" } : shortcut.change) });
+  const viewUrl = (view: Pick<View, "active" | "change">) =>
+    listUrl({ stage: "all", kind: "all", work: "all", downloaded: "all", posted: "all", files: "all", archived: "hide", q: "", date: null, dateBy: "created", ...(view.active ? {} : view.change) });
+  const shortcutUrl = (view: View) => viewUrl(view);
+  /** The filters that no open shortcut already names, each removable with a tap. */
+  const looseChips = $derived.by(() => { const named = shortcuts.filter((view) => view.active).flatMap((view) => view.covers); return activeChips.filter((chip) => !named.includes(chip.key)); });
+  const stageItems = $derived(stageTabs.map((tab) => ({ href: listUrl({ stage: tab.key }), label: tab.label, count: data.counts[tab.key], active: data.stage === tab.key })));
 
   function setView(next: "table" | "grid") {
     view = next;
@@ -271,6 +240,7 @@
   const hide = (ids: string[]) => {
     hiddenIds = new Set([...hiddenIds, ...ids]);
     selectedIds = new Set([...selectedIds].filter((id) => !ids.includes(id)));
+    if (!selectedIds.size) picking = false;
   };
   const unhide = (ids: string[]) => { hiddenIds = new Set([...hiddenIds].filter((id) => !ids.includes(id))); };
 
@@ -364,6 +334,14 @@
   /** "Terhapus permanen 7 Des": the day the worker purges it. */
   const purgeDate = (deletedAt: string | Date) => formatDate(new Date(new Date(deletedAt).getTime() + data.trashDays * 86_400_000));
 
+  // --- Phones: tick boxes only while picking ("Pilih beberapa" in "⋯"); a computer always shows them. ---
+  const phone = new IsMobile();
+  let picking = $state(false);
+  function startPicking(id?: string) { picking = true; if (id && !selectedIds.has(id)) toggleSelected(id); }
+  function stopPicking() { picking = false; selectedIds = new Set(); }
+  /** While picking, a tap anywhere on a row ticks it instead of opening the editor. */
+  function tapRow(event: MouseEvent, id: string) { if (picking && phone.current) { event.preventDefault(); toggleSelected(id); } }
+
   function toggleSelected(id: string) {
     const next = new Set(selectedIds);
     if (next.has(id)) next.delete(id); else next.add(id);
@@ -409,9 +387,6 @@
     clearTimeout(downloadRefresh);
     downloadRefresh = setTimeout(() => void invalidateAll(), 1500);
   }
-  type Downloaded = { count: number; at: string; label: string; channel: string; freshness: DownloadFreshness; note: string | null } | null;
-  /** Rendered (something to download), never downloaded, and not posted: "Belum diunduh". */
-  const waitingDownload = (content: any) => Boolean(content.downloads?.length) && !content.downloaded && !publicationState(content.publication, new Date(), timeZone);
 
   // --- Tandai sudah diunduh: files taken before downloads were recorded, or outside Ngomten. ---
   let marking = $state(false);
@@ -445,7 +420,7 @@
           duration: 10_000,
           action: { label: "Urungkan", onClick: () => void unmarkDownloaded({ downloadIds: result.downloadIds }, true) },
         });
-        selectedIds = new Set();
+        stopPicking();
       }
       await invalidateAll();
     } catch (err) {
@@ -458,8 +433,6 @@
   // --- Hapus file / Buat ulang: the files go, the content stays; Buat ulang fetches and renders again. ---
   let purging = $state(false);
   const purgedOf = (content: any) => Boolean(content?.mediaPurgedAt);
-  /** Its files are gone and nothing rendered is left: not "Siap render", it has to be made again first. */
-  const withoutFiles = (content: any) => Boolean(purgedOf(content)) && content.stage === "generated";
   const selectedPurged = $derived(visibleItems.filter((content) => selectedIds.has(content.id) && purgedOf(content)));
   const selectedWithFiles = $derived(visibleItems.filter((content) => selectedIds.has(content.id) && !purgedOf(content)));
   async function filesRequest(path: "purge" | "regenerate", target: { ids: string[] } | { query: string }) {
@@ -483,7 +456,7 @@
       const reasons = [...new Set(result.results.filter((row) => !row.ok).map((row) => row.error))].join(" ");
       if (result.ok) toast.success(`File ${result.ok} konten dihapus`, { description: [lost ? `${lost} file unggahan tidak bisa dibuat ulang.` : "Buat ulang dari menu konten atau pintasan File dihapus.", result.failed ? `${result.failed} dilewati: ${reasons}` : "", result.more ? "Masih ada yang lain: jalankan lagi." : ""].filter(Boolean).join(" "), duration: 10_000 });
       else toast.error(reasons || "Tidak ada file yang dihapus.");
-      selectedIds = new Set();
+      stopPicking();
       await invalidateAll();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
@@ -504,7 +477,7 @@
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message || result.error || "Belum berhasil. Coba lagi.");
       const changed = result.ids as string[];
-      selectedIds = new Set();
+      stopPicking();
       await invalidateAll();
       const what = changed.length === 1 ? "Konten" : `${changed.length} konten`;
       toast.success(archived ? `${what} dipindahkan ke Arsip.` : `${what} dikeluarkan dari Arsip.`, undoable && changed.length ? { action: { label: "Urungkan", onClick: () => void setArchived(changed, !archived, false) } } : undefined);
@@ -521,7 +494,7 @@
       const result = await filesRequest("regenerate", { ids });
       if (result.ok) toast.success(`${result.ok} konten dibuat ulang`, { description: "Media diunduh lagi dari link-nya, lalu desain yang tadinya sudah dirender dirender ulang. Butuh beberapa menit per video.", duration: 10_000 });
       if (result.failed) toast.error([...new Set(result.results.filter((row) => !row.ok).map((row) => row.error))].join(" "));
-      selectedIds = new Set();
+      stopPicking();
       await invalidateAll();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
@@ -546,8 +519,13 @@
   let renderWatchUntil = 0;
   /** Still being rendered, as far as this list knows: started here and neither rendered nor failed yet. */
   const stillRendering = (content: { id: string; stage: string; pipelineStage?: string }) => renderingIds.has(content.id) && content.stage !== "rendered" && content.pipelineStage !== "failed";
-  const stageLabelOf = (content: any) => (stillRendering(content) ? "Merender…" : stageLabel[content.stage] || content.stage);
-  const stageToneOf = (content: any) => (stillRendering(content) ? "info" : stageTone(content.stage));
+  const statusOf = (content: any): RowStatus => rowStatus(content, { rendering: stillRendering(content), timeZone });
+  /** It has a design that is not rendered yet, and its files are here. */
+  const canRender = (content: any) => content.stage === "generated" && content.outputCount > 0 && !withoutFiles(content);
+  const selectedRenderable = $derived(visibleItems.filter((content) => selectedIds.has(content.id) && canRender(content)));
+  /** The day a row shows: made, or changed when the list is in that order. */
+  const whenOf = (content: any) => new Date(data.sort === "updated" ? content.updatedAt || content.createdAt : content.createdAt);
+  const automatic = (content: any) => (content.createdBy?.startsWith("weekly-releases:") ? "Dibuat otomatis: Rilis minggu ini" : content.createdBy?.startsWith("srcmon:") ? "Dibuat otomatis dari Sumber otomatis" : "");
   function watchRenders() {
     renderWatchUntil = Date.now() + 30 * 60_000;
     if (renderWatch) return;
@@ -558,8 +536,9 @@
       if (!pending.size || Date.now() > renderWatchUntil) { clearInterval(renderWatch); renderWatch = undefined; renderingIds = new Set(); }
     }, 5000);
   }
-  async function renderSelected(only?: string[]) {
-    const ids = (only ?? [...selectedIds]).slice(0, 100);
+  /** `ticked`: from the selection bar, which closes once the renders have started. */
+  async function renderSelected(wanted: string[], ticked = false) {
+    const ids = wanted.slice(0, 100);
     if (!ids.length || bulkRendering) return;
     bulkRendering = true;
     try {
@@ -582,7 +561,7 @@
         toast.success(`${outputsStarted} render dimulai`, { description: [skippedText ? `Dilewati: ${skippedText}.` : "", "Server merender satu per satu; daftar ini memperbarui tahapnya sendiri."].filter(Boolean).join(" "), duration: 10_000 });
         renderingIds = new Set([...renderingIds, ...started.map((row) => row.id)]);
         watchRenders();
-        if (!only) selectedIds = new Set();
+        if (ticked) stopPicking();
       }
       await invalidateAll();
     } catch (err) {
@@ -592,11 +571,6 @@
     }
   }
   const selectedMarkable = $derived(visibleItems.filter((content) => selectedIds.has(content.id) && content.downloads?.length && !content.downloaded));
-  /** "Diunduh", amber when the file is no longer what the output renders now. */
-  const downloadedTone = (downloaded: NonNullable<Downloaded>) => (downloaded.freshness === "current" || downloaded.freshness === "unknown" ? "success" : "warning");
-  const downloadedTitle = (downloaded: NonNullable<Downloaded>) => [downloaded.label, downloaded.count > 1 ? `${downloaded.count}× diunduh` : "", freshnessMessage(downloaded.freshness), downloaded.note ? `Catatan: ${downloaded.note}` : ""].filter(Boolean).join(" · ");
-
-
   onMount(() => {
     if ($page.url.searchParams.get("focus") === "search") searchInput?.focus();
     readSavedViews();
@@ -615,51 +589,57 @@
   <title>Konten · Ngomten</title>
 </svelte:head>
 
-{#snippet downloadButton(content: any, compact = false)}
+<!-- The one button of a row, only while something is left to do ($lib/content-row); the rest is in "⋯". -->
+{#snippet rowButton(content: any, compact = false)}
   {@const downloads = (content.downloads || []) as Download[]}
-  {#if data.trash}
-    <Button variant="outline" size="sm" class={compact ? "h-8 px-2" : ""} data-testid="restore-button" onclick={() => void restoreContents([content.id])} aria-label={`Pulihkan ${content.displayTitle}`}><Icon name="undo" size={15} />{#if !compact}<span class="max-sm:hidden">Pulihkan</span>{/if}</Button>
-  {:else if downloads.length === 1}
-    <a href={downloads[0].href} download data-testid="download" onclick={afterDownload} class={buttonVariants({ variant: "outline", size: "sm", class: cn("relative", compact ? "size-8 px-0" : "max-sm:size-9 max-sm:px-0") })}
-      title={downloads[0].stale ? `Download ${downloadLabel(downloads[0])} · render lama: desainnya sudah diubah sejak dirender` : `Download ${downloadLabel(downloads[0])}`}
-      aria-label={`Download ${downloadLabel(downloads[0])}${downloads[0].stale ? " (render lama)" : ""}: ${content.displayTitle}`}>
+  {@const action = data.trash ? "restore" : rowAction(content)}
+  {@const shape = compact ? "size-8 px-0" : "max-sm:size-9 max-sm:px-0"}
+  {#if action === "restore"}
+    <Button variant="outline" size="sm" class={shape} data-testid="restore-button" onclick={() => void restoreContents([content.id])} aria-label={`Pulihkan ${content.displayTitle}`}><Icon name="undo" size={15} />{#if !compact}<span class="max-sm:hidden">Pulihkan</span>{/if}</Button>
+  {:else if action === "render"}
+    <Button variant="outline" size="sm" class={shape} data-testid="row-render" disabled={bulkRendering || stillRendering(content)} onclick={() => void renderSelected([content.id])}
+      aria-label={`Render ${content.displayTitle}`} title="Render semua desain konten ini di server">
+      <Icon name={stillRendering(content) ? "loader" : "film"} size={15} class={stillRendering(content) ? "animate-spin" : ""} />{#if !compact}<span class="max-sm:hidden">Render</span>{/if}
+    </Button>
+  {:else if action === "download" && downloads.length === 1}
+    <a href={downloads[0].href} download data-testid="download" onclick={afterDownload} class={buttonVariants({ variant: "outline", size: "sm", class: shape })}
+      title={`Download ${downloadLabel(downloads[0])}`} aria-label={`Download ${downloadLabel(downloads[0])}: ${content.displayTitle}`}>
       <Icon name="download" size={15} />{#if !compact}<span class="max-sm:hidden">Download</span>{/if}
-      {#if downloads[0].stale}<span class="absolute top-1 right-1 size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>{/if}
     </a>
-  {:else if downloads.length > 1}
+  {:else if action === "download"}
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger data-download-menu data-testid="download" class={buttonVariants({ variant: "outline", size: "sm", class: compact ? "size-8 px-0" : "max-sm:size-9 max-sm:px-0" })} aria-label={`Download hasil render: ${content.displayTitle}`}>
+      <DropdownMenu.Trigger data-download-menu data-testid="download" class={buttonVariants({ variant: "outline", size: "sm", class: shape })} aria-label={`Download hasil render: ${content.displayTitle}`}>
         <Icon name="download" size={15} />{#if !compact}<span class="max-sm:hidden">Download</span><span class="text-muted-foreground text-xs tabular-nums max-sm:hidden">{downloads.length}</span>{/if}
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="end" class="w-72">
         <DropdownMenu.Label>Hasil render</DropdownMenu.Label>
-        {#each downloads as download (download.outputId)}
-          <DropdownMenu.Item>
-            {#snippet child({ props })}
-              <a {...props} href={download.href} download onclick={afterDownload}>
-                <Icon name={downloadIcon(download)} />
-                <span class="grid min-w-0 flex-1"><span class="truncate">{download.name}</span><span class="text-muted-foreground text-xs">{downloadLabel(download)}{#if download.stale}{" · "}<span class="text-amber-600 dark:text-amber-400">render lama</span>{/if}</span></span>
-              </a>
-            {/snippet}
-          </DropdownMenu.Item>
-        {/each}
+        {@render downloadItems(downloads)}
       </DropdownMenu.Content>
     </DropdownMenu.Root>
-  {:else if content.stage === "generated" && content.outputCount > 0 && !withoutFiles(content)}
-    <!-- Nothing rendered yet: the row's main action is to render it (as the bulk bar's Render does). -->
-    <Button variant="outline" size="sm" class={compact ? "size-8 px-0" : "max-sm:size-9 max-sm:px-0"} data-testid="row-render" disabled={bulkRendering || stillRendering(content)} onclick={() => void renderSelected([content.id])}
-      aria-label={`Render ${content.displayTitle}`} title="Render semua desain konten ini di server">
-      <Icon name={stillRendering(content) ? "loader" : "film"} size={15} class={stillRendering(content) ? "animate-spin" : ""} />{#if !compact}<span class="max-sm:hidden">Render</span>{/if}
-    </Button>
   {/if}
 {/snippet}
 
+{#snippet downloadItems(downloads: Download[])}
+  {#each downloads as download (download.outputId)}
+    <DropdownMenu.Item>
+      {#snippet child({ props })}
+        <a {...props} href={download.href} download onclick={afterDownload} data-testid="menu-download">
+          <Icon name={downloadIcon(download)} />
+          <span class="grid min-w-0 flex-1"><span class="truncate">{download.name}</span><span class="text-muted-foreground text-xs">{downloadLabel(download)}{#if download.stale}{" · "}<span class="text-amber-700 dark:text-amber-400">render lama</span>{/if}</span></span>
+        </a>
+      {/snippet}
+    </DropdownMenu.Item>
+  {/each}
+{/snippet}
+
 {#snippet rowMenu(content: any, compact = false)}
+  {@const downloads = (content.downloads || []) as Download[]}
   <DropdownMenu.Root>
     <DropdownMenu.Trigger class={buttonVariants({ variant: "ghost", size: "icon", class: cn("text-muted-foreground", compact ? "size-8" : "size-9") })} aria-label={`Opsi ${content.displayTitle}`}>
       <Icon name="more" size={16} />
     </DropdownMenu.Trigger>
-    <DropdownMenu.Content align="end" class="w-52">
+    <DropdownMenu.Content align="end" class="w-60">
+      <DropdownMenu.Item class="md:hidden" onSelect={() => startPicking(content.id)}><Icon name="check-circle" />Pilih</DropdownMenu.Item>
       {#if data.trash}
         <DropdownMenu.Item data-testid="restore" onSelect={() => void restoreContents([content.id])}><Icon name="undo" />Pulihkan</DropdownMenu.Item>
         {#if content.sourceUrl}
@@ -675,6 +655,16 @@
         {#if content.sourceUrl}
           <DropdownMenu.Item>{#snippet child({ props })}<a {...props} href={content.sourceUrl} target="_blank" rel="noreferrer"><Icon name="external-link" />Buka sumber asli</a>{/snippet}</DropdownMenu.Item>
         {/if}
+        <!-- What the row's button does not offer (a post that is out, a file already taken). -->
+        {#if (downloads.length && rowAction(content) !== "download") || (canRender(content) && rowAction(content) !== "render")}
+          <DropdownMenu.Separator />
+          <DropdownMenu.Label>Hasil render</DropdownMenu.Label>
+          {#if rowAction(content) !== "download"}{@render downloadItems(downloads)}{/if}
+          {#if canRender(content) && rowAction(content) !== "render"}
+            <DropdownMenu.Item data-testid="menu-render" disabled={bulkRendering || stillRendering(content)} onSelect={() => void renderSelected([content.id])}><Icon name="film" />{downloads.length ? "Render ulang" : "Render"}</DropdownMenu.Item>
+          {/if}
+        {/if}
+        <DropdownMenu.Separator />
         {#if content.downloads?.length && !content.downloaded}
           <DropdownMenu.Item data-testid="mark-downloaded" onSelect={() => void markDownloaded({ ids: [content.id] })} disabled={marking}><Icon name="check-circle" />Tandai sudah diunduh</DropdownMenu.Item>
         {:else if content.downloaded?.channel === "manual"}
@@ -699,228 +689,55 @@
   </DropdownMenu.Root>
 {/snippet}
 
-<!-- "X", "X · Otomatis". -->
-{#snippet origin(content: any)}<span class="capitalize">{content.sourceType}</span>{#if content.createdBy?.startsWith("srcmon:") || content.createdBy?.startsWith("weekly-releases:")}{" · "}<span title={content.createdBy?.startsWith("weekly-releases:") ? "Dibuat otomatis: Rilis minggu ini" : "Dibuat otomatis dari Sumber otomatis"}>Otomatis</span>{/if}{/snippet}
-
 {#snippet deletedLine(content: any)}
   {`Dihapus ${formatDate(content.deletedAt)}${content.deletedByName ? ` oleh ${content.deletedByName}` : ""} · terhapus permanen ${purgeDate(content.deletedAt)}`}
 {/snippet}
 
-{#snippet downloadedBadge(downloaded: NonNullable<Downloaded>, extra = "")}
-  <span title={downloadedTitle(downloaded)} data-testid="downloaded-badge"><StatusBadge tone={downloadedTone(downloaded)} label={downloaded.freshness === "current" || downloaded.freshness === "unknown" ? (downloaded.channel === "manual" ? "Ditandai diunduh" : "Diunduh") : "Diunduh · versi lama"} class={extra} /></span>
-{/snippet}
-
-<!-- The stage, or what is in its way: a design whose files are gone cannot be rendered before Buat ulang. -->
-{#snippet stageBadge(content: any, extra = "")}
-  {#if withoutFiles(content)}<span title="File-nya sudah dihapus. Buat ulang dari menu konten." data-testid="purged-badge"><StatusBadge tone="warning" label="File dihapus" class={extra} /></span>
-  {:else}<StatusBadge tone={stageToneOf(content)} label={stageLabelOf(content)} class={extra} />{/if}
-{/snippet}
-
-{#snippet purgedBadge(content: any, extra = "")}
+<!-- The one status of a content; Arsip is where it is kept, so it stands beside it. -->
+{#snippet statusBadges(content: any, status: RowStatus, extra = "")}
+  <StatusBadge tone={status.tone} label={status.label} class={extra} />
   {#if archivedOf(content) && !data.trash}<span title="Di Arsip: tidak ada di daftar Konten biasa." data-testid="archived-badge"><StatusBadge tone="neutral" label="Arsip" class={extra} /></span>{/if}
-  {#if purgedOf(content) && !withoutFiles(content)}<span title="File-nya sudah dihapus. Buat ulang dari menu konten." data-testid="purged-badge"><StatusBadge tone="warning" label="File dihapus" class={extra} /></span>{/if}
 {/snippet}
 
-{#snippet downloadState(content: any, extra = "")}
-  {@render purgedBadge(content, extra)}
-  {#if content.downloaded}{@render downloadedBadge(content.downloaded, extra)}
-  {:else if waitingDownload(content)}<span title="Sudah dirender, belum diunduh" data-testid="not-downloaded-badge"><StatusBadge tone="neutral" label="Belum diunduh" class={extra} /></span>{/if}
-{/snippet}
+<!-- "Dari X · Otomatis · 23 Des": where it came from and when. -->
+{#snippet origin(content: any)}{sourceLabel(content.sourceType)}{#if automatic(content)}{" · "}<span title={automatic(content)}>Otomatis</span>{/if}{" · "}<time datetime={whenOf(content).toISOString()}>{formatDate(whenOf(content))}</time>{/snippet}
 
-{#snippet publicationCell(content: any)}
-  {@const state = publicationState(content.publication, new Date(), timeZone)}
-  {@const downloaded = content.downloaded as Downloaded}
-  {#if state || downloaded || waitingDownload(content) || archivedOf(content) || (purgedOf(content) && !withoutFiles(content))}
-    <span class="grid justify-items-start gap-0.5">
-      {@render downloadState(content)}
-      {#if downloaded}<span class="text-muted-foreground max-w-full truncate text-xs tabular-nums" title={downloadedTitle(downloaded)}>{downloaded.label.replace(/^(Ditandai d|D)iunduh /, "")}</span>{/if}
-      {#if state}
-        <span class="grid max-w-full justify-items-start gap-0.5" title={state.detail}>
-          <StatusBadge tone={state.tone} label={state.label} />
-          {#if state.detail}<span class="text-muted-foreground max-w-full truncate text-xs">{state.detail}</span>{/if}
-        </span>
-      {/if}
-    </span>
-  {:else}
-    <span class="text-muted-foreground" aria-label="Belum dirender, dipublikasikan, atau diunduh">—</span>
-  {/if}
-{/snippet}
+<!-- In the selection's menu: an action that fits only part of what is ticked says for how many. -->
+{#snippet some(count: number)}{#if count < selectedIds.size}<span class="text-muted-foreground ms-auto ps-3 text-xs tabular-nums">{count} konten</span>{/if}{/snippet}
 
 <div data-slot="page" class="grid gap-4">
   <SkipLink to="daftar" label="Lewati ke daftar konten" />
-  <PageHeader title={data.trash ? "Tempat sampah" : "Konten"} description={data.trash ? `Konten yang dihapus. Pulihkan sebelum ${data.trashDays} hari; setelah itu terhapus permanen bersama file medianya.` : "Semua yang Anda buat dari link, unggahan, atau naskah, beserta hasil render-nya."}>
+  <PageHeader title={data.trash ? "Tempat sampah" : "Konten"} listFirst={!data.trash}
+    description={data.trash ? `Konten yang dihapus. Pulihkan sebelum ${data.trashDays} hari; setelah itu terhapus permanen bersama file medianya.` : "Semua yang Anda buat dari link, unggahan, atau naskah, beserta hasil render-nya."}>
     {#snippet actions()}
       {#if data.trash}
         <Button variant="outline" href="/content"><Icon name="arrow-left" size={16} />Kembali ke Konten</Button>
-      {:else}
-        <Button variant="outline" href="/content?trash=1" data-testid="open-trash" aria-label="Tempat sampah"><Icon name="trash" size={16} /><span class="max-sm:hidden">Tempat sampah</span></Button>
+      {:else if data.counts.all || isFiltered}
         <!-- Phones have "Buat" in the bottom bar; an empty library has the button in the middle. -->
-        {#if data.counts.all || isFiltered}<Button href="/content/new" class="max-md:hidden" aria-keyshortcuts="N"><Icon name="plus" size={16} />Buat konten</Button>{/if}
+        <Button href="/content/new" class="max-md:hidden" aria-keyshortcuts="N"><Icon name="plus" size={16} />Buat konten</Button>
       {/if}
+      <ContentMenu class="md:hidden" sort={data.sort} {view} trash={data.trash} onsort={(sort) => void filterTo({ sort })} onview={setView} onpick={() => startPicking()} />
     {/snippet}
   </PageHeader>
 
-  <!-- Toolbar: search, kind, sort and view on one side, the stage filter on the other. -->
-  <section class="flex flex-wrap items-center gap-2" aria-label="Cari dan saring konten">
-    <div class="relative min-w-0 basis-full md:basis-72 lg:basis-80">
-      <Label class="sr-only" for="content-search">Cari konten</Label>
-      <Icon name="search" size={16} class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2" />
-      <Input id="content-search" bind:ref={searchInput} type="search" bind:value={searchTerm} oninput={onSearchInput} placeholder="Cari judul atau konteks…" aria-keyshortcuts="/" autocomplete="off" class="bg-background h-9 pr-10 pl-8 [&::-webkit-search-cancel-button]:hidden" />
-      {#if searchTerm}
-        <Button variant="ghost" size="icon-sm" class="text-muted-foreground absolute top-1/2 right-1 -translate-y-1/2" onclick={() => { searchTerm = ""; onSearchInput(); searchInput?.focus(); }} aria-label="Hapus pencarian"><Icon name="close" size={14} /></Button>
-      {:else}
-        <Kbd class="absolute top-1/2 right-2.5 -translate-y-1/2 max-md:hidden" aria-hidden="true">/</Kbd>
+  <!-- Toolbar: search, the stage, every other filter behind one button, and the page's "⋯". It wraps by its own width. -->
+  <section class="@container/alat" aria-label="Cari dan saring konten">
+    <div class="flex flex-wrap items-center gap-2">
+      <SearchField id="content-search" label="Cari konten" placeholder="Cari judul atau konteks…" bind:value={searchTerm} bind:ref={searchInput} slash onsearch={onSearchInput} class="flex-1 basis-36 @2xl/alat:max-w-80" />
+      {#if !data.trash}
+        <LinkTabs label="Saring tahap" unit="konten" fill items={stageItems} class="order-last basis-full @2xl/alat:order-none @2xl/alat:basis-auto" />
       {/if}
+      <span class="ms-auto flex items-center gap-2">
+        {#if !data.trash}
+          <ContentFilters values={data} today={todayViews} active={activeChips.length} total={data.total} {timeZone} onchange={(change) => void filterTo(change)} onpickdate={openDatePicker} onclear={clearFilters} />
+        {/if}
+        <ContentMenu class="max-md:hidden" sort={data.sort} {view} trash={data.trash} onsort={(sort) => void filterTo({ sort })} onview={setView} onpick={() => startPicking()} />
+      </span>
     </div>
-
-    {#if !data.trash}
-    <Button variant="outline" size="sm" class={cn("h-9 md:hidden", activeChips.length ? "border-solid" : "border-dashed")} aria-expanded={filtersOpen} aria-controls="content-filters" onclick={() => (filtersOpen = !filtersOpen)} data-testid="filters-toggle">
-      <Icon name="sliders" size={15} />Filter{#if activeChips.length}<span class="bg-foreground text-background grid size-5 place-items-center rounded-full text-xs tabular-nums">{activeChips.length}</span>{/if}
-    </Button>
-    <div id="content-filters" class={cn("contents", !filtersOpen && "max-md:hidden")}>
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "sm", class: cn("h-9 border-dashed", data.kind !== "all" && "border-solid") })}>
-        <Icon name={kindOptions.find((option) => option.key === data.kind)?.icon || "content"} size={15} />
-        {data.kind === "all" ? "Jenis" : kindOptions.find((option) => option.key === data.kind)?.label}
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="start" class="w-48">
-        <DropdownMenu.Label>Jenis output</DropdownMenu.Label>
-        <DropdownMenu.RadioGroup value={data.kind} onValueChange={(value) => filterTo({ kind: value })}>
-          {#each kindOptions as option (option.key)}<DropdownMenu.RadioItem value={option.key}>{option.label}</DropdownMenu.RadioItem>{/each}
-        </DropdownMenu.RadioGroup>
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
-
-    <!-- Jenis karya: Identitas, or the kind the captions were written as (anime, film, musik, game…). -->
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger data-testid="filter-work" class={buttonVariants({ variant: "outline", size: "sm", class: cn("h-9 border-dashed", data.work !== "all" && "border-solid") })}>
-        <Icon name="tag" size={15} />{data.work === "all" ? "Karya" : DEFAULT_WORK_KINDS[data.work as keyof typeof DEFAULT_WORK_KINDS]?.label ?? data.work}
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="start" class="w-52">
-        <DropdownMenu.Label>Jenis karya</DropdownMenu.Label>
-        <DropdownMenu.RadioGroup value={data.work} onValueChange={(value) => filterTo({ work: value })}>
-          <DropdownMenu.RadioItem value="all">Semua karya</DropdownMenu.RadioItem>
-          {#each WORK_KIND_IDS as id (id)}<DropdownMenu.RadioItem value={id}>{DEFAULT_WORK_KINDS[id].label}</DropdownMenu.RadioItem>{/each}
-        </DropdownMenu.RadioGroup>
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
-
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger data-testid="filter-date" class={buttonVariants({ variant: "outline", size: "sm", class: cn("h-9 border-dashed", data.date && "border-solid") })}>
-        <Icon name="calendar" size={15} />{dateLabel}
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="start" class="w-56">
-        <DropdownMenu.Label>Tanggal</DropdownMenu.Label>
-        <DropdownMenu.RadioGroup value={dateValue} onValueChange={(value) => { if (value === "all") void filterTo({ date: null }); else if (isDatePreset(value)) void filterTo({ date: { key: value, from: null, to: null } }); }}>
-          <DropdownMenu.RadioItem value="all">Semua waktu</DropdownMenu.RadioItem>
-          {#each DATE_PRESETS as preset (preset)}<DropdownMenu.RadioItem value={preset}>{DATE_PRESET_LABEL[preset]}</DropdownMenu.RadioItem>{/each}
-          {#if data.date && !isDatePreset(data.date.key)}<DropdownMenu.RadioItem value="custom">{dateFilterLabel(data.date, new Date(), timeZone)}</DropdownMenu.RadioItem>{/if}
-        </DropdownMenu.RadioGroup>
-        <DropdownMenu.Item data-testid="pick-date" onSelect={openDatePicker}><Icon name="calendar" />Pilih tanggal…</DropdownMenu.Item>
-        <DropdownMenu.Separator />
-        <DropdownMenu.Label>Hitung dari</DropdownMenu.Label>
-        <DropdownMenu.RadioGroup value={data.dateBy} onValueChange={(value) => filterTo({ dateBy: value })}>
-          {#each DATE_FIELDS as field (field)}<DropdownMenu.RadioItem value={field}>{DATE_FIELD_LABEL[field]}</DropdownMenu.RadioItem>{/each}
-        </DropdownMenu.RadioGroup>
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
-
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger data-testid="filter-downloaded" class={buttonVariants({ variant: "outline", size: "sm", class: cn("h-9 border-dashed", (data.downloaded !== "all" || data.files !== "all") && "border-solid") })}>
-        <Icon name="download" size={15} />
-        {[data.downloaded === "all" ? (data.files === "all" ? "Unduhan" : "") : DOWNLOAD_FILTER_LABEL[data.downloaded as DownloadFilterKey], data.files === "all" ? "" : FILES_FILTER_LABEL[data.files as "kept" | "purged"]].filter(Boolean).join(" · ")}
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="start" class="w-72">
-        <DropdownMenu.Label>Unduhan</DropdownMenu.Label>
-        <DropdownMenu.RadioGroup value={data.downloaded} onValueChange={(value) => filterTo({ downloaded: value })}>
-          <DropdownMenu.RadioItem value="all">Semua</DropdownMenu.RadioItem>
-          {#each DOWNLOAD_FILTERS as key (key)}
-            <DropdownMenu.RadioItem value={key}><span class="grid gap-0.5"><span>{DOWNLOAD_FILTER_LABEL[key]}</span><span class="text-muted-foreground text-xs">{DOWNLOAD_FILTER_HINT[key]}</span></span></DropdownMenu.RadioItem>
-          {/each}
-        </DropdownMenu.RadioGroup>
-        <DropdownMenu.Separator />
-        <!-- File: combines with the download filter (Sudah diunduh + File masih ada = what Hapus file can still empty). -->
-        <DropdownMenu.Label>File</DropdownMenu.Label>
-        <DropdownMenu.RadioGroup value={data.files ?? "all"} onValueChange={(value) => filterTo({ files: value })}>
-          <DropdownMenu.RadioItem value="all" data-testid="filter-files-all">Semua</DropdownMenu.RadioItem>
-          {#each ["kept", "purged"] as const as key (key)}
-            <DropdownMenu.RadioItem value={key} data-testid="filter-files-{key}"><span class="grid gap-0.5"><span>{FILES_FILTER_LABEL[key]}</span><span class="text-muted-foreground text-xs">{FILES_FILTER_HINT[key]}</span></span></DropdownMenu.RadioItem>
-          {/each}
-        </DropdownMenu.RadioGroup>
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
-
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger data-testid="filter-posted" class={buttonVariants({ variant: "outline", size: "sm", class: cn("h-9 border-dashed", (data.posted !== "all" || data.archived !== "hide") && "border-solid") })}>
-        <Icon name="send" size={15} />{publicationFilterLabel}
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="start" class="w-72">
-        <DropdownMenu.Label>Publikasi</DropdownMenu.Label>
-        <DropdownMenu.RadioGroup value={data.posted} onValueChange={(value) => filterTo({ posted: value })}>
-          <DropdownMenu.RadioItem value="all">Semua</DropdownMenu.RadioItem>
-          {#each postedOptions as option (option.key)}
-            <DropdownMenu.RadioItem value={option.key} data-testid="filter-posted-{option.key}"><span class="grid gap-0.5"><span>{option.label}</span><span class="text-muted-foreground text-xs">{option.hint}</span></span></DropdownMenu.RadioItem>
-          {/each}
-        </DropdownMenu.RadioGroup>
-        <DropdownMenu.Separator />
-        <DropdownMenu.Label>Arsip</DropdownMenu.Label>
-        <DropdownMenu.RadioGroup value={data.archived} onValueChange={(value) => filterTo({ archived: value })}>
-          {#each archivedOptions as option (option.key)}
-            <DropdownMenu.RadioItem value={option.key} data-testid="filter-archived-{option.key}"><span class="grid gap-0.5"><span>{option.label}</span><span class="text-muted-foreground text-xs">{option.hint}</span></span></DropdownMenu.RadioItem>
-          {/each}
-        </DropdownMenu.RadioGroup>
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
-    </div>
-    {/if}
-
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "sm", class: "h-9" })} aria-label={`Urutkan: ${sortOptions.find((option) => option.key === data.sort)?.label}`}>
-        <Icon name="arrow-down" size={15} /><span class="max-sm:hidden">{sortOptions.find((option) => option.key === data.sort)?.label}</span>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="start" class="w-48">
-        <DropdownMenu.Label>Urutkan</DropdownMenu.Label>
-        <DropdownMenu.RadioGroup value={data.sort} onValueChange={(value) => filterTo({ sort: value })}>
-          {#each sortOptions as option (option.key)}<DropdownMenu.RadioItem value={option.key}>{option.label}</DropdownMenu.RadioItem>{/each}
-        </DropdownMenu.RadioGroup>
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
-
-    <div class="bg-muted inline-flex h-9 items-center rounded-lg p-[3px]" role="group" aria-label="Tampilan">
-      {#each [["table", "Tabel", "menu"], ["grid", "Grid", "dashboard"]] as const as [key, label, icon] (key)}
-        <button type="button" onclick={() => setView(key)} aria-pressed={view === key} title={`Tampilan ${label.toLowerCase()}`} aria-label={`Tampilan ${label.toLowerCase()}`}
-          class="text-muted-foreground hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground focus-visible:ring-ring/50 inline-flex h-full w-8 items-center justify-center rounded-md outline-none focus-visible:ring-[3px] aria-pressed:shadow-sm">
-          <Icon name={icon} size={15} />
-        </button>
-      {/each}
-    </div>
-
-    {#if !data.trash}
-    <nav class="bg-muted text-muted-foreground grid h-9 basis-full grid-cols-4 items-center rounded-lg p-[3px] md:ms-auto md:inline-flex md:basis-auto" aria-label="Saring tahap">
-      {#each stageTabs as tab (tab.key)}
-        {@const active = data.stage === tab.key}
-        <a href={listUrl({ stage: tab.key })} data-sveltekit-noscroll data-sveltekit-keepfocus aria-current={active ? "page" : undefined} data-active={active || undefined}
-          aria-label={`${tab.label}, ${data.counts[tab.key]} konten`}
-          class="data-active:bg-background data-active:text-foreground focus-visible:ring-ring/50 hover:text-foreground inline-flex h-full min-w-0 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap no-underline outline-none focus-visible:ring-[3px] data-active:shadow-sm">
-          <span class="truncate"><span class="sm:hidden">{tab.short}</span><span class="max-sm:hidden">{tab.label}</span></span>
-          <span class="text-xs tabular-nums max-sm:hidden">{data.counts[tab.key]}</span>
-        </a>
-      {/each}
-    </nav>
-    {/if}
   </section>
 
-  {#if activeChips.length && !data.trash}
-    <!-- Phones: what the folded filter menus are set to, each removable with a tap. -->
-    <ul class="flex flex-wrap gap-2 md:hidden" aria-label="Filter aktif" data-testid="active-filters">
-      {#each activeChips as chip (chip.key)}
-        <li><a href={listUrl(chip.clear)} data-sveltekit-noscroll class={cn(buttonVariants({ variant: "secondary", size: "sm" }), "h-8 gap-1.5 rounded-full px-3 font-normal no-underline")} aria-label={`Hapus filter ${chip.label}`}>{chip.label}<Icon name="close" size={13} class="text-muted-foreground -me-1" /></a></li>
-      {/each}
-    </ul>
-  {/if}
-
-  {#if shortcuts.length}
-    <!-- Pintasan: today's work and the download queue, with workspace-wide counts; then the views saved in this browser. -->
+  {#if !data.trash && (shortcuts.length || savedViews.length || looseChips.length)}
+    <!-- Pintasan: what waits and what is out, with their counts, the views saved in this browser, then what the filters are set to. -->
     <nav aria-label="Pintasan" class="-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
       {#each shortcuts as shortcut (shortcut.key)}
         <a href={shortcutUrl(shortcut)} data-sveltekit-noscroll data-sveltekit-keepfocus data-testid={`shortcut-${shortcut.key}`} aria-current={shortcut.active ? "true" : undefined}
@@ -937,7 +754,10 @@
           <button type="button" onclick={() => removeView(saved)} class="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 me-1 grid size-6 place-items-center rounded-full outline-none focus-visible:ring-[3px]" aria-label={`Hapus tampilan ${saved.name}`}><Icon name="close" size={13} /></button>
         </span>
       {/each}
-      {#if isFiltered && !activeSaved && !shortcuts.some((shortcut) => shortcut.active)}
+      {#each looseChips as chip (chip.key)}
+        <a href={listUrl(chip.clear)} data-sveltekit-noscroll data-testid="active-filter" class={cn(buttonVariants({ variant: "secondary", size: "sm" }), "h-8 shrink-0 gap-1.5 rounded-full px-3 font-normal no-underline")} aria-label={`Hapus filter ${chip.label}`}>{chip.label}<Icon name="close" size={13} class="text-muted-foreground -me-1" /></a>
+      {/each}
+      {#if isFiltered && !activeSaved && !(shortcuts.some((shortcut) => shortcut.active) && !looseChips.length)}
         <Button variant="ghost" size="sm" class="h-8 shrink-0 rounded-full px-3 font-normal" onclick={() => { saveViewName = ""; saveViewOpen = true; }} data-testid="save-view"><Icon name="plus" size={14} />Simpan tampilan</Button>
       {/if}
     </nav>
@@ -961,56 +781,47 @@
     </div>
   {/if}
 
-  {#if selectedIds.size > 0}
-    <!-- Bulk actions for the checked rows. -->
-    <div class="bg-muted/60 flex min-h-11 flex-wrap items-center gap-2 rounded-lg border px-3 py-1.5 text-sm" role="toolbar" aria-label="Aksi untuk konten terpilih">
-      <span class="font-medium tabular-nums">{selectedIds.size} dipilih</span>
-      <Button variant="ghost" size="sm" onclick={() => (selectedIds = new Set())}>Batal</Button>
-      <span class="ms-auto flex flex-wrap items-center gap-2">
-        {#if data.trash}
-          <Button variant="outline" size="sm" onclick={() => void restoreContents([...selectedIds])}><Icon name="undo" size={15} />Pulihkan</Button>
-          {#if data.canPurge}<Button variant="outline" size="sm" class="hover:text-destructive" onclick={() => void purgeContents([...selectedIds])}><Icon name="trash" size={15} />Hapus permanen</Button>{/if}
-        {:else if selectedDownloadable.length}
-          {#if selectedMarkable.length}
-            <Button variant="outline" size="sm" data-testid="bulk-mark-downloaded" disabled={marking} onclick={() => void markDownloaded({ ids: selectedMarkable.map((content) => content.id) })} title="Untuk yang sudah diunduh sebelumnya atau di luar Ngomten">
-              <Icon name="check-circle" size={15} />Tandai diunduh{#if selectedMarkable.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedMarkable.length}</span>{/if}
-            </Button>
+  {#if selectedIds.size > 0 || picking}
+    <!-- The ticked contents: a line above the list on a computer, a bar in thumb reach (over the bottom nav) on a phone. -->
+    <div class="max-md:bg-background md:bg-muted/60 flex items-center gap-2 text-sm max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:min-h-15.5 max-md:border-t max-md:px-3 max-md:pt-2 max-md:pb-[max(0.5rem,env(safe-area-inset-bottom))] md:min-h-11 md:rounded-lg md:border md:px-2 md:py-1.5" role="toolbar" aria-label="Aksi untuk konten terpilih">
+      <Button variant="ghost" size="icon-sm" onclick={stopPicking} aria-label="Batalkan pilihan" title="Batalkan pilihan"><Icon name="close" size={16} /></Button>
+      <span class="font-medium tabular-nums" aria-live="polite">{selectedIds.size ? `${selectedIds.size} dipilih` : "Pilih konten"}</span>
+      {#if selectedIds.size}
+        <span class="ms-auto flex items-center gap-2">
+          {#if data.trash}
+            <Button variant="outline" size="sm" onclick={() => void restoreContents([...selectedIds])}><Icon name="undo" size={15} />Pulihkan</Button>
+          {:else}
+            {#if selectedDownloadable.length}
+              <a href={bulkDownloadHref} download onclick={afterDownload} data-testid="bulk-download" class={buttonVariants({ variant: "outline", size: "sm" })} title="Satu ZIP: folder per konten berisi hasil render-nya">
+                <Icon name="download" size={15} />Download{#if selectedDownloadable.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedDownloadable.length}</span>{/if}
+              </a>
+            {/if}
+            {#if selectedRenderable.length}
+              <!-- Phones: Render waits in "⋯" while there is something to download. -->
+              <Button variant="outline" size="sm" class={selectedDownloadable.length ? "max-md:hidden" : ""} data-testid="bulk-render" disabled={bulkRendering} onclick={() => void renderSelected(selectedRenderable.map((content) => content.id), true)} title="Merender semua desain yang belum dirender di konten terpilih, di server">
+                <Icon name={bulkRendering ? "loader" : "film"} size={15} class={bulkRendering ? "animate-spin" : ""} />Render{#if selectedRenderable.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedRenderable.length}</span>{/if}
+              </Button>
+            {/if}
           {/if}
-          <a href={bulkDownloadHref} download onclick={afterDownload} class={buttonVariants({ variant: "outline", size: "sm" })} title="Satu ZIP: folder per konten berisi hasil render-nya">
-            <Icon name="download" size={15} />Download{#if selectedDownloadable.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedDownloadable.length} dari {selectedIds.size}</span>{:else}{" ZIP"}{/if}
-          </a>
-        {:else}
-          <Button variant="outline" size="sm" disabled title="Belum ada yang dirender di pilihan ini"><Icon name="download" size={15} />Download</Button>
-        {/if}
-        {#if !data.trash}
-          <Button variant="outline" size="sm" data-testid="bulk-render" disabled={bulkRendering} onclick={() => void renderSelected()} title="Merender semua output yang belum dirender di konten terpilih, di server">
-            <Icon name={bulkRendering ? "loader" : "film"} size={15} class={bulkRendering ? "animate-spin" : ""} />Render
-          </Button>
-          {#if selectedListed.length}
-            <Button variant="outline" size="sm" data-testid="bulk-archive" disabled={archiving} onclick={() => void setArchived(selectedListed.map((content) => content.id), true)} title="Keluarkan dari daftar Konten, tidak dihapus">
-              <Icon name="archive" size={15} />Arsipkan{#if selectedListed.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedListed.length}</span>{/if}
-            </Button>
-          {/if}
-          {#if selectedArchived.length}
-            <Button variant="outline" size="sm" data-testid="bulk-unarchive" disabled={archiving} onclick={() => void setArchived(selectedArchived.map((content) => content.id), false)}>
-              <Icon name="unarchive" size={15} />Keluarkan dari Arsip{#if selectedArchived.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedArchived.length}</span>{/if}
-            </Button>
-          {/if}
-          {#if selectedPurged.length}
-            <Button variant="outline" size="sm" data-testid="bulk-regenerate" disabled={purging} onclick={() => void regenerate(selectedPurged.map((content) => content.id))} title="Unduh lagi media dari link-nya, lalu render ulang">
-              <Icon name="refresh" size={15} />Buat ulang{#if selectedPurged.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedPurged.length}</span>{/if}
-            </Button>
-          {/if}
-          {#if data.canPurge && selectedWithFiles.length}
-            <Button variant="outline" size="sm" class="hover:text-destructive" data-testid="bulk-purge-files" disabled={purging} onclick={() => void purgeFiles({ ids: selectedWithFiles.map((content) => content.id) }, selectedWithFiles.length)} title="Hapus semua file-nya, kontennya tetap ada">
-              <Icon name="trash" size={15} />Hapus file{#if selectedWithFiles.length < selectedIds.size}<span class="tabular-nums">{selectedWithFiles.length}</span>{/if}
-            </Button>
-          {/if}
-          <Button variant="outline" size="sm" class="hover:text-destructive" onclick={() => void deleteContents([...selectedIds])}>
-            <Icon name="trash" size={15} />Hapus
-          </Button>
-        {/if}
-      </span>
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "icon-sm" })} aria-label="Aksi lain untuk konten terpilih" data-testid="bulk-menu"><Icon name="more" size={16} /></DropdownMenu.Trigger>
+            <DropdownMenu.Content align="end" class="w-64">
+              {#if data.trash}
+                {#if data.canPurge}<DropdownMenu.Item variant="destructive" onSelect={() => void purgeContents([...selectedIds])}><Icon name="trash" />Hapus permanen</DropdownMenu.Item>{/if}
+              {:else}
+                {#if selectedRenderable.length && selectedDownloadable.length}<DropdownMenu.Item class="md:hidden" disabled={bulkRendering} onSelect={() => void renderSelected(selectedRenderable.map((content) => content.id), true)}><Icon name="film" />Render{@render some(selectedRenderable.length)}</DropdownMenu.Item>{/if}
+                {#if selectedMarkable.length}<DropdownMenu.Item data-testid="bulk-mark-downloaded" disabled={marking} onSelect={() => void markDownloaded({ ids: selectedMarkable.map((content) => content.id) })}><Icon name="check-circle" />Tandai sudah diunduh{@render some(selectedMarkable.length)}</DropdownMenu.Item>{/if}
+                {#if selectedListed.length}<DropdownMenu.Item data-testid="bulk-archive" disabled={archiving} onSelect={() => void setArchived(selectedListed.map((content) => content.id), true)}><Icon name="archive" />Arsipkan{@render some(selectedListed.length)}</DropdownMenu.Item>{/if}
+                {#if selectedArchived.length}<DropdownMenu.Item data-testid="bulk-unarchive" disabled={archiving} onSelect={() => void setArchived(selectedArchived.map((content) => content.id), false)}><Icon name="unarchive" />Keluarkan dari Arsip{@render some(selectedArchived.length)}</DropdownMenu.Item>{/if}
+                {#if selectedPurged.length}<DropdownMenu.Item data-testid="bulk-regenerate" disabled={purging} onSelect={() => void regenerate(selectedPurged.map((content) => content.id))}><Icon name="refresh" />Buat ulang{@render some(selectedPurged.length)}</DropdownMenu.Item>{/if}
+                <DropdownMenu.Separator />
+                {#if data.canPurge && selectedWithFiles.length}<DropdownMenu.Item variant="destructive" data-testid="bulk-purge-files" disabled={purging} onSelect={() => void purgeFiles({ ids: selectedWithFiles.map((content) => content.id) }, selectedWithFiles.length)}><Icon name="trash" />Hapus file{@render some(selectedWithFiles.length)}</DropdownMenu.Item>{/if}
+                <DropdownMenu.Item variant="destructive" data-testid="bulk-delete" onSelect={() => void deleteContents([...selectedIds])}><Icon name="trash" />Hapus</DropdownMenu.Item>
+              {/if}
+            </DropdownMenu.Content>
+          </DropdownMenu.Root>
+        </span>
+      {/if}
     </div>
   {/if}
 
@@ -1049,41 +860,32 @@
         </Empty.Content>
       </Empty.Root>
     {:else if view === "grid"}
-      <div class="mb-2 flex items-center gap-2 px-1">
+      <div class={cn("mb-2 flex items-center gap-2 px-1", !picking && "max-md:hidden")}>
         <Checkbox id="content-select-all" class="after:-inset-[14px]" bind:checked={() => allLoadedSelected, () => toggleAllLoaded()} />
         <Label for="content-select-all" class="text-muted-foreground font-normal">Pilih semua yang tampil</Label>
       </div>
       <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5" aria-label="Konten">
         {#each visibleItems as content (content.id)}
           {@const selected = selectedIds.has(content.id)}
-          {@const updated = new Date(content.updatedAt || content.createdAt)}
-          {@const live = publicationState(content.publication, new Date(), timeZone)}
+          {@const status = statusOf(content)}
           <li class={cn("bg-card group/card relative flex flex-col overflow-hidden rounded-lg border transition-shadow hover:shadow-sm", selected && "ring-ring ring-2")} data-state={selected ? "selected" : undefined}>
-            <a href={data.trash ? undefined : `/content/${content.id}`} class="bg-muted relative block aspect-[4/5] overflow-hidden" tabindex="-1" aria-hidden="true">
+            <a href={data.trash ? undefined : `/content/${content.id}`} onclick={(event) => tapRow(event, content.id)} class="bg-muted relative block aspect-[4/5] overflow-hidden" tabindex="-1" aria-hidden="true">
               {#if content.thumbAssetId && !brokenThumbs.has(content.thumbAssetId)}
                 <img class="size-full object-cover transition-transform duration-300 group-hover/card:scale-[1.02]" src="/api/assets/{content.thumbAssetId}/thumbnail" alt="" loading="lazy" decoding="async" onerror={() => (brokenThumbs = new Set([...brokenThumbs, content.thumbAssetId]))} />
               {:else}
                 <span class="text-muted-foreground grid size-full place-items-center"><ContentThumb sourceType={content.sourceType || ""} /></span>
               {/if}
-              <span class="absolute bottom-2 left-2 flex flex-wrap gap-1">
-                {@render stageBadge(content, "bg-background/90 backdrop-blur")}
-                {#if live}<StatusBadge tone={live.tone} label={live.label} class="bg-background/90 backdrop-blur" />{/if}
-                {@render purgedBadge(content, "bg-background/90 backdrop-blur")}
-                {#if content.downloaded}{@render downloadedBadge(content.downloaded, "bg-background/90 backdrop-blur")}{/if}
-              </span>
+              <span class="absolute bottom-2 left-2 flex flex-wrap gap-1" title={status.title ?? status.detail}>{@render statusBadges(content, status, "bg-background/90 backdrop-blur")}</span>
             </a>
-            <span class="bg-background ring-border absolute top-2 left-2 grid size-7 place-items-center rounded-md shadow-sm ring-1">
+            <span class={cn("bg-background ring-border absolute top-2 left-2 grid size-7 place-items-center rounded-md shadow-sm ring-1", !picking && "max-md:hidden")}>
               <Checkbox class="after:-inset-[10px]" bind:checked={() => selected, () => toggleSelected(content.id)} aria-label={`Pilih ${content.displayTitle}`} />
             </span>
             <div class="flex flex-1 flex-col gap-1 p-3">
-              <a href={data.trash ? undefined : `/content/${content.id}`} class="text-foreground line-clamp-2 text-sm font-medium no-underline hover:underline">{content.displayTitle}</a>
+              <a href={data.trash ? undefined : `/content/${content.id}`} onclick={(event) => tapRow(event, content.id)} class="text-foreground line-clamp-2 text-sm font-medium no-underline hover:underline">{content.displayTitle}</a>
               {#if data.trash && content.deletedAt}<span class="text-muted-foreground text-xs">{@render deletedLine(content)}</span>{/if}
-              <span class="text-muted-foreground text-xs">
-                <span class="capitalize">{content.sourceType}</span> · <time datetime={updated.toISOString()}>{formatDate(updated)}</time>
-                {#if content.outputCount} · {content.renderedCount}/{content.outputCount}{/if}
-              </span>
+              <span class="text-muted-foreground text-xs">{@render origin(content)}</span>
               <div class="mt-auto flex items-center justify-end gap-1 pt-1">
-                {@render downloadButton(content, true)}
+                {@render rowButton(content, true)}
                 {@render rowMenu(content, true)}
               </div>
             </div>
@@ -1092,54 +894,51 @@
       </ul>
     {:else}
       <Table.Root class="table-fixed">
+        <!-- Phones: no tick boxes until "Pilih beberapa", and no height for the header (it still sets the columns' widths). -->
         <Table.Header class="bg-muted/40">
-          <Table.Row class="hover:bg-transparent">
-            <Table.Head class="w-10 ps-3"><Checkbox class="after:-inset-[14px]" bind:checked={() => allLoadedSelected, () => toggleAllLoaded()} aria-label="Pilih semua yang tampil" /></Table.Head>
-            <Table.Head>Konten</Table.Head>
-            <Table.Head class="w-44 @max-4xl/daftar:hidden @5xl/daftar:w-32">Tahap</Table.Head>
-            <Table.Head class="w-28 @max-4xl/daftar:hidden">Output</Table.Head>
-            <Table.Head class="w-40 @max-5xl/daftar:hidden">Unduhan / publikasi</Table.Head>
-            <Table.Head class="w-24 @max-4xl/daftar:hidden">{data.sort === "updated" ? "Diperbarui" : "Dibuat"}</Table.Head>
-            <Table.Head class="w-[5.5rem] pe-3 text-end sm:w-44"><span class="sr-only">Aksi</span></Table.Head>
+          <Table.Row class={cn("hover:bg-transparent", !picking && "max-md:border-0 max-md:[&>th]:h-0 max-md:[&>th]:py-0 max-md:[&>th>span]:sr-only")}>
+            <Table.Head class={cn("w-10 ps-3", !picking && "max-md:hidden")}><Checkbox class="after:-inset-[14px]" bind:checked={() => allLoadedSelected, () => toggleAllLoaded()} aria-label="Pilih semua yang tampil" /></Table.Head>
+            <Table.Head><span>Konten</span></Table.Head>
+            <Table.Head class="w-64 @max-4xl/daftar:hidden">Status</Table.Head>
+            <Table.Head class="w-14 pe-3 text-end sm:w-40"><span class="sr-only">Aksi</span></Table.Head>
           </Table.Row>
         </Table.Header>
         <Table.Body>
           {#each visibleItems as content (content.id)}
             {@const selected = selectedIds.has(content.id)}
-            {@const when = new Date(data.sort === "updated" ? content.updatedAt || content.createdAt : content.createdAt)}
+            {@const status = statusOf(content)}
             <Table.Row data-state={selected ? "selected" : undefined}>
-              <Table.Cell class="ps-3"><Checkbox class="after:-inset-[14px]" bind:checked={() => selected, () => toggleSelected(content.id)} aria-label={`Pilih ${content.displayTitle}`} /></Table.Cell>
-              <Table.Cell class="py-2.5 whitespace-normal">
-                <a href={data.trash ? undefined : `/content/${content.id}`} class="group flex min-w-0 items-center gap-3 no-underline">
-                  <ContentThumb assetId={content.thumbAssetId} sourceType={content.sourceType || ""} />
-                  <span class="grid min-w-0 gap-0.5">
-                    <strong class="text-foreground line-clamp-2 text-sm font-medium group-hover:underline @2xl/daftar:line-clamp-1">{content.displayTitle}</strong>
-                    {#if data.trash && content.deletedAt}<span class="text-muted-foreground truncate text-xs" data-testid="deleted-line">{@render deletedLine(content)}</span>{/if}
-                    <span class="text-muted-foreground truncate text-[13px] @max-4xl/daftar:hidden">{@render origin(content)}{#if content.context}{" · "}{content.context}{/if}</span>
-                    <!-- No room for the columns (phones, a tablet): what they say goes under the title. -->
-                    <span class="text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs @4xl/daftar:hidden">
-                      {@render stageBadge(content)}
-                      {@render downloadState(content)}
-                      <span>{@render origin(content)}{" · "}<time datetime={when.toISOString()}>{formatDate(when)}</time></span>
+              <Table.Cell class={cn("ps-3", !picking && "max-md:hidden")}><Checkbox class="after:-inset-[14px]" bind:checked={() => selected, () => toggleSelected(content.id)} aria-label={`Pilih ${content.displayTitle}`} /></Table.Cell>
+              <Table.Cell class="py-2 whitespace-normal max-md:ps-3">
+                <div class="flex items-center gap-2">
+                  <a href={data.trash ? undefined : `/content/${content.id}`} onclick={(event) => tapRow(event, content.id)} class="group flex min-w-0 flex-1 items-center gap-3 no-underline">
+                    <ContentThumb assetId={content.thumbAssetId} sourceType={content.sourceType || ""} size="sm" />
+                    <span class="grid min-w-0 gap-0.5">
+                      <strong class="text-foreground line-clamp-2 text-sm font-medium group-hover:underline @2xl/daftar:line-clamp-1">{content.displayTitle}</strong>
+                      {#if data.trash && content.deletedAt}<span class="text-muted-foreground truncate text-xs" data-testid="deleted-line">{@render deletedLine(content)}</span>{/if}
+                      <span class="text-muted-foreground truncate text-xs @max-4xl/daftar:hidden">{@render origin(content)}</span>
+                      <!-- No room for the Status column (phones, a tablet): it goes under the title, with the date. -->
+                      <span class="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs @4xl/daftar:hidden" title={status.title}>
+                        {@render statusBadges(content, status)}
+                        <span class="min-w-0">
+                          {#if status.detail}<span class={cn("@max-2xl/daftar:hidden", status.attention && "text-amber-700 dark:text-amber-400")}>{status.detail}{" · "}</span><span class={cn("@2xl/daftar:hidden", status.attention && "text-amber-700 dark:text-amber-400")}>{status.short ?? status.detail}{" · "}</span>{/if}<time datetime={whenOf(content).toISOString()}>{formatDate(whenOf(content))}</time>
+                        </span>
+                      </span>
                     </span>
-                  </span>
-                </a>
+                  </a>
+                  <!-- Phones: beside the title, so a row without a button gives it the whole width. -->
+                  <span class="sm:hidden">{@render rowButton(content)}</span>
+                </div>
               </Table.Cell>
               <Table.Cell class="@max-4xl/daftar:hidden">
-                <span class="grid justify-items-start gap-1">
-                  {@render stageBadge(content)}
-                  <!-- While the Unduhan / publikasi column does not fit, the download state shows here. -->
-                  {#if content.downloaded || waitingDownload(content)}<span class="@5xl/daftar:hidden">{@render downloadState(content)}</span>{/if}
+                <span class="flex min-w-0 items-center gap-2" title={status.title} data-testid="row-status">
+                  {@render statusBadges(content, status)}
+                  {#if status.detail}<span class={cn("min-w-0 truncate text-xs", status.attention ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>{status.detail}</span>{/if}
                 </span>
               </Table.Cell>
-              <Table.Cell class="text-muted-foreground tabular-nums @max-4xl/daftar:hidden">
-                {#if content.outputCount}<span class="text-foreground">{content.renderedCount}</span>/{content.outputCount} dirender{:else}Belum ada{/if}
-              </Table.Cell>
-              <Table.Cell class="@max-5xl/daftar:hidden">{@render publicationCell(content)}</Table.Cell>
-              <Table.Cell class="text-muted-foreground @max-4xl/daftar:hidden"><time datetime={when.toISOString()}>{formatDate(when)}</time></Table.Cell>
               <Table.Cell class="pe-3">
                 <div class="flex items-center justify-end gap-1">
-                  {@render downloadButton(content)}
+                  <span class="max-sm:hidden">{@render rowButton(content)}</span>
                   {@render rowMenu(content)}
                 </div>
               </Table.Cell>

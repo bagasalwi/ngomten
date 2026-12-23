@@ -1,7 +1,7 @@
 ---
 name: Ngomten
 description: Editorial content workbench on shadcn-svelte (Tailwind v4), paper-and-ink theme from the public page. Calm chrome, posts as the loudest thing on screen.
-updated: 2026-12-23 (Step 1 of the front-end audit: the sidebar folds on a tablet and is remembered, page buttons always top right, one ink button per page, red only in menus and confirmations, lists that follow their own width, failures in plain words. Before: Setelah tayang and Arsip. Before: Page weight: previews near the view, no waiting for other services. Before: Ukuran logo: one size for the logo of every template, with exceptions. Before: Pilih template: the whole bank as cards to tick, saved at once, instead of adding and removing one by one. Before: Cahaya and Arcade complete: 29 templates, "Isi khusus halaman ini" (FamilyFields) for scores, rows and arrangements, Maskot with a pose per page, six mascot pictures, its name and the one-colour logo on Brand → Identitas, a dark or light theme for a Cahaya cover. Before: Two template families: Cahaya, dark or light, and Arcade. Before: Facebook beside Instagram: a third account card with Aktifkan, a ticked Facebook target sharing kind, caption and Story in Buat post, Kirim ke Facebook / Kirim ke Instagram on Publikasi. Before: One form for sizes, logo, footer, moments and saved title styles in every editor: SizeField, LogoField, FooterField, TimeField, TextStylesField; "+30 menit / +1 jam / +2 jam" beside a schedule field. Then: the logo side shown is the one drawn, Selesai never before Mulai, Reels Card cuts within 3 minutes. Before: Audio in the Reels editor: the video's volume, mute and fades, and uploaded music that steps back under speech, heard in the preview and shown as a Musik row. Before: Gabung video, several videos of a content joined into one. Before: Belah klip: the video split at the playhead, pieces numbered on the Video row, dropped with Delete and ordered in the panel. Before: Potong video in every reel: the Video row with the kept part and its wave under each design's preview, VideoTimeline, the cut kept on reopening and on a template switch, the cover's frame picked inside it. Before: Publishing review fixes: the Story preview laid out at 1080 × 1920 and scaled, a readable Story label pill on every palette, StepBar labels by the bar's own width, a picked render that cannot be used says why on Konten. Before: Ubah Story in Publikasi while a post is scheduled. Before: Buat post as a six-step wizard, PostWizard replacing PostComposer: picture cards with Sudah diposting, a Story step, Cek & kirim with Ubah per row. Before: Story setelah tayang: what goes to Story, its label, line, background and logo chosen in StoryEditor with a live StoryPreview drawn by the worker's own template. Before: Siapkan publikasi: a guided connect at /publishing/mulai, seven steps with a shared StepBar, Persiapan ticks with how-tos, the Graph API Explorer steps drawn as pictures, a pasted token checked into a plain-sentence checklist, Perpanjang only for a short-lived token, TikTok through the same TiktokConnect as Akun publikasi. Before: Token Meta: Instagram can be connected with a Meta token (official API) as a fourth way in the connect dialog, a short-lived token warned in amber and one without publish permission not connectable; token accounts show how they are connected, the token's expiry and the API quota on their card; the composer hides what the token cannot do with one muted line. Before: Apa isi kontennya?: a link without usable media (an X post that cannot be opened, a video that cannot be downloaded) makes nothing and asks for the video or photo and a Referensi on the content page; no stand-in photo or made-up text. Before: Self-hosting: Status sistem at /status for App Admins, a server pill and Atur AI on the dashboard, Topik konten on Brand → Identitas and in the setup wizard, no landing page at /. Before: Hapus file and Buat ulang on Konten: a content's files removed with its record kept, fetched again from the link and rendered again. Before: Penyimpanan in Pengaturan: a bucket (Cloudflare R2, Amazon S3, MinIO) tried before it is saved, turned on for new files, old files moved in the background and then removed from the server. Before: Masuk di aplikasi: a one-time QR code on /aplikasi signs the Android app in. Before: Aplikasi Android: /aplikasi for every member, the APK from the server's downloads folder behind sign-in, install steps and a QR code to open the page on the phone. Before: Akun & keamanan: Akun page, forced password change on /amankan-akun, Lupa password and password links by email, two-step verification with recovery codes, sign-in history, Keluar by POST. Before: Paper and ink: the app takes the public page's colours, a cream sidebar, warm page, white cards and warm near-black, with a neutral --canvas for the editor and builder stages. Before: Siapkan workspace in six steps: Isi dari website, category and watermark, Versi latar gelap for logos (also on Brand), Desain and Caption steps, a browser draft to pick up later, Undang tim on the done card. Before: Default kit on new images: "Pakai juga untuk gambar dan carousel baru" in Siapkan workspace and the brand kit form, colours and fonts in the plain designs, each design keeping its light or dark. Before: Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
+updated: 2026-12-23 (Step 2 of the front-end audit, the pages used every day: one Filter button, one status and one button a row, picking on a phone and Tempat sampah in "⋯" on Konten; Publikasi as a searchable list with one state per platform; Buat konten with the link first and the rest folded; FileDrop for choosing files; the wizard's buttons always in view; the files first on Aset. Before: Step 1 of the front-end audit: the sidebar folds on a tablet and is remembered, page buttons always top right, one ink button per page, red only in menus and confirmations, lists that follow their own width, failures in plain words. Before: Setelah tayang and Arsip. Before: Page weight: previews near the view, no waiting for other services. Before: Ukuran logo: one size for the logo of every template, with exceptions. Before: Pilih template: the whole bank as cards to tick, saved at once, instead of adding and removing one by one. Before: Cahaya and Arcade complete: 29 templates, "Isi khusus halaman ini" (FamilyFields) for scores, rows and arrangements, Maskot with a pose per page, six mascot pictures, its name and the one-colour logo on Brand → Identitas, a dark or light theme for a Cahaya cover. Before: Two template families: Cahaya, dark or light, and Arcade. Before: Facebook beside Instagram: a third account card with Aktifkan, a ticked Facebook target sharing kind, caption and Story in Buat post, Kirim ke Facebook / Kirim ke Instagram on Publikasi. Before: One form for sizes, logo, footer, moments and saved title styles in every editor: SizeField, LogoField, FooterField, TimeField, TextStylesField; "+30 menit / +1 jam / +2 jam" beside a schedule field. Then: the logo side shown is the one drawn, Selesai never before Mulai, Reels Card cuts within 3 minutes. Before: Audio in the Reels editor: the video's volume, mute and fades, and uploaded music that steps back under speech, heard in the preview and shown as a Musik row. Before: Gabung video, several videos of a content joined into one. Before: Belah klip: the video split at the playhead, pieces numbered on the Video row, dropped with Delete and ordered in the panel. Before: Potong video in every reel: the Video row with the kept part and its wave under each design's preview, VideoTimeline, the cut kept on reopening and on a template switch, the cover's frame picked inside it. Before: Publishing review fixes: the Story preview laid out at 1080 × 1920 and scaled, a readable Story label pill on every palette, StepBar labels by the bar's own width, a picked render that cannot be used says why on Konten. Before: Ubah Story in Publikasi while a post is scheduled. Before: Buat post as a six-step wizard, PostWizard replacing PostComposer: picture cards with Sudah diposting, a Story step, Cek & kirim with Ubah per row. Before: Story setelah tayang: what goes to Story, its label, line, background and logo chosen in StoryEditor with a live StoryPreview drawn by the worker's own template. Before: Siapkan publikasi: a guided connect at /publishing/mulai, seven steps with a shared StepBar, Persiapan ticks with how-tos, the Graph API Explorer steps drawn as pictures, a pasted token checked into a plain-sentence checklist, Perpanjang only for a short-lived token, TikTok through the same TiktokConnect as Akun publikasi. Before: Token Meta: Instagram can be connected with a Meta token (official API) as a fourth way in the connect dialog, a short-lived token warned in amber and one without publish permission not connectable; token accounts show how they are connected, the token's expiry and the API quota on their card; the composer hides what the token cannot do with one muted line. Before: Apa isi kontennya?: a link without usable media (an X post that cannot be opened, a video that cannot be downloaded) makes nothing and asks for the video or photo and a Referensi on the content page; no stand-in photo or made-up text. Before: Self-hosting: Status sistem at /status for App Admins, a server pill and Atur AI on the dashboard, Topik konten on Brand → Identitas and in the setup wizard, no landing page at /. Before: Hapus file and Buat ulang on Konten: a content's files removed with its record kept, fetched again from the link and rendered again. Before: Penyimpanan in Pengaturan: a bucket (Cloudflare R2, Amazon S3, MinIO) tried before it is saved, turned on for new files, old files moved in the background and then removed from the server. Before: Masuk di aplikasi: a one-time QR code on /aplikasi signs the Android app in. Before: Aplikasi Android: /aplikasi for every member, the APK from the server's downloads folder behind sign-in, install steps and a QR code to open the page on the phone. Before: Akun & keamanan: Akun page, forced password change on /amankan-akun, Lupa password and password links by email, two-step verification with recovery codes, sign-in history, Keluar by POST. Before: Paper and ink: the app takes the public page's colours, a cream sidebar, warm page, white cards and warm near-black, with a neutral --canvas for the editor and builder stages. Before: Siapkan workspace in six steps: Isi dari website, category and watermark, Versi latar gelap for logos (also on Brand), Desain and Caption steps, a browser draft to pick up later, Undang tim on the done card. Before: Default kit on new images: "Pakai juga untuk gambar dan carousel baru" in Siapkan workspace and the brand kit form, colours and fonts in the plain designs, each design keeping its light or dark. Before: Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -189,10 +189,14 @@ All UI colour comes from the shadcn tokens in `src/app.css` (`--background`, `--
   description, actions) → content. `data-slot="page"` keeps the column from growing past the screen.
   The actions always sit **top right, level with the title**: the text gives way (at most 74ch) and
   wraps. They go below it only on a phone, where labelled buttons do not fit beside the title.
+  `listFirst` for a page people open for its list (Konten, Publikasi, Aset): on a phone the
+  description is for screen readers only and the actions stay beside the title, a second one as an
+  icon, so the first item is on the screen right away.
 - **Settings-style pages** (Brand, Pengaturan): main column `lg:col-span-7` of cards plus a sticky
   preview/aside `lg:col-span-5 lg:sticky lg:top-4`. On phones the aside follows the content.
-- **List pages** (Konten): toolbar → optional bulk bar → data table or grid → footer with
-  count and "Muat lagi" (§6).
+- **List pages** (Konten, Publikasi, Aset): toolbar → selection bar while something is ticked → list,
+  table or grid → footer with count and "Muat lagi" (§6). Count what stands between the title and the
+  first item: 10 controls on a computer, 9 on a phone is the most.
 - **Full-window tools** have no sidebar: the content editor (`/content/[id]`, `StudioShell`) and
   the template builder (`/templates/builder/[id]`, desktop only, shows a "not optimized on
   mobile" warning on phones).
@@ -215,13 +219,16 @@ All UI colour comes from the shadcn tokens in `src/app.css` (`--background`, `--
 
 Use the shadcn-svelte components in `src/lib/components/ui/` (alert, alert-dialog, avatar, badge,
 button, card, checkbox, dialog, dropdown-menu, empty, field, input, item, kbd, label,
-native-select, progress, separator, sheet, sidebar, skeleton, sonner, spinner, switch, table,
+native-select, popover, progress, separator, sheet, sidebar, skeleton, sonner, spinner, switch, table,
 tabs, textarea, tooltip). Add a missing one with the shadcn-svelte CLI rather than hand-rolling it.
 App-level building blocks:
 
 | Need | Use |
 |---|---|
-| Page title row | `PageHeader` (`title`, `description` string or snippet, `actions` snippet) |
+| Page title row | `PageHeader` (`title`, `description` string or snippet, `actions` snippet, `listFirst`) |
+| Search of a list | `SearchField` (icon, "×" while it has text, `slash` for the "/" key) |
+| Tabs kept in the URL | `LinkTabs` (`count` beside the label, `unit` for screen readers, `fill` on phones) |
+| Choosing files | `FileDrop` (never the browser's own "Choose Files") |
 | Status | `StatusBadge tone="neutral|info|success|warning|danger"` |
 | Icons | `Icon name="…"` (lucide via `src/lib/components/Icon.svelte`; add names there) |
 | Colour input | `HexColorControl` (swatch + mono hex field) |
@@ -248,10 +255,17 @@ App-level building blocks:
   `aria-label`.
 
 ### Toolbar → table/grid (list pages)
-- Toolbar: search `Input` with a leading icon and a `/` `Kbd` hint; filter buttons as
-  `DropdownMenu` with a `RadioGroup` (dashed outline while unset); a segmented view toggle; the
-  stage filter as a muted segmented nav (`bg-muted p-[3px]`, active `bg-background shadow-sm`).
-  Filters live in the URL (`?stage=&kind=&sort=&q=`).
+- **One toolbar, always in this order**: search (`SearchField`) · tabs (`LinkTabs`) · **Filter** ·
+  "⋯". It wraps by its own width (`@container/alat`). Phones: search and Filter on one line, the tabs
+  under them in equal shares and without counts, "⋯" beside the page title. Everything lives in the
+  URL (`?stage=&kind=&sort=&q=`).
+- **More than three filters share one Filter button** (`ContentFilters`): a popover on a computer, a
+  sheet from the bottom on a phone. Labelled selects under one another; a choice works at once and
+  the panel stays open for the next. The button counts what is set, the phone's sheet ends in
+  "Tampilkan 24 konten". What is set shows as removable secondary chips under the toolbar, unless an
+  open shortcut already says it.
+- **"⋯" of a page** (`ContentMenu`, `AssetMenu`): what is set now and then. Pilih beberapa (phones),
+  Urutkan, Tampilan (Daftar · Grid), Tempat sampah. A choice closes it.
 - Table: `Table.Root class="table-fixed"` inside `bg-card rounded-lg border`, header
   `bg-muted/40`, select-all checkbox in the header. Columns follow the width **the list** has, not
   the window (the sidebar may be open or folded): the wrapper is `@container/daftar`, a column that
@@ -259,13 +273,27 @@ App-level building blocks:
   (`@4xl/daftar:hidden`). A badge never shares a line with the row's buttons.
 - **"Siap render" is what can be rendered now.** A content whose files were deleted is not counted or
   listed there; its row says "File dihapus" in place of the stage, until Buat ulang.
-- Row actions: one visible primary (e.g. Download) + a ghost "⋯" `DropdownMenu` (Buka, …,
-  separator, destructive Hapus).
-- Selection shows a bulk bar (`bg-muted/60 rounded-lg border`): "N dipilih · Batal" + actions.
-  The actions wrap on phones (`flex-wrap`), never scroll sideways. Konten's bar has **Render**:
-  the server renders every output of the checked contents that is not rendered yet; the toast
-  counts what started and what was skipped with the reason, and the rows show "Merender…" until
-  the list sees them rendered or failed (it refreshes itself every 5 s meanwhile).
+- **One status a row** (`rowStatus` in `$lib/content-row`): the furthest it has come, as one badge with
+  at most a few muted words beside it: Merender… → Tayang (Facebook, Instagram) → Terjadwal (23 Des
+  19.00 · Instagram) → a failure → File dihapus → Dirender / Siap render / Draft, with "sudah diunduh",
+  "versi lama diunduh" (amber) or "1 dari 3 dirender" where it adds something. "1/1" is never said. Its
+  own column where there is room (`w-64`), else under the title with the date. "Arsip" may stand beside it.
+- **One button a row, only while something is left to do** (`rowAction`): **Render** when a design is not
+  rendered yet, **Download** when a render was not taken (or changed since), nothing once it is
+  downloaded, posted or scheduled. Everything else is in the ghost "⋯": Buka editor, **Lihat cepat**
+  (`ContentQuickLook`: each design with its state and what it rendered, a video playable, plus the newest
+  caption with "Salin caption"; read only), Buka sumber asli, **Hasil render** (the files the button does
+  not offer, Render ulang after an edit), …, separator, destructive Hapus.
+- Under the title: "Dari X · 23 Des" (`sourceLabel`: Dari TikTok, Unggahan, Dari teks, Dari template).
+- **Selection bar**: "×", "N dipilih", what most people came to do as outline buttons (Download, Render),
+  the rest in "⋯" with the destructive ones last; an action that fits only part of the selection says for
+  how many ("3 konten"). A computer always shows the tick boxes and the bar sits above the list
+  (`bg-muted/60 rounded-lg border`). A phone shows none until **Pilih beberapa** ("⋯" of the page) or
+  **Pilih** ("⋯" of a row); then a tap on an item ticks it, and the bar is fixed at the bottom over the
+  bottom navigation with one button (Download, else Render) and "⋯". "×" ends picking.
+- **Render** in the bar: the server renders every output of the checked contents that is not rendered
+  yet; the toast counts what started and what was skipped with the reason, and the rows show "Merender…"
+  until the list sees them rendered or failed (it refreshes itself every 5 s meanwhile).
 - Footer: "24 dari 190 konten" (tabular) + "Muat lagi" (also triggered by an intersection
   sentinel).
 - **Template builder, several elements at once** (also "Edit desain konten ini"): **Shift+klik**
@@ -286,11 +314,10 @@ App-level building blocks:
   contoh · tidak ikut tersimpan"), and in a content's own design it is not typed there (toast:
   "Teks ini diisi dari konten. Ubah di editor konten."). A locked text says so instead of opening.
   The panel's Teks field stays; both write the same text.
-- **Konten's filters** are Jenis (incl. "Perlu dilengkapi" and "Render gagal"), Karya, Tanggal,
-  Unduhan and **Publikasi** (Sudah dipublikasikan · Terjadwal · Belum dipublikasikan, `?posted=`;
-  under it Arsip: Tanpa arsip · Dengan arsip · Arsip saja, `?archived=`). Under
-  768 px the five menus fold behind one outline **Filter** button with the count of what is set
-  (`aria-expanded`), and what is set shows as removable secondary chips under the toolbar.
+- **Konten's filters**: Hari ini (Dibuat · Dirender · Diunduh as chips with their counts, whole views),
+  then Jenis (incl. "Perlu dilengkapi" and "Render gagal"), Karya, Tanggal, Unduhan, File, Publikasi
+  (Sudah dipublikasikan · Terjadwal · Belum dipublikasikan, `?posted=`) and Arsip (Tanpa arsip · Dengan
+  arsip · Arsip saja, `?archived=`), each a labelled select (`filter-kind`, `filter-work`, …).
 - **Arsip** is for finished content: out of the list, nothing deleted, any member may put one in or
   take it out (row menu, bulk bar, a quiet line on the content's page), with "Urungkan" in the toast.
   Archived rows still show where finished work is looked for (a search, Sudah dipublikasikan, File
@@ -299,16 +326,11 @@ App-level building blocks:
   (Hapus hasil render dan video sumber · Pindahkan ke Arsip), and when (Langsung · 1 · 3 · 7 hari).
   The switch that deletes asks first and says what cannot come back. The card states what does not
   start it (Story, TikTok, older posts) and what holds it back; the rules are in `shared/after-publish.ts`.
-- **Pintasan row**: the fixed shortcuts with their counts (Sudah dipublikasikan last, then Arsip once
-  something is in it), then the **saved views** (a chip
-  with an eye icon and its own "×"), then a ghost "Simpan tampilan" while filters are set and
-  not saved yet. A saved view is the list's query string under a name, kept in this browser per
+- **Pintasan row**: what waits and what is out, with their counts: Belum diunduh, Sudah dipublikasikan,
+  then Arsip. One with nothing in it is not shown. After them the **saved views** (a chip
+  with an eye icon and its own "×"), the filters that are set, then a ghost "Simpan tampilan" while
+  they are not saved yet. A saved view is the list's query string under a name, kept in this browser per
   workspace (`localStorage`, at most 12); the dialog says so.
-- **A row's main action follows its stage**: Download when something is rendered; **Render**
-  (outline, the bulk bar's Render for that one content) when it is "Siap render" and has designs;
-  nothing for a draft. The "⋯" menu starts with Buka editor and **Lihat cepat**
-  (`ContentQuickLook`: each design with its state and what it rendered, a video playable, plus
-  the newest caption with "Salin caption"; read only).
 
 ### Dashboard (`/dashboard`)
 - The serif greeting, then one sentence that counts what waits ("2 hal menunggu dari 14 konten.").
@@ -512,13 +534,24 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
 - While anything uploads or waits for Coba lagi, leaving the page asks first (`beforeunload`);
   moving between pages inside the app keeps uploading.
 
+### Choosing files: `FileDrop` (since 23 Dec 2026)
+- A dashed area (`rounded-xl border-dashed`, 9rem high) with the upload icon, what to choose in ink
+  ("Pilih gambar atau video"), one line on what becomes of it, and "Bisa juga seret ke sini." where there
+  is a mouse. The real file field is inside (`sr-only`), so its label, the keyboard and tests work as
+  usual. A dragged file passes the same `accept` rule as the dialog (`$lib/file-drop`), or a toast names
+  the one that does not fit; a file dropped beside the area never opens in the tab.
+- Chosen files are tiles under it (picture, or an icon; name, size, "×"), numbered once there are two.
+  The area shrinks to **Tambah file** (a second choice adds) or **Ganti file**.
+- Used by Buat konten, "Apa isi kontennya?" and Buat post (`onpick`: that page uploads and lists by
+  itself). A button that opens the dialog ("Unggah ke Pustaka", the pickers in the editors) stays a button.
+
 ### Link tanpa media: "Apa isi kontennya?" (since 20 Dec 2026)
 - A link whose post cannot be opened (X hides it from logged-out visitors, it was deleted) or
   whose video cannot be downloaded makes **nothing**: no stand-in photo, no made-up source text,
   no draft from the post's photos alone. The content stops at "Sumber gagal diimpor" with
   `askForSource` in the `content.import_failed` audit details (worker `SourceMediaMissing`).
 - The content page then shows `SourceAskCard`, for every link that failed (since 23 Dec 2026): a
-  `Card` titled "Apa isi kontennya?" with the reason and one sentence on what to do, a file field "Video atau
+  `Card` titled "Apa isi kontennya?" with the reason and one sentence on what to do, a `FileDrop` "Video atau
   foto" (several files; `uploadContentAsset` with `accept: "video"`) and the **Referensi**
   textarea (prefilled from the content). **Siapkan konten** (default `sm`) needs a file and a
   Referensi: it uploads, saves Referensi, and prepares the content again with the link kept as
@@ -536,7 +569,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   first with `confirmAction` ("Hapus "…"?", "dipindahkan ke Tempat sampah dan bisa dipulihkan
   selama 30 hari"; a downloaded or posted content adds "sudah diunduh atau diposting" and the
   button reads **Tetap hapus**), then moves it to the trash with a toast whose **Urungkan**
-  restores it. `/content?trash=1` (outline "Tempat sampah" in the page header; icon-only on phones)
+  restores it. `/content?trash=1` (Tempat sampah in the page's "⋯", as on Aset)
   lists deleted contents without filters: each row says "Dihapus 7 Nov oleh @bagas · terhapus
   permanen 7 Des", has **Pulihkan** in place of Download, and **Hapus permanen** (workspace
   admins, another confirm) in its menu. Rows there do not link to the editor. The confirm dialog
@@ -653,8 +686,8 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   header. The content's Konten menu "Caption" and the readiness chip's "Buka Caption" open it
   (`studio-task` event with `detail: "caption"`). Phones: Caption is a bottom-bar task and the
   sheet's head has ghost **Salin caption** (`sheet-copy-caption`) beside Selesai, both 44 px tall.
-- **Tipe konten** (Berita · Reupload adegan · Fan / AI): a `.seg` on Buat konten (link, text and
-  upload modes; the last choice is remembered on the device) with the type's one-line hint under it,
+- **Tipe konten** (Berita · Reupload adegan · Fan / AI): a `.seg` on Buat konten (in "Referensi, tipe,
+  dan desain"; the last choice is remembered on the device) with the type's one-line hint under it,
   and a `NativeSelect` in the caption panel's **Opsi lain** (saved with "Simpan identitas"; the folded
   summary shows it, "Frieren · Anime · Berita"). A line "Tipe: berita" typed in Referensi selects it
   too. The type sets the AI's headline pattern and caption
@@ -1410,8 +1443,8 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   video's end means to the end), the cut parts dimmed over every track; clips cannot be dragged
   before the kept start. Render: ffmpeg seeks the input (`-ss`), windows shift by the start, auto
   subtitles shift with it.
-- **Konten → Karya** (toolbar, after the output Jenis menu; `data-testid="filter-work"`, `?work=<kind>`):
-  "Karya" (dashed) or the kind's label (solid); the menu lists Semua karya and the eight kinds.
+- **Konten → Karya** (in the Filter panel, after Jenis; `data-testid="filter-work"`, `?work=<kind>`):
+  Semua karya and the eight kinds.
   Identitas decides; a content without one is found by the kind its caption run detected. Clearing
   the filters resets it. When a caption option is used ("Pakai yang ini", or the first caption's
   automatic pick), the designs' second badge follows that caption's kind while the category is still
@@ -1623,6 +1656,22 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
 - The photo editor shows a change at once (a draft document) and saves it half a second later;
   a render waits for that save (`pendingSave`).
 
+### Buat konten (`/content/new`)
+- **The link comes first** (nine in ten contents start from one): the page opens on "Link post, video,
+  atau artikel" with the cursor in it on a computer (not on a phone, whose keyboard would cover the
+  page), **Tempel dari clipboard** beside it (under it on a phone), and Enter starts. What the link may be
+  is said once, in the page's description.
+- **atau mulai dari**: Gambar, video · Template · Teks as three tiles in one row below it. Each way has its
+  own address (`?mode=upload|template|text`), so the browser's Back returns to the link; the way replaces
+  the link's fields and starts with "← Mulai dari link".
+- **Referensi, tipe, dan desain** is one folded card for everything optional (Referensi, Tipe konten, Buat
+  juga, Identitas karya). Its line says what is set: "Opsional. Berita · Classic White Reels", or
+  "Referensi diisi · Berita · …". Folded for a link, open for files and text; how it was last left is
+  remembered on the device, for each of the two. An error about something inside opens it.
+- **Mulai** is never disabled for something missing: a press says what is missing. On a phone it is a bar
+  fixed above the bottom navigation, without Batal; with the long template grid it stays in view on a
+  computer too, with the chosen template's name.
+
 ### Theme picker (template choice on /content/new)
 - Each chosen output in `OutputFormatPicker` shows its template as one bordered button: a small preview
   (`TemplatePreview`, 9:16 for Reels, 4:5 for images; builder designs as `LayerTemplatePreview`),
@@ -1667,15 +1716,17 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   content never removes the other's files.
 
 ### Aset (`/assets`)
-- **Three parts** as `LinkTabs` with their counts, kept in the URL (`?tab=`): **File konten** (every
-  content's source files and renders; the default), **Pustaka** (files the workspace keeps for
-  reuse: partner logos, stickers, b-roll; table `workspace_assets`, 0047) and **Tempat sampah**.
-  Above them four summary tiles (Total storage, Sumber konten, Hasil render, Pustaka) and one page
-  action, the default button **Unggah ke Pustaka**.
+- **Two parts** as `LinkTabs` with their counts, kept in the URL (`?tab=`): **File konten** (every
+  content's source files and renders; the default) and **Pustaka** (files the workspace keeps for
+  reuse: partner logos, stickers, b-roll; table `workspace_assets`, 0047). **Tempat sampah**
+  (`?tab=trash`) is in the page's "⋯" and has its own title, with "Kembali ke Aset".
+  Above them four summary tiles (Total storage, Sumber konten, Hasil render, Pustaka), on a phone one
+  muted line ("3.6 GB · 804 sumber · 61 hasil render · 12 di Pustaka"), and one page
+  action, the default button **Unggah ke Pustaka** ("Unggah" on a phone).
 - **Toolbar** as on list pages: search (file name; in File konten also the content's title), dashed
-  **Jenis** (Gambar / Video), in Pustaka a dashed **Koleksi** menu, **Urutkan** (Terbaru, Terlama,
-  Terbesar, Nama A–Z), "Hapus filter" while anything is set, and in File konten the role filter
-  (Semua · Hasil render · Sumber · Hilang) as a second `LinkTabs`. Everything lives in the URL
+  **Jenis** (Gambar / Video), in Pustaka a dashed **Koleksi** menu, "Hapus filter" while anything is
+  set, in File konten the role filter (Semua · Hasil render · Sumber · Hilang) as a second `LinkTabs`,
+  and "⋯" with Urutkan (Terbaru, Terlama, Terbesar, Nama A–Z). Everything lives in the URL
   (`?filter=&type=&folder=&sort=&q=&page=`). 48 files a page, "Sebelumnya / Berikutnya".
 - **A file is an `AssetCard`** (`components/assets/`): a 4:3 thumbnail (320 px JPEG from
   `/api/assets/<id>/thumbnail` or `/api/library/<id>/thumbnail`, never the full file; a video shows
@@ -1705,8 +1756,9 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   content's images (a hard link on local storage), so deleting either side never breaks the other.
   With `libraryOnly` (the template builder, which has no content) Pustaka is the only grid, under
   the plain heading "Pustaka", and the upload goes where the caller sends it.
-- **Video sumber besar**: a card above the grid of File konten (first page, no filter) when the
-  workspace has source videos older than 30 days, over 20 MB and above 720p: one row per video
+- **Video sumber besar**: one folded line above the grid of File konten ("Video sumber besar 12 video,
+  3.4 GB"; first page, no filter) when the
+  workspace has source videos older than 30 days, over 20 MB and above 720p. Opened: one row per video
   (content title as link, size · W×H · duration) with "Perkecil ke 720p", or "Dalam antrean";
   "Perkecil semua (N)" asks first. The worker's `media.slim` job replaces the file with a 720p
   H.264 copy (the asset row and the designs stay; a running render postpones it; a copy that is not
@@ -1872,13 +1924,24 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
 - **Uploads** follow "Uploads (progress, Coba lagi)" in section 6: Buat post's media card shows
   "Mengunggah N%…", the tray shows the rest; files over 5 MB go in pieces (Cloudflare refuses one
   request over 100 MB and phones drop connections).
-- **Publikasi** (`/posts`) lists posts with **one row per target** (platform icon, StatusBadge:
-  Dalam antrean · Sedang diunggah · Tayang · Gagal · Perlu dicek · Dibatalkan, the reason, Lihat /
-  Coba lagi / Batalkan). It refreshes itself while anything is queued or uploading.
+- **Publikasi** (`/posts`) is a list with **one row per post** (`$lib/post-row`): the content's thumbnail,
+  its title (a post made from files goes by the first line of its caption), "Reels · 23 Des, 12.39" (or
+  "dijadwalkan …"), and **one state per platform** (icon, dot, word) that links to the post itself. A
+  feed post and the Story after it are one platform; the state that asks the most of a person wins: Gagal ·
+  Perlu dicek · Sedang diunggah · Dalam antrean / Terjadwal · Tayang · Dibatalkan.
+  - Search (title and caption) and the tabs **Semua · Terjadwal · Perlu dicek · Tayang** with counts, asked
+    of the server (`?q=&status=`, `$lib/server/post-list`); each post is in one tab. "Muat lagi" asks for
+    a longer list (`?n=`).
+  - A tap on the row opens its details under it: the whole caption, Ubah jadwal, and every target with its
+    reason, Coba lagi / Batalkan / Hapus tanda, collaborators, Story ("Ubah Story"). The post just made and
+    trouble of the last 14 days are open by themselves.
+  - "⋯": Lihat rincian, Buka konten, Salin caption, Kirim ke Facebook / Instagram where it applies. The page
+    refreshes itself while anything is queued or uploading.
 - **Buat post** (`/posts/new`, since 21 Dec 2026) is a wizard, `PostWizard`
   (`$lib/components/publish/`), with the shared `StepBar`: **Konten · Tujuan · Caption · Story ·
   Waktu · Cek & kirim**, one card per step (title with `tabindex=-1` that takes the focus, one
-  line under it, Kembali / Lanjut in a `border-t` footer) and a sticky preview column on `lg`
+  line under it, Kembali / Lanjut in a `border-t` footer that on phones stays in view while the step
+  scrolls, also in the editor's dialog) and a sticky preview column on `lg`
   (`minmax(15rem,18rem)`; hidden below `lg` except on the Story step, where the Story preview sits
   above the fields). The preview keeps the media's shape (9:16 reels/story, 4:5 feed) within
   `58vh`, `object-contain`, never cropped. Platform limits come from
@@ -2006,7 +2069,7 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
     Waktu tayang (`datetime-local`, default now, **Sekarang**), and the default button. Marking a
     platform again updates its mark. The toast after a new mark has **Urungkan**.
   - Stored as a published social post with a target per platform, `settings.manual`, no account
-    (migration 0041); the worker never sees it. Konten's Publikasi column says "Tayang · Instagram
+    (migration 0041); the worker never sees it. Konten's Status says "Tayang" with "Instagram
     (manual)"; Publikasi lists it like any post ("diposting manual", "ditandai manual (diunggah
     sendiri)") with **Hapus tanda** instead of Coba lagi; link in bio shows it once it has a link.
   - **Publication badge** (`PublicationBadge`, `chrome.badge`): a StatusBadge as a button,
@@ -2020,41 +2083,36 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
     edited or rendered again), which opens the **Unduhan** dialog (`DownloadsDialog`: each download,
     "Versi lama", and a **Catatan** per download). When the newest download is no longer the current
     render the editor's first notice is **"Versi yang diunduh sudah berbeda"** (`download-changed`)
-    with "Lihat unduhan". Konten: the column **Unduhan / publikasi** (xl; below xl under the stage
-    badge, on phones in the row's meta line) shows the download state first — "Diunduh" + "7 Nov
-    14.20 oleh @bagas", "Diunduh · versi lama" (warning), "Ditandai diunduh", or a neutral **Belum
-    diunduh** for a rendered content nobody took yet (none once it is posted) — then the publication.
-    Grid thumbnails show "Diunduh" only.
-  - **Konten filters for the day's work** (`$lib/content-filters`, client-safe): **Tanggal** menu
-    (calendar icon; Semua waktu / Hari ini / Kemarin / 7 hari terakhir / 30 hari terakhir, "Pilih
-    tanggal…" → a small dialog with native date inputs Dari + Sampai (opsional), then **Hitung dari**
-    Tanggal dibuat / dirender / diunduh; the button reads "Hari ini", "5 Nov", "1–5 Nov",
-    "… · diunduh"), days in WIB. **Unduhan** menu items carry a one-line hint: Dirender, belum
+    with "Lihat unduhan". Konten says it in its one Status:
+    "Dirender" with "sudah diunduh", "ditandai diunduh" or, in amber, "versi lama diunduh"; a post that is
+    out or scheduled takes over. A rendered content nobody took yet has its Download button instead of words.
+  - **Konten filters for the day's work** (`$lib/content-filters`, client-safe): **Tanggal** (Semua waktu /
+    Hari ini / Kemarin / 7 hari terakhir / 30 hari terakhir, "Pilih tanggal…" → a small dialog with native
+    date inputs Dari + Sampai (opsional)) and, once it is set, **Hitung dari** Tanggal dibuat / dirender /
+    diunduh; its chip reads "Hari ini", "5 Nov", "1–5 Nov", "… · diunduh"; days in the app's zone.
+    **Unduhan** says under the select what a choice means: Dirender, belum
     diunduh (`ready`: rendered, never downloaded, not posted) / Sudah diunduh / Diunduh, versi lama
-    (`stale`: the newest download changed since) / Belum diunduh (all stages). URL:
-    `?date=today|yesterday|7d|30d|YYYY-MM-DD` or `?from=&to=`, `?dateBy=rendered|downloaded`,
-    `?downloaded=ready|true|stale|false`. The same menu has a second group **File**: Semua / File
-    masih ada / File dihapus (`?files=kept|purged`), so "Sudah diunduh · File masih ada" lists what
-    Hapus file can still empty; the trigger names both choices joined by " · ".
-  - **Pintasan** under the toolbar: rounded-full outline chips with a muted count (workspace-wide,
-    outside Tempat sampah): Dibuat hari ini · Dirender hari ini · Diunduh hari ini · Dirender, belum
-    diunduh. A chip is a whole view (clears the other filters); the active one gets `bg-accent`, a
-    stronger border and an ×, and a tap clears it. On phones the row scrolls sideways, edge to edge.
+    (`stale`: the newest download changed since) / Belum diunduh (all stages). **File**: Semua / File
+    masih ada / File dihapus (`?files=kept|purged`), so "Sudah diunduh" with "File masih ada" lists what
+    Hapus file can still empty. URL: `?date=today|yesterday|7d|30d|YYYY-MM-DD` or `?from=&to=`,
+    `?dateBy=rendered|downloaded`, `?downloaded=ready|true|stale|false`.
+  - **Pintasan** under the toolbar and **Hari ini** in the Filter panel: rounded-full outline chips with a
+    muted count (workspace-wide, outside Tempat sampah). A chip is a whole view (clears the other filters);
+    the active one gets `bg-accent`, a stronger border and an ×, and a tap clears it. On phones the row
+    scrolls sideways, edge to edge.
   - **Tandai sudah diunduh** (channel `manual`, for renders taken before 7 Nov 2026 or outside
-    Ngomten): in the row menu (rendered, not downloaded) and the bulk bar ("Tandai diunduh"); the
+    Ngomten): in the "⋯" of the row (rendered, not downloaded) and of the selection; the
     `ready` view shows a muted notice "Unduhan dicatat sejak 7 Nov 2026 …" with **Tandai N sudah
     diunduh** (confirm, acts on the whole filter). Each ends in a toast with **Urungkan**; a manual
     mark can be removed with **Hapus tanda diunduh** in the row menu. Empty `ready` view: "Semua sudah
     diunduh".
   - **Hapus file / Buat ulang** (0051): the files of a content go (source media, frames, renders,
     previews: nothing left in storage) while the content stays (link, caption, designs, pages).
-    **Hapus file** is for workspace admins: an outline button in the bulk bar (count when only some
-    of the selection still has files) and in the row menu above Hapus; the **Sudah diunduh** view
+    **Hapus file** is for workspace admins, in the "⋯" of the selection and of the row, above Hapus; the **Sudah diunduh** view
     shows a muted notice "Sudah diunduh semua? …" with **Hapus file N konten** (whole filter). The
     confirm says what goes, what stays, and that an upload without a link cannot be made again; the
-    toast names the uploads that cannot. A purged row carries a warning badge **File dihapus**, the
-    shortcut **File dihapus** (`?files=purged`) appears once one exists, and **Buat ulang** (outline,
-    refresh icon) sits in the bulk bar and row menu; the content page shows an alert "File konten ini
+    toast names the uploads that cannot. A purged row's status is **File dihapus** (warning; File → File
+    dihapus in the Filter panel lists them), and **Buat ulang** sits in both "⋯" menus; the content page shows an alert "File konten ini
     sudah dihapus" with the date and **Buat ulang**. Buat ulang downloads from the link again into
     the same assets and renders again what was rendered.
 - **Musik** (Instagram, Foto or Carousel only): search Instagram's library (`/api/social/music/search`
@@ -2337,10 +2395,11 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
 
 - **Do** use shadcn components and tokens. **Don't** add one-off colours, shadows or radii.
 - **Do** keep one primary (ink) action per view. **Don't** colour tabs, filters or toggles.
-- **Do** put row actions in a "⋯" menu. **Don't** show a red trash icon on every row.
+- **Do** put row actions in a "⋯" menu, and show a button only while there is something to do with it.
+  **Don't** show a red trash icon, or the same button, on every row.
 - **Do** say where a setting shows up. **Don't** ship a form field without a label and a hint
   when its effect is not obvious.
 - **Do** keep publishing in Publikasi (and the editor's Konten menu "Publikasikan"); the Konten list
-  shows publication *status* only (Publikasi column).
+  shows publication *status* only (in its Status).
 - **Do** offer a way out where sending is not possible (Simpan / Bagikan, then Tandai sudah
   diposting). **Don't** leave a primary action that ends in "Belum bisa dikirim".

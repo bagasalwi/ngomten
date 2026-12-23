@@ -5,6 +5,8 @@
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import LinkTabs from "$lib/components/LinkTabs.svelte";
+  import SearchField from "$lib/components/SearchField.svelte";
+  import AssetMenu from "$lib/components/assets/AssetMenu.svelte";
   import AssetCard from "$lib/components/assets/AssetCard.svelte";
   import AssetDetailDialog from "$lib/components/assets/AssetDetailDialog.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
@@ -47,12 +49,11 @@
   const filterTo = (change: Partial<Query>) => goto(href(change), { noScroll: true, keepFocus: true });
 
   const tabs = $derived([
-    { href: href({ tab: "content", q: "", type: "all", sort: "newest" }), label: `File konten · ${data.totalAssetCount}`, active: tab === "content" },
-    { href: href({ tab: "library", q: "", type: "all", sort: "newest" }), label: `Pustaka · ${data.library.files}`, active: tab === "library" },
-    { href: href({ tab: "trash" }), label: `Tempat sampah${data.trash.files ? ` · ${data.trash.files}` : ""}`, active: tab === "trash" },
+    { href: href({ tab: "content", q: "", type: "all", sort: "newest" }), label: "File konten", count: data.totalAssetCount, active: tab === "content" },
+    { href: href({ tab: "library", q: "", type: "all", sort: "newest" }), label: "Pustaka", count: data.library.files, active: tab === "library" },
   ]);
-  const roleFilters = $derived([{ id: "all", label: "Semua" }, { id: "rendered", label: "Hasil render" }, { id: "local", label: "Sumber" }, { id: "missing", label: `Hilang${data.missingCount ? ` · ${data.missingCount}` : ""}` }]
-    .map((option) => ({ href: href({ filter: option.id }), label: option.label, active: data.filter === option.id })));
+  const roleFilters = $derived([{ id: "all", label: "Semua" }, { id: "rendered", label: "Hasil render" }, { id: "local", label: "Sumber" }, { id: "missing", label: "Hilang", count: data.missingCount || undefined }]
+    .map((option) => ({ href: href({ filter: option.id }), label: option.label, count: option.count, active: data.filter === option.id })));
   const typeOptions = [{ key: "all", label: "Semua jenis" }, { key: "image", label: "Gambar" }, { key: "video", label: "Video" }];
   const sortOptions = [{ key: "newest", label: "Terbaru" }, { key: "oldest", label: "Terlama" }, { key: "largest", label: "Terbesar" }, { key: "name", label: "Nama A–Z" }];
   const isFiltered = $derived(Boolean(data.q) || data.type !== "all" || (tab === "content" && data.filter !== "all") || (tab === "library" && Boolean(data.folder)));
@@ -308,16 +309,32 @@
 
 <input bind:this={fileInput} type="file" class="hidden" multiple accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm" onchange={(event) => void uploadFiles(event.currentTarget.files)} data-testid="library-file-input" />
 
-<div data-slot="page" class="grid gap-6">
-  <PageHeader title="Aset" description="Semua file workspace: sumber dan hasil render tiap konten, plus Pustaka untuk file yang dipakai berulang.">
+{#snippet menu(className: string)}
+  <AssetMenu sort={data.sort} options={sortOptions} trashFiles={data.trash.files} trashHref={href({ tab: "trash" })} onsort={(value) => filterTo({ sort: value })} class={className} />
+{/snippet}
+
+<div data-slot="page" class="grid gap-4 md:gap-6">
+  <PageHeader title={tab === "trash" ? "Tempat sampah" : "Aset"} listFirst={tab !== "trash"}
+    description={tab === "trash" ? `File yang dihapus tetap tersimpan ${days} hari, lalu terhapus permanen.${data.trash.files ? ` Sekarang ${data.trash.files} file, ${formatBytes(data.trash.bytes)}.` : ""}` : "Semua file workspace: sumber dan hasil render tiap konten, plus Pustaka untuk file yang dipakai berulang."}>
     {#snippet actions()}
-      <Button onclick={() => fileInput?.click()} disabled={uploading > 0} data-testid="library-upload">
-        <Icon name={uploading ? "loader" : "upload"} size={16} class={uploading ? "animate-spin" : ""} />{uploading ? `Mengunggah ${uploading}…` : "Unggah ke Pustaka"}
-      </Button>
+      {#if tab === "trash"}
+        <Button variant="outline" href="/assets"><Icon name="arrow-left" size={16} />Kembali ke Aset</Button>
+        {#if data.canPurge && data.trash.files > 0}
+          <Button variant="outline" class="hover:text-destructive" onclick={emptyTrash} disabled={working} data-testid="trash-empty"><Icon name="trash" />Kosongkan</Button>
+        {/if}
+      {:else}
+        <Button onclick={() => fileInput?.click()} disabled={uploading > 0} data-testid="library-upload">
+          <Icon name={uploading ? "loader" : "upload"} size={16} class={uploading ? "animate-spin" : ""} />{#if uploading}Mengunggah {uploading}…{:else}<span>Unggah <span class="max-sm:sr-only">ke Pustaka</span></span>{/if}
+        </Button>
+        {@render menu("md:hidden")}
+      {/if}
     {/snippet}
   </PageHeader>
 
-  <div class="grid grid-cols-2 gap-2 md:grid-cols-4" aria-label="Ringkasan aset" role="group">
+  {#if tab !== "trash"}
+  <!-- Phones: the totals in one line, so the files come first. -->
+  <p class="text-muted-foreground -mt-2 text-sm tabular-nums md:hidden" data-testid="asset-totals">{formatBytes(totalBytes)} · {data.localCount || 0} sumber · {data.renderedCount || 0} hasil render · {data.library.files} di Pustaka</p>
+  <div class="grid grid-cols-4 gap-2 max-md:hidden" aria-label="Ringkasan aset" role="group">
     {#each summary as item (item.label)}
       <div class="bg-card grid gap-0.5 rounded-xl border px-4 py-3">
         <span class="text-muted-foreground text-xs">{item.label}</span>
@@ -327,24 +344,28 @@
     {/each}
   </div>
 
-  <LinkTabs label="Bagian aset" items={tabs} class="max-sm:w-full" />
+  <LinkTabs label="Bagian aset" unit="file" fill items={tabs} />
+  {/if}
 
   {#if tab === "content" && heavyVideos.length && !isFiltered && data.page === 1}
+    <!-- Housekeeping, not what the page is opened for: one line until it is wanted. -->
     <Card.Root class="gap-0 py-0" role="region" aria-labelledby="heavy-videos-title">
-      <Card.Header class="flex flex-wrap items-center gap-3 border-b py-4">
-        <div class="grid gap-1">
-          <Card.Title id="heavy-videos-title" class="text-base">Video sumber besar</Card.Title>
-          <Card.Description>Video dari konten lebih dari 30 hari lalu, total {formatBytes(data.heavy.totalBytes)}. Perkecil ke 720p untuk menghemat ruang; desain tetap memakai videonya dan masih bisa dirender ulang.</Card.Description>
-        </div>
+      <details class="group" data-testid="heavy-videos">
+      <summary class="hover:bg-muted/40 flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-2.5 md:px-6 [&::-webkit-details-marker]:hidden">
+        <span class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2"><strong id="heavy-videos-title" class="text-sm font-medium">Video sumber besar</strong><span class="text-muted-foreground text-xs tabular-nums">{heavyVideos.length} video, {formatBytes(data.heavy.totalBytes)}</span></span>
+        <Icon name="chevron-down" size={16} class="text-muted-foreground shrink-0 transition-transform group-open:rotate-180" />
+      </summary>
+      <div class="flex flex-wrap items-center gap-3 border-t px-4 py-3 md:px-6">
+        <p class="text-muted-foreground flex-1 basis-64 text-sm">Video dari konten lebih dari 30 hari lalu. Perkecil ke 720p untuk menghemat ruang; desain tetap memakai videonya dan masih bisa dirender ulang.</p>
         {#if heavyWaiting.length > 1}
-          <Button variant="outline" size="sm" class="ml-auto" onclick={() => slim(heavyWaiting.map((video: any) => video.id))} disabled={slimming !== null}>
+          <Button variant="outline" size="sm" onclick={() => slim(heavyWaiting.map((video: any) => video.id))} disabled={slimming !== null}>
             <Icon name={slimming === "all" ? "loader" : "minus"} class={slimming === "all" ? "animate-spin" : ""} />Perkecil semua ({heavyWaiting.length})
           </Button>
         {/if}
-      </Card.Header>
-      <ul class="divide-y">
+      </div>
+      <ul class="divide-y border-t">
         {#each heavyVideos.slice(0, 12) as video (video.id)}
-          <li class="flex flex-wrap items-center gap-3 px-6 py-3">
+          <li class="flex flex-wrap items-center gap-3 px-4 py-3 md:px-6">
             <Icon name="film" size={18} class="text-muted-foreground shrink-0" />
             <div class="grid min-w-0 flex-1 gap-0.5">
               <a href="/content/{video.contentId}" class="truncate text-sm font-medium hover:underline">{video.contentTitle}</a>
@@ -360,21 +381,13 @@
           </li>
         {/each}
       </ul>
-      {#if heavyVideos.length > 12}<p class="text-muted-foreground border-t px-6 py-3 text-xs">{heavyVideos.length - 12} video lain ikut diperkecil dengan "Perkecil semua".</p>{/if}
+      {#if heavyVideos.length > 12}<p class="text-muted-foreground border-t px-4 py-3 text-xs md:px-6">{heavyVideos.length - 12} video lain ikut diperkecil dengan "Perkecil semua".</p>{/if}
+      </details>
     </Card.Root>
   {/if}
 
   {#if tab === "trash"}
-    <section class="grid gap-3" aria-labelledby="trash-title">
-      <div class="flex flex-wrap items-center gap-3">
-        <div class="grid gap-0.5">
-          <h2 id="trash-title" class="text-base font-semibold">Tempat sampah</h2>
-          <p class="text-muted-foreground text-sm">File yang dihapus tetap tersimpan {days} hari, lalu terhapus permanen. {data.trash.files ? `Sekarang ${data.trash.files} file, ${formatBytes(data.trash.bytes)}.` : ""}</p>
-        </div>
-        {#if data.canPurge && data.trash.files > 0}
-          <Button variant="outline" size="sm" class="hover:text-destructive ms-auto" onclick={emptyTrash} disabled={working} data-testid="trash-empty"><Icon name="trash" />Kosongkan</Button>
-        {/if}
-      </div>
+    <section class="grid gap-3" aria-label="File di Tempat sampah">
       {#if data.trashed.length === 0}
         <Empty.Root class="bg-card rounded-lg border">
           <Empty.Header>
@@ -412,14 +425,7 @@
     </section>
   {:else}
     <section class="flex flex-wrap items-center gap-2" aria-label="Cari dan saring aset">
-      <div class="relative min-w-0 basis-full md:basis-72">
-        <Label class="sr-only" for="asset-search">Cari file</Label>
-        <Icon name="search" size={16} class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2" />
-        <Input id="asset-search" type="search" bind:value={searchTerm} oninput={onSearchInput} placeholder={tab === "library" ? "Cari nama file…" : "Cari nama file atau judul konten…"} autocomplete="off" class="bg-background h-9 pr-9 pl-8 [&::-webkit-search-cancel-button]:hidden" />
-        {#if searchTerm}
-          <Button variant="ghost" size="icon-sm" class="text-muted-foreground absolute top-1/2 right-1 -translate-y-1/2" onclick={() => { searchTerm = ""; onSearchInput(); }} aria-label="Hapus pencarian"><Icon name="close" size={14} /></Button>
-        {/if}
-      </div>
+      <SearchField id="asset-search" label="Cari file" placeholder={tab === "library" ? "Cari nama file…" : "Cari file atau judul konten…"} bind:value={searchTerm} onsearch={onSearchInput} class="flex-1 basis-40 md:max-w-80" />
 
       <DropdownMenu.Root>
         <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "sm", class: cn("h-9 border-dashed", data.type !== "all" && "border-solid") })} data-testid="filter-type">
@@ -449,20 +455,9 @@
         </DropdownMenu.Root>
       {/if}
 
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "sm", class: "h-9" })} aria-label={`Urutkan: ${sortOptions.find((option) => option.key === data.sort)?.label}`} data-testid="sort">
-          <Icon name="arrow-down" size={15} /><span class="max-sm:hidden">{sortOptions.find((option) => option.key === data.sort)?.label}</span>
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Content align="start" class="w-44">
-          <DropdownMenu.Label>Urutkan</DropdownMenu.Label>
-          <DropdownMenu.RadioGroup value={data.sort} onValueChange={(value) => filterTo({ sort: value })}>
-            {#each sortOptions as option (option.key)}<DropdownMenu.RadioItem value={option.key}>{option.label}</DropdownMenu.RadioItem>{/each}
-          </DropdownMenu.RadioGroup>
-        </DropdownMenu.Content>
-      </DropdownMenu.Root>
-
       {#if isFiltered}<Button variant="ghost" size="sm" class="h-9" href={href({ q: "", type: "all", filter: "all", folder: "" })}>Hapus filter</Button>{/if}
-      {#if tab === "content"}<LinkTabs label="Saring peran file" items={roleFilters} class="max-md:basis-full md:ms-auto" />{/if}
+      {#if tab === "content"}<LinkTabs label="Saring peran file" unit="file" fill items={roleFilters} class="max-md:basis-full md:ms-auto" />{/if}
+      {@render menu(cn("max-md:hidden", tab === "library" && "md:ms-auto"))}
     </section>
 
     {#if selected.size > 0}

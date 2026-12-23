@@ -1,37 +1,35 @@
 <script lang="ts">
   import { DEFAULT_TIME_ZONE, fromWallTime } from "@ngomten/shared/src/timezone";
-  import { invalidateAll } from "$app/navigation";
+  import { goto, invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
-  import StatusBadge, { type StatusTone } from "$lib/components/StatusBadge.svelte";
+  import StatusBadge from "$lib/components/StatusBadge.svelte";
+  import SearchField from "$lib/components/SearchField.svelte";
+  import LinkTabs from "$lib/components/LinkTabs.svelte";
+  import ContentThumb from "$lib/components/ContentThumb.svelte";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as Empty from "$lib/components/ui/empty/index.js";
-  import { Button } from "$lib/components/ui/button/index.js";
+  import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
   import { confirmAction } from "$lib/confirm.svelte";
   import ScheduleShortcuts from "$lib/components/publish/ScheduleShortcuts.svelte";
   import { scheduleInput } from "$lib/schedule-time";
   import StoryEditDialog, { type StoryEditTarget } from "$lib/components/publish/StoryEditDialog.svelte";
   import { readStorySettings, storySummary, storyVideoFits } from "@ngomten/shared/src/story-settings";
   import { cn } from "$lib/utils.js";
+  import { needsLook, platformStates, POST_VIEW_LABEL, POST_VIEWS, postTime, postTitle, TARGET_STATUS, type PostView } from "$lib/post-row";
 
   let { data } = $props();
-  type Target = { id: string; platform: string; status: string; attempts: number; postUrl: string | null; error: string | null; publishedAt: string | Date | null; scheduledAt: string | Date | null; options: Record<string, any> | null; outputId: string | null; manual: boolean };
-  type Post = { id: string; caption: string; kind: string; manual: boolean; sendTo: Array<"instagram" | "facebook">; scheduledAt: string | Date | null; createdAt: string | Date; files: Array<{ storageKey: string; mimeType: string; width?: number | null; height?: number | null; duration?: number | null; bytes?: number | null }>; targets: Target[] };
+  type Target = { id: string; platform: string; status: string; attempts: number; postUrl: string | null; error: string | null; publishedAt: string | Date | null; scheduledAt: string | Date | null; updatedAt?: string | Date | null; options: Record<string, any> | null; outputId: string | null; manual: boolean };
+  type Post = { id: string; caption: string; title?: string | null; contentId?: string | null; thumbAssetId?: string | null; kind: string; manual: boolean; sendTo: Array<"instagram" | "facebook">; scheduledAt: string | Date | null; createdAt: string | Date; files: Array<{ storageKey: string; mimeType: string; width?: number | null; height?: number | null; duration?: number | null; bytes?: number | null }>; targets: Target[] };
   const posts = $derived(data.posts as Post[]);
   const createdId = $derived($page.url.searchParams.get("created"));
 
-  const STATUS: Record<string, { tone: StatusTone; label: string }> = {
-    queued: { tone: "info", label: "Dalam antrean" },
-    processing: { tone: "info", label: "Sedang diunggah" },
-    published: { tone: "success", label: "Tayang" },
-    failed: { tone: "danger", label: "Gagal" },
-    needs_action: { tone: "warning", label: "Perlu dicek" },
-    cancelled: { tone: "neutral", label: "Dibatalkan" },
-  };
   const KIND: Record<string, string> = { photo: "Foto", carousel: "Carousel", video: "Video", reels: "Reels", story: "Story" };
   const NAME: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
+  const DOT: Record<string, string> = { neutral: "bg-muted-foreground/60", info: "bg-blue-500", success: "bg-emerald-500", warning: "bg-amber-500", danger: "bg-red-500" };
   const timeZone = $derived(String($page.data?.timeZone || DEFAULT_TIME_ZONE));
   const zoneLabel = $derived(String($page.data?.timeZoneLabel || "WIB"));
   const time = (value: string | Date | null) => (value ? new Date(value).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone }) : "");
@@ -44,6 +42,35 @@
     const timer = setInterval(() => { now = Date.now(); if (active && document.visibilityState === "visible") void invalidateAll(); }, 5000);
     return () => clearInterval(timer);
   });
+
+  // --- The list: search and tabs live in the URL; "Muat lagi" asks for a longer one (?n=). ---
+  let searchTerm = $state(untrack(() => String(data.q || "")));
+  let searchTimer: ReturnType<typeof setTimeout>;
+  function listUrl(change: { status?: PostView; q?: string; n?: number } = {}) {
+    const next = { status: (data.view ?? "all") as PostView, q: String(data.q || ""), n: 0, ...change }, params = new URLSearchParams();
+    if (next.status !== "all") params.set("status", next.status);
+    if (next.q.trim()) params.set("q", next.q.trim());
+    if (next.n) params.set("n", String(next.n));
+    return `/posts${params.size ? `?${params}` : ""}`;
+  }
+  function onSearch() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { if (searchTerm.trim() !== (data.q || "")) void goto(listUrl({ q: searchTerm }), { keepFocus: true, noScroll: true, replaceState: true }); }, 300);
+  }
+  const tabs = $derived(POST_VIEWS.map((view) => ({ href: listUrl({ status: view }), label: POST_VIEW_LABEL[view], count: data.counts?.[view] ?? 0, active: (data.view ?? "all") === view })));
+
+  // --- Rincian: the caption and every target, under the row. The post just made and recent trouble are open by themselves, once. ---
+  const shownOnce = new Set<string>();
+  const byThemselves = (list: Post[]) => list.filter((post) => !shownOnce.has(post.id) && (post.id === createdId || needsLook(post))).map((post) => { shownOnce.add(post.id); return post.id; });
+  let opened = $state(new Set<string>(untrack(() => byThemselves(posts))));
+  $effect(() => { const fresh = byThemselves(posts); if (fresh.length) untrack(() => { opened = new Set([...opened, ...fresh]); }); });
+  function toggle(id: string) { const next = new Set(opened); if (!next.delete(id)) next.add(id); opened = next; }
+
+  const WHEN = { scheduled: "dijadwalkan ", published: "", created: "dibuat " } as const;
+  function whenText(post: Post) { const { kind, at } = postTime(post, now); const when = time(at ?? null); return post.manual ? `diposting manual ${when}` : `${WHEN[kind]}${when}`; }
+  async function copyCaption(post: Post) {
+    try { await navigator.clipboard.writeText(post.caption); toast.success("Caption disalin."); } catch { toast.error("Caption belum bisa disalin. Buka rinciannya, lalu salin dari sana."); }
+  }
 
   let editing = $state("");
   let newTime = $state("");
@@ -143,15 +170,15 @@
 <svelte:head><title>Publikasi · Ngomten</title></svelte:head>
 
 <div data-slot="page" class="grid gap-6">
-  <PageHeader title="Publikasi" description="Post ke Instagram, Facebook, dan TikTok, dan status tiap akun tujuan.">
+  <PageHeader title="Publikasi" listFirst description="Post ke Instagram, Facebook, dan TikTok, dan status tiap akun tujuan.">
     {#snippet actions()}
-      {#if $page.data.workspaceRole === "admin"}<Button variant="outline" href="/publishing"><Icon name="publishing" />Akun publikasi</Button>{/if}
+      {#if $page.data.workspaceRole === "admin"}<Button variant="outline" href="/publishing"><Icon name="publishing" /><span class="max-sm:sr-only">Akun publikasi</span></Button>{/if}
       <!-- An empty page has this button in the middle; one is enough. -->
-      {#if posts.length}<Button href="/posts/new"><Icon name="plus" />Buat post</Button>{/if}
+      {#if posts.length || data.counts?.all || data.q}<Button href="/posts/new"><Icon name="plus" />Buat post</Button>{/if}
     {/snippet}
   </PageHeader>
 
-  {#if !posts.length}
+  {#if !data.counts?.all && !data.q && !posts.length}
     <Empty.Root class="bg-card border">
       <Empty.Header>
         <Empty.Media variant="icon"><Icon name="send" /></Empty.Media>
@@ -161,62 +188,122 @@
       <Empty.Content><Button href="/posts/new"><Icon name="plus" />Buat post pertama</Button></Empty.Content>
     </Empty.Root>
   {:else}
-    <ul class="grid gap-3" aria-label="Post">
-      {#each posts as post (post.id)}
-        <li class={cn("bg-card grid gap-3 rounded-lg border p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]", post.id === createdId && "ring-ring ring-2")}>
-          <div class="grid min-w-0 content-start gap-1">
-            <span class="text-muted-foreground text-xs">{KIND[post.kind] || "Post"} · {post.files.length} file · {post.manual ? `diposting manual, dicatat ${time(post.createdAt)}` : post.scheduledAt ? `dijadwalkan ${time(post.scheduledAt)}` : `dibuat ${time(post.createdAt)}`}</span>
-            <p class="line-clamp-3 text-sm whitespace-pre-line">{post.caption || "Tanpa caption"}</p>
-            {#if post.scheduledAt && post.targets.some((target) => target.status === "queued")}
-              {#if editing === post.id}
-                <form class="mt-1 flex flex-wrap items-center gap-2" onsubmit={(event) => { event.preventDefault(); void reschedule(post); }}>
-                  <input type="datetime-local" bind:value={newTime} class="border-input h-8 rounded-md border bg-transparent px-2 text-sm" aria-label="Jadwal baru ({zoneLabel})" required />
-                  <ScheduleShortcuts zone={timeZone} onpick={(value) => (newTime = value)} />
-                  <Button size="sm" type="submit">Simpan</Button>
-                  <Button size="sm" variant="ghost" type="button" onclick={() => (editing = "")}>Batal</Button>
-                </form>
-              {:else}
-                <Button variant="ghost" size="sm" class="w-fit px-0" onclick={() => { editing = post.id; newTime = scheduleInput(post.scheduledAt, timeZone); }}><Icon name="clock" size={14} />Ubah jadwal</Button>
-              {/if}
-            {/if}
-          </div>
-          <ul class="grid content-start gap-2">
-            {#each post.targets as target (target.id)}
-              {@const status = STATUS[target.status] || STATUS.queued}
-              <li class="grid gap-1 rounded-md border p-2.5">
-                <div class="flex flex-wrap items-center gap-2">
-                  <Icon name={target.platform} size={16} />
-                  <span class="text-sm font-medium">{NAME[target.platform] || target.platform}{target.options?.storyOf ? " · Story post baru" : ""}</span>
-                  <StatusBadge tone={status.tone} label={status.label} />
-                  <span class="ms-auto flex gap-1">
-                    {#if target.postUrl}<Button variant="ghost" size="sm" href={target.postUrl} target="_blank" rel="noreferrer"><Icon name="external-link" size={14} />Lihat</Button>{/if}
-                    {#if target.status === "failed" || target.status === "needs_action"}<Button variant="outline" size="sm" onclick={() => act(post, target, "retry")}>Coba lagi</Button>{/if}
-                    {#if target.status === "queued"}<Button variant="ghost" size="sm" onclick={() => act(post, target, "cancel")}>Batalkan</Button>{/if}
-                    {#if target.manual && target.outputId}<Button variant="ghost" size="sm" onclick={() => unmark(post, target)}>Hapus tanda</Button>{/if}
-                  </span>
-                </div>
-                {#if target.error && target.status !== "published"}<p class={cn("text-xs", target.status === "queued" ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400")}>{target.error}</p>{/if}
-                {#if target.options?.collaborators?.length}<p class="text-muted-foreground text-xs">Kolaborator: @{target.options.collaborators.join(", @")}{target.options.shareToFacebook ? " · juga ke Facebook" : ""}</p>{:else if target.options?.shareToFacebook}<p class="text-muted-foreground text-xs">Juga ke Facebook</p>{/if}
-                {#if storyEditable(post, target)}
-                  <p class="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs" data-testid="story-line">
-                    <span>{target.options?.shareToStory ? `Story setelah tayang · ${storyLine(post, target)}` : "Tanpa Story"}</span>
-                    <button type="button" class="text-foreground font-medium underline underline-offset-4" onclick={() => openStory(post, target)}>{target.options?.shareToStory ? "Ubah Story" : "Atur Story"}</button>
-                  </p>
-                {:else if target.options?.shareToStory}<p class="text-muted-foreground text-xs">Dibagikan juga ke Story setelah tayang</p>{/if}
-                {#if target.publishedAt}<p class="text-muted-foreground text-xs">Tayang {time(target.publishedAt)}{target.manual ? " · ditandai manual (diunggah sendiri)" : target.attempts > 1 ? ` · ${target.attempts} percobaan` : ""}</p>{/if}
-              </li>
-            {/each}
-            {#if sendable(post).length}
-              <li class="flex flex-wrap gap-2">
-                {#each sendable(post) as platform (platform)}
-                  <Button variant="outline" size="sm" disabled={Boolean(sending)} onclick={() => sendTo(post, platform)} data-testid="send-{platform}"><Icon name={platform} size={14} />{sending === `${post.id}:${platform}` ? "Mengirim…" : `Kirim ke ${NAME[platform]}`}</Button>
+    <section class="@container/alat" aria-label="Cari dan saring post">
+      <div class="flex flex-wrap items-center gap-2">
+        <SearchField id="post-search" label="Cari post" placeholder="Cari judul atau caption…" bind:value={searchTerm} onsearch={onSearch} class="flex-1 basis-40 @2xl/alat:max-w-80" />
+        <LinkTabs label="Saring status" unit="post" fill items={tabs} class="basis-full @2xl/alat:basis-auto" />
+      </div>
+    </section>
+
+    {#if !posts.length}
+      <Empty.Root class="bg-card border">
+        <Empty.Header>
+          <Empty.Media variant="icon"><Icon name="send" /></Empty.Media>
+          <Empty.Title>{data.q ? "Tidak ada yang cocok" : "Tidak ada post di sini"}</Empty.Title>
+          <Empty.Description>{data.q ? "Coba kata lain dari judul atau captionnya." : data.view === "scheduled" ? "Tidak ada post yang menunggu jadwal atau sedang diunggah." : data.view === "trouble" ? "Semua post beres." : "Belum ada post yang tayang."}</Empty.Description>
+        </Empty.Header>
+        <Empty.Content><Button variant="outline" href="/posts" onclick={() => (searchTerm = "")}>Tampilkan semua post</Button></Empty.Content>
+      </Empty.Root>
+    {:else}
+    <div class="grid gap-3">
+      <ul class="bg-card divide-y overflow-hidden rounded-lg border" aria-label="Post">
+        {#each posts as post (post.id)}
+          {@const open = opened.has(post.id)}
+          <li class={cn(post.id === createdId && "bg-accent/40")} data-testid="post-row">
+            <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 px-3 py-2 md:grid-cols-[minmax(0,1fr)_auto_auto]">
+              <button type="button" class="group focus-visible:ring-ring/50 flex min-w-0 items-center gap-3 rounded-md text-start outline-none focus-visible:ring-[3px]" aria-expanded={open} aria-controls={`rincian-${post.id}`} onclick={() => toggle(post.id)}>
+                <ContentThumb assetId={post.thumbAssetId} sourceType={post.files[0]?.mimeType.startsWith("image/") ? "image" : "video"} size="sm" />
+                <span class="grid min-w-0 gap-0.5">
+                  <strong class="line-clamp-2 text-sm font-medium group-hover:underline md:line-clamp-1">{postTitle(post)}</strong>
+                  <span class="text-muted-foreground flex min-w-0 items-center gap-1 text-xs"><span class="truncate">{KIND[post.kind] || "Post"} · {whenText(post)}</span><Icon name="chevron-down" size={13} class={cn("shrink-0 transition-transform", open && "rotate-180")} /></span>
+                </span>
+              </button>
+              <!-- One state per platform; the link goes to the post itself. -->
+              <span class="flex flex-wrap items-center gap-1.5 max-md:col-span-2 max-md:row-start-2 max-md:ps-12">
+                {#each platformStates(post, now) as state (state.platform)}
+                  {@const name = NAME[state.platform] || state.platform}
+                  {#if state.url}
+                    <a href={state.url} target="_blank" rel="noreferrer" class={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5 font-normal no-underline")} aria-label={`${name}: ${state.label}. Buka postingnya`} title={`Buka di ${name}`} data-testid="platform-{state.platform}">
+                      <Icon name={state.platform} size={15} /><span class={cn("size-1.5 rounded-full", DOT[state.tone])} aria-hidden="true"></span>{state.label}<Icon name="external-link" size={13} class="text-muted-foreground" />
+                    </a>
+                  {:else}
+                    <span class="text-foreground inline-flex h-8 items-center gap-1.5 rounded-md border border-transparent px-2 text-sm" title={name} data-testid="platform-{state.platform}">
+                      <Icon name={state.platform} size={15} /><span class="sr-only">{name}:</span><span class={cn("size-1.5 rounded-full", DOT[state.tone])} aria-hidden="true"></span>{state.label}
+                    </span>
+                  {/if}
                 {/each}
-              </li>
+              </span>
+              <DropdownMenu.Root>
+                <DropdownMenu.Trigger class={buttonVariants({ variant: "ghost", size: "icon", class: "text-muted-foreground max-md:col-start-2 max-md:row-start-1" })} aria-label={`Opsi ${postTitle(post)}`}><Icon name="more" size={16} /></DropdownMenu.Trigger>
+                <DropdownMenu.Content align="end" class="w-56">
+                  <DropdownMenu.Item onSelect={() => toggle(post.id)}><Icon name="info" />{open ? "Tutup rincian" : "Lihat rincian"}</DropdownMenu.Item>
+                  {#if post.contentId}<DropdownMenu.Item>{#snippet child({ props })}<a {...props} href="/content/{post.contentId}{post.targets[0]?.outputId ? `?output=${post.targets[0].outputId}` : ""}"><Icon name="pen" />Buka konten</a>{/snippet}</DropdownMenu.Item>{/if}
+                  {#if post.caption}<DropdownMenu.Item onSelect={() => void copyCaption(post)}><Icon name="copy" />Salin caption</DropdownMenu.Item>{/if}
+                  {#if sendable(post).length}
+                    <DropdownMenu.Separator />
+                    {#each sendable(post) as platform (platform)}
+                      <DropdownMenu.Item disabled={Boolean(sending)} onSelect={() => void sendTo(post, platform)} data-testid="send-{platform}"><Icon name={platform} />Kirim ke {NAME[platform]}</DropdownMenu.Item>
+                    {/each}
+                  {/if}
+                </DropdownMenu.Content>
+              </DropdownMenu.Root>
+            </div>
+
+            {#if open}
+              <div id={`rincian-${post.id}`} class="bg-muted/30 grid gap-x-6 gap-y-3 border-t px-3 py-3 md:grid-cols-2 md:ps-15" data-testid="post-detail">
+                <div class="grid min-w-0 content-start gap-2">
+                  <p class="line-clamp-[12] text-sm whitespace-pre-line">{post.caption || "Tanpa caption"}</p>
+                  <p class="text-muted-foreground text-xs">{post.files.length} file · {post.manual ? `dicatat ${time(post.createdAt)}` : `dibuat ${time(post.createdAt)}`}{post.scheduledAt ? ` · dijadwalkan ${time(post.scheduledAt)}` : ""}</p>
+                  {#if post.scheduledAt && post.targets.some((target) => target.status === "queued")}
+                    {#if editing === post.id}
+                      <form class="flex flex-wrap items-center gap-2" onsubmit={(event) => { event.preventDefault(); void reschedule(post); }}>
+                        <input type="datetime-local" bind:value={newTime} class="border-input bg-background h-8 rounded-md border px-2 text-sm" aria-label="Jadwal baru ({zoneLabel})" required />
+                        <ScheduleShortcuts zone={timeZone} onpick={(value) => (newTime = value)} />
+                        <Button size="sm" type="submit">Simpan</Button>
+                        <Button size="sm" variant="ghost" type="button" onclick={() => (editing = "")}>Batal</Button>
+                      </form>
+                    {:else}
+                      <Button variant="outline" size="sm" class="w-fit" onclick={() => { editing = post.id; newTime = scheduleInput(post.scheduledAt, timeZone); }}><Icon name="clock" size={14} />Ubah jadwal</Button>
+                    {/if}
+                  {/if}
+                </div>
+                <ul class="divide-y">
+                  {#each post.targets as target (target.id)}
+                    {@const status = TARGET_STATUS[target.status] || TARGET_STATUS.queued}
+                    <li class="grid gap-1 py-2 first:pt-0 last:pb-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <Icon name={target.platform} size={16} />
+                        <span class="text-sm font-medium">{NAME[target.platform] || target.platform}{target.options?.storyOf ? " · Story post baru" : ""}</span>
+                        <StatusBadge tone={status.tone} label={status.label} class="bg-background" />
+                        <span class="ms-auto flex gap-1">
+                          {#if target.postUrl && target.options?.storyOf}<Button variant="ghost" size="sm" href={target.postUrl} target="_blank" rel="noreferrer"><Icon name="external-link" size={14} />Lihat</Button>{/if}
+                          {#if target.status === "failed" || target.status === "needs_action"}<Button variant="outline" size="sm" onclick={() => act(post, target, "retry")}>Coba lagi</Button>{/if}
+                          {#if target.status === "queued"}<Button variant="ghost" size="sm" onclick={() => act(post, target, "cancel")}>Batalkan</Button>{/if}
+                          {#if target.manual && target.outputId}<Button variant="ghost" size="sm" onclick={() => unmark(post, target)}>Hapus tanda</Button>{/if}
+                        </span>
+                      </div>
+                      {#if target.error && target.status !== "published"}<p class={cn("text-xs", target.status === "queued" ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400")}>{target.error}</p>{/if}
+                      {#if target.options?.collaborators?.length}<p class="text-muted-foreground text-xs">Kolaborator: @{target.options.collaborators.join(", @")}{target.options.shareToFacebook ? " · juga ke Facebook" : ""}</p>{:else if target.options?.shareToFacebook}<p class="text-muted-foreground text-xs">Juga ke Facebook</p>{/if}
+                      {#if storyEditable(post, target)}
+                        <p class="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs" data-testid="story-line">
+                          <span>{target.options?.shareToStory ? `Story setelah tayang · ${storyLine(post, target)}` : "Tanpa Story"}</span>
+                          <button type="button" class="text-foreground font-medium underline underline-offset-4" onclick={() => openStory(post, target)}>{target.options?.shareToStory ? "Ubah Story" : "Atur Story"}</button>
+                        </p>
+                      {:else if target.options?.shareToStory}<p class="text-muted-foreground text-xs">Dibagikan juga ke Story setelah tayang</p>{/if}
+                      {#if target.publishedAt}<p class="text-muted-foreground text-xs">Tayang {time(target.publishedAt)}{target.manual ? " · ditandai manual (diunggah sendiri)" : target.attempts > 1 ? ` · ${target.attempts} percobaan` : ""}</p>{/if}
+                    </li>
+                  {/each}
+                </ul>
+              </div>
             {/if}
-          </ul>
-        </li>
-      {/each}
-    </ul>
+          </li>
+        {/each}
+      </ul>
+      {#if data.more}
+        <Button variant="outline" size="sm" class="justify-self-center" href={listUrl({ n: data.more })} data-sveltekit-noscroll>Muat lagi</Button>
+      {/if}
+    </div>
+    {/if}
   {/if}
 </div>
 

@@ -81,7 +81,8 @@
 {/snippet}
 
 <Dialog.Root bind:open>
-  <Dialog.Content class="max-h-[92vh] overflow-y-auto sm:max-w-[min(72rem,calc(100vw-2rem))]">
+  <!-- --bottom-nav: the wizard's sticky buttons reach the dialog's edge, over its padding. -->
+  <Dialog.Content class="max-h-[92vh] overflow-y-auto [--bottom-nav:-1.5rem] sm:max-w-[min(72rem,calc(100vw-2rem))]">
     <Dialog.Header>
       <Dialog.Title>Publikasikan</Dialog.Title>
       <Dialog.Description>Post diunggah di latar belakang; statusnya tampil di halaman Publikasi.</Dialog.Description>

@@ -42,7 +42,7 @@ beforeAll(async () => {
         posts: [
           post('live', [row({}), row({ id: 'pub_s', options: { kind: 'story', storyOf: 'pub_1' } })]),
           post('both', [row({}), row({ id: 'pub_2', platform: 'facebook', postUrl: 'https://www.facebook.com/reel/1/' })]),
-          post('unclear', [row({}), row({ id: 'pub_3', platform: 'facebook', status: 'needs_action', postUrl: null, publishedAt: null, error: 'Facebook tidak menjawab jelas setelah perintah tayang. Cek Halaman sebelum mencoba lagi.' })]),
+          post('unclear', [row({}), row({ id: 'pub_3', platform: 'facebook', status: 'needs_action', postUrl: null, publishedAt: null, updatedAt: new Date().toISOString(), error: 'Facebook tidak menjawab jelas setelah perintah tayang. Cek Halaman sebelum mencoba lagi.' })]),
           post('later', [row({ id: 'pub_4', platform: 'facebook', status: 'queued', postUrl: null, publishedAt: null, options: { kind: 'reels', shareToStory: true, story: { content: 'card', label: 'RILIS' } } })], { scheduledAt: new Date(Date.now() + 7_200_000).toISOString() }),
           post('manual', [row({ manual: true })], { manual: true }),
           post('fbonly', [row({ id: 'pub_5', platform: 'facebook', postUrl: 'https://www.facebook.com/reel/2/' })]),
@@ -65,6 +65,9 @@ beforeAll(async () => {
   for (let attempt = 0; attempt < 80; attempt++) { try { if ((await fetch(base)).ok) break; } catch {} await Bun.sleep(500); }
 }, 60_000);
 afterAll(async () => { await browser?.close(); server?.kill(); for (const file of files) await unlink(file).catch(() => {}); });
+
+const postRow = (page: any, name: string) => page.getByTestId("post-row").filter({ hasText: `Post ${name}` }).first();
+const menuOf = (page: any, name: string) => postRow(page, name).getByRole("button", { name: /^Opsi/ }).click();
 
 /** Opens a view; `sent` collects what the page posts to the API. */
 async function open(query: string, answers: Record<string, unknown> = {}) {
@@ -162,24 +165,34 @@ test("Buat post: Facebook alone, an Instagram session without its own share, and
 test("Publikasi: Kirim ke Facebook or Instagram only where it applies, and a look at the Page before Coba lagi", async () => {
   const { page, sent, errors, close } = await open("view=posts", { "/api/social/posts/live/send": { target: { id: "x" } } });
   // The server says where each post fits (resendRefusal): the other platform, or both from TikTok.
-  const buttons = async (name: string) => (await page.locator("li", { hasText: `Post ${name}` }).first().getByRole("button", { name: /^Kirim ke/ }).allInnerTexts()).map((text: string) => text.trim());
-  expect([await buttons("live"), await buttons("fbonly"), await buttons("tiktok"), await buttons("both"), await buttons("manual")])
+  const offers = async (name: string, on = page) => {
+    await menuOf(on, name);
+    const items = (await on.getByRole("menuitem", { name: /^Kirim ke/ }).allInnerTexts()).map((text: string) => text.trim());
+    await on.keyboard.press("Escape");
+    await on.getByRole("menu").waitFor({ state: "detached" });
+    return items;
+  };
+  expect([await offers("live"), await offers("fbonly"), await offers("tiktok"), await offers("both"), await offers("manual")])
     .toEqual([["Kirim ke Facebook"], ["Kirim ke Instagram"], ["Kirim ke Instagram", "Kirim ke Facebook"], [], []]);
+  await postRow(page, "later").getByRole("button", { expanded: false }).first().click();
   await page.getByText('Story setelah tayang · Kartu "RILIS", latar buram').waitFor();
   await fits(page, "publikasi");
-  await page.locator("li", { hasText: "Post live" }).first().getByTestId("send-facebook").click();
+  await menuOf(page, "live");
+  await page.getByTestId("send-facebook").click();
   await page.getByText("Kirim ke Facebook Ngobrolin Kultur?").waitFor();
   expect(sent).toEqual([]);
   await page.getByTestId("confirm-action").click();
   for (let i = 0; i < 40 && !sent.length; i++) await Bun.sleep(50);
   expect(sent).toEqual([{ method: "POST", path: "/api/social/posts/live/send", body: { platform: "facebook" } }]);
-  await page.locator("li", { hasText: "Post fbonly" }).first().getByTestId("send-instagram").click();
+  await menuOf(page, "fbonly");
+  await page.getByTestId("send-instagram").click();
   await page.getByText("Kirim ke Instagram @ngobrolinkultur?").waitFor();
   await page.getByText("tanpa kolaborator, musik, dan Story").waitFor();
   await page.getByTestId("confirm-action").click();
   for (let i = 0; i < 40 && sent.length < 2; i++) await Bun.sleep(50);
   expect(sent[1]).toEqual({ method: "POST", path: "/api/social/posts/fbonly/send", body: { platform: "instagram" } });
-  await page.locator("li", { hasText: "Post unclear" }).first().getByRole("button", { name: "Coba lagi" }).click();
+  // Recent trouble is open by itself: its button is right there.
+  await postRow(page, "unclear").getByRole("button", { name: "Coba lagi" }).click();
   await page.getByText("Sudah dicek di Facebook?").waitFor();
   await page.getByTestId("confirm-action").click();
   for (let i = 0; i < 40 && sent.length < 3; i++) await Bun.sleep(50);
@@ -188,8 +201,7 @@ test("Publikasi: Kirim ke Facebook or Instagram only where it applies, and a loo
   await close();
   // Without a usable Instagram account only Facebook is offered.
   const noig = await open("view=posts&noig");
-  expect(await noig.page.getByTestId("send-instagram").count()).toBe(0);
-  expect(await noig.page.getByTestId("send-facebook").count()).toBe(2);
+  expect([await offers("live", noig.page), await offers("fbonly", noig.page), await offers("tiktok", noig.page)]).toEqual([["Kirim ke Facebook"], [], ["Kirim ke Facebook"]]);
   await noig.close();
 }, 90_000);
 

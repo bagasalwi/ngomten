@@ -128,3 +128,40 @@ export const DOWNLOAD_FILTER_HINT: Record<DownloadFilterKey, string> = {
 };
 const DOWNLOAD_PARAM: Record<DownloadFilterKey, string> = { ready: "ready", yes: "true", stale: "stale", no: "false" };
 export const downloadParam = (key: DownloadFilterKey) => DOWNLOAD_PARAM[key];
+
+/** The choices of Konten's other filters: the panel, the removable chips and the page's URL share them. */
+type Option = { key: string; label: string; hint?: string };
+export const KIND_OPTIONS: Option[] = [
+  { key: "all", label: "Semua jenis" },
+  { key: "reel", label: "Reel" },
+  { key: "carousel", label: "Carousel" },
+  { key: "image", label: "Gambar" },
+  { key: "recycle", label: "Siap daur ulang", hint: "Sudah dirender, lebih lama dari 30 hari." },
+  { key: "incomplete", label: "Perlu dilengkapi", hint: "Masih teks contoh, belum ada judul, atau belum ada caption." },
+  { key: "failed", label: "Render gagal" },
+];
+/** File (Hapus file / Buat ulang); combines with the download filter. */
+export const FILES_OPTIONS: Option[] = [
+  { key: "all", label: "Semua" },
+  { key: "kept", label: "File masih ada", hint: "Media dan hasil render masih tersimpan." },
+  { key: "purged", label: "File dihapus", hint: "File sudah dihapus; bisa dibuat ulang dari link-nya." },
+];
+/** Publikasi: went live, has a post waiting, or neither. */
+export const POSTED_OPTIONS: Option[] = [
+  { key: "all", label: "Semua" },
+  { key: "yes", label: "Sudah dipublikasikan", hint: "Tayang lewat Ngomten atau ditandai sudah diposting, termasuk yang di Arsip." },
+  { key: "scheduled", label: "Terjadwal", hint: "Ada post yang menunggu jadwal atau sedang dikirim." },
+  { key: "no", label: "Belum dipublikasikan", hint: "Belum tayang dan belum dijadwalkan." },
+];
+/** Arsip: finished contents, out of the list by themselves. */
+export const ARCHIVED_OPTIONS: Option[] = [
+  { key: "hide", label: "Tanpa arsip", hint: "Kecuali saat mencari atau menyaring yang sudah dipublikasikan." },
+  { key: "all", label: "Dengan arsip", hint: "Semua konten, yang di Arsip juga." },
+  { key: "only", label: "Arsip saja", hint: "Yang sudah selesai dan dikeluarkan dari daftar." },
+];
+export const SORT_OPTIONS: Option[] = [
+  { key: "newest", label: "Terbaru dibuat" },
+  { key: "oldest", label: "Terlama dibuat" },
+  { key: "updated", label: "Baru diperbarui" },
+];
+export const optionLabel = (options: Option[], key: string) => options.find((option) => option.key === key)?.label ?? key;

@@ -230,10 +230,11 @@ export async function createPost(workspaceId: string, userId: string, input: Pos
 }
 
 /** Posts of a workspace with their targets, newest first. */
-export async function listPosts(workspaceId: string, limit = 30, postId?: string) {
+/** `only`: one post, or these. */
+export async function listPosts(workspaceId: string, limit = 30, only?: string | string[]) {
   const posts = await db.select().from(schema.socialPosts)
-    .where(postId ? and(eq(schema.socialPosts.workspaceId, workspaceId), eq(schema.socialPosts.id, postId)) : eq(schema.socialPosts.workspaceId, workspaceId))
-    .orderBy(desc(schema.socialPosts.createdAt)).limit(limit);
+    .where(only ? and(eq(schema.socialPosts.workspaceId, workspaceId), Array.isArray(only) ? inArray(schema.socialPosts.id, only) : eq(schema.socialPosts.id, only)) : eq(schema.socialPosts.workspaceId, workspaceId))
+    .orderBy(desc(schema.socialPosts.createdAt), desc(schema.socialPosts.id)).limit(limit);
   if (!posts.length) return [];
   const targets = await db.select({
     id: schema.publications.id, postId: schema.publications.postId, platform: schema.publications.platform, status: schema.publications.status,
@@ -247,6 +248,8 @@ export async function listPosts(workspaceId: string, limit = 30, postId?: string
   const filesGone = (postId: string) => targets.some((target) => target.postId === postId && target.contentId && purged.has(target.contentId));
   return posts.map((post) => ({
     id: post.id, caption: post.caption, scheduledAt: post.scheduledAt, createdAt: post.createdAt, sourceOutputId: post.sourceOutputId,
+    /** The content it was made from; null for a post made from files. */
+    contentId: targets.find((target) => target.postId === post.id && target.contentId)?.contentId ?? null,
     kind: jsonObject(post.media).kind,
     // Size and length too: Ubah Story's preview and "Video yang sama" need them.
     files: (jsonObject(post.media).files || []).map((file: StoredMedia) => ({ storageKey: file.storageKey, mimeType: file.mimeType, width: file.width, height: file.height, duration: file.duration, bytes: file.bytes })),

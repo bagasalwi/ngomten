@@ -57,7 +57,7 @@
   type Todo = { key: string; icon: string; tone: StatusTone; count: number; text: string; hint: string; href: string; action: string };
   const todos = $derived(([
     { key: "failed", icon: "x-circle", tone: "danger", count: todo.failedRenders, text: "render gagal", hint: "Buka kontennya dan render ulang.", href: "/content?kind=failed", action: "Lihat" },
-    { key: "post", icon: "send", tone: "danger", count: todo.postTrouble, text: "publikasi perlu dicek", hint: "Gagal tayang atau butuh tindakan di akunnya.", href: "/posts", action: "Buka Publikasi" },
+    { key: "post", icon: "send", tone: "danger", count: todo.postTrouble, text: "publikasi perlu dicek", hint: "Gagal tayang atau butuh tindakan di akunnya.", href: "/posts?status=trouble", action: "Buka Publikasi" },
     { key: "incomplete", icon: "alert-triangle", tone: "warning", count: todo.incomplete?.count ?? 0, text: "konten perlu dilengkapi", hint: "Masih memakai teks contoh, belum ada judul, atau belum ada caption.", href: todo.incomplete?.href ?? "/content?kind=incomplete", action: "Lengkapi" },
     { key: "render", icon: "film", tone: "info", count: todo.readyToRender?.count ?? 0, text: "konten siap render", hint: "Caption dan desainnya sudah ada.", href: todo.readyToRender?.href ?? "/content?stage=generated", action: "Render" },
     { key: "download", icon: "download", tone: "success", count: todo.readyToDownload, text: "hasil render belum diunduh", hint: "Sudah dirender, belum diunduh atau diposting.", href: "/content?downloaded=ready", action: "Unduh" },
@@ -256,7 +256,7 @@
         {:else}
           <ul class="divide-y">
             {#each data.publishing.trouble as post (post.id)}
-              <li><a href="/posts" class={rowClass}>
+              <li><a href="/posts?status=trouble" class={rowClass}>
                 <span class="grid min-w-0 flex-1 gap-0.5">
                   <span class="truncate text-sm font-medium">{post.caption || "Post tanpa caption"}</span>
                   <span class="text-muted-foreground truncate text-xs">{platformName[post.platform] || post.platform}{post.error ? ` · ${post.error}` : ""}</span>
@@ -265,7 +265,7 @@
               </a></li>
             {/each}
             {#each data.publishing.waiting as post (post.id)}
-              <li><a href="/posts" class={rowClass}>
+              <li><a href="/posts?status=scheduled" class={rowClass}>
                 <span class="grid min-w-0 flex-1 gap-0.5">
                   <span class="truncate text-sm font-medium">{post.caption || "Post tanpa caption"}</span>
                   <span class="text-muted-foreground text-xs">{platformName[post.platform] || post.platform}</span>

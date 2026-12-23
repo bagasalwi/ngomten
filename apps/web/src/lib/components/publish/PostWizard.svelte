@@ -397,7 +397,8 @@
   <StepBar id="post-steps" label="Langkah Buat post" steps={stepItems} current={step} onselect={go} />
 
   <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,18rem)]">
-    <Card.Root class="min-w-0" role="region" aria-labelledby="post-step-title" data-testid={`post-step-${current.id}`}>
+    <!-- Phones: the card does not clip, so Kembali and Lanjut can stay in view while a long step scrolls under them. -->
+    <Card.Root class="min-w-0 max-md:overflow-visible" role="region" aria-labelledby="post-step-title" data-testid={`post-step-${current.id}`}>
       <Card.Header>
         <Card.Title id="post-step-title" tabindex={-1} class="text-lg outline-none">{current.title}</Card.Title>
         <Card.Description>{current.text}</Card.Description>
@@ -653,7 +654,7 @@
           {/if}
         {/if}
       </Card.Content>
-      <Card.Footer class="flex flex-wrap items-center gap-2 border-t">
+      <Card.Footer class="max-md:bg-card flex flex-wrap items-center gap-2 border-t max-md:sticky max-md:bottom-(--bottom-nav) max-md:z-10 max-md:-mb-(--card-spacing) max-md:py-3!" data-testid="wizard-actions">
         {#if step > 0}<Button variant="ghost" onclick={back}><Icon name="chevron-left" size={16} />Kembali</Button>{/if}
         <div class="ms-auto">
           {#if current.id === "kirim"}

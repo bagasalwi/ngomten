@@ -129,7 +129,7 @@ test("Tab first offers the way past the menu; the page buttons sit top right wha
 }, 60_000);
 
 const row = (id: string, change: object = {}) => ({ id, title: id, displayTitle: `Judul konten ${id} yang cukup panjang untuk memenuhi satu baris penuh di daftar`, stage: "rendered", pipelineStage: "rendered", contentStatus: "generated", sourceType: "x", outputCount: 1, renderedCount: 1, createdAt: "2026-12-20T03:00:00Z", updatedAt: "2026-12-20T03:00:00Z", downloads: [], downloaded: null, publication: null, ...change });
-const downloaded = { count: 1, at: "2026-12-20T05:00:00Z", by: null, channel: "web", label: "Diunduh 20 Des", freshness: "stale", note: null };
+const downloaded = { count: 1, at: "2026-12-20T05:00:00Z", by: null, channel: "web", label: "Diunduh 20 Des", freshness: "edited", note: null };
 const library = (contents: object[], change: object = {}) => ({ contents, counts: { all: contents.length, draft: 0, generated: 1, rendered: 1 }, total: contents.length, nextOffset: contents.length, hasMore: false, nextCursor: null, stage: "all", kind: "all", work: "all", sort: "newest", q: "", downloaded: "all", view: "table", trash: false, posted: "all", files: "all", archived: "hide", workspaceId: "ws_uji", date: null, dateBy: "created", today: "2026-12-23", trashDays: 30, canPurge: true,
   shortcuts: { createdToday: 0, renderedToday: 0, downloadedToday: 0, ready: 0, published: 0, archived: 0, purged: 1 }, ...change });
 
@@ -154,11 +154,12 @@ test("Konten: nothing overlaps beside the sidebar, and a content without files i
     expect([width, clash]).toEqual([width, []]);
     expect([width, await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)]).toEqual([width, 0]);
   }
-  expect(await line("lama").getByText("Diunduh · versi lama").filter({ visible: true }).count()).toBe(1);
+  const status = async (id: string) => (await line(id).getByTestId("row-status").innerText()).replace(/\s+/g, " ").trim();
+  expect(await status("lama")).toBe("Dirender versi lama diunduh");
   expect(await line("tanpa_file").getByText("Siap render").count()).toBe(0);
-  expect(await line("tanpa_file").getByTestId("purged-badge").filter({ visible: true }).count()).toBe(1);
+  expect(await status("tanpa_file")).toStartWith("File dihapus");
   expect(await line("tanpa_file").getByTestId("row-render").count()).toBe(0);
-  expect(await line("siap").getByTestId("row-render").count()).toBe(1);
+  expect(await line("siap").getByTestId("row-render").filter({ visible: true }).count()).toBe(1);
   // The keyboard gets past the filters in one step.
   await page.getByTestId("skip-daftar").focus();
   await page.keyboard.press("Enter");
@@ -166,9 +167,9 @@ test("Konten: nothing overlaps beside the sidebar, and a content without files i
   // The selection bar: words apart, and no red before the question.
   await line("lama").getByRole("checkbox").click();
   const actions = page.getByRole("toolbar", { name: "Aksi untuk konten terpilih" });
-  expect(await actions.getByRole("link").innerText()).toBe("Download ZIP");
-  const ink = await actions.getByRole("button", { name: "Render" }).evaluate((button: HTMLElement) => getComputedStyle(button).color);
-  for (const name of ["Hapus file", "Hapus"]) expect([name, await actions.getByRole("button", { name, exact: true }).evaluate((button: HTMLElement) => getComputedStyle(button).color)]).toEqual([name, ink]);
+  expect(await actions.getByTestId("bulk-download").innerText()).toBe("Download");
+  const colours = await actions.locator("a, button").evaluateAll((buttons: HTMLElement[]) => buttons.map((button) => getComputedStyle(button).color));
+  expect([colours.length > 1, new Set(colours).size]).toEqual([true, 1]);
   await close();
 }, 90_000);
 

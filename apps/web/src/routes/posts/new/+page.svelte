@@ -3,6 +3,7 @@
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
+  import FileDrop from "$lib/components/FileDrop.svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import PostWizard from "$lib/components/publish/PostWizard.svelte";
@@ -26,11 +27,8 @@
   const selectedRow = $derived(data.outputs.find((output) => output.outputId === data.selected?.outputId) || null);
   const thumbUrl = (id: string | null) => (id ? `/api/assets/${id}/thumbnail` : null);
 
-  async function addFiles(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
-    const picked = Array.from(input.files || []).slice(0, 20 - uploads.length);
-    input.value = "";
-    for (const file of picked) {
+  async function addFiles(picked: File[]) {
+    for (const file of picked.slice(0, 20 - uploads.length)) {
       uploading++;
       try {
         // lib/upload: photos shrunk to JPEG, big files in pieces that resume, progress and "Coba lagi" in the tray.
@@ -114,12 +112,8 @@
       <p class="text-muted-foreground text-sm">Belum ada konten yang dirender. Unggah file, atau render konten dulu.</p>
     {/if}
   {:else}
-    <label class="hover:bg-muted/50 flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed p-6 text-center">
-      <Icon name="upload" size={20} />
-      <span class="text-sm font-medium">{uploading ? (uploadPercent !== null ? `Mengunggah ${uploadPercent}%…` : `Mengunggah ${uploading} file…`) : "Pilih foto atau video"}</span>
-      <span class="text-muted-foreground text-xs">JPG, PNG, WebP, MP4, MOV, WebM · beberapa foto = carousel</span>
-      <input type="file" class="sr-only" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" onchange={addFiles} />
-    </label>
+    <FileDrop multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" onpick={(picked) => void addFiles(picked)}
+      label="Pilih foto atau video" hint="JPG, PNG, WebP, MP4, MOV, WebM. Beberapa foto jadi carousel." busy={uploading ? (uploadPercent !== null ? `Mengunggah ${uploadPercent}%…` : `Mengunggah ${uploading} file…`) : ""} />
     {#if uploads.length}
       <ul class="grid gap-2">
         {#each uploads as file, index (file.storageKey)}

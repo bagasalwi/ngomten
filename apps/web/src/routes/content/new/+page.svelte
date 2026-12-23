@@ -12,6 +12,7 @@
   import OutputFormatPicker from "$lib/components/OutputFormatPicker.svelte";
   import { frequentTemplateIds, orderByUsage, type TemplateUsage } from "$lib/template-usage";
   import PasteLinkButton from "$lib/components/PasteLinkButton.svelte";
+  import FileDrop from "$lib/components/FileDrop.svelte";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -21,7 +22,8 @@
   import { Progress } from "$lib/components/ui/progress/index.js";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { cn } from "$lib/utils.js";
-  import { defaultOutputPlan, orderOutputRequests, sameOutputRequests, type OutputRequest, type OutputSourceKind, type WorkspaceTemplateChoice } from "$lib/output-formats";
+  import { FilePreviews } from "$lib/file-drop";
+  import { defaultOutputPlan, OUTPUT_FORMATS, orderOutputRequests, sameOutputRequests, type OutputRequest, type OutputSourceKind, type WorkspaceTemplateChoice } from "$lib/output-formats";
   import type { WorkIdentity } from "@ngomten/shared";
   import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES, isContentTypeId, type ContentTypeId } from "@ngomten/caption-engine/src/content-types";
   import { CAPTION_MODES, captionModeForType } from "@ngomten/caption-engine/src/modes";
@@ -31,24 +33,28 @@
   import { answerMessage, retryableStatus } from "$lib/upload/plan";
   import { EASY_UPLOAD_LIMITS, PIECED_UPLOAD_LIMITS, uploadLimitError } from "$lib/upload-limits";
 
-  /** "Mulai dari": a link, files from the device, or a template; text sources sit behind a small link. */
+  /**
+   * Buat konten: a link first (nine in ten contents start from one), ready to type in; files, a template
+   * or a text one row below it (audit D1, 23 Dec 2026). Every way has its own address (?mode=), so the
+   * browser's Back returns to the link. What is optional waits in one folded card.
+   */
   let { data = {} }: {
     data?: {
       templateDefaults?: Record<string, Record<string, any>>; workspaceTemplates?: WorkspaceTemplateChoice[]; templateUsage?: TemplateUsage;
       layerTemplates?: Array<{ id: string; name: string; doc: LayerDoc }>;
       disabledPlatforms?: string[];
-
     };
   } = $props();
 
-  const START_KINDS = [
-    { key: "url", label: "Link", icon: "website", description: "Post atau video dari X, TikTok, Facebook, atau artikel web" },
-    { key: "upload", label: "Gambar atau video", icon: "image", description: "Foto, video, atau dokumen dari perangkat" },
-    { key: "template", label: "Template", icon: "templates", description: "Pilih template dulu, isi gambar dan judul belakangan" },
+  type Way = "url" | "upload" | "template" | "text";
+  const OTHER_WAYS = [
+    { key: "upload", label: "Gambar, video", icon: "image", description: "Foto, video, atau PDF dari perangkat" },
+    { key: "template", label: "Template", icon: "templates", description: "Pilih desainnya dulu, isi belakangan" },
+    { key: "text", label: "Teks", icon: "file-text", description: "Tempel naskah atau catatan" },
   ] as const;
 
   let workIdentity = $state<WorkIdentity>({ title: "", entityType: "anime", season: "" });
-  let mode = $state<"" | "template" | "url" | "upload" | "text">("");
+  let mode = $state<Way>("url");
   /** Template starts: single image (one page) or carousel (placeholder pages). */
   let templateFormat = $state<"single" | "carousel">("single");
   // The workspace's enabled image templates, under its names and in its order: single-image ones
@@ -91,9 +97,14 @@
   // the Tipe konten for this content (the remembered choice stays as it was).
   const readingLine = $derived(describeReading(readReference(context)));
   function readTypedType(text: string) { const typed = readReference(text).contentType; if (typed) contentType = typed; }
-  let sourceFiles = $state<File[]>([]);
-  let previewUrls = $state<string[]>([]);
+  let sourceFiles = $state.raw<File[]>([]);
+  // The first picture chosen stands in the template examples.
+  const previews = new FilePreviews();
+  onMount(() => () => previews.clear());
+  const samplePicture = $derived(previews.of(sourceFiles.find((file) => file.type.startsWith("image/"))) || undefined);
   let imageMode = $state<"single" | "carousel">("single");
+  /** What the address asks for (?imageMode=); more than one picture is a carousel anyway. */
+  let askedImageMode: "single" | "carousel" = "single";
   const variantId = "classic";
   let imageTemplateId = $state("tmpl_classic_white_images");
   let isSubmitting = $state(false);
@@ -149,15 +160,15 @@
   function applySearchParams(params: URLSearchParams) {
     appliedSearch = $page.url.search;
     const nextMode = params.get("mode");
-    if (nextMode === "template" || nextMode === "url" || nextMode === "upload" || nextMode === "text") mode = nextMode;
-    else if (nextMode === "easy") mode = "url";
+    mode = nextMode === "template" || nextMode === "upload" || nextMode === "text" ? nextMode : "url";
+    errorMessage = "";
     if (mode === "template" && params.get("imageMode") === "carousel") templateFormat = "carousel";
     const picked = (mode === "template" && templateFormat === "carousel" ? carouselTemplates : easyTemplates).find((item) => item.id === params.get("template"));
     if (mode === "template" && picked) easyTemplateId = picked.id;
     const layer = params.get("layer");
     if (mode === "template" && layer && layerChoices.some((item) => item.id === `layer:${layer}`)) { templateFormat = "single"; easyTemplateId = `layer:${layer}`; }
     const nextImageMode = params.get("imageMode");
-    if (nextImageMode === "single" || nextImageMode === "carousel") imageMode = nextImageMode;
+    if (nextImageMode === "single" || nextImageMode === "carousel") imageMode = askedImageMode = nextImageMode;
     const template = IMAGE_DESIGNS.find((item) => item.id === params.get("template") && item.allowedModes.includes(imageMode));
     if (template) imageTemplateId = template.id;
     else if (imageMode === "carousel" && imageTemplateId === newsNewTemplateId) imageTemplateId = "tmpl_classic_white_images";
@@ -179,20 +190,39 @@
     }
   }
 
-  function selectMode(nextMode: typeof mode) {
-    mode = nextMode;
+  function filesChanged() {
     errorMessage = "";
-  }
-
-  function handleFileChange(event: Event) {
-    previewUrls.forEach((url) => URL.revokeObjectURL(url));
-    sourceFiles = Array.from((event.currentTarget as HTMLInputElement).files || []);
-    previewUrls = sourceFiles.filter((file) => file.type.startsWith("image/")).map((file) => URL.createObjectURL(file));
-    if (sourceFiles.length > 3 || (sourceFiles.length > 1 && imageTemplateId !== newsNewTemplateId)) imageMode = "carousel";
+    // Outputs picked by hand stay as picked, whatever the number of files.
+    if (planTouched) return;
+    if (sourceFiles.length < 2) imageMode = askedImageMode;
+    else if (sourceFiles.length > 3 || imageTemplateId !== newsNewTemplateId) imageMode = "carousel";
     if (imageMode === "carousel" && imageTemplateId === newsNewTemplateId) imageTemplateId = "tmpl_classic_white_images";
   }
 
-  onMount(() => () => previewUrls.forEach((url) => URL.revokeObjectURL(url)));
+  // --- The field of this way is ready to type in. Not on a phone: its keyboard would cover the other ways. ---
+  let linkInput = $state<HTMLInputElement | null>(null);
+  let textInput = $state<HTMLTextAreaElement | null>(null);
+  $effect(() => {
+    const field = mode === "url" ? linkInput : mode === "text" ? textInput : null;
+    if (field && matchMedia("(pointer: fine)").matches) field.focus({ preventScroll: true });
+  });
+
+  // --- "Referensi, tipe, dan desain": folded for a link (one in five gets a Referensi), open for files
+  // and text, which say less about themselves. How it was last left is remembered on this device. ---
+  const OPTIONS_MEMORY = "ngomten:new-options";
+  const optionsKind = () => (mode === "url" ? "link" : "file");
+  const lastLeft = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(OPTIONS_MEMORY) || "{}") || {}; } catch { return {}; } };
+  let optionsOpen = $state(untrack(() => mode !== "url"));
+  /** Filled when first opened, and kept after that. */
+  let optionsSeen = $state(untrack(() => mode !== "url"));
+  $effect(() => { const kind = optionsKind(); optionsOpen = lastLeft()[kind] ?? kind !== "link"; });
+  $effect.pre(() => { if (optionsOpen) optionsSeen = true; });
+  function rememberOptions(open: boolean) { try { localStorage.setItem(OPTIONS_MEMORY, JSON.stringify({ ...lastLeft(), [optionsKind()]: open })); } catch { /* no storage */ } }
+  const templateName = (request: OutputRequest) => (request.templateId.startsWith("layer:")
+    ? data.layerTemplates?.find((template) => `layer:${template.id}` === request.templateId)
+    : data.workspaceTemplates?.find((template) => template.id === request.templateId))?.name?.replace(/\s*\(\d+\s*[×x]\s*\d+\)$/, "") || OUTPUT_FORMATS.find((format) => format.id === request.format)?.label || "";
+  /** What the folded card holds, in one line. */
+  const optionsLine = $derived([context.trim() ? "Referensi diisi" : "", DEFAULT_CONTENT_TYPES[contentType].label, ...orderOutputRequests(outputPlan).map(templateName)].filter(Boolean).join(" · "));
 
   async function handleSubmit() {
     errorMessage = "";
@@ -203,6 +233,7 @@
     }
     if (articleUrl && !outputPlan.some((request) => request.format !== "video")) {
       errorMessage = "Pilih template carousel atau gambar tunggal untuk artikel ini.";
+      optionsOpen = true;
       return;
     }
     if (mode === "text" && !sourceText.trim()) {
@@ -211,10 +242,6 @@
     }
     if (mode === "upload" && sourceFiles.length === 0) {
       errorMessage = "Pilih file gambar atau video terlebih dahulu.";
-      return;
-    }
-    if (!mode) {
-      errorMessage = "Pilih cara mulai dulu: link, gambar atau video, atau template.";
       return;
     }
     // Only send a plan the user changed, so the default path stays exactly as before.
@@ -298,8 +325,9 @@
 
 <svelte:head><title>Buat konten · Ngomten</title></svelte:head>
 
-<div data-slot="page" class="grid w-full max-w-5xl gap-6">
-  <PageHeader title="Buat konten" description="Mulai dari link, gambar atau video, atau template. Desain bisa langsung dikerjakan; caption bisa dibuat belakangan." />
+<!-- Phones: room for the bar with Mulai, which stays above the bottom navigation. -->
+<div data-slot="page" class="grid w-full max-w-4xl gap-4 max-md:pb-20">
+  <PageHeader title="Buat konten" description="Tempel link dari X, TikTok, Facebook, atau artikel web, lalu caption dan desain disiapkan." />
 
   {#if errorMessage}
     <Alert.Root variant="destructive" aria-live="polite">
@@ -310,33 +338,58 @@
     </Alert.Root>
   {/if}
 
-  <!-- Phones: the card does not clip, so the action row below can stick to the screen's bottom edge. -->
-  <Card.Root class="max-sm:overflow-visible">
-    <Card.Content class="grid min-w-0 gap-6">
-      <fieldset class="grid min-w-0 gap-2">
-        <legend class="mb-2 text-base font-semibold">Mulai dari</legend>
-        <!-- md to lg has the sidebar beside it: three across would leave two words a line, so they stack. -->
-        <div class="grid gap-2 sm:max-md:grid-cols-3 lg:grid-cols-3">
-          {#each START_KINDS as option (option.key)}
-            {@const active = mode === option.key}
-            <Button variant={active ? "secondary" : "outline"} aria-pressed={active} onclick={() => selectMode(option.key)}
-              class={cn("h-full min-h-18 items-start justify-start gap-3 px-3 py-3 text-left whitespace-normal", active && "ring-foreground ring-1")}>
-              <span class={cn("grid size-10 shrink-0 place-items-center rounded-lg", active ? "bg-foreground text-background" : "bg-muted")}><Icon name={option.icon} size={18} /></span>
-              <span class="grid gap-0.5"><span class="font-semibold">{option.label}</span><span class="text-foreground/70 block text-xs font-normal">{option.description}</span></span>
-            </Button>
-          {/each}
-        </div>
-        <Button variant="link" size="sm" class={cn("justify-self-start px-0", mode === "text" && "font-semibold underline")} aria-pressed={mode === "text"} onclick={() => selectMode("text")}>atau mulai dari teks sumber</Button>
-      </fieldset>
+  <Card.Root class="max-sm:[--card-spacing:--spacing(4)]">
+    <Card.Content class="grid min-w-0 gap-4">
+      {#if mode !== "url"}
+        <a href="/content/new" class="text-muted-foreground hover:text-foreground -mb-1 inline-flex w-fit items-center gap-1.5 text-sm font-medium no-underline max-md:min-h-11"><Icon name="arrow-left" size={15} />Mulai dari link</a>
+      {/if}
 
-      {#if mode === "template"}
+      {#if mode === "url"}
+        <div class="grid gap-2">
+          <Label for="sourceUrl">Link post, video, atau artikel</Label>
+          <!-- A form of its own: Enter (Go on a phone keyboard) starts. -->
+          <form class="flex gap-2 max-sm:flex-col" novalidate onsubmit={(event) => { event.preventDefault(); if (!isSubmitting && !youtubeLink) void handleSubmit(); }}>
+            <Input bind:ref={linkInput} id="sourceUrl" type="url" inputmode="url" enterkeyhint="go" autocomplete="off" bind:value={sourceUrl} placeholder="https://x.com/akun/status/…" aria-invalid={youtubeLink || undefined} aria-describedby={youtubeLink || articleUrl ? "sourceUrl-hint" : undefined} class="h-11" />
+            <!-- iPhone has no share target for web apps: copy the post's link, then paste it here. -->
+            <PasteLinkButton label="Tempel dari clipboard" class="h-11" onlink={(link) => (sourceUrl = link)} />
+          </form>
+          {#if youtubeLink}
+            <p id="sourceUrl-hint" class="text-destructive text-xs" role="alert">Link YouTube dimatikan di server ini karena YouTube menolak unduhan dari server. Unduh videonya, lalu mulai dari <a href="/content/new?mode=upload" class="underline underline-offset-2">gambar atau video</a>.</p>
+          {:else if articleUrl}
+            <p id="sourceUrl-hint" class="text-xs"><Icon name="sparkles" size={13} class="me-1 inline" />Link artikel: dibedah dengan AI. Teks halaman, fakta, dan gambar diambil dari artikel (dicek di web), lalu caption ditulis. Bahan dari artikel tersimpan di menu Konten → Sumber.</p>
+          {/if}
+        </div>
+        <nav class="grid gap-3" aria-label="Cara mulai lain" inert={isSubmitting}>
+          <p class="text-muted-foreground before:bg-border after:bg-border flex items-center gap-3 text-xs before:h-px before:flex-1 after:h-px after:flex-1">atau mulai dari</p>
+          <div class="grid grid-cols-3 gap-2">
+            {#each OTHER_WAYS as way (way.key)}
+              <Button variant="outline" href="/content/new?mode={way.key}" class="h-auto min-h-16 flex-col justify-center gap-1.5 px-2 py-3 whitespace-normal sm:justify-start sm:gap-3 sm:px-3 sm:text-start md:flex-row" data-testid="way-{way.key}">
+                <Icon name={way.icon} size={18} />
+                <span class="grid min-w-0 gap-0.5 text-center text-xs font-medium sm:text-sm md:text-start">{way.label}<span class="text-muted-foreground hidden text-xs font-normal md:block">{way.description}</span></span>
+              </Button>
+            {/each}
+          </div>
+        </nav>
+      {:else if mode === "upload"}
+        <div class="grid min-w-0 gap-2">
+          <Label for="sourceFile">Gambar atau video</Label>
+          <FileDrop id="sourceFile" multiple accept="video/*,image/*,.pdf" bind:files={sourceFiles} onchange={filesChanged} disabled={isSubmitting}
+            label="Pilih gambar atau video" hint="Satu gambar jadi Gambar tunggal, beberapa gambar jadi Carousel, video jadi Reels." />
+          <p class="text-muted-foreground text-xs">File yang sama membuka konten yang sudah ada.{outputPlan.some((request) => request.templateId === newsNewTemplateId) ? " Satu hingga tiga gambar disusun menjadi satu desain; urutan panel dan crop diatur setelah draft dibuat." : ""}</p>
+        </div>
+      {:else if mode === "text"}
+        <div class="grid gap-2">
+          <Label for="sourceText">Teks sumber</Label>
+          <Textarea bind:ref={textInput} id="sourceText" bind:value={sourceText} rows={6} placeholder="Tempel materi, kutipan, atau catatan sumber…" class="min-h-36" />
+        </div>
+      {:else}
         <fieldset class="grid min-w-0 gap-3">
           <legend class="mb-1 text-sm font-medium">Pilih template</legend>
           <div class="flex flex-wrap gap-2" role="group" aria-label="Format template">
             <Button size="sm" variant={templateFormat === "single" ? "default" : "outline"} aria-pressed={templateFormat === "single"} onclick={() => (templateFormat = "single")}>Gambar tunggal</Button>
             <Button size="sm" variant={templateFormat === "carousel" ? "default" : "outline"} aria-pressed={templateFormat === "carousel"} onclick={() => (templateFormat = "carousel")}>Carousel</Button>
           </div>
-          <p class="text-muted-foreground text-xs">Tanpa link atau konteks. Template terbuka dengan contoh isi; ganti gambar dan judulnya di editor.{templateFormat === "single" ? "" : " Carousel mulai dengan dua halaman."} Template Reels butuh video: mulai dari Gambar atau video.</p>
+          <p class="text-muted-foreground text-xs">Tanpa link atau konteks. Template terbuka dengan contoh isi; ganti gambar dan judulnya di editor.{templateFormat === "single" ? "" : " Carousel mulai dengan dua halaman."} Template Reels butuh video: mulai dari <a href="/content/new?mode=upload" class="underline underline-offset-2">gambar atau video</a>.</p>
           {#if !shownTemplates.length}<p class="text-muted-foreground text-xs" role="note">Belum ada template {templateFormat === "single" ? "gambar tunggal" : "carousel"} yang aktif di workspace ini. Admin workspace bisa menambahkannya dari Bank template.</p>{/if}
           <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {#each shownTemplates as template (template.id)}
@@ -357,66 +410,33 @@
             {/each}
           </div>
         </fieldset>
-      {:else if mode === "url"}
-        <div class="grid gap-2">
-          <Label for="sourceUrl">Link post, video, atau artikel</Label>
-          <div class="flex gap-2">
-            <Input id="sourceUrl" type="url" inputmode="url" bind:value={sourceUrl} placeholder="https://x.com/akun/status/... atau link artikel" aria-invalid={youtubeLink || undefined} aria-describedby="sourceUrl-hint" />
-            <!-- iPhone has no share target for web apps: copy the post's link, then paste it here. -->
-            <PasteLinkButton onlink={(link) => (sourceUrl = link)} />
-          </div>
-          {#if youtubeLink}
-            <p id="sourceUrl-hint" class="text-destructive text-xs" role="alert">Link YouTube dimatikan di server ini karena YouTube menolak unduhan dari server. Unduh videonya, lalu pilih <button type="button" class="underline underline-offset-2" onclick={() => (mode = "upload")}>Gambar atau video</button>.</p>
-          {:else if articleUrl}
-            <p id="sourceUrl-hint" class="text-xs"><Icon name="sparkles" size={13} class="me-1 inline" />Link artikel: dibedah dengan AI. Teks halaman, fakta, dan gambar diambil dari artikel (dicek di web), lalu caption ditulis. Bahan dari artikel tersimpan di menu Konten → Sumber.</p>
-          {:else}
-            <p id="sourceUrl-hint" class="text-muted-foreground text-xs">Link publik ke satu post atau video dari X, TikTok, atau Facebook, atau link artikel untuk dibedah. Playlist, live stream, dan konten privat belum didukung.</p>
-          {/if}
-        </div>
-      {:else if mode === "upload"}
-        <div class="grid min-w-0 gap-2">
-          <Label for="sourceFile">File dari perangkat</Label>
-          <Input id="sourceFile" type="file" multiple accept="video/*,image/*,.pdf" onchange={handleFileChange} class="h-auto min-h-11 py-2" />
-          <p class="text-muted-foreground text-xs">1 gambar jadi Gambar tunggal, beberapa gambar jadi Carousel, video jadi Reels. File yang sama membuka konten yang sudah ada.</p>
-          {#if sourceFiles.length > 0 && sourceFiles.every((file) => file.type.startsWith("image/"))}
-            <div class="mt-2 grid gap-4 rounded-lg border p-3">
-              <div class="grid grid-cols-3 gap-2 sm:grid-cols-5">
-                {#each previewUrls as url, index (url)}
-                  <figure class="bg-card min-w-0 overflow-hidden rounded-lg border">
-                    <img src={url} alt={`Preview gambar ${index + 1}`} class="aspect-square w-full object-cover" />
-                    <figcaption class="text-muted-foreground truncate p-1.5 text-[11px]">{index + 1}. {sourceFiles[index]?.name}</figcaption>
-                  </figure>
-                {/each}
-              </div>
-              {#if outputPlan.some((request) => request.templateId === newsNewTemplateId)}
-                <p class="text-muted-foreground text-xs">Satu hingga tiga gambar akan disusun menjadi satu desain. Urutan panel dan crop dapat diatur setelah draft dibuat.</p>
-              {/if}
-            </div>
-          {/if}
-        </div>
-      {:else if mode === "text"}
-        <div class="grid gap-2">
-          <Label for="sourceText">Teks sumber</Label>
-          <Textarea id="sourceText" bind:value={sourceText} rows={6} placeholder="Tempel materi, kutipan, atau catatan sumber…" class="min-h-36" />
-        </div>
       {/if}
+    </Card.Content>
+  </Card.Root>
 
-      {#if mode && mode !== "template"}
-        <div class="grid gap-2">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <Label for="context">Referensi</Label>
-            <span class="text-muted-foreground text-xs">Opsional</span>
+  {#if mode !== "template"}
+    <Card.Root class="gap-0 py-0 max-sm:[--card-spacing:--spacing(4)]" data-testid="new-options">
+      <details class="group" bind:open={optionsOpen}>
+        <summary class="hover:bg-muted/40 flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 px-(--card-spacing) py-3 [&::-webkit-details-marker]:hidden" onclick={() => rememberOptions(!optionsOpen)}>
+          <span class="grid min-w-0 gap-0.5"><span class="text-sm font-medium">Referensi, tipe, dan desain</span><span class="text-muted-foreground truncate text-sm" data-testid="options-line">{context.trim() || planTouched ? "" : "Opsional. "}{optionsLine}</span></span>
+          <Icon name="chevron-down" size={16} class="text-muted-foreground shrink-0 transition-transform group-open:rotate-180" />
+        </summary>
+        {#if optionsSeen}
+        <div class="grid min-w-0 gap-6 px-(--card-spacing) pt-2 pb-(--card-spacing)">
+          <div class="grid gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <Label for="context">Referensi</Label>
+              <span class="text-muted-foreground text-xs">Opsional</span>
+            </div>
+            <Textarea id="context" bind:value={context} oninput={(event) => readTypedType(event.currentTarget.value)} rows={3} placeholder={"Tulis atau tempel bahan caption dan judul.\nNama karya dan tipe boleh ditulis di sini, misalnya:\nAnime: Frieren\nTipe: berita"} class="min-h-24" />
+            <!-- What the first caption is written with: a reference is followed; else the mode of the Tipe konten. -->
+            <p class="text-muted-foreground text-xs" data-testid="reference-hint">
+              {#if context.trim()}Caption pertama mengikuti teks ini (mode {CAPTION_MODES.referensi.label}).{readingLine ? ` ${readingLine}.` : ""}
+              {:else if mode === "upload"}Kosongkan untuk langsung mendesain; caption dibuat nanti dari editor.
+              {:else}Kosong: caption pertama ditulis dari sumbernya dengan mode {CAPTION_MODES[captionModeForType(contentType)].label}. Mode bisa diganti di Caption.{/if}
+            </p>
           </div>
-          <Textarea id="context" bind:value={context} oninput={(event) => readTypedType(event.currentTarget.value)} rows={3} placeholder={"Tulis atau tempel bahan caption dan judul.\nNama karya dan tipe boleh ditulis di sini, misalnya:\nAnime: Frieren\nTipe: berita"} class="min-h-24" />
-          <!-- What the first caption is written with: a reference is followed; else the mode of the Tipe konten. -->
-          <p class="text-muted-foreground text-xs" data-testid="reference-hint">
-            {#if context.trim()}Caption pertama mengikuti teks ini (mode {CAPTION_MODES.referensi.label}).{readingLine ? ` ${readingLine}.` : ""}
-            {:else if mode === "upload"}Kosongkan untuk langsung mendesain; caption dibuat nanti dari editor.
-            {:else}Kosong: caption pertama ditulis dari sumbernya dengan mode {CAPTION_MODES[captionModeForType(contentType)].label}. Mode bisa diganti di Caption.{/if}
-          </p>
-        </div>
 
-        {#if mode === "url" || mode === "text" || mode === "upload"}
           <fieldset class="grid gap-2">
             <legend class="text-sm font-medium">Tipe konten</legend>
             <div class="seg" role="group" aria-label="Tipe konten" data-testid="content-type">
@@ -426,43 +446,46 @@
             </div>
             <p class="text-muted-foreground text-xs">{DEFAULT_CONTENT_TYPES[contentType].hint} Mengatur pola judul, tagline desain, dan aturan caption; bisa diubah lagi di Caption → Opsi lain.</p>
           </fieldset>
-        {/if}
 
-        {#if showOutputPlan}
-          <OutputFormatPicker frequentIds={frequentIds} value={outputPlan} minSelected={defaultPlan.length > 0 ? 1 : 0} workspaceTemplates={data.workspaceTemplates || []} layerTemplates={(data.layerTemplates || []).map((template) => ({ id: template.id, name: template.name, pages: 1 + (template.doc.pages?.length ?? 0), format: template.doc.format }))} disabled={isSubmitting} notes={planNotes}
-            layerDocs={Object.fromEntries((data.layerTemplates || []).map((template) => [`layer:${template.id}`, template.doc as LayerDoc]))}
-            sample={{ headline: context.trim().split("\n")[0]?.slice(0, 120) || "", imageUrl: previewUrls[0] }}
-            on:change={(event) => changeOutputPlan(event.detail)} />
-        {/if}
-
-        <details class="group rounded-lg border px-4">
-          <summary class="flex min-h-12 cursor-pointer list-none items-center justify-between text-sm font-semibold">Opsi lain<Icon name="chevron-down" size={16} class="transition-transform group-open:rotate-180" /></summary>
-          <div class="grid gap-4 pb-4">
-            <WorkIdentityFields bind:value={workIdentity} disabled={isSubmitting} />
-          </div>
-        </details>
-      {/if}
-
-      {#if isSubmitting && uploadPercent !== null && uploadPercent < 100}
-        <div class="grid gap-1.5" role="status" aria-live="polite">
-          <Progress value={uploadPercent} max={100} aria-label="Unggahan file" />
-          <p class="text-muted-foreground text-xs">{uploadNotice || "Biarkan halaman ini terbuka sampai unggahan selesai."}</p>
-        </div>
-      {/if}
-
-      <!-- Phones: Mulai stays in reach above the bottom navigation while the form scrolls under it. -->
-      <div data-testid="create-actions" class="bg-card flex items-center justify-between gap-2 border-t pt-4 max-md:sticky max-md:bottom-(--bottom-nav) max-md:z-10 max-md:-mx-(--card-spacing) max-md:px-(--card-spacing) max-md:py-3">
-        <Button variant="ghost" href="/content" class="text-muted-foreground max-md:min-h-11">Batal</Button>
-        <Button onclick={handleSubmit} disabled={isSubmitting || !mode || (mode === "url" && youtubeLink)} aria-busy={isSubmitting} class="min-h-11 max-md:flex-1">
-          {#if isSubmitting}
-            <Spinner aria-hidden="true" />{mode === "template" ? "Menyiapkan template…" : preparingFiles ? "Menyiapkan file…" : uploadPercent !== null && uploadPercent < 100 ? `Mengunggah ${uploadPercent}%…` : "Menyimpan sumber…"}
-          {:else if !mode}
-            Pilih cara mulai dulu
-          {:else}
-            <Icon name="sparkles" size={16} />{mode === "template" ? "Mulai dengan template ini" : mode === "upload" && sourceFiles.length > 1 && sourceFiles.every((file) => file.type.startsWith("image/")) ? "Buat carousel" : "Mulai"}
+          {#if showOutputPlan}
+            <OutputFormatPicker frequentIds={frequentIds} value={outputPlan} minSelected={defaultPlan.length > 0 ? 1 : 0} workspaceTemplates={data.workspaceTemplates || []} layerTemplates={(data.layerTemplates || []).map((template) => ({ id: template.id, name: template.name, pages: 1 + (template.doc.pages?.length ?? 0), format: template.doc.format }))} disabled={isSubmitting} notes={planNotes}
+              layerDocs={Object.fromEntries((data.layerTemplates || []).map((template) => [`layer:${template.id}`, template.doc as LayerDoc]))}
+              sample={{ headline: context.trim().split("\n")[0]?.slice(0, 120) || "", imageUrl: samplePicture }}
+              on:change={(event) => changeOutputPlan(event.detail)} />
           {/if}
-        </Button>
+
+          <details class="group/karya rounded-lg border px-4">
+            <summary class="flex min-h-12 cursor-pointer list-none items-center justify-between text-sm font-medium [&::-webkit-details-marker]:hidden">Identitas karya<Icon name="chevron-down" size={16} class="transition-transform group-open/karya:rotate-180" /></summary>
+            <div class="grid gap-4 pb-4">
+              <WorkIdentityFields bind:value={workIdentity} disabled={isSubmitting} legend={false} />
+            </div>
+          </details>
+        </div>
+        {/if}
+      </details>
+    </Card.Root>
+  {/if}
+
+  <!-- The template grid is long: there the bar stays in view on a computer too. -->
+  <div data-testid="create-actions" class={cn("max-md:bg-background grid gap-2 max-md:fixed max-md:inset-x-0 max-md:bottom-(--bottom-nav) max-md:z-10 max-md:border-t max-md:px-3 max-md:py-2.5",
+    mode === "template" && "md:bg-background/95 md:supports-backdrop-filter:bg-background/80 md:sticky md:bottom-0 md:z-10 md:-mx-1 md:rounded-lg md:border md:px-4 md:py-3 md:shadow-sm md:backdrop-blur")}>
+    {#if isSubmitting && uploadPercent !== null && uploadPercent < 100}
+      <div class="grid gap-1.5" role="status" aria-live="polite">
+        <Progress value={uploadPercent} max={100} aria-label="Unggahan file" />
+        <p class="text-muted-foreground text-xs">{uploadNotice || "Biarkan halaman ini terbuka sampai unggahan selesai."}</p>
       </div>
-    </Card.Content>
-  </Card.Root>
+    {/if}
+    <div class="flex items-center justify-end gap-2">
+      {#if mode === "template"}<span class="text-muted-foreground me-auto min-w-0 truncate text-sm max-md:hidden">{shownTemplates.find((template) => template.id === easyTemplateId)?.name ?? ""}</span>{/if}
+      <!-- On a phone the bottom navigation is the way out. -->
+      <Button variant="ghost" href="/content" class="text-muted-foreground max-md:hidden">Batal</Button>
+      <Button onclick={handleSubmit} disabled={isSubmitting || (mode === "url" && youtubeLink)} aria-busy={isSubmitting} class="min-h-11 max-md:flex-1 md:min-w-32">
+        {#if isSubmitting}
+          <Spinner aria-hidden="true" />{mode === "template" ? "Menyiapkan template…" : preparingFiles ? "Menyiapkan file…" : uploadPercent !== null && uploadPercent < 100 ? `Mengunggah ${uploadPercent}%…` : "Menyimpan sumber…"}
+        {:else}
+          <Icon name="sparkles" size={16} />{mode === "template" ? "Mulai dengan template ini" : mode === "upload" && sourceFiles.length > 1 && sourceFiles.every((file) => file.type.startsWith("image/")) ? "Buat carousel" : "Mulai"}
+        {/if}
+      </Button>
+    </div>
+  </div>
 </div>

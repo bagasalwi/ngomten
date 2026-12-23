@@ -93,7 +93,7 @@ export function summarizeRows(rows: PublicationRowLike[]): PublicationSummary | 
 
 export const PLATFORM_NAME: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", x: "X", threads: "Threads" };
 /** Short names for the editor's badge. */
-const PLATFORM_SHORT: Record<string, string> = { instagram: "IG", facebook: "FB", tiktok: "TikTok", youtube: "YouTube", x: "X", threads: "Threads" };
+export const PLATFORM_SHORT: Record<string, string> = { instagram: "IG", facebook: "FB", tiktok: "TikTok", youtube: "YouTube", x: "X", threads: "Threads" };
 const dayOf = (date: Date, timeZone: string) => date.toLocaleDateString("en-CA", { timeZone });
 
 /**
