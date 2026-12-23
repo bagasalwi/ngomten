@@ -41,7 +41,5 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
     { styleOverrides: body.styleOverrides ?? {}, restore: body.restore === true }
   );
 
-  await db.update(schema.contentOutputs).set({ status: "ready", updatedAt: new Date() }).where(eq(schema.contentOutputs.id, params.id));
-
   return json({ slide }, { status: 201 });
 };

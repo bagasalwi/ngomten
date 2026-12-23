@@ -1016,7 +1016,8 @@
         const ids = orderNow().filter((id) => pickedIds.includes(id));
         if (ids.length < 2) return;
         await storeTyped();
-        try { for (const id of ids) made.push(await postPage(`/api/slides/${id}/duplicate`, "Halaman gagal diduplikat. Coba lagi.")); }
+        // Together after the last page picked, in the same order (one page: right after it).
+        try { for (const id of ids) made.push(await postPage(`/api/slides/${id}/duplicate`, "Halaman gagal diduplikat. Coba lagi.", { insertAfterSlideId: made.at(-1) ?? ids[ids.length - 1] })); }
         finally {
           await invalidateAll();
           if (made.length) history.record({ kind: "batch", steps: made.map((slideId) => ({ kind: "added", slideId })) }, true);

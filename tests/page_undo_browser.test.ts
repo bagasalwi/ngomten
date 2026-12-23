@@ -11,7 +11,7 @@ const { chromium } = createRequire(new URL("../apps/web/package.json", import.me
  * Ctrl+Z in the real photo editor: a page added, copied, moved or removed goes back and forward
  * again, so does whatever else changes a page (a pasted picture, one source on every page, a brand
  * kit, a builder design's elements), and a step the server refuses is kept instead of lost. The
- * server here does what contentEngine does with pages (add after a page, copy to the end, close the gaps).
+ * server here does what contentEngine does with pages (add or copy after a page, close the gaps).
  */
 type Page = { id: string; outputId: string; position: number; templateSlideType: string; content: Record<string, any>; styleOverrides: Record<string, any> };
 const PORT = 3164, NAME = "page-undo-validation";
@@ -96,7 +96,13 @@ async function open({ pages = FOUR(), templateId = "tmpl_classic_white_images", 
       pages.push(slide);
       return route.fulfill({ status: 201, json: { slide } });
     }
-    if (path.endsWith("/duplicate")) { const slide = { ...structuredClone(pages.find((one) => one.id === id)!), id: `new-${++made}`, position: pages.length + 1 }; pages.push(slide); return route.fulfill({ status: 201, json: { slide } }); }
+    if (path.endsWith("/duplicate")) {
+      const at = inOrder().findIndex((one) => one.id === (body.insertAfterSlideId ?? id)) + 1;
+      for (const one of pages) if (one.position > at) one.position += 1;
+      const slide = { ...structuredClone(pages.find((one) => one.id === id)!), id: `new-${++made}`, position: at + 1 };
+      pages.push(slide);
+      return route.fulfill({ status: 201, json: { slide } });
+    }
     if (path.startsWith("/api/slides/") && method === "PATCH") { const found = pages.find((one) => one.id === id); if (!found) return route.fulfill({ status: 404, json: { error: "Slide not found" } }); Object.assign(found, structuredClone(body)); return route.fulfill({ json: { slide: found } }); }
     if (path.startsWith("/api/slides/") && method === "DELETE") { if (slow) await Bun.sleep(slow); if (pages.length <= 1) return route.fulfill({ status: 400, json: { error: "Desain ini butuh minimal 1 halaman." } }); pages = pages.filter((one) => one.id !== id); close(); return route.fulfill({ json: { success: true } }); }
     if (path === "/api/content/fixture/assets") return route.fulfill({ status: 201, json: { asset: { id: "pasted", contentId: "fixture", role: "source", type: "image", storageKey: "pasted.png", originalFilename: "tempel.png" }, reused: false } });
@@ -160,7 +166,9 @@ test("a page removed, copied, moved or added goes back with Ctrl+Z and forward w
   // Copied, with the keys.
   await e.pick(3);
   await e.press("Control+d");
-  await e.until("diduplikat", "Satu Dua Tiga Empat Tiga");
+  // The copy stands next to its original, and is the open page.
+  await e.until("diduplikat", "Satu Dua Tiga Tiga Empat");
+  expect(await e.selected()).toBe("Pilih halaman 4");
   await e.undo();
   await e.until("duplikat diurungkan", "Satu Dua Tiga Empat");
   // Added.
@@ -448,4 +456,19 @@ test("Reels: a template switch that is taken back brings this content's own desi
   expect([back.layoutStyle, back.restoreLayerDoc, back.layerDocEdited, back.layerDoc.background]).toEqual(["layers-reel", true, true, "#101014"]);
   expect(errors).toEqual([]);
   await context.close();
+}, 60_000);
+
+test("several pages copied together stand together after the last of them, as one step", async () => {
+  const e = await open();
+  await e.pick(2);
+  await e.card(3).click({ modifiers: ["Control"] });
+  await e.page.getByTestId("page-pick-bar").getByRole("button", { name: "Duplikat" }).click();
+  await e.until("diduplikat", "Satu Dua Tiga Dua Tiga Empat");
+  expect(await e.selected()).toBe("Pilih halaman 4");
+  await e.undo();
+  await e.until("diurungkan", "Satu Dua Tiga Empat");
+  await e.redo();
+  await e.until("diulangi", "Satu Dua Tiga Dua Tiga Empat");
+  expect(e.errors).toEqual([]);
+  await e.shut();
 }, 60_000);

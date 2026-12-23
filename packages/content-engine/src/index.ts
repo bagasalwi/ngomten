@@ -520,6 +520,18 @@ export class ContentEngine {
     }
   }
 
+  /** Opens a place at `index` among an output's pages: those from there on move up one, the last one first. */
+  private async makeRoom(pages: Array<{ id: string; position: number }>, index: number) {
+    for (const page of pages.slice(index).reverse()) {
+      await db.update(schema.carouselSlides).set({ position: page.position + 1, updatedAt: new Date() }).where(eq(schema.carouselSlides.id, page.id));
+    }
+  }
+
+  /** The pages of an output changed: its rendered files show the old ones, so it is to be rendered again. */
+  private async pagesChanged(outputId: string) {
+    await db.update(schema.contentOutputs).set({ status: "ready", updatedAt: new Date() }).where(eq(schema.contentOutputs.id, outputId));
+  }
+
   async addSlide(
     outputId: string,
     slideType: string,
@@ -543,11 +555,7 @@ export class ContentEngine {
     if (!template?.slideTypes?.[slideType]) throw new Error("Tipe slide tidak didukung oleh template ini.");
     const defaultData = templateRegistry.createDefaultSlide(template.slug, slideType, nextPosition);
 
-    if (insertionIndex < existing.length) {
-      for (const slide of existing.slice(insertionIndex).reverse()) {
-        await db.update(schema.carouselSlides).set({ position: slide.position + 1, updatedAt: new Date() }).where(eq(schema.carouselSlides.id, slide.id));
-      }
-    }
+    await this.makeRoom(existing, insertionIndex);
 
     const slideId = `sld_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const slide = {
@@ -568,11 +576,13 @@ export class ContentEngine {
       position: nextPosition,
       slideType,
     });
+    await this.pagesChanged(outputId);
 
     return slide;
   }
 
-  async duplicateSlide(slideId: string) {
+  /** A copy of a page, right after it (or after `insertAfterSlideId`: several pages copied together stay together). */
+  async duplicateSlide(slideId: string, insertAfterSlideId: string = slideId) {
     const [source] = await db
       .select()
       .from(schema.carouselSlides)
@@ -584,13 +594,18 @@ export class ContentEngine {
     const existing = await db
       .select()
       .from(schema.carouselSlides)
-      .where(eq(schema.carouselSlides.outputId, source.outputId));
+      .where(eq(schema.carouselSlides.outputId, source.outputId))
+      .orderBy(asc(schema.carouselSlides.position));
+
+    const index = existing.findIndex((slide) => slide.id === insertAfterSlideId) + 1;
+    if (index === 0) throw new Error("Slide tujuan tidak ditemukan.");
+    await this.makeRoom(existing, index);
 
     const newSlideId = `sld_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const duplicated = {
       id: newSlideId,
       outputId: source.outputId,
-      position: existing.length + 1,
+      position: index + 1,
       templateSlideType: source.templateSlideType,
       content: source.content,
       styleOverrides: source.styleOverrides,
@@ -599,6 +614,7 @@ export class ContentEngine {
     };
 
     await db.insert(schema.carouselSlides).values(duplicated);
+    await this.pagesChanged(source.outputId);
 
     return duplicated;
   }
@@ -627,6 +643,7 @@ export class ContentEngine {
         .set({ position: i + 1, updatedAt: new Date() })
         .where(eq(schema.carouselSlides.id, remaining[i].id));
     }
+    await this.pagesChanged(slide.outputId);
   }
 
   async reorderSlides(outputId: string, orderedSlideIds: string[]) {
@@ -641,6 +658,7 @@ export class ContentEngine {
           )
         );
     }
+    await this.pagesChanged(outputId);
   }
 
   // 6. Approval Operation (Section 57)
