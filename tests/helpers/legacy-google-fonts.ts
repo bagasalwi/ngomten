@@ -4,6 +4,7 @@
  * carry Google's Nunito Sans rules (files on /fonts-cors/google/) instead of importing them. Mapping those
  * back lets tests/fixtures/mokultur_brand_baseline.json keep proving every other byte.
  */
+import { BRAND_FONT_URL, brandFontFace } from "../../packages/template-engine/src/brand";
 import { nunitoSansFontFaces } from "../../packages/template-engine/src/fonts/nunito-sans";
 import { RENDER_ASSET_ORIGIN } from "../../apps/image-renderer/src/asset-route";
 
@@ -21,3 +22,7 @@ export function withLegacyGoogleFonts(rendered: string): string {
   for (const rules of EDITORIAL_RULES) legacy = legacy.split(rules).join(LEGACY_EDITORIAL_IMPORT);
   return legacy;
 }
+
+/** A reels preview as it read when it loaded the whole Inter for everything (before 24 Dec 2026). Renders never changed. */
+export const withWholeInter = (rendered: string) => rendered.split(brandFontFace(BRAND_FONT_URL))
+  .join(`@font-face{font-family:Inter;src:url('${BRAND_FONT_URL}') format('woff2');font-weight:100 900;font-display:block}`);

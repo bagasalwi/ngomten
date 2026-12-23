@@ -8,6 +8,7 @@ import { classicWhiteFilter, generateNewsOverlayHtml, newsOverlayOptions, resolv
 import { classicWhiteMediaBox } from "../packages/template-engine/src";
 import { RENDER_ASSET_ORIGIN, routeRenderAssets } from "../apps/image-renderer/src/asset-route";
 import { MOKULTUR, mokulturFileAssets } from "./helpers/mokultur-brand";
+import { viteAliases } from "./helpers/vite-aliases";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
 /**
@@ -116,7 +117,7 @@ test("Classic White: moved + resized (and untouched) elements land in the same p
   await run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0xFF00FF:s=640x360:r=30:d=2", "-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", video]);
 
   const files = ["parity-validation.html", "parity-validation.ts", "parity-validation.vite.ts"].map(name => resolve(root, name));
-  await writeFile(files[2], `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; import tailwindcss from "@tailwindcss/vite"; export default defineConfig({publicDir:"static",plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:{"$lib": ${JSON.stringify(resolve(root, "src/lib"))}}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
+  await writeFile(files[2], `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; import tailwindcss from "@tailwindcss/vite"; export default defineConfig({publicDir:"static",plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:${JSON.stringify(viteAliases(root))}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
   // Same web fonts as the real editor page (app.html links the self-hosted Inter; Vite serves static/).
   const appFonts = ((await readFile(resolve(root, "src/app.html"), "utf8")).match(/<link href="\/fonts\/google\/[^"]+\.css" rel="stylesheet">/) ?? [""])[0];
   await writeFile(files[0], `<html><head><meta name="viewport" content="width=device-width,initial-scale=1">${appFonts}</head><body><div id="app"></div><script type="module" src="/parity-validation.ts"></script></body></html>`);

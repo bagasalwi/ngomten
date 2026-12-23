@@ -15,6 +15,7 @@ import {
   buildAssDocument, effectiveLyricLines, musicLyricsAssOptions, musicLyricsAssStyle, musicLyricsBlockHtml, renderMusicLyricsHtml, resolveMusicLyrics,
 } from "../../packages/template-engine/src";
 import { MOKULTUR, mokulturUrlAssets } from "./mokultur-brand";
+import { withWholeInter } from "./legacy-google-fonts";
 
 const sha = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
 
@@ -61,7 +62,7 @@ export async function recordMusicLyricsBaseline(options: { pixels?: boolean } = 
     const lines = effectiveLyricLines(c, 4);
     out[`${name}/ass`] = sha(buildAssDocument(lines, musicLyricsAssStyle(c), musicLyricsAssOptions(c)));
     for (const time of [0.25, 0.6, 1.0, 1.55, 2.0, 2.3, 3.3]) out[`${name}/preview@${time}`] = sha(musicLyricsBlockHtml(c, lines, time));
-    out[`${name}/card`] = sha(renderMusicLyricsHtml({ ...c, lyrics: { status: "ready", lines: [] } }, assets));
+    out[`${name}/card`] = sha(withWholeInter(renderMusicLyricsHtml({ ...c, lyrics: { status: "ready", lines: [] } }, assets)));
   }
   if (options.pixels) {
     const { prepareMusicLyricsRender } = await import("../../apps/video-renderer/src/music-lyrics");

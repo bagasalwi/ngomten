@@ -9,7 +9,7 @@
  *  - knob:    Now Playing's progress knob (captured as its own image, moved by ffmpeg).
  * No scripts. Logos and the social footer come from the workspace brand (BrandRenderAssets).
  */
-import { brandLogos, brandSocialFooterHtml, type BrandRenderAssets } from "./brand";
+import { brandFontFace, brandLogos, brandSocialFooterHtml, type BrandRenderAssets } from "./brand";
 import { CJK_CHAR } from "./timed-text";
 import { ASS_INTER_EM, musicCardTitle } from "./music-lyrics";
 import { LYRICS_FONT_URL, lyricsFont } from "./lyrics-fonts";
@@ -50,7 +50,7 @@ export function musicLayoutOverlayFonts(config: MusicLayoutConfig): string[] {
   return out;
 }
 function fontFaces(assets: MusicLayoutAssets, families: string[]): string {
-  const inter = `@font-face{font-family:Inter;src:url('${esc(assets.font)}') format('woff2');font-weight:100 900;font-display:block}`;
+  const inter = brandFontFace(assets.font);
   return inter + families.map((family) => {
     const font = lyricsFont(family);
     if (!font.stem) return "";

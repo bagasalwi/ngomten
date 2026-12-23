@@ -329,6 +329,21 @@ export function brandSocialFooterHtml(brand: WorkspaceBrand, options: { fontSize
 // Reels templates (Reels Card, Music, Highlight) draw from one asset set.
 
 export const BRAND_FONT_URL = "/fonts/InterVariable.woff2";
+/** The Latin letters of the same font, 67 KB instead of 344 (scripts/build-app-fonts.py). */
+export const BRAND_FONT_LATIN_URL = "/fonts/app/inter-latin-v1.woff2";
+const BRAND_FONT_LATIN = "U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+2122,U+2190-2193,U+2212";
+/** Every other character. */
+const BRAND_FONT_REST = "U+0100-0130,U+0132-0151,U+0154-1FFF,U+2070-20AB,U+20AD-2121,U+2123-218F,U+2194-2211,U+2213-10FFFF";
+
+/**
+ * The Inter of a reels design. A preview loads the Latin file, and the whole font only for a letter
+ * outside it; both have the same outlines and widths. The renderer hands in the whole font (a data
+ * URI) and gets it for everything.
+ */
+export function brandFontFace(font: string): string {
+  const face = (url: string, range = "") => `@font-face{font-family:Inter;src:url('${esc(url)}') format('woff2');font-weight:100 900;font-display:block${range ? `;unicode-range:${range}` : ""}}`;
+  return font === BRAND_FONT_URL ? face(font, BRAND_FONT_REST) + face(BRAND_FONT_LATIN_URL, BRAND_FONT_LATIN) : face(font);
+}
 
 export interface BrandRenderAssets extends BrandAssets {
   font: string;

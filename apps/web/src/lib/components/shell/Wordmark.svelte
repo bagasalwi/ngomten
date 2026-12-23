@@ -9,4 +9,4 @@
   let { class: className = "", mark = true }: { class?: string; mark?: boolean } = $props();
 </script>
 
-<span class="inline-flex items-center gap-[.34em] leading-none tracking-tight {className}">{#if mark}<BrandMark tight class="h-[1.05em] w-auto shrink-0" />{/if}<span class="font-serif font-semibold italic" aria-label="Ngomten">ngomten</span></span>
+<span class="inline-flex items-center gap-[.34em] leading-none tracking-tight {className}">{#if mark}<BrandMark tight class="h-[1.05em] w-auto shrink-0" />{/if}<span class="font-wordmark font-semibold italic" aria-label="Ngomten">ngomten</span></span>

@@ -13,6 +13,7 @@ import { captureReelsCard, reelsCardFfmpegArgs } from "../../apps/video-renderer
 import { captureMusicLyrics, prepareMusicLyricsRender } from "../../apps/video-renderer/src/music-lyrics";
 import { resolveReelsCard, resolveMusicLyrics } from "../../packages/template-engine/src";
 import { renderAll } from "./record-mokultur-baseline";
+import { withWholeInter } from "./legacy-google-fonts";
 import { MOKULTUR, mokulturFileAssets } from "./mokultur-brand";
 const { chromium } = createRequire(new URL("../../apps/video-renderer/package.json", import.meta.url))("playwright");
 
@@ -28,7 +29,7 @@ const frames = async (mp4: string) => sha(await run(["ffmpeg", "-v", "error", "-
 
 export async function recordReelsMusicBaseline(): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
-  for (const [name, value] of Object.entries(await renderAll(MOKULTUR))) if (/^(reels|music)\//.test(name)) out[`input/${name}`] = sha(value);
+  for (const [name, value] of Object.entries(await renderAll(MOKULTUR))) if (/^(reels|music)\//.test(name)) out[`input/${name}`] = sha(withWholeInter(value));
   const dir = await mkdtemp(join(tmpdir(), "reels-music-baseline-"));
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
   const brand = await mokulturFileAssets();

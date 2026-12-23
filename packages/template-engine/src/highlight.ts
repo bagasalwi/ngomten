@@ -7,7 +7,7 @@
  */
 import { validReelsBrandUrl } from "./reels-card";
 import { dropUnsafeColors } from "./css-safety";
-import { brandLogos, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets } from "./brand";
+import { brandFontFace, brandLogos, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets } from "./brand";
 
 export const HIGHLIGHT_ID = "tmpl_highlight_reels";
 export const HIGHLIGHT_SLUG = "highlight-reels";
@@ -149,7 +149,7 @@ export function renderHighlightHtml(config: HighlightConfig, assets: HighlightAs
   const footerInner = c.footerType === "none" ? "" : footerImage ? `<img src="${esc(footerImage)}" alt="" style="display:block;width:100%;max-height:120px;object-fit:contain">`
     : c.footerType === "official-socials" ? brandSocialFooterHtml(assets.brand, { fontSize: "20px", color: c.headlineColor }) : "";
   const footer = footerInner ? `<div id="hl-footer" style="position:absolute;left:${(1080 - c.footerWidth) / 2}px;bottom:${c.footerBottom}px;width:${c.footerWidth}px;opacity:${c.footerOpacity}">${footerInner}</div>` : "";
-  return `<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:Inter;src:url('${esc(assets.font)}') format('woff2');font-weight:100 900;font-display:block}*{box-sizing:border-box}html,body{margin:0;width:1080px;height:1920px;background:transparent;overflow:hidden}body{position:relative}</style></head><body data-frame-top="${c.frameTop}" data-frame-height="${frameH}">${mask}${logos}${headline}${label}${footer}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${brandFontFace(assets.font)}*{box-sizing:border-box}html,body{margin:0;width:1080px;height:1920px;background:transparent;overflow:hidden}body{position:relative}</style></head><body data-frame-top="${c.frameTop}" data-frame-height="${frameH}">${mask}${logos}${headline}${label}${footer}</body></html>`;
 }
 
 /**

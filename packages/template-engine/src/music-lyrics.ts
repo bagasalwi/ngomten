@@ -9,7 +9,7 @@ import { blurBackdropFilter } from "./blur-backdrop";
 import { dropUnsafeColors } from "./css-safety";
 import { CJK_CHAR, LYRICS_STYLE_DEFAULTS, balancedBreaks, estimateTextWidth, karaokeMainSpans, karaokeRomajiSpans, wrapCjkText, type KaraokeSpan, type TimedTextOptions, type TimedTextStyle } from "./timed-text";
 import { LYRICS_CJK_FALLBACK, LYRICS_FONT_DEFAULT, isLyricsFontFamily, lyricsCssFamily, lyricsFont } from "./lyrics-fonts";
-import { brandLogos, brandMusicBadge, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets, type WorkspaceBrand } from "./brand";
+import { brandFontFace, brandLogos, brandMusicBadge, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets, type WorkspaceBrand } from "./brand";
 
 export const MUSIC_LYRICS_ID = "tmpl_song_lyrics";
 export const MUSIC_LYRICS_SLUG = "song-lyrics";
@@ -285,7 +285,7 @@ export function renderMusicLyricsHtml(config: MusicLyricsConfig, assets: MusicLy
     ${badge}${title}${artist}
     ${credit || footerHtml ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:${c.footerGap}px;margin-top:${Math.round(c.cardGap / 2)}px">${credit}${footerHtml}</div>` : ""}
   </section>`;
-  return `<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:Inter;src:url('${esc(assets.font)}') format('woff2');font-weight:100 900;font-display:block}*{box-sizing:border-box}html,body{margin:0;width:1080px;height:1920px;background:transparent;overflow:hidden}body{position:relative}</style></head><body>${logo}${card}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${brandFontFace(assets.font)}*{box-sizing:border-box}html,body{margin:0;width:1080px;height:1920px;background:transparent;overflow:hidden}body{position:relative}</style></head><body>${logo}${card}</body></html>`;
 }
 
 /** DOM measurement used in both preview and capture after fonts and images load. */

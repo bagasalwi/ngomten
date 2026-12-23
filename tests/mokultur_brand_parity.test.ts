@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import baseline from "./fixtures/mokultur_brand_baseline.json";
 import defaultsBaseline from "./fixtures/mokultur_template_defaults_baseline.json";
 import { renderAll, sha256 } from "./helpers/record-mokultur-baseline";
-import { withLegacyGoogleFonts } from "./helpers/legacy-google-fonts";
+import { withLegacyGoogleFonts, withWholeInter } from "./helpers/legacy-google-fonts";
 import { mokulturBrandFromMigration, TEST_BRAND } from "./helpers/mokultur-brand";
 import { normalizeBrand, EMPTY_BRAND, resolveTemplateConfig, templateSlug } from "../packages/template-engine/src";
 
@@ -34,7 +34,7 @@ describe("Mokultur render parity", () => {
     const expected = (baseline as any).cases as Record<string, { sha256: string; length: number }>;
     expect(Object.keys(rendered).sort()).toEqual(Object.keys(expected).sort());
     const mismatches = Object.entries(expected).filter(([name, { sha256: hash }]) => {
-      const same = sha256(withLegacyGoogleFonts(rendered[name])) === hash;
+      const same = sha256(withLegacyGoogleFonts(withWholeInter(rendered[name]))) === hash;
       release(rendered, name);
       return !same;
     }).map(([name]) => name);

@@ -6,7 +6,7 @@
 export const REELS_CAPTION_ZONE = 420;
 /** The card's distance from the bottom that keeps it just above the caption zone. */
 export const REELS_SAFE_CARD_BOTTOM = REELS_CAPTION_ZONE + 16;
-import { brandCategory, brandLogos, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets, type WorkspaceBrand } from "./brand";
+import { brandCategory, brandFontFace, brandLogos, brandRenderAssets, brandSocialFooterHtml, type BrandRenderAssets, type WorkspaceBrand } from "./brand";
 import { blurBackdropFilter } from "./blur-backdrop";
 import { dropUnsafeColors } from "./css-safety";
 import { keptRange, shownBetween, type MediaPiece } from "./media-pieces";
@@ -299,7 +299,7 @@ export function renderReelsCardHtml(config: ReelsCardConfig, layer: ReelsCardLay
     ${credit || footerHtml ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:${c.footerGap}px">${credit}${footerHtml}</div>` : ""}
   </section>`;
   const showLogo = layer === "all" || layer === "logo", showCard = layer === "all" || layer === "card";
-  return `<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:Inter;src:url('${esc(assets.font)}') format('woff2');font-weight:100 900;font-display:block}*{box-sizing:border-box}html,body{margin:0;width:1080px;height:1920px;background:transparent;overflow:hidden}body{position:relative}</style></head><body>${showLogo ? logo : ""}${inserts}${showCard ? card : ""}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${brandFontFace(assets.font)}*{box-sizing:border-box}html,body{margin:0;width:1080px;height:1920px;background:transparent;overflow:hidden}body{position:relative}</style></head><body>${showLogo ? logo : ""}${inserts}${showCard ? card : ""}</body></html>`;
 }
 
 /** One insert: the photo in its box (rounded, shadowed), or a dashed note when its image is not there. */

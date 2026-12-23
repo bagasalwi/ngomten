@@ -10,7 +10,7 @@
  * workspace brand (BrandRenderAssets); every font is a local file (Inter, Noto Serif JP, Noto Sans
  * JP, Oswald from /fonts/lyrics, or data URIs in the renderer).
  */
-import { brandLogos, brandSocialFooterHtml, type BrandRenderAssets } from "./brand";
+import { brandFontFace, brandLogos, brandSocialFooterHtml, type BrandRenderAssets } from "./brand";
 import { CJK_CHAR } from "./timed-text";
 import { LYRICS_FONT_URL, lyricsFont } from "./lyrics-fonts";
 import { boldRuns } from "./music-layouts";
@@ -59,7 +59,7 @@ export function reelsDesignFonts(config: ReelsDesignConfig): string[] {
   return [...out];
 }
 function fontFaces(assets: ReelsDesignAssets, families: string[]): string {
-  const inter = `@font-face{font-family:Inter;src:url('${esc(assets.font)}') format('woff2');font-weight:100 900;font-display:block}`;
+  const inter = brandFontFace(assets.font);
   return inter + families.map((family) => {
     const font = lyricsFont(family);
     if (!font.stem || font.family !== family) return "";

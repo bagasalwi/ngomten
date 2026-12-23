@@ -7,6 +7,7 @@ import { parseByteRange } from "../apps/web/src/lib/http-range";
 import { compareVsBox, reelsClips, reelsDesignDuration, resolveReelsDesign, type ReelsDesignKind } from "../packages/template-engine/src";
 import { captureReelsDesign, probeReelsMedia, reelsDesignFfmpegArgs } from "../apps/video-renderer/src/reels-designs";
 import { MOKULTUR, mokulturFileAssets } from "./helpers/mokultur-brand";
+import { viteAliases } from "./helpers/vite-aliases";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
 /**
@@ -102,7 +103,7 @@ test("reels designs: the preview and the MP4 draw the same frame", async () => {
   await run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0x0000FF:s=1280x720:r=30:d=3", "-f", "lavfi", "-i", "sine=frequency=660:duration=3",
     "-vf", "drawbox=x=640:y=0:w=640:h=720:color=0xFFFF00:t=fill", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", videoB]);
   const files = ["rd-parity.html", "rd-parity.ts", "rd-parity.vite.ts"].map((name) => resolve(root, name));
-  await writeFile(files[2], `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; import tailwindcss from "@tailwindcss/vite"; export default defineConfig({publicDir:"static",plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:{"$lib": ${JSON.stringify(resolve(root, "src/lib"))}}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
+  await writeFile(files[2], `import { defineConfig } from "vite"; import { svelte } from "@sveltejs/vite-plugin-svelte"; import tailwindcss from "@tailwindcss/vite"; export default defineConfig({publicDir:"static",plugins:[tailwindcss(),svelte({configFile:false})],resolve:{alias:${JSON.stringify(viteAliases(root))}},server:{host:"127.0.0.1",port:${PORT},strictPort:true}});`);
   await writeFile(files[0], '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link href="/fonts/google/app.css" rel="stylesheet"></head><body><div id="app"></div><script type="module" src="/rd-parity.ts"></script></body></html>');
   await writeFile(files[1], `
     import { mount } from 'svelte';

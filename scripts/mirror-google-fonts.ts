@@ -8,7 +8,7 @@
  * writes the CSS with the same @font-face rules, its URLs pointing at /fonts/google/. It also
  * regenerates packages/template-engine/src/fonts/nunito-sans.ts (the editorial Nunito Sans rules,
  * inlined by the editorial templates) and sources.json.
- * Afterwards rerun tests/local_fonts.test.ts and the render parity tests.
+ * Afterwards run scripts/build-app-fonts.py, tests/local_fonts.test.ts and the render parity tests.
  */
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
@@ -32,7 +32,7 @@ export const STYLESHEETS = {
   "news-overlay.css": "family=Inter:wght@400;500;600;700;800;900&family=Nunito+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap",
   /** packages/template-engine/src/editorial-style.ts (embedded, see nunito-sans.ts). */
   "nunito-sans.css": "family=Nunito+Sans:wght@400;500;600;700;800;900&display=swap",
-  /** apps/web/src/routes/+page.svelte: the public landing page's serif headings. */
+  /** The app's serif. Pages do not link it: scripts/build-app-fonts.py cuts static/fonts/app/ from its files. */
   "landing.css": "family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,500;1,6..72,600&display=swap",
 } as const;
 
