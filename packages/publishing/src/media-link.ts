@@ -3,7 +3,7 @@ import { secretsKeys } from "./secrets";
 
 /**
  * Short-lived public links to stored post media, for Meta's servers: the official Instagram API
- * downloads every picture and video from a URL, while /api/storage keeps social/ uploads private.
+ * (a Facebook Page gets the files themselves, see facebook.ts) downloads every picture and video from a URL, while /api/storage keeps social/ uploads private.
  * A link names one storage key and its expiry, signed with a key derived from SOCIAL_SECRETS_KEY;
  * /api/social/media/<token>/<name> serves it until it expires.
  */

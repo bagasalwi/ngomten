@@ -1,12 +1,21 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fakeGraph, type Call } from "./helpers/fake-graph";
 import { FACEBOOK_COPY, facebookReelFits, publishToFacebook, type FacebookPublishInput } from "../packages/publishing/src/facebook";
 import type { MetaSecret } from "../packages/publishing/src/meta";
 
 // Posts to a Facebook Page through Meta's API: which call each kind makes, and what every failure means.
 const secret: MetaSecret = { method: "meta_token", pageAccessToken: "EAAsecretTOKEN", pageId: "P1", igUserId: "178", graphVersion: "v26.0" };
-const img = (n = 1) => ({ url: `https://app.example/api/social/media/t${n}/a${n}.jpg`, type: "image" as const });
-const vid = (duration = 40, size = { width: 1080, height: 1920 }) => ({ url: "https://app.example/api/social/media/v/v.mp4", type: "video" as const, duration, fps: 30, ...size });
+// Real files: Ngomten sends the bytes. Facebook never fetches from this site (its robots.txt may forbid it).
+const dir = mkdtempSync(join(tmpdir(), "ngomten-fb-"));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+const VIDEO = "0123456789abcdefghijklmnopqrstuvwxyz";
+writeFileSync(join(dir, "v.mp4"), VIDEO);
+for (const n of [1, 2, 3]) writeFileSync(join(dir, `a${n}.jpg`), `jpeg ${n}`);
+const img = (n = 1) => ({ path: join(dir, `a${n}.jpg`), type: "image" as const });
+const vid = (duration = 40, size = { width: 1080, height: 1920 }) => ({ path: join(dir, "v.mp4"), type: "video" as const, duration, fps: 30, ...size });
 
 function clock() {
   let t = new Date("2026-12-22T10:00:00Z").getTime();
@@ -25,7 +34,13 @@ function pageFor(statuses: any[] = [uploaded, live], extra: Record<string, (call
     "POST /P1/video_reels": phase("video_reels"),
     "POST /P1/video_stories": phase("video_stories"),
     "POST /video-upload/v26.0/V1": () => ({ json: { success: true } }),
-    "POST /P1/videos": () => ({ json: { id: "V1" } }),
+    // A long video in pieces of 10 bytes, as Facebook asks for them.
+    "POST /P1/videos": (call) => {
+      const at = Number(call.body?.get("start_offset") || 0) + (call.files.video_file_chunk?.size || 0);
+      const next = { start_offset: String(at), end_offset: String(Math.min(at + 10, VIDEO.length)) };
+      const step = call.body?.get("upload_phase");
+      return { json: step === "start" ? { upload_session_id: "U1", video_id: "V1", ...next } : step === "transfer" ? next : { success: true } };
+    },
     "GET /V1": (call) => (call.url.includes("permalink_url") ? { json: { id: "V1", permalink_url: "/reel/V1/" } } : { json: { id: "V1", status: statuses[Math.min(n++, statuses.length - 1)] } }),
     "POST /P1/photos": (call) => (call.body?.get("published") === "false" ? { json: { id: `PH${++photos}` } } : { json: { id: "PH1", post_id: "P1_9" } }),
     "POST /P1/feed": () => ({ json: { id: "P1_10" } }),
@@ -41,7 +56,7 @@ const steps = (g: ReturnType<typeof fakeGraph>) => g.calls.map((c) => `${c.metho
 const refuse = (code: number, message = "no", more: Record<string, unknown> = {}) => () => ({ status: 400, json: { error: { message, code, ...more } } });
 
 describe("publishing to a Facebook Page", () => {
-  test("Reels: start, Meta downloads the file, finish, wait until it is out, permalink", async () => {
+  test("Reels: start, the file, finish, wait until it is out, permalink", async () => {
     const g = pageFor();
     const result = await run(g, { kind: "reels", media: [vid()], caption: "Halo #anime" });
     expect(result).toEqual({ outcome: "published", result: { id: "V1", url: "https://www.facebook.com/reel/V1/" } });
@@ -50,14 +65,38 @@ describe("publishing to a Facebook Page", () => {
     expect([finish.get("upload_phase"), finish.get("video_id"), finish.get("video_state"), finish.get("description")]).toEqual(["finish", "V1", "PUBLISHED", "Halo #anime"]);
   });
 
-  test("the upload names the file in a header, with the token only in Authorization", async () => {
-    let headers: Headers | null = null;
+  test("Reels and Story: the video itself is sent, never an address to fetch it from; the token only in Authorization", async () => {
+    for (const kind of ["reels", "story"] as const) {
+      const g = pageFor();
+      await run(g, { kind, media: [vid()], caption: "" });
+      const upload = g.calls[1];
+      expect(await upload.raw!.text()).toBe(VIDEO);
+      expect([upload.headers.get("offset"), upload.headers.get("file_size"), upload.headers.get("authorization")]).toEqual(["0", String(VIDEO.length), "OAuth EAAsecretTOKEN"]);
+      expect(upload.headers.has("file_url")).toBe(false);
+      expect(upload.url).not.toContain("EAA");
+    }
+  });
+
+  test("no call hands Facebook an address of this site, and no file name shows where it is stored", async () => {
+    const posts: FacebookPublishInput[] = [
+      { kind: "reels", media: [vid()], caption: "" }, { kind: "reels", media: [vid(108)], caption: "" }, { kind: "story", media: [vid()], caption: "" },
+      { kind: "story", media: [img()], caption: "" }, { kind: "photo", media: [img()], caption: "" }, { kind: "carousel", media: [img(1), img(2)], caption: "" },
+    ];
+    for (const post of posts) {
+      const g = pageFor();
+      expect((await run(g, post)).outcome).toBe("published");
+      for (const call of g.calls) {
+        expect([call.body?.has("url") ?? false, call.body?.has("file_url") ?? false]).toEqual([false, false]);
+        for (const file of Object.values(call.files)) expect(file.name).not.toContain("/");
+      }
+    }
+  });
+
+  test("a file that is gone stops the post before anything is sent", async () => {
     const g = pageFor();
-    const fetch = (async (input: any, init?: RequestInit) => { if (String(input).includes("rupload")) headers = new Headers(init?.headers); return g.fetch(input, init); }) as typeof globalThis.fetch;
-    await publishToFacebook(secret, { kind: "reels", media: [vid()], caption: "" }, { fetch, env: {}, ...clock() });
-    expect(headers!.get("file_url")).toBe(vid().url);
-    expect(headers!.get("authorization")).toBe("OAuth EAAsecretTOKEN");
-    expect(g.calls[1].url).not.toContain("EAA");
+    const result = await run(g, { kind: "carousel", media: [img(1), { path: join(dir, "hilang.jpg"), type: "image" }], caption: "" });
+    expect(result).toEqual({ outcome: "failed", message: FACEBOOK_COPY.fileGone });
+    expect(g.calls).toHaveLength(0);
   });
 
   test("an upload address outside facebook.com never gets the token", async () => {
@@ -71,9 +110,27 @@ describe("publishing to a Facebook Page", () => {
     const g = pageFor([{ video_status: "processing", processing_phase: { status: "in_progress" } }, live]);
     const result = await run(g, { kind: "reels", media: [vid(108)], caption: "Panjang" });
     expect(result.outcome).toBe("published");
-    expect(steps(g)[0]).toBe("POST /P1/videos");
-    expect(g.calls[0].body?.get("file_url")).toBe(vid().url);
-    expect(g.calls[0].body?.get("description")).toBe("Panjang");
+    const sent = g.calls.filter((c) => c.url.includes("/P1/videos"));
+    expect(sent.map((c) => c.body?.get("upload_phase"))).toEqual(["start", "transfer", "transfer", "transfer", "transfer", "finish"]);
+    expect(sent[0].body?.get("file_size")).toBe(String(VIDEO.length));
+    // In order, whole, and no piece larger than Facebook asked for.
+    const pieces = await Promise.all(sent.slice(1, -1).map((c) => c.files.video_file_chunk.text()));
+    expect([pieces.join(""), Math.max(...pieces.map((piece) => piece.length))]).toEqual([VIDEO, 10]);
+    expect(sent.slice(1).every((c) => c.body?.get("upload_session_id") === "U1")).toBe(true);
+    expect(sent.at(-1)!.body?.get("description")).toBe("Panjang");
+    expect(sent.every((c) => new URL(c.url).hostname === "graph-video.facebook.com")).toBe(true);
+  });
+
+  test("a long video cut off while uploading was never posted; an upload that stops moving ends", async () => {
+    const start = { json: { upload_session_id: "U1", video_id: "V1", start_offset: "0", end_offset: "10" } };
+    const long: FacebookPublishInput = { kind: "reels", media: [vid(108)], caption: "" };
+    const lost = pageFor(undefined, { "POST /P1/videos": (call) => (call.body?.get("upload_phase") === "start" ? start : new TypeError("fetch failed")) });
+    expect((await run(lost, long)).outcome).toBe("retry");
+    const stuck = pageFor(undefined, { "POST /P1/videos": () => start });
+    expect(await run(stuck, long)).toEqual({ outcome: "failed", message: FACEBOOK_COPY.stuck });
+    expect(stuck.calls).toHaveLength(2);
+    const unclear = pageFor(undefined, { "POST /P1/videos": (call) => (call.body?.get("upload_phase") === "finish" ? new TypeError("fetch failed") : { json: { upload_session_id: "U1", video_id: "V1", start_offset: "36", end_offset: "36" } }) });
+    expect((await run(unclear, long)).outcome).toBe("uncertain");
   });
 
   test("what fits a Facebook Reels", () => {
@@ -84,13 +141,15 @@ describe("publishing to a Facebook Page", () => {
     expect(facebookReelFits(vid(30, { width: 480, height: 854 }))).toBe(false);
     expect(facebookReelFits(vid(30, { width: 1000, height: 3000 }))).toBe(false);
     // Unknown length: the normal video way takes any length.
-    expect(facebookReelFits({ url: "x", type: "video" })).toBe(false);
+    expect(facebookReelFits({ path: "x", type: "video" })).toBe(false);
   });
 
   test("a photo with its caption; the post's own link", async () => {
     const g = pageFor();
     expect(await run(g, { kind: "photo", media: [img()], caption: "Baris 1\nBaris 2" })).toEqual({ outcome: "published", result: { id: "P1_9", url: "https://www.facebook.com/P1/posts/9" } });
-    expect(g.calls[0].body?.get("url")).toBe(img().url);
+    expect([g.calls[0].files.source.name, g.calls[0].files.source.type, await g.calls[0].files.source.text()]).toEqual(["a1.jpg", "image/jpeg", "jpeg 1"]);
+    // The request sets its own multipart boundary.
+    expect(g.calls[0].contentType).toBeNull();
     expect(g.calls[0].body?.get("caption")).toBe("Baris 1\nBaris 2");
     expect(g.calls[0].body?.has("published")).toBe(false);
   });

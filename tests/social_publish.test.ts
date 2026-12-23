@@ -317,8 +317,27 @@ describe("Meta token accounts", () => {
     test("a Reels carries its length and size (Reels or normal video), then its own Story", async () => {
       const { log, deps } = metaHarness(pageBundle({ kind: "reels", shareToStory: true }, reel), live);
       await publishTarget({ publicationId: "pub_f" }, deps);
-      expect(log.page[0].input).toEqual({ kind: "reels", caption: "Halo", media: [{ url: "https://x.example/api/social/media/T/r.mp4", type: "video", duration: 42, width: 1080, height: 1920, fps: 30 }] });
+      expect(log.page[0].input).toEqual({ kind: "reels", caption: "Halo", media: [{ path: "/data/content/c/r.mp4", type: "video", duration: 42, width: 1080, height: 1920, fps: 30 }] });
       expect(log.stories).toEqual([{ id: "V1", mode: "same" }]);
+    });
+
+    test("the Page is sent the files: no public link is needed, and copies are tidied whatever happens", async () => {
+      for (const reply of [live, new Error("boom")]) {
+        const { log, deps } = metaHarness(pageBundle(), reply, { link: () => { throw new MediaLinkConfigError("PUBLIC_APP_URL"); } });
+        let tidied = 0;
+        deps.repo.localFiles = async (keys) => ({ paths: keys.map((key) => `/data/${key}`), cleanup: async () => { tidied++; } });
+        await publishTarget({ publicationId: "pub_f" }, deps);
+        expect(log.page[0].input.media).toEqual([{ path: "/data/social/ws_a/meta_pub_1_0.jpg", type: "image" }]);
+        expect([tidied, log.cleaned]).toEqual([1, 1]);
+      }
+    });
+
+    test("a stored file that is gone fails plainly, with nothing sent", async () => {
+      const { log, deps } = metaHarness(pageBundle({ kind: "reels" }, reel), live);
+      deps.repo.localFiles = async () => { throw new Error("ENOENT /var/lib/x"); };
+      await publishTarget({ publicationId: "pub_f" }, deps);
+      expect(log.page).toEqual([]);
+      expect(log.targets.at(-1)).toMatchObject({ status: "failed", error: "File media post ini tidak ditemukan di server; belum ada yang dikirim." });
     });
 
     test("its Story sends its own file without a caption, and queues no further Story", async () => {

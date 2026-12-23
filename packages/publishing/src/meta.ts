@@ -52,15 +52,23 @@ export function masked(value: unknown, token: string): unknown {
   return value;
 }
 
-export function metaGraph(token: string, deps: MetaDeps = {}) {
+/** A file sent inside a call (multipart), with the name Meta sees. */
+export interface MetaFile { blob: Blob; name: string }
+/** `host`: graph-video.facebook.com for a Page's long videos. */
+export function metaGraph(token: string, deps: MetaDeps = {}, host = "graph.facebook.com") {
   const doFetch = deps.fetch ?? fetch;
-  const base = `https://graph.facebook.com/${metaGraphVersion(deps.env ?? process.env)}`;
+  const base = `https://${host}/${metaGraphVersion(deps.env ?? process.env)}`;
   const timeoutMs = deps.callTimeoutMs ?? CALL_TIMEOUT_MS;
-  async function call<T>(method: "GET" | "POST", path: string, params: Record<string, string> = {}): Promise<T> {
+  async function call<T>(method: "GET" | "POST", path: string, params: Record<string, string> = {}, files?: Record<string, MetaFile>): Promise<T> {
     const url = new URL(`${base}${path.startsWith("/") ? path : `/${path}`}`);
     let init: RequestInit = { method, signal: AbortSignal.timeout(timeoutMs) };
     if (method === "GET") {
       for (const [key, value] of Object.entries({ ...params, access_token: token })) url.searchParams.set(key, value);
+    } else if (files) {
+      const form = new FormData();
+      for (const [key, value] of Object.entries({ ...params, access_token: token })) form.append(key, value);
+      for (const [key, file] of Object.entries(files)) form.append(key, new File([file.blob], file.name, { type: file.blob.type }));
+      init = { ...init, body: form };
     } else {
       init = { ...init, headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...params, access_token: token }).toString() };
     }
@@ -84,7 +92,7 @@ export function metaGraph(token: string, deps: MetaDeps = {}) {
   }
   return {
     get: <T>(path: string, params?: Record<string, string>) => call<T>("GET", path, params),
-    post: <T>(path: string, params: Record<string, string>) => call<T>("POST", path, params),
+    post: <T>(path: string, params: Record<string, string>, files?: Record<string, MetaFile>) => call<T>("POST", path, params, files),
   };
 }
 

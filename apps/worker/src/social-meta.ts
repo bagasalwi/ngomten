@@ -6,8 +6,8 @@ import type { SocialDeps, TargetBundle } from "./social";
 
 /**
  * The worker's side of an Instagram account connected with a Meta token, and of its Facebook Page:
- * Instagram's daily API quota, the files Meta downloads (JPEG copies, 3:4 padded to 4:5 for
- * Instagram's feed, behind 2-hour signed links), and the call. The publish itself and its error
+ * Instagram's daily API quota, the files (JPEG copies, 3:4 padded to 4:5 for Instagram's feed;
+ * Instagram downloads them from 2-hour signed links, a Page is sent the files), and the call. The publish itself and its error
  * classes live in @ngomten/publishing (meta.ts, facebook.ts).
  */
 const DAY_MS = 86_400_000;
@@ -87,18 +87,30 @@ export async function publishViaMeta(bundle: TargetBundle, secret: MetaSecret, d
     return { result: { outcome: "failed", message: `Media belum bisa disiapkan untuk ${name}: ${error instanceof Error ? error.message : String(error)}` } };
   }
   try {
+    const caption = kind === "story" ? "" : post.caption;
+    if (facebook) {
+      let local: Awaited<ReturnType<typeof deps.repo.localFiles>>;
+      try {
+        local = await deps.repo.localFiles(prepared.files.map((file) => file.storageKey));
+      } catch {
+        return { result: { outcome: "failed", message: FACEBOOK_COPY.fileGone } };
+      }
+      try {
+        // A video's length and size decide whether it goes out as a Reels or a normal video.
+        const media = prepared.files.map(({ type }, i) => ({
+          path: local.paths[i], type, ...(type === "video" ? { duration: files[i]?.duration, width: files[i]?.width, height: files[i]?.height, fps: files[i]?.fps } : {}),
+        }));
+        return { result: await deps.meta.publishPage(secret, { kind, media, caption }) };
+      } finally {
+        await local.cleanup();
+      }
+    }
     let media: Array<{ url: string; type: "image" | "video" }>;
     try {
       media = prepared.files.map((file) => ({ url: deps.meta!.link(file.storageKey), type: file.type }));
     } catch (error) {
       if (error instanceof MediaLinkConfigError) return { result: { outcome: "failed", message: error.message } };
       throw error;
-    }
-    const caption = kind === "story" ? "" : post.caption;
-    if (facebook) {
-      // A video's length and size decide whether it goes out as a Reels or a normal video.
-      const facts = media.map((item, i) => (item.type === "video" ? { ...item, duration: files[i]?.duration, width: files[i]?.width, height: files[i]?.height, fps: files[i]?.fps } : item));
-      return { result: await deps.meta.publishPage(secret, { kind, media: facts, caption }) };
     }
     const collaborators = kind === "story" ? [] : (Array.isArray(options.collaborators) ? options.collaborators.map(String) : []);
     const result = await deps.meta.publish(secret, { kind, media, caption, collaborators });

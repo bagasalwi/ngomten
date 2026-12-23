@@ -187,13 +187,17 @@ caption and time as Instagram, its own status, Coba lagi, throttle and Story
 
   | Post | Calls |
   |---|---|
-  | Video of 3–90 s, 9:16 to 16:9, short side ≥ 540 px | `/{page}/video_reels`: start, the file by `file_url` on `rupload.facebook.com`, finish |
-  | Any other video | `/{page}/videos` with `file_url` |
-  | Photo | `/{page}/photos` |
+  | Video of 3–90 s, 9:16 to 16:9, short side ≥ 540 px | `/{page}/video_reels`: start, the file itself to `rupload.facebook.com`, finish |
+  | Any other video | `/{page}/videos` on `graph-video.facebook.com`: start, the file in the pieces Facebook asks for, finish |
+  | Photo | `/{page}/photos`, the picture in the request (`source`) |
   | Carousel (2–20 photos) | unpublished `/{page}/photos`, then `/{page}/feed` with `attached_media` |
   | Story | `/{page}/photo_stories` or `/{page}/video_stories` (3–60 s) |
 
   A carousel with a video is refused in the form. Pictures keep their shape (no 4:5 padding).
+- **The files are sent, never fetched:** Facebook can also download from an address (`file_url`, `url`),
+  but refuses sites whose `robots.txt` restricts it, and Cloudflare's managed `robots.txt` does. On 23
+  Dec 2026 a Reels failed that way ("403 Restricted by robots.txt"). Instagram still downloads its media
+  from the signed links: its API takes pictures only that way.
 - **Never twice:** no answer, or Meta's "unknown error", after the publishing call makes the target
   "Perlu dicek", as does a video still processing after 15 minutes; Coba lagi then asks to look at the
   Page first. Anything before that call is tried again (up to 3 times) or fails with Meta's reason.
