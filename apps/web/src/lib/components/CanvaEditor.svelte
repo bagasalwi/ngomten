@@ -15,7 +15,7 @@
   import { ui } from "$lib/ui-classes";
   import { playableVideoSrc } from "$lib/playable-video";
   import { onMount, onDestroy } from "svelte";
-  import { EditHistory, historyKey, outsideTextInput } from "$lib/editor-history";
+  import { EditHistory, historyKey, outsideTextInput, takenBack } from "$lib/editor-history";
   import { workspaceHeight } from "$lib/workspace-height";
   import { REELS_CARD_DEFAULTS, TWEET_THEMES, isReelsCard, isReelsCoverTemplate, validateReelsCard, resolveReelsCard } from "@ngomten/template-engine";
   import ReelsCardControls from "./ReelsCardControls.svelte";
@@ -611,11 +611,12 @@
     activeTemplateId = LAYERS_REEL_TEMPLATE_ID;
     const size = layerDocSize(template.doc);
     // The server copies the design from the workspace's template; the copy here shows it at once.
-    config = { ...config, layoutStyle: LAYERS_REEL_STYLE, variantId: "classic", layerTemplateId: template.id, layerTemplateName: template.name, layerDoc: template.doc, aspectRatio: "9:16", width: size.width, height: size.height };
+    const { editLayerDoc: _edit, restoreLayerDoc: _restore, layerDocEdited: _edited, ...rest } = config;
+    config = { ...rest, layoutStyle: LAYERS_REEL_STYLE, variantId: "classic", layerTemplateId: template.id, layerTemplateName: template.name, layerDoc: template.doc, aspectRatio: "9:16", width: size.width, height: size.height };
     triggerAutoSave();
     toast(`Template diganti ke ${template.name}`, {
       description: "Teks dan media tetap tersimpan. Gaya mengikuti template baru.",
-      action: { label: "Urungkan", onClick: () => { config = before.config; activeTemplateId = before.templateId; triggerAutoSave(); } },
+      action: { label: "Urungkan", onClick: () => { config = takenBack(before.config); activeTemplateId = before.templateId; triggerAutoSave(); } },
     });
   }
   async function refreshLayersReel() {
@@ -623,7 +624,7 @@
     clearTimeout(saveTimeout);
     // The server copies the template's latest version (config.refreshLayerDoc is never stored).
     try {
-      const { editLayerDoc: _edit, layerDocEdited: _edited, ...rest } = config;
+      const { editLayerDoc: _edit, restoreLayerDoc: _restore, layerDocEdited: _edited, ...rest } = config;
       await onSave({ ...rest, refreshLayerDoc: true }, activeTemplateId);
       config = { ...rest, layerDoc: layersReelSource.doc };
       toast("Desain kembali ke versi terbaru template.");
@@ -801,7 +802,7 @@
     applyPresetNow(preset);
     toast(`Template diganti ke ${preset.name}`, {
       description: "Teks dan media tetap tersimpan. Gaya mengikuti template baru.",
-      action: { label: "Urungkan", onClick: () => { config = before.config; activeTemplateId = before.templateId; triggerAutoSave(); } },
+      action: { label: "Urungkan", onClick: () => { config = takenBack(before.config); activeTemplateId = before.templateId; triggerAutoSave(); } },
     });
   }
   function applyPresetNow(preset: typeof presets[0]) {
@@ -1010,7 +1011,7 @@
     if (!target) return;
     applyingConfigHistory = true;
     try {
-      config = { ...target.config };
+      config = takenBack(target.config);
       activeTemplateId = target.templateId || activeTemplateId;
       configKnown = designPoint();
       triggerAutoSave();

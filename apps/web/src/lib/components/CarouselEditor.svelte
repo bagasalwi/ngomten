@@ -40,8 +40,8 @@
   import { titleIdeasFor } from "$lib/title-ideas";
   import AddSlideGallery from "./editor/AddSlideGallery.svelte";
   import { inView } from "$lib/in-view";
-  import { EditHistory, historyKey, outsideTextInput } from "$lib/editor-history";
-  import { dropIndex, lookOnto, movePage, orderToRestore, pickPages, resolvePageId, type PageEdit } from "$lib/page-strip";
+  import { EditHistory, historyKey, outsideTextInput, takenBack } from "$lib/editor-history";
+  import { dropIndex, lookOnto, movePage, orderToRestore, pageBefore, pickPages, resolvePageId, singleSteps, type PageEdit } from "$lib/page-strip";
   import { pressStart, pressTravel, type Pressed } from "$lib/press-drag";
   import { SLIDE_LAYOUTS, SLIDE_TYPE_LABELS } from "$lib/slide-layouts";
   import { toast } from "svelte-sonner";
@@ -198,6 +198,7 @@
   let layerDocTimer: ReturnType<typeof setTimeout> | undefined;
   let layerDocFlush: (() => Promise<void>) | null = null;
   function setOwnLayerDoc(next: LayerDoc) {
+    history.record(templateStateNow());
     layerDocDraft = next;
     const revision = ++layerDocRevision;
     const run = async () => {
@@ -229,11 +230,12 @@
     if (!(await confirmAction(latest
       ? { title: "Pakai versi terbaru template?", description: "Desain konten ini diganti dengan versi template yang sekarang. Posisi, ukuran, font, warna, dan kaca yang Anda ubah untuk konten ini hilang. Teks dan foto tetap.", confirmLabel: "Pakai versi terbaru" }
       : { title: "Kembalikan desain ke template?", description: "Posisi, ukuran, font, warna, dan kaca yang Anda ubah untuk konten ini kembali seperti di template. Teks dan foto tetap.", confirmLabel: "Kembalikan" }))) return;
+    const undoPoint = templateStateNow();
     clearTimeout(layerDocTimer);
     layerDocFlush = null;
     layerDocRevision += 1;
     layerDocDraft = null;
-    await refreshLayerDesign();
+    await refreshLayerDesign(undoPoint);
   }
   $: previewOutput = layerDocDraft && output ? { ...output, config: { ...(output.config || {}), layerDoc: layerDocDraft } } : output;
   $: layerDoc = isLayers ? (() => { const parsed = normalizeLayerDoc(layerDocDraft ?? output?.config?.layerDoc); return "doc" in parsed ? parsed.doc : null; })() : null;
@@ -324,9 +326,12 @@
 
   // --- Slide selection ---
   let selectedSlideId = "";
+  /** Where the open page stands: when it is removed, the page that takes its place opens (or the last). */
+  let openPlace = 0;
   $: {
-    if (!selectedSlideId && currentSlides.length > 0) selectedSlideId = currentSlides[0].id;
-    else if (selectedSlideId && !currentSlides.some((s: any) => s.id === selectedSlideId) && currentSlides.length > 0) selectedSlideId = currentSlides[0].id;
+    const place = currentSlides.findIndex((slide: any) => slide.id === selectedSlideId);
+    if (place >= 0) openPlace = place;
+    else if (currentSlides.length > 0) selectedSlideId = currentSlides[Math.min(openPlace, currentSlides.length - 1)].id;
   }
   $: currentSlide = currentSlides.find((s: any) => s.id === selectedSlideId);
   $: slideIndex = currentSlides.findIndex((slide: any) => slide.id === selectedSlideId);
@@ -382,27 +387,32 @@
     if (next) selectedSlideId = next.id;
   }
 
-  // --- Undo / redo: one history across the pages of this output (texts, photos, page styles, and
-  // the pages themselves: their order, a page added, a page removed; page-strip.ts) ---
+  // --- Undo / redo: one history for this output: its pages' texts, photos and looks, the pages
+  // themselves (their order, a page added, a page removed; page-strip.ts) and its design (the
+  // template, a brand kit, a builder design's own copy). Whatever changes any of these records the
+  // state before it: trackPage for one page, setPagesAsStep for several, templateStateNow for the design. ---
   type PageSnapshot = { slideId: string; content: Record<string, any>; styleOverrides: Record<string, any> };
+  type SingleStep = ReturnType<typeof singleSteps>[number];
   const history = new EditHistory<PageEdit>();
   /** A page that was removed and brought back has a new id: its older undo points find it here. */
   const pageAliases = new Map<string, string>();
   const pageNow = (id: string) => currentSlides.find((item: any) => item.id === resolvePageId(pageAliases, id));
   const orderNow = (): string[] => currentSlides.map((slide: any) => slide.id);
-  /** The template in use, its settings and each page's own look: the undo point of a template switch. */
-  const templateStateNow = (): Extract<PageEdit, { kind: "template" }> => ({ kind: "template", config: clone(output?.config), templateId: output?.templateId || "", name: output?.name,
+  /** The design in use (its template, settings and a change to a builder design still on its way) and each page's own look: the undo point of whatever changes the design. */
+  const templateStateNow = (): Extract<PageEdit, { kind: "template" }> => ({ kind: "template", config: clone({ ...(output?.config || {}), ...(layerDocDraft ? { layerDoc: layerDocDraft, layerDocEdited: true } : {}) }), templateId: output?.templateId || "", name: output?.name,
     pageStyles: currentSlides.map((slide: any) => ({ id: slide.id as string, styleOverrides: clone(slide.styleOverrides) })) });
-  /** What undo needs to bring a page back: its kind, text, look and the page it follows. */
-  const removedEntry = (slide: any): Extract<PageEdit, { kind: "removed" }> => {
-    const index = currentSlides.findIndex((item: any) => item.id === slide.id);
-    return { kind: "removed", page: { templateSlideType: slide.templateSlideType, content: clone(slide.content), styleOverrides: clone(slide.styleOverrides) }, oldId: slide.id, afterId: index > 0 ? currentSlides[index - 1].id : "" };
-  };
+  /** What undo needs to bring a page back: its kind, text, look and the pages before it. */
+  const removedEntry = (slide: any): Extract<PageEdit, { kind: "removed" }> => ({
+    kind: "removed", oldId: slide.id, before: orderNow().slice(0, Math.max(0, orderNow().indexOf(slide.id))),
+    page: { templateSlideType: slide.templateSlideType, content: clone(slide.content), styleOverrides: clone(slide.styleOverrides) },
+  });
   const historyState = history.state;
   const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value ?? {}));
+  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});
   const snapshotOf = (slide: any): PageSnapshot => ({ slideId: slide.id, content: clone(slide.content), styleOverrides: clone(slide.styleOverrides) });
   /** Each page's last saved state: the undo point for whatever change comes next. */
   const lastKnown = new Map<string, PageSnapshot>();
+  const knowPages = () => { for (const slide of currentSlides) lastKnown.set(slide.id, snapshotOf(slide)); };
   let applyingHistory = false;
   let historyOutput = "";
   $: if ((output?.id || "") !== historyOutput) { historyOutput = output?.id || ""; history.clear(); lastKnown.clear(); pageAliases.clear(); }
@@ -416,136 +426,143 @@
     if (!applyingHistory && JSON.stringify(before) !== JSON.stringify(after)) history.record({ kind: "page", ...before });
     lastKnown.set(slideId, after);
   }
-  // One step at a time: a step reads the state the one before it left (the template, the pages),
-  // and that state arrives only after its save and the reload that follows. Ctrl+Z then Ctrl+Y in
-  // quick succession would otherwise compare against the old state and spend the step on nothing.
-  let historyQueue: Promise<void> = Promise.resolve();
-  function applyHistory(direction: "undo" | "redo"): Promise<void> {
-    const run = historyQueue.then(() => runHistory(direction));
-    historyQueue = run.catch(() => undefined);
+  /** What went wrong, in our words: a request that never arrived says "Failed to fetch" in the browser's. */
+  const reason = (error: unknown, fallback: string) => (error instanceof Error && error.message && !(error instanceof TypeError) ? error.message : fallback);
+  // One thing at a time: a step reads the state the one before it left (the design, the pages), and
+  // that state arrives only after its save and the reload that follows. Whatever changes the pages
+  // or the design waits in the same line as Ctrl+Z, so a key pressed while a page is still being
+  // removed acts after it, on it, and not on the change before.
+  let turns: Promise<unknown> = Promise.resolve();
+  function inTurn<T>(task: () => Promise<T>): Promise<T> {
+    const run = turns.then(tick).then(task);
+    turns = run.catch(() => undefined);
     return run;
   }
-  async function runHistory(direction: "undo" | "redo") {
-    // What the step leaves behind for the other direction: the state it replaces. For the pages
-    // themselves that is known only once the step is done, so it is filled in afterwards.
+  const applyHistory = (direction: "undo" | "redo"): Promise<void> => inTurn(() => runHistory(direction));
+  async function runHistory(direction: "undo" | "redo"): Promise<void> {
+    // The step for the other direction is known only once this one is done: it is filled in as it goes.
     const back: Extract<PageEdit, { kind: "batch" }> = { kind: "batch", steps: [] };
-    const currentFor = (target: PageEdit): PageEdit => {
-      if (target.kind !== "page") return back;
-      const slide = pageNow(target.slideId);
-      return slide ? { kind: "page", ...snapshotOf(slide) } : target;
-    };
-    const target = direction === "undo" ? history.undo(currentFor) : history.redo(currentFor);
+    const target = history[direction](() => back);
     if (!target) return;
-    if (target.kind !== "page") {
-      applyingHistory = true;
-      try {
-        await slideContentSave;
-        const undone = await applyPageStep(target);
-        if (undone) back.steps.push(undone);
-        // Already brought back from the notice: this step is spent, take the one before it.
-        else { applyingHistory = false; await runHistory(direction); return; }
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : direction === "undo" ? "Urungkan belum tersimpan. Coba lagi." : "Ulangi belum tersimpan. Coba lagi.");
-      } finally {
-        applyingHistory = false;
-      }
-      return;
-    }
-    const slide = pageNow(target.slideId);
-    if (!slide) { toast.info("Halaman itu sudah dihapus."); return; }
+    const left = singleSteps(target);
+    const page = left.length === 1 && left[0].kind === "page" ? pageNow(left[0].slideId) : null;
+    if (page) selectedSlideId = page.id;
     applyingHistory = true;
     try {
-      selectedSlideId = slide.id;
-      slide.content = clone(target.content);
-      slide.styleOverrides = clone(target.styleOverrides);
-      data = { ...data, slides: (data.slides || []).map((item: any) => item.id === slide.id ? { ...item, content: slide.content, styleOverrides: slide.styleOverrides } : item) };
-      lastKnown.set(slide.id, snapshotOf(slide));
-      slideSaveStatus = "saving";
-      const response = await send(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: slide.content, styleOverrides: slide.styleOverrides }) });
-      if (!response.ok) throw new Error();
-      markOutputEdited();
-      slideSaveStatus = "saved";
-      window.setTimeout(() => { if (slideSaveStatus === "saved") slideSaveStatus = "idle"; }, 2000);
-    } catch {
-      slideSaveStatus = "error";
-      toast.error(direction === "undo" ? "Urungkan belum tersimpan. Coba lagi." : "Ulangi belum tersimpan. Coba lagi.");
+      // Several steps done as one go back last first.
+      while (left.length) {
+        const undone = await applyPageStep(left[left.length - 1]);
+        left.pop();
+        if (undone) back.steps.push(undone);
+        await tick();
+      }
+    } catch (error) {
+      // Refused: what is left of the step waits where it was, so the same key tries it again.
+      history.putBack(direction, left.length === 1 ? left[0] : { kind: "batch", steps: left }, back.steps.length ? undefined : back);
+      toast.error(reason(error, direction === "undo" ? "Urungkan belum tersimpan. Coba lagi." : "Ulangi belum tersimpan. Coba lagi."));
+      return;
     } finally {
       applyingHistory = false;
     }
+    // Nothing was left to do (a notice's Urungkan had done it already): the step before it, then.
+    if (!back.steps.length) { history.drop(back); await runHistory(direction); }
   }
 
-  /** Does one step on the pages themselves and returns the step that takes it back (null: nothing was left to do). */
-  async function applyPageStep(target: PageEdit): Promise<PageEdit | null> {
-    if (target.kind === "batch") {
-      // Several steps done as one go back last first.
-      const steps: PageEdit[] = [];
-      for (const step of [...target.steps].reverse()) { const undone = await applyPageStep(step); if (undone) steps.push(undone); await tick(); }
-      return steps.length ? { kind: "batch", steps } : null;
+  /** Does one step and returns the step that takes it back (null: nothing was left to do). Throws when it is not stored; the pages are then as they were. */
+  async function applyPageStep(target: SingleStep): Promise<PageEdit | null> {
+    if (target.kind === "page") {
+      // A page's text and look: shown at once, taken back when it is not stored.
+      const slide = pageNow(target.slideId);
+      if (!slide) return null;
+      const url = `/api/slides/${slide.id}`, before = snapshotOf(slide), waiting = unsaved.has(url);
+      const show = (state: PageSnapshot) => {
+        const content = clone(state.content), styleOverrides = clone(state.styleOverrides);
+        data = { ...data, slides: (data.slides || []).map((item: any) => (item.id === slide.id ? { ...item, content, styleOverrides } : item)) };
+        lastKnown.set(slide.id, { slideId: slide.id, content: clone(content), styleOverrides: clone(styleOverrides) });
+      };
+      show(target);
+      slideSaveStatus = "saving";
+      const response = await send(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: target.content, styleOverrides: target.styleOverrides }) }).catch(() => null);
+      if (!response?.ok) {
+        show(before);
+        if (!waiting) unsaved.delete(url);
+        slideSaveStatus = unsaved.size ? "error" : "idle";
+        throw new Error("Perubahan halaman belum tersimpan. Coba lagi.");
+      }
+      markOutputEdited();
+      slideSaveStatus = "saved";
+      window.setTimeout(() => { if (slideSaveStatus === "saved") slideSaveStatus = "idle"; }, 2000);
+      return { kind: "page", ...before };
     }
-    if (target.kind === "template") {
-      // A template switch going back (or forward again): the template with its settings, then each page's own look.
-      const now = templateStateNow();
-      // Already taken back from the toast's Urungkan: this step is spent.
-      if (now.templateId === target.templateId && JSON.stringify(now.config) === JSON.stringify(target.config)) return null;
-      await saveConfig(target.config, target.templateId, target.name);
-      await setPageStyles(target.pageStyles.flatMap((page) => { const slide = pageNow(page.id); return slide ? [{ id: slide.id as string, styleOverrides: page.styleOverrides }] : []; }));
-      await tick();
-      for (const slide of currentSlides) lastKnown.set(slide.id, snapshotOf(slide));
-      return now;
-    }
+    if (target.kind === "template") return applyDesignStep(target);
+    if (target.kind === "removed" && target.done) return null;
+    if (target.kind === "added" && (!pageNow(target.slideId) || currentSlides.length <= 1)) return null;
+    // From here the pages are read from the server again: what is typed has to be there first.
+    await storeTyped();
     if (target.kind === "order") {
-      const now = orderNow();
-      await saveOrder(orderToRestore(target.slideIds, now, pageAliases));
+      const now = orderNow(), wanted = orderToRestore(target.slideIds, now, pageAliases);
+      if (same(wanted, now)) return null;
+      await saveOrder(wanted);
       return { kind: "order", slideIds: now };
     }
     if (target.kind === "removed") {
-      if (target.done) return null;
-      const id = await restoreSlide(target.page, resolvePageId(pageAliases, target.afterId));
-      if (!id) return null;
+      const id = await restoreSlide(target);
+      target.done = true;
       pageAliases.set(target.oldId, id);
       selectedSlideId = id;
       return { kind: "added", slideId: id };
     }
-    if (target.kind === "added") {
-      const slide = pageNow(target.slideId);
-      if (!slide || currentSlides.length <= 1) return null;
-      const entry = removedEntry(slide);
-      await removeSlide(slide.id);
-      return entry;
+    const entry = removedEntry(pageNow(target.slideId));
+    await removeSlide(entry.oldId);
+    return entry;
+  }
+
+  /** The design going back (or forward again): the template with its settings, a builder design's own copy, then each page's own look. */
+  async function applyDesignStep(target: Extract<PageEdit, { kind: "template" }>): Promise<PageEdit | null> {
+    if (layerDocFlush) await layerDocFlush();
+    await tick();
+    const now = templateStateNow();
+    const looksOf = (state: typeof target) => state.pageStyles.flatMap((page) => { const slide = pageNow(page.id); return slide && !same(slide.styleOverrides, page.styleOverrides) ? [{ id: slide.id as string, styleOverrides: page.styleOverrides }] : []; });
+    const saveDesign = (state: typeof target) => saveConfig(takenBack(state.config), state.templateId === output?.templateId ? undefined : state.templateId, state.name === output?.name ? undefined : state.name);
+    const sameDesign = now.templateId === target.templateId && same(now.config, target.config);
+    // Already taken back from a notice's Urungkan: this step is spent.
+    if (sameDesign && !looksOf(target).length) return null;
+    if (!sameDesign) { await storeTyped(); await saveDesign(target); await tick(); }
+    try { await setPageStyles(looksOf(target)); }
+    catch (error) {
+      // Not half a design: what did get through goes back to how it was.
+      await setPageStyles(looksOf(now)).catch(() => undefined);
+      if (!sameDesign) await saveDesign(now).catch(() => undefined);
+      throw error;
     }
-    // A page's text and look, as one of several pages changed together (a look pasted or applied to all).
-    const slide = pageNow(target.slideId);
-    if (!slide) return null;
-    const before: PageEdit = { kind: "page", ...snapshotOf(slide) };
-    const response = await send(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: target.content, styleOverrides: target.styleOverrides }) });
-    if (!response.ok) throw new Error("Perubahan halaman belum tersimpan. Coba lagi.");
-    const content = clone(target.content), styleOverrides = clone(target.styleOverrides);
-    data = { ...data, slides: (data.slides || []).map((item: any) => (item.id === slide.id ? { ...item, content, styleOverrides } : item)) };
-    lastKnown.set(slide.id, { slideId: slide.id, content: clone(content), styleOverrides: clone(styleOverrides) });
+    carouselTemplateMessage = "";
     markOutputEdited();
-    return before;
+    await tick();
+    knowPages();
+    return now;
   }
 
   /**
-   * Gives several pages a new look as one undo step, shown at once. Returns the step (for the
-   * notice's Urungkan), or null when nothing changed.
+   * Changes several pages (their look, their texts) as one undo step, shown once saved. Returns the
+   * step (for the notice's Urungkan), or null when nothing changed.
    */
-  async function setLooksAsStep(pages: Array<{ id: string; styleOverrides: Record<string, any> }>, failure: string): Promise<PageEdit | null> {
+  const setPagesAsStep = (pages: Array<{ id: string; content?: Record<string, any>; styleOverrides?: Record<string, any> }>, failure: string): Promise<PageEdit | null> => inTurn(async () => {
     const steps: PageEdit[] = [];
     const saved = new Map<string, Record<string, any>>();
     let failed = false;
-    await slideContentSave;
-    for (const page of pages) {
-      const slide = currentSlides.find((item: any) => item.id === page.id);
-      if (!slide || JSON.stringify(slide.styleOverrides || {}) === JSON.stringify(page.styleOverrides)) continue;
-      const response = await send(`/api/slides/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides: page.styleOverrides }) }).catch(() => null);
-      if (!response?.ok) { failed = true; break; }
+    for (const { id, ...patch } of pages) {
+      const slide = currentSlides.find((item: any) => item.id === id);
+      if (!slide || Object.entries(patch).every(([key, value]) => same(slide[key], value))) continue;
+      const url = `/api/slides/${id}`, waiting = unsaved.has(url);
+      const response = await send(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) }).catch(() => null);
+      // Not shown when it is not stored, so nothing on the screen is waiting for it.
+      if (!response?.ok) { if (!waiting) unsaved.delete(url); failed = true; break; }
       steps.push({ kind: "page", ...snapshotOf(slide) });
-      saved.set(page.id, page.styleOverrides);
-      lastKnown.set(page.id, { slideId: page.id, content: clone(slide.content), styleOverrides: clone(page.styleOverrides) });
+      saved.set(id, patch);
+      lastKnown.set(id, snapshotOf({ ...slide, ...patch }));
     }
     if (saved.size) {
-      data = { ...data, slides: (data.slides || []).map((slide: any) => (saved.has(slide.id) ? { ...slide, styleOverrides: saved.get(slide.id) } : slide)) };
+      data = { ...data, slides: (data.slides || []).map((slide: any) => (saved.has(slide.id) ? { ...slide, ...saved.get(slide.id) } : slide)) };
       markOutputEdited();
     }
     // What was saved before a failure is still one step, so it can be taken back.
@@ -553,7 +570,7 @@
     if (entry) history.record(entry, true);
     if (failed) throw new Error(failure);
     return entry;
-  }
+  });
   /** Urungkan in a notice: the step itself while it is still the last one. */
   const undoStepAction = (entry: PageEdit | null) => (entry ? { action: { label: "Urungkan", onClick: () => {
     if (history.peek() === entry) void applyHistory("undo");
@@ -574,7 +591,7 @@
     const targets = currentSlides.filter((slide: any) => (pickedIds.length ? pickedIds.includes(slide.id) : slide.id === selectedSlideId));
     applyingBranding = true;
     try {
-      const entry = await setLooksAsStep(targets.map((slide: any) => ({ id: slide.id, styleOverrides: lookOnto(look.styleOverrides, slide.styleOverrides, slide.templateSlideType === look.type) })), "Gaya belum tersimpan di semua halaman. Coba lagi.");
+      const entry = await setPagesAsStep(targets.map((slide: any) => ({ id: slide.id, styleOverrides: lookOnto(look.styleOverrides, slide.styleOverrides, slide.templateSlideType === look.type) })), "Gaya belum tersimpan di semua halaman. Coba lagi.");
       if (entry) toast.success(targets.length > 1 ? `Gaya ditempel di ${targets.length} halaman` : "Gaya ditempel", undoStepAction(entry));
       else toast.info("Gayanya sudah sama.");
     } catch (error) {
@@ -688,15 +705,36 @@
   }
   const saveConfig = (...args: Parameters<typeof onSaveOutputConfig>) => queued(() => onSaveOutputConfig(...args));
 
+  /** Every queued write done, and what did not get through sent once more (not for pages in `leaving`). True when all of it is stored. */
+  async function storeRest(leaving: string[] = []): Promise<boolean> {
+    await slideContentSave.catch(() => undefined);
+    const waiting = () => [...unsaved].filter((url) => !leaving.some((id) => url === `/api/slides/${id}`));
+    for (const url of waiting()) {
+      const slide = currentSlides.find((item: any) => url === `/api/slides/${item.id}`);
+      // A page that is gone has nothing left to save.
+      if (!slide) { unsaved.delete(url); continue; }
+      await send(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: slide.content, styleOverrides: slide.styleOverrides || {} }) }).catch(() => null);
+    }
+    if (!unsaved.size && slideSaveStatus === "error") { markOutputEdited(); slideSaveStatus = "saved"; }
+    return waiting().length === 0;
+  }
+  /** "Simpan lagi" in the note about a save that failed. */
+  async function saveAgain() {
+    if (!(await storeRest())) toast.error("Masih belum tersimpan. Periksa koneksi, lalu coba lagi.");
+  }
+  /** Before the pages are read from the server again: what is typed has to be there, or its older text would come back. */
+  async function storeTyped(leaving: string[] = []): Promise<void> {
+    if (!(await storeRest(leaving))) throw new Error("Perubahan terakhir belum tersimpan. Periksa koneksi, lalu coba lagi.");
+  }
+
   /**
-   * Resolves once every queued write is done: true when all of it is stored, false when a page's
-   * last save failed (the page then refuses to render what is not on the server).
+   * Resolves once every queued write is done: true when all of it is stored, false when a page
+   * could not be saved (the page then refuses to render what is not on the server).
    */
   export async function pendingSave(): Promise<boolean> {
     // A design change still waiting for its moment is saved now.
     if (layerDocFlush) await layerDocFlush();
-    await slideContentSave.catch(() => undefined);
-    return unsaved.size === 0;
+    return storeRest();
   }
 
   /** The server moves a rendered output back to "ready" on every slide edit; mirror it so the stale state shows immediately. */
@@ -822,62 +860,76 @@
   }
 
   const newPageLook = (styleOverrides: Record<string, any> | undefined) => pageLookForNewPage(design, styleOverrides);
+  const jsonHeaders = { "Content-Type": "application/json" };
+  /** A page more on the server; its id, or why there is none. */
+  async function postPage(url: string, failure: string, body?: object): Promise<string> {
+    const response = await send(url, { method: "POST", ...(body ? { headers: jsonHeaders, body: JSON.stringify(body) } : {}) });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || !payload?.slide?.id) throw new Error(payload?.message || payload?.error || failure);
+    return payload.slide.id as string;
+  }
   async function handleAddSlide(slideType: string) {
     const layout = SLIDE_LAYOUTS.find((item) => item.type === slideType);
     addingSlide = true;
     try {
-      const res = await send(`/api/outputs/${output.id}/slides`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(slideType.startsWith("layer:")
-          // A builder page keeps the category and source of the open page; the title starts empty.
-          ? { templateSlideType: "cover", content: { badge: currentSlide?.content?.badge || "", source: currentSlide?.content?.source || "", title: "", subtitle: "", image: "", cropX: 50, cropY: 50, layerPage: slideType.slice(6) }, insertAfterSlideId: selectedSlideId || undefined }
-          : { templateSlideType: slideType, content: layout ? layout.seed(currentSlide?.content || {}) : {}, insertAfterSlideId: selectedSlideId || undefined }),
+      await inTurn(async () => {
+        await storeTyped();
+        // Kutipan + Gambar and Judul Foto: the new page starts with the open page's look (logo, colours,
+        // frames, corners), without its title size and element positions. The Stiker kit: its page
+        // choices and fonts (kitLookForNewPage), since its text sizes and colours suit one kind of page.
+        const look = newPageLook(currentSlide?.styleOverrides);
+        const id = await postPage(`/api/outputs/${output.id}/slides`, "Halaman belum bisa ditambahkan. Coba lagi.", {
+          ...(slideType.startsWith("layer:")
+            // A builder page keeps the category and source of the open page; the title starts empty.
+            ? { templateSlideType: "cover", content: { badge: currentSlide?.content?.badge || "", source: currentSlide?.content?.source || "", title: "", subtitle: "", image: "", cropX: 50, cropY: 50, layerPage: slideType.slice(6) } }
+            : { templateSlideType: slideType, content: layout ? layout.seed(currentSlide?.content || {}) : {} }),
+          insertAfterSlideId: selectedSlideId || undefined,
+          ...(look && Object.keys(look).length ? { styleOverrides: look } : {}),
+        });
+        addSlideOpen = false;
+        await invalidateAll();
+        selectedSlideId = id;
+        history.record({ kind: "added", slideId: id }, true);
       });
-      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "Halaman belum bisa ditambahkan. Coba lagi.");
-      const { slide } = await res.json();
-      // Kutipan + Gambar and Judul Foto: the new page starts with the open page's look (logo, colours,
-      // frames, corners), without its title size and element positions. The Stiker kit: its page
-      // choices and fonts (kitLookForNewPage), since its text sizes and colours suit one kind of page.
-      const look = newPageLook(currentSlide?.styleOverrides);
-      if (look && Object.keys(look).length) await send(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides: look }) }).catch(() => null);
-      addSlideOpen = false;
-      await invalidateAll();
-      selectedSlideId = slide.id;
-      history.record({ kind: "added", slideId: slide.id }, true);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Halaman belum bisa ditambahkan. Coba lagi.");
+      toast.error(reason(error, "Halaman belum bisa ditambahkan. Coba lagi."));
     } finally {
       addingSlide = false;
     }
   }
 
   async function handleDuplicateSlide(slideId: string) {
-    const res = await send(`/api/slides/${slideId}/duplicate`, { method: "POST" });
-    if (res.ok) {
-      const { slide } = await res.json();
-      await invalidateAll();
-      selectedSlideId = slide.id;
-      history.record({ kind: "added", slideId: slide.id }, true);
+    try {
+      await inTurn(async () => {
+        await storeTyped();
+        const id = await postPage(`/api/slides/${slideId}/duplicate`, "Halaman gagal diduplikat. Coba lagi.");
+        await invalidateAll();
+        selectedSlideId = id;
+        history.record({ kind: "added", slideId: id }, true);
+      });
+    } catch (error) {
+      toast.error(reason(error, "Halaman gagal diduplikat. Coba lagi."));
     }
   }
 
   let deletingSlideId = "";
   async function handleDeleteSlide(slideId: string) {
     if (deletingSlideId || currentSlides.length <= 1) return;
-    const index = currentSlides.findIndex((slide: any) => slide.id === slideId);
-    if (index < 0) return;
-    // Undo over confirm (DESIGN.md, Destructive actions): the page goes at once; Ctrl + Z or the
-    // notice's Urungkan brings it back where it was, with its text, pictures and look.
-    const entry = removedEntry(currentSlides[index]);
     deletingSlideId = slideId;
     try {
-      await slideContentSave;
-      await removeSlide(slideId);
-      history.record(entry, true);
-      toast(`Halaman ${index + 1} dihapus`, { action: { label: "Urungkan", onClick: () => { void undoRemoval(entry); } } });
+      // Undo over confirm (DESIGN.md, Destructive actions): the page goes at once; Ctrl + Z or the
+      // notice's Urungkan brings it back where it was, with its text, pictures and look.
+      await inTurn(async () => {
+        const index = currentSlides.findIndex((slide: any) => slide.id === slideId);
+        if (index < 0 || currentSlides.length <= 1) return;
+        await storeTyped([slideId]);
+        const entry = removedEntry(currentSlides[index]);
+        await removeSlide(slideId);
+        history.record(entry, true);
+        toast(`Halaman ${index + 1} dihapus`, { action: { label: "Urungkan", onClick: () => { void undoRemoval(entry); } } });
+      });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Halaman gagal dihapus. Coba lagi.");
+      toast.error(reason(error, "Halaman gagal dihapus. Coba lagi."));
     } finally {
       deletingSlideId = "";
     }
@@ -895,13 +947,12 @@
   /** Urungkan in the notice of a delete: the same step as Ctrl + Z while it is the last one, else only these pages come back. */
   async function undoRemoval(entry: PageEdit) {
     if (history.peek() === entry) { await applyHistory("undo"); return; }
-    const removed = (entry.kind === "batch" ? [...entry.steps].reverse() : [entry]).filter((step): step is Extract<PageEdit, { kind: "removed" }> => step.kind === "removed" && !step.done);
-    for (const step of removed) {
-      step.done = true;
-      const id = await restoreSlide(step.page, resolvePageId(pageAliases, step.afterId));
-      if (id) { pageAliases.set(step.oldId, id); selectedSlideId = id; }
-      await tick();
-    }
+    await inTurn(async () => {
+      applyingHistory = true;
+      try { for (const step of singleSteps(entry).reverse()) { await applyPageStep(step); await tick(); } }
+      catch (error) { toast.error(reason(error, "Halaman tidak bisa dikembalikan. Coba lagi.")); }
+      finally { applyingHistory = false; }
+    });
   }
 
   // Several pages picked in the strip (Ctrl or Shift + click): duplicate or delete them together.
@@ -923,89 +974,87 @@
   }
   let pickBusy = false;
   async function deletePicked() {
-    const ids = orderNow().filter((id) => pickedIds.includes(id));
-    if (pickBusy || ids.length < 2 || ids.length >= currentSlides.length) return;
+    if (pickBusy) return;
     pickBusy = true;
     const steps: PageEdit[] = [];
     try {
-      await slideContentSave;
-      for (const id of ids) {
-        const slide = currentSlides.find((item: any) => item.id === id);
-        if (!slide) continue;
-        // Taken where the page is now, after the ones before it went: undo puts them back last first.
-        const entry = removedEntry(slide);
-        await removeSlide(id);
-        steps.push(entry);
-        await tick();
-      }
+      await inTurn(async () => {
+        const ids = orderNow().filter((id) => pickedIds.includes(id));
+        if (ids.length < 2 || ids.length >= currentSlides.length) return;
+        await storeTyped(ids);
+        try {
+          for (const id of ids) {
+            const slide = currentSlides.find((item: any) => item.id === id);
+            if (!slide) continue;
+            // Taken where the page is now, after the ones before it went: undo puts them back last first.
+            const entry = removedEntry(slide);
+            await removeSlide(id);
+            steps.push(entry);
+            await tick();
+          }
+        } finally {
+          // What went before a failure is still one step.
+          if (steps.length) {
+            const entry: PageEdit = { kind: "batch", steps };
+            history.record(entry, true);
+            toast(steps.length > 1 ? `${steps.length} halaman dihapus` : "Halaman dihapus", { action: { label: "Urungkan", onClick: () => { void undoRemoval(entry); } } });
+          }
+        }
+      });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Halaman gagal dihapus. Coba lagi.");
+      toast.error(reason(error, "Halaman gagal dihapus. Coba lagi."));
     } finally {
       pickBusy = false;
     }
-    if (!steps.length) return;
-    const entry: PageEdit = { kind: "batch", steps };
-    history.record(entry, true);
-    toast(`${steps.length} halaman dihapus`, { action: { label: "Urungkan", onClick: () => { void undoRemoval(entry); } } });
   }
   async function duplicatePicked() {
-    const ids = orderNow().filter((id) => pickedIds.includes(id));
-    if (pickBusy || ids.length < 2) return;
+    if (pickBusy) return;
     pickBusy = true;
-    const steps: PageEdit[] = [];
+    const made: string[] = [];
     try {
-      await slideContentSave;
-      for (const id of ids) {
-        const res = await send(`/api/slides/${id}/duplicate`, { method: "POST" });
-        if (!res.ok) throw new Error("Halaman gagal diduplikat. Coba lagi.");
-        const { slide } = await res.json();
-        steps.push({ kind: "added", slideId: slide.id });
-      }
+      await inTurn(async () => {
+        const ids = orderNow().filter((id) => pickedIds.includes(id));
+        if (ids.length < 2) return;
+        await storeTyped();
+        try { for (const id of ids) made.push(await postPage(`/api/slides/${id}/duplicate`, "Halaman gagal diduplikat. Coba lagi.")); }
+        finally {
+          await invalidateAll();
+          if (made.length) history.record({ kind: "batch", steps: made.map((slideId) => ({ kind: "added", slideId })) }, true);
+          await tick();
+        }
+      });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Halaman gagal diduplikat. Coba lagi.");
+      toast.error(reason(error, "Halaman gagal diduplikat. Coba lagi."));
     } finally {
-      await invalidateAll();
       pickBusy = false;
     }
-    if (!steps.length) return;
-    history.record({ kind: "batch", steps }, true);
-    await tick();
-    const made = steps.map((step) => (step.kind === "added" ? step.slideId : "")).filter(Boolean);
+    if (!made.length) return;
     pickedIds = made;
     pickAnchor = made[0];
     selectedSlideId = made[0];
     toast(`${made.length} halaman diduplikat`);
   }
 
-  /** The page is added again after the page it followed (or first); its new id, or "" when it could not be. */
-  async function restoreSlide(removed: { templateSlideType: string; content: Record<string, any>; styleOverrides: Record<string, any> }, previousId: string): Promise<string> {
-    const json = { "Content-Type": "application/json" };
-    try {
-      const response = await send(`/api/outputs/${output.id}/slides`, { method: "POST", headers: json, body: JSON.stringify({ templateSlideType: removed.templateSlideType, content: removed.content, ...(previousId ? { insertAfterSlideId: previousId } : {}) }) });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload?.slide?.id) throw new Error(payload?.message || payload?.error || "Halaman tidak bisa dikembalikan.");
-      if (Object.keys(removed.styleOverrides).length) await send(`/api/slides/${payload.slide.id}`, { method: "PATCH", headers: json, body: JSON.stringify({ styleOverrides: removed.styleOverrides }) });
-      // It was the first page: there is nothing to insert it after, so it moves to the front.
-      if (!previousId) {
-        await send(`/api/outputs/${output.id}/slides/reorder`, { method: "POST", headers: json, body: JSON.stringify({ slideIds: [payload.slide.id, ...currentSlides.map((slide: any) => slide.id).filter((id: string) => id !== payload.slide.id)] }) });
-      }
-      await invalidateAll();
-      toast("Halaman dikembalikan.");
-      return payload.slide.id as string;
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Halaman tidak bisa dikembalikan.");
-      return "";
-    }
+  /** The page is added again where it was, as it was (one request, so all of it or nothing). Its new id. */
+  async function restoreSlide(step: Extract<PageEdit, { kind: "removed" }>): Promise<string> {
+    const after = pageBefore(step.before, orderNow(), pageAliases);
+    const id = await postPage(`/api/outputs/${output.id}/slides`, "Halaman tidak bisa dikembalikan. Coba lagi.", { ...step.page, ...(after ? { insertAfterSlideId: after } : {}), restore: true });
+    await invalidateAll();
+    toast("Halaman dikembalikan.", { id: "page-restored" });
+    return id;
   }
 
-  /** Saves pages' own looks (styleOverrides) and shows them at once. */
+  /** Saves pages' own looks (styleOverrides) and shows what is stored; throws when one is not. */
   async function setPageStyles(pages: Array<{ id: string; styleOverrides: Record<string, any> }>) {
+    const saved = new Map<string, Record<string, any>>();
     for (const page of pages) {
-      const response = await send(`/api/slides/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ styleOverrides: page.styleOverrides }) });
-      if (!response.ok) throw new Error("Gaya halaman gagal disimpan.");
+      const url = `/api/slides/${page.id}`, waiting = unsaved.has(url);
+      const response = await send(url, { method: "PATCH", headers: jsonHeaders, body: JSON.stringify({ styleOverrides: page.styleOverrides }) }).catch(() => null);
+      if (!response?.ok) { if (!waiting) unsaved.delete(url); break; }
+      saved.set(page.id, page.styleOverrides);
     }
-    const next = new Map(pages.map((page) => [page.id, page.styleOverrides]));
-    if (next.size) data = { ...data, slides: (data.slides || []).map((slide: any) => (next.has(slide.id) ? { ...slide, styleOverrides: next.get(slide.id) } : slide)) };
+    if (saved.size) data = { ...data, slides: (data.slides || []).map((slide: any) => (saved.has(slide.id) ? { ...slide, styleOverrides: saved.get(slide.id) } : slide)) };
+    if (saved.size < pages.length) throw new Error("Gaya halaman gagal disimpan. Coba lagi.");
   }
 
   /** Shows the pages in this order at once, then saves it. */
@@ -1018,14 +1067,18 @@
   }
   /** A new order of the pages (a drag in the strip, the move buttons): one undo step. */
   async function reorderSlides(ids: string[]) {
-    const before = orderNow();
-    if (ids.length !== before.length || ids.join("\n") === before.join("\n")) return;
-    history.record({ kind: "order", slideIds: before }, true);
+    if (same(ids, orderNow())) return;
     try {
-      await slideContentSave;
-      await saveOrder(ids);
+      await inTurn(async () => {
+        // Pages that came or went while this waited keep their place after the ones named.
+        const before = orderNow(), wanted = orderToRestore(ids, before, pageAliases);
+        if (same(wanted, before)) return;
+        await storeTyped();
+        await saveOrder(wanted);
+        history.record({ kind: "order", slideIds: before }, true);
+      });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Urutan halaman gagal disimpan. Coba lagi.");
+      toast.error(reason(error, "Urutan halaman gagal disimpan. Coba lagi."));
     }
   }
   const handleMoveSlide = (index: number, direction: "up" | "down") => reorderSlides(movePage(orderNow(), index, direction === "up" ? index - 1 : index + 1));
@@ -1077,54 +1130,53 @@
     const template = carouselTemplateOptions.find((item) => item.id === nextTemplateId);
     if (!template) return;
     const layerTemplateId = nextTemplateId.startsWith("layer:") ? nextTemplateId.slice(6) : "";
-
-    const currentConfig = output.config || {};
-    const generatedOutputNames = [...IMAGE_DESIGNS.map((definition) => definition.name), ...layerTemplates.map((item) => item.name), currentConfig.layerTemplateName]
-      .filter(Boolean).flatMap((name) => [`Gambar Tunggal: ${name}`, `Carousel: ${name}`]);
-    const nextOutputName = generatedOutputNames.includes(output.name)
-      ? `${currentImageMode === "single" ? "Gambar Tunggal" : "Carousel"}: ${template.label}`
-      : undefined;
-    const preservedConfig = Object.fromEntries(
-      ["imageMode", "variantId", "sourceAssetIds", "aiSynced"].filter((key) => currentConfig[key] !== undefined).map((key) => [key, currentConfig[key]])
-    );
-
-    const before = { config: JSON.parse(JSON.stringify(currentConfig)), templateId: output.templateId, name: output.name };
-    // Each page's own look belongs to the template it was made in (its layout keys would even keep
-    // the old layout): the pages start from the new template, and Kembalikan puts their look back.
-    const pageStyles: Array<{ id: string; styleOverrides: Record<string, any> }> = currentSlides.filter((slide: any) => Object.keys(slide.styleOverrides || {}).length)
-      .map((slide: any) => ({ id: slide.id as string, styleOverrides: JSON.parse(JSON.stringify(slide.styleOverrides)) as Record<string, any> }));
-    const undoPoint = templateStateNow();
-    let stylesCleared = false;
     isChangingCarouselTemplate = true;
     carouselTemplateMessage = "";
     carouselTemplateError = false;
     try {
-      await slideContentSave;
-      await setPageStyles(pageStyles.map(({ id }) => ({ id, styleOverrides: {} })));
-      stylesCleared = true;
-      // A builder design: the server copies the document from the workspace's template.
-      if (layerTemplateId) await saveConfig({ ...preservedConfig, imageTemplateId: LAYERS_TEMPLATE_ID, layerTemplateId, autoGenerated: false }, LAYERS_TEMPLATE_ID, nextOutputName);
-      else await saveConfig({
-        ...getBuiltInTemplateDefaults(nextTemplateId),
-        ...(template.defaultConfig || {}),
-        ...preservedConfig,
-        imageTemplateId: nextTemplateId,
-        autoGenerated: false,
-      }, nextTemplateId, nextOutputName);
-      // Ctrl+Z takes the switch back too (as in the Reels editor), not only the toast's Urungkan.
-      history.record(undoPoint, true);
-      await tick();
-      for (const slide of currentSlides) lastKnown.set(slide.id, snapshotOf(slide));
-      carouselTemplateMessage = `Template diubah ke ${template.label}. Isi halaman tetap tersimpan.`;
-      toast(`Template diganti ke ${template.label}`, {
-        description: "Teks dan gambar tetap. Gaya mengikuti template baru.",
-        action: { label: "Urungkan", onClick: () => { void saveConfig(before.config, before.templateId, before.name).then(() => setPageStyles(pageStyles)).then(() => { carouselTemplateMessage = "Template dikembalikan."; }); } },
+      await inTurn(async () => {
+        // A change to a builder design that was still on its way is saved first: it is part of what Ctrl+Z brings back.
+        if (layerDocFlush) { await layerDocFlush(); await tick(); }
+        await storeTyped();
+        const currentConfig = output.config || {};
+        const generatedOutputNames = [...IMAGE_DESIGNS.map((definition) => definition.name), ...layerTemplates.map((item) => item.name), currentConfig.layerTemplateName]
+          .filter(Boolean).flatMap((name) => [`Gambar Tunggal: ${name}`, `Carousel: ${name}`]);
+        const nextOutputName = generatedOutputNames.includes(output.name)
+          ? `${currentImageMode === "single" ? "Gambar Tunggal" : "Carousel"}: ${template.label}`
+          : undefined;
+        const preservedConfig = Object.fromEntries(
+          ["imageMode", "variantId", "sourceAssetIds", "aiSynced"].filter((key) => currentConfig[key] !== undefined).map((key) => [key, currentConfig[key]])
+        );
+        // Each page's own look belongs to the template it was made in (its layout keys would even keep
+        // the old layout): the pages start from the new template, and Urungkan puts their look back.
+        const undoPoint = templateStateNow();
+        const looks = undoPoint.pageStyles.filter((page) => Object.keys(page.styleOverrides).length);
+        try {
+          await setPageStyles(looks.map(({ id }) => ({ id, styleOverrides: {} })));
+          // A builder design: the server copies the document from the workspace's template.
+          if (layerTemplateId) await saveConfig({ ...preservedConfig, imageTemplateId: LAYERS_TEMPLATE_ID, layerTemplateId, autoGenerated: false }, LAYERS_TEMPLATE_ID, nextOutputName);
+          else await saveConfig({
+            ...getBuiltInTemplateDefaults(nextTemplateId),
+            ...(template.defaultConfig || {}),
+            ...preservedConfig,
+            imageTemplateId: nextTemplateId,
+            autoGenerated: false,
+          }, nextTemplateId, nextOutputName);
+        } catch (error) {
+          // The switch did not happen: the pages keep the look they had.
+          await tick();
+          await setPageStyles(looks.filter((page) => !same(pageNow(page.id)?.styleOverrides, page.styleOverrides))).catch(() => undefined);
+          throw error;
+        }
+        history.record(undoPoint, true);
+        await tick();
+        knowPages();
+        carouselTemplateMessage = `Template diubah ke ${template.label}. Isi halaman tetap tersimpan.`;
+        toast(`Template diganti ke ${template.label}`, { description: "Teks dan gambar tetap. Gaya mengikuti template baru.", ...undoStepAction(undoPoint) });
       });
     } catch (error) {
-      // The switch did not happen: the pages keep the look they had.
-      if (stylesCleared) await setPageStyles(pageStyles).catch(() => undefined);
       carouselTemplateError = true;
-      carouselTemplateMessage = error instanceof Error ? error.message : "Gagal mengganti template.";
+      carouselTemplateMessage = reason(error, "Gagal mengganti template.");
     } finally {
       isChangingCarouselTemplate = false;
     }
@@ -1132,15 +1184,18 @@
 
   /** Builder designs: take the template's latest saved version (texts and images stay). */
   let refreshingLayer = false;
-  async function refreshLayerDesign() {
+  async function refreshLayerDesign(undoPoint: PageEdit) {
     if (!isLayers || refreshingLayer) return;
     refreshingLayer = true;
     try {
-      await slideContentSave;
-      await saveConfig({ ...(output.config || {}), refreshLayerDoc: true }, LAYERS_TEMPLATE_ID);
-      toast("Desain kembali ke versi terbaru template.");
+      await inTurn(async () => {
+        await storeTyped();
+        await saveConfig({ ...(output.config || {}), refreshLayerDoc: true }, LAYERS_TEMPLATE_ID);
+        history.record(undoPoint, true);
+        toast("Desain kembali ke versi terbaru template.", undoStepAction(undoPoint));
+      });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Desain gagal diperbarui.");
+      toast.error(reason(error, "Desain gagal diperbarui."));
     } finally {
       refreshingLayer = false;
     }
@@ -1191,8 +1246,9 @@
     });
     await slideContentSave;
   }
-  async function applyBrandKitToCarousel(kit: BrandKitRecord) {
-    await slideContentSave.catch(() => undefined);
+  const applyBrandKitToCarousel = (kit: BrandKitRecord) => inTurn(async () => {
+    await storeTyped();
+    const undoPoint = templateStateNow();
     const beforeConfig = output.config || {};
     const afterConfig = { ...beforeConfig, editorialStyle: applyBrandKit("editorial", beforeConfig.editorialStyle || {}, kit.config, { design }) };
     // Pages without their own style inherit the output's editorialStyle, so they need no write.
@@ -1201,12 +1257,23 @@
     const after = new Map<string, any>(pages.map((slide: any) => [slide.id, applyBrandKitToSlideStyle(beforeConfig.editorialStyle, slide.styleOverrides, kit.config, design)]));
     await saveSlideStyles(after);
     await saveConfig(afterConfig);
+    history.record(undoPoint, true);
+    await tick();
+    knowPages();
     return async () => {
-      const current = new Map<string, any>(currentSlides.filter((slide: any) => after.has(slide.id)).map((slide: any) => [slide.id, revertBrandKit(slide.styleOverrides || {}, before.get(slide.id), after.get(slide.id))]));
-      await saveSlideStyles(current);
-      await saveConfig(revertBrandKit(output.config || {}, beforeConfig, afterConfig));
+      // Still the last change: the same step as Ctrl+Z. Later ones are kept: only the kit goes.
+      if (history.peek() === undoPoint) return applyHistory("undo");
+      return inTurn(async () => {
+        const current = new Map<string, any>(currentSlides.filter((slide: any) => after.has(slide.id)).map((slide: any) => [slide.id, revertBrandKit(slide.styleOverrides || {}, before.get(slide.id), after.get(slide.id))]));
+        const step = templateStateNow();
+        await saveSlideStyles(current);
+        await saveConfig(revertBrandKit(output.config || {}, beforeConfig, afterConfig));
+        history.record(step, true);
+        await tick();
+        knowPages();
+      });
     };
-  }
+  });
 
   // --- Image picker (one for every slot of the page) ---
   let showAssetPickerModal = false;
@@ -1325,7 +1392,7 @@
     applyingBranding = true;
     try {
       const others = currentSlides.filter((slide: any) => slide.id !== currentSlide.id);
-      const entry = await setLooksAsStep(others.map((slide: any) => ({ id: slide.id, styleOverrides: lookOnto(look, slide.styleOverrides, slide.templateSlideType === kind) })), "Gaya belum tersimpan di semua halaman. Coba lagi.");
+      const entry = await setPagesAsStep(others.map((slide: any) => ({ id: slide.id, styleOverrides: lookOnto(look, slide.styleOverrides, slide.templateSlideType === kind) })), "Gaya belum tersimpan di semua halaman. Coba lagi.");
       toast.success(`Gaya dipakai di ${others.length + 1} halaman`, undoStepAction(entry));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Gaya belum tersimpan di semua halaman. Coba lagi.");
@@ -1341,7 +1408,7 @@
     applyingBranding = true;
     try {
       const others = currentSlides.filter((slide: any) => slide.id !== currentSlide.id);
-      const entry = await setLooksAsStep(others.map((slide: any) => ({ id: slide.id, styleOverrides: { ...(slide.styleOverrides || {}), ...picked } })), "Logo dan footer belum tersimpan di semua halaman. Coba lagi.");
+      const entry = await setPagesAsStep(others.map((slide: any) => ({ id: slide.id, styleOverrides: { ...(slide.styleOverrides || {}), ...picked } })), "Logo dan footer belum tersimpan di semua halaman. Coba lagi.");
       toast.success(`Logo dan footer dipakai di ${others.length + 1} halaman`, undoStepAction(entry));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Logo dan footer belum tersimpan di semua halaman. Coba lagi.");
@@ -1353,42 +1420,18 @@
   // The article's site name as the Sumber of every page that shows one (not quote or closing pages).
   const slideTakesSource = (slide: any) => familyTakesCredit(output?.templateId, slide.templateSlideType) && !["quote", "closing"].includes(slide.templateSlideType) && slide.templateSlideType !== "fullImage";
   let applyingSource = false;
-  /** Puts one source line on every page that shows a source, with a toast to undo it. */
+  /** Puts one source line on every page that shows a source, as one undo step. */
   async function applySourceToAll(value: string = articleSource) {
     if (!value) return;
     applyingSource = true;
-    const previous = new Map<string, any>();
     try {
-      const updated = new Map<string, any>();
-      for (const slide of currentSlides.filter((item: any) => slideTakesSource(item) && item.content?.source !== value)) {
-        const content = { ...(slide.content || {}), source: value };
-        const response = await send(`/api/slides/${slide.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content }) });
-        if (!response.ok) throw new Error("Sumber belum tersimpan di semua halaman. Coba lagi.");
-        previous.set(slide.id, slide.content || {});
-        updated.set(slide.id, content);
-      }
-      if (!updated.size) return;
-      data = { ...data, slides: (data.slides || []).map((slide: any) => updated.has(slide.id) ? { ...slide, content: updated.get(slide.id) } : slide) };
-      markOutputEdited();
-      toast.success(updated.size > 1 ? `Sumber "${value}" dipakai di ${updated.size} halaman` : `Sumber diperbarui: ${value}`, { action: { label: "Urungkan", onClick: () => void restoreSources(previous) } });
+      const pages = currentSlides.filter((slide: any) => slideTakesSource(slide) && slide.content?.source !== value);
+      const entry = await setPagesAsStep(pages.map((slide: any) => ({ id: slide.id, content: { ...(slide.content || {}), source: value } })), "Sumber belum tersimpan di semua halaman. Coba lagi.");
+      if (entry) toast.success(pages.length > 1 ? `Sumber "${value}" dipakai di ${pages.length} halaman` : `Sumber diperbarui: ${value}`, undoStepAction(entry));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Sumber belum tersimpan di semua halaman. Coba lagi.");
+      toast.error(reason(error, "Sumber belum tersimpan di semua halaman. Coba lagi."));
     } finally {
       applyingSource = false;
-    }
-  }
-
-  /** Urungkan for applySourceToAll: each page gets its own earlier content back. */
-  async function restoreSources(previous: Map<string, any>) {
-    try {
-      for (const [id, content] of previous) {
-        const response = await send(`/api/slides/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content }) });
-        if (!response.ok) throw new Error();
-      }
-      data = { ...data, slides: (data.slides || []).map((slide: any) => previous.has(slide.id) ? { ...slide, content: previous.get(slide.id) } : slide) };
-      markOutputEdited();
-    } catch {
-      toast.error("Sumber lama belum kembali. Coba lagi.");
     }
   }
 
@@ -1504,6 +1547,7 @@
 
   /** Writes a slide's content or style by id (optimistic, after earlier edits); throws when it is not stored. */
   async function saveSlide(slideId: string, patch: { content?: Record<string, any>; styleOverrides?: Record<string, any> }) {
+    trackPage(slideId, patch);
     data = { ...data, slides: (data.slides || []).map((slide: any) => slide.id === slideId ? { ...slide, ...patch } : slide) };
     const revision = ++slideSaveRevision;
     slideSaveStatus = "saving";
@@ -1596,7 +1640,7 @@
   $: studioNotes = [
     ...(pendingRender ? [{ id: "pending-render", tone: "error", urgent: true, title: "Hasil render belum tersimpan ke Ngomten", text: `${renderMessage ? `${renderMessage} ` : ""}Download file ini agar tidak hilang.`, action: { label: "Download ke perangkat", disabled: isRendering || !onDownloadPendingRender, onSelect: () => onDownloadPendingRender?.() } }]
       : renderMessage && !isRendering ? [{ id: "render", tone: "error", urgent: true, title: "Render belum berhasil", text: renderMessage, testid: "render-note" }] : []),
-    ...(slideSaveStatus === "error" ? [{ id: "save", tone: "error", title: "Perubahan belum tersimpan", text: "Periksa koneksi, lalu ubah lagi halaman itu.", testid: "save-note" }] : []),
+    ...(slideSaveStatus === "error" ? [{ id: "save", tone: "error", title: "Perubahan belum tersimpan", text: "Periksa koneksi, lalu simpan lagi.", action: { label: "Simpan lagi", onSelect: () => void saveAgain() }, testid: "save-note" }] : []),
     ...(rankingIssue ? [{ id: "ranking", tone: "check", title: rankingIssue, testid: "ranking-issue" }] : []),
   ] as EditorNote[];
 </script>

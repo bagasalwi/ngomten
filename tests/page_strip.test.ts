@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { dropIndex, lookOnto, movePage, orderToRestore, pickPages, resolvePageId } from "../apps/web/src/lib/page-strip";
+import { dropIndex, lookOnto, movePage, orderToRestore, pageBefore, pickPages, resolvePageId } from "../apps/web/src/lib/page-strip";
 
 const cards = [0, 1, 2, 3].map((i) => ({ left: i * 110, width: 100 })); // middles at 50, 160, 270, 380
 
@@ -44,6 +44,20 @@ describe("the page strip: undo after pages came and went", () => {
     expect(orderToRestore(["c", "a", "b"], ["a", "b", "c"], new Map())).toEqual(["c", "a", "b"]);
     expect(orderToRestore(["c", "gone", "a"], ["a", "x", "c"], new Map())).toEqual(["c", "a", "x"]);
     expect(orderToRestore(["old", "a"], ["a", "new"], new Map([["old", "new"]]))).toEqual(["new", "a"]);
+  });
+});
+
+describe("the page strip: where a removed page goes back", () => {
+  test("after the page it followed, under whatever name that one has now", () => {
+    expect(pageBefore(["a", "b"], ["a", "b", "d"], new Map())).toBe("b");
+    expect(pageBefore(["a", "old"], ["a", "new", "d"], new Map([["old", "new"]]))).toBe("new");
+  });
+  test("when that page is gone too, after the nearest one before it", () => {
+    expect(pageBefore(["a", "b", "c"], ["a", "x", "d"], new Map())).toBe("a");
+  });
+  test("first when nothing that stood before it is left", () => {
+    expect(pageBefore([], ["b", "c"], new Map())).toBe("");
+    expect(pageBefore(["a"], ["b", "c"], new Map())).toBe("");
   });
 });
 

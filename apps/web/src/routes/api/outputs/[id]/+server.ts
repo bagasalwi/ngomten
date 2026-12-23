@@ -147,18 +147,25 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   // Template builder designs: the document comes from the workspace's own template (on a switch,
   // or when the editor asks for the latest version). The one other way in is the content's own
   // copy changed in an editor (Tata letak, "Edit desain konten ini"): config.editLayerDoc, checked
-  // like any document and kept on the same canvas (acceptOwnLayerDoc).
+  // like any document and kept on the same canvas (acceptOwnLayerDoc). config.restoreLayerDoc is an
+  // editor's Ctrl+Z: the content's own copy as it was, also when the switch away from it is taken back.
   const isLayersId = (id: unknown) => id === LAYERS_TEMPLATE_ID || id === LAYERS_REEL_TEMPLATE_ID;
   const toLayers = isLayersId(body.templateId || existing.templateId);
   if (toLayers && nextValues.config) {
     // config.refreshLayerDoc: the editor's "Pakai versi terbaru" (never stored).
-    const fresh = isLayersId(body.templateId) && (existing.templateId !== body.templateId || nextValues.config.refreshLayerDoc === true
+    const refresh = nextValues.config.refreshLayerDoc === true;
+    const fresh = isLayersId(body.templateId) && (existing.templateId !== body.templateId || refresh
       || nextValues.config.layerTemplateId !== existing.config?.layerTemplateId);
     delete nextValues.config.refreshLayerDoc;
-    const ownDoc = nextValues.config.editLayerDoc === true && !fresh ? acceptOwnLayerDoc(existing.config?.layerDoc, nextValues.config.layerDoc) : null;
+    const restore = nextValues.config.restoreLayerDoc === true && !refresh;
+    const changed = restore ? nextValues.config.layerDocEdited === true : true;
+    const ownDoc = restore || (nextValues.config.editLayerDoc === true && !fresh) ? acceptOwnLayerDoc(fresh ? nextValues.config.layerDoc : existing.config?.layerDoc, nextValues.config.layerDoc) : null;
     delete nextValues.config.editLayerDoc;
     if (ownDoc && "error" in ownDoc) return json({ error: ownDoc.error }, { status: 400 });
-    if (fresh) {
+    if (fresh && restore && ownDoc) {
+      if (body.templateId === LAYERS_REEL_TEMPLATE_ID && ownDoc.doc.format !== "9:16") return json({ error: "Template buatan untuk reels harus berukuran 9:16." }, { status: 400 });
+      nextValues.config = { ...nextValues.config, ...layerOutputConfig({ id: String(nextValues.config.layerTemplateId || ""), name: String(nextValues.config.layerTemplateName || ""), doc: ownDoc.doc }), layerDocEdited: changed };
+    } else if (fresh) {
       const layerTemplate = await getLayerTemplate(workspace.id, String(nextValues.config.layerTemplateId || ""));
       if (!layerTemplate) return json({ error: "Template buatan tidak ditemukan." }, { status: 400 });
       if (body.templateId === LAYERS_REEL_TEMPLATE_ID && layerTemplate.doc.format !== "9:16") return json({ error: "Template buatan untuk reels harus berukuran 9:16." }, { status: 400 });
@@ -172,9 +179,10 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
       }
       // layerDocEdited: this content's design no longer equals its template's (the editors say so
       // and offer the way back).
-      if (ownDoc) { nextValues.config.layerDoc = ownDoc.doc; nextValues.config.layerDocEdited = true; }
+      if (ownDoc) { nextValues.config.layerDoc = ownDoc.doc; nextValues.config.layerDocEdited = changed; }
     }
   }
+  if (nextValues.config) delete nextValues.config.restoreLayerDoc;
   if (isLayersId(body.templateId)) {
     if (existing.type !== (body.templateId === LAYERS_REEL_TEMPLATE_ID ? "video" : "carousel")) return json({ error: "Template type does not match this output" }, { status: 400 });
     nextValues.templateVersion = 1;

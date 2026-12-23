@@ -97,7 +97,8 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     expect(textStyle).toEqual({color:'rgb(163, 35, 50)',align:'right'});
     await page.reload();
     await page.getByRole('button',{name:'Pilih halaman 2',exact:true}).click();
-    expect(await page.locator('#slide-field-4').inputValue()).toBe('Judul yang diperbarui terbaru');
+    // The title is typed as it will look (BoldField): not an input, but it answers with its text as one does.
+    expect(await page.locator('#slide-field-4').evaluate((el:any)=>el.value)).toBe('Judul yang diperbarui terbaru');
     await openTitleOptions(page);
     // The title card's slider is the one size control.
     expect(await page.getByRole('slider',{name:/^Ukuran judul/}).inputValue()).toBe('84');
@@ -194,18 +195,13 @@ test("Create identity, carousel workspace, and non-sticky downloads work across 
     await page.getByRole('button',{name:'Pindahkan halaman 3 sebelumnya',exact:true}).click();
     await page.waitForFunction(()=>document.querySelectorAll('.carousel-slide-card')[1]?.classList.contains('is-selected'));
     expect(fixture.slides.find((s:any)=>s.id==='duplicate').position).toBe(2);
-    // Deleting needs no confirmation (a toast offers Urungkan), from the menu or from the selected card.
-    page.on('dialog', (dialog: any) => dialog.accept());
-    await page.getByRole('button',{name:'Opsi lain',exact:true}).click();
-    await page.getByRole('menuitem',{name:'Hapus halaman ini'}).click();
+    // Deleting needs no confirmation (a toast offers Urungkan); the page that takes its place opens.
+    await page.getByRole('button',{name:'Hapus halaman 2',exact:true}).click();
     await page.waitForFunction(()=>document.querySelectorAll('.carousel-slide-card').length===2);
-    await page.getByRole('button',{name:'Pilih halaman 2',exact:true}).click();
+    expect(await page.getByRole('button',{name:'Pilih halaman 2',exact:true}).getAttribute('aria-pressed')).toBe('true');
     await page.getByRole('button',{name:'Hapus halaman 2',exact:true}).click();
     await page.waitForFunction(()=>document.querySelectorAll('.carousel-slide-card').length===1);
     expect(await page.getByRole('button',{name:'Hapus halaman 1',exact:true}).isDisabled()).toBe(true);
-    await page.getByRole('button',{name:'Opsi lain',exact:true}).click();
-    expect(await page.getByRole('menuitem',{name:'Hapus halaman ini'}).count()).toBe(0);
-    await page.keyboard.press('Escape');
     await page.getByRole('button',{name:'Pilih halaman 1',exact:true}).click();
     await page.getByLabel('Ukuran kanvas').selectOption('1.5');
     await openGroup(page, 'Kategori', 'Kategori');

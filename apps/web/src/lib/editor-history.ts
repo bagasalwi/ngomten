@@ -50,9 +50,29 @@ export class EditHistory<T> {
     this.publish();
     return target;
   }
+  /**
+   * The step `undo` or `redo` just gave could not be done, or not all of it: `left`, what is still
+   * to do, waits where it was, so the same key tries again. `counterpart` is what `currentFor` gave
+   * for it; pass it when nothing at all was done, and it goes.
+   */
+  putBack(direction: "undo" | "redo", left: T, counterpart?: T): void {
+    const [from, to] = direction === "undo" ? [this.past, this.future] : [this.future, this.past];
+    from.push(left);
+    if (counterpart !== undefined) this.take(to, counterpart);
+    this.publish();
+  }
+  /** A step that turned out to be empty leaves the history. */
+  drop(step: T): void { this.take(this.past, step); this.take(this.future, step); this.publish(); }
+  private take(steps: T[], step: T) { const at = steps.lastIndexOf(step); if (at >= 0) steps.splice(at, 1); }
   clear(): void { this.past = []; this.future = []; this.lastRecordedAt = 0; this.publish(); }
   private publish() { this.store.set({ canUndo: this.past.length > 0, canRedo: this.future.length > 0 }); }
 }
+
+/**
+ * An earlier design on its way back to the server: a builder design brings this content's own copy
+ * of it along (`restoreLayerDoc`, never stored), where the server would take the template's.
+ */
+export const takenBack = <T extends Record<string, any>>(config: T): T => (config.layerDoc ? { ...config, restoreLayerDoc: true } : { ...config });
 
 /** A keydown that should act on the editor, not on a field the person is typing in or a dialog. */
 export function outsideTextInput(event: KeyboardEvent): boolean {

@@ -524,7 +524,9 @@ export class ContentEngine {
     outputId: string,
     slideType: string,
     content: Record<string, unknown> = {},
-    insertAfterSlideId?: string
+    insertAfterSlideId?: string,
+    /** The page's own look; `restore` puts a removed page back as it was: its content only, first when no page is named. */
+    options: { styleOverrides?: Record<string, unknown>; restore?: boolean } = {}
   ) {
     const [output] = await db.select().from(schema.contentOutputs).where(eq(schema.contentOutputs.id, outputId)).limit(1);
     if (!output) throw new Error(`Output ${outputId} not found`);
@@ -534,7 +536,7 @@ export class ContentEngine {
       .where(eq(schema.carouselSlides.outputId, outputId))
       .orderBy(asc(schema.carouselSlides.position));
 
-    const insertionIndex = insertAfterSlideId ? existing.findIndex((slide) => slide.id === insertAfterSlideId) + 1 : existing.length;
+    const insertionIndex = insertAfterSlideId ? existing.findIndex((slide) => slide.id === insertAfterSlideId) + 1 : options.restore ? 0 : existing.length;
     if (insertAfterSlideId && insertionIndex === 0) throw new Error("Slide tujuan tidak ditemukan.");
     const nextPosition = insertionIndex + 1;
     const template = templateRegistry.get(output.templateId || "editorial-v1");
@@ -553,8 +555,8 @@ export class ContentEngine {
       outputId,
       position: nextPosition,
       templateSlideType: slideType,
-      content: { ...defaultData.content, ...content },
-      styleOverrides: {},
+      content: options.restore ? content : { ...defaultData.content, ...content },
+      styleOverrides: options.styleOverrides ?? {},
       createdAt: new Date(),
       updatedAt: new Date(),
     };

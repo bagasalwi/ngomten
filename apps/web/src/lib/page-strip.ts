@@ -3,11 +3,14 @@
  * can come and go (a page that was deleted and brought back has a new id).
  */
 
-/** One step of the photo editor's history: a page's text and look, the pages' order, a page that was removed, or one that was added. */
+/**
+ * One step of the photo editor's history: a page's text and look, the pages' order, a page that was
+ * removed (`before`: the pages that stood before it; `done`: it is back already), or one that was added.
+ */
 export type PageEdit =
   | { kind: "page"; slideId: string; content: Record<string, any>; styleOverrides: Record<string, any> }
   | { kind: "order"; slideIds: string[] }
-  | { kind: "removed"; page: { templateSlideType: string; content: Record<string, any>; styleOverrides: Record<string, any> }; oldId: string; afterId: string; done?: boolean }
+  | { kind: "removed"; page: { templateSlideType: string; content: Record<string, any>; styleOverrides: Record<string, any> }; oldId: string; before: string[]; done?: boolean }
   | { kind: "added"; slideId: string }
   /** The output's template (with its settings and name) and every page's own look, as they were before a template switch. */
   | { kind: "template"; config: Record<string, any>; templateId: string; name?: string; pageStyles: Array<{ id: string; styleOverrides: Record<string, any> }> }
@@ -37,6 +40,15 @@ export function resolvePageId(aliases: ReadonlyMap<string, string>, id: string):
   for (let hops = 0; hops < 50 && aliases.has(current); hops++) current = aliases.get(current)!;
   return current;
 }
+
+/** The page a removed page goes back after: the nearest of those before it that is still there. "" puts it first. */
+export function pageBefore(before: string[], existing: string[], aliases: ReadonlyMap<string, string>): string {
+  const here = new Set(existing);
+  return [...before].reverse().map((id) => resolvePageId(aliases, id)).find((id) => here.has(id)) ?? "";
+}
+
+/** The single steps of a step, in the order they were done. */
+export const singleSteps = (step: PageEdit): Array<Exclude<PageEdit, { kind: "batch" }>> => (step.kind === "batch" ? step.steps.flatMap(singleSteps) : [step]);
 
 /** An earlier order, for the pages there are now: those of the earlier order first, in that order, then the pages added since. */
 export function orderToRestore(wanted: string[], existing: string[], aliases: ReadonlyMap<string, string>): string[] {

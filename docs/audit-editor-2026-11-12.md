@@ -148,7 +148,7 @@ Dari 222 render, 16 gagal, semuanya karena bug hari ini yang sudah diperbaiki.
 
 Ukuran: K = kecil (jam), S = sedang (satu sampai dua hari), B = besar (beberapa hari).
 
-Status per 14 November 2026 (setelah tahap 6): 19 butir selesai, 4 sebagian (3, 21, 30, 33), 10 belum (12, 14, 15, 23, 26, 27, 28, 29, 31, 32); nomor 18 tidak perlu diubah dan nomor 34 berjalan sambil lalu.
+Status per 24 Desember 2026: semua butir untuk pengguna selesai, kecuali kunci pencarian gambar khusus (nomor 30), yang sengaja tidak dibuat: gambar dari web baru dipakai 12 kali di November dan belum sekali pun di Desember. Nomor 18 tidak perlu diubah. Nomor 31, 32, dan 34 menyangkut susunan kode, tidak terlihat oleh pengguna, dan dikerjakan sambil lalu saat bagiannya disentuh.
 
 ### A. Perbaikan cepat
 
@@ -156,7 +156,7 @@ Status per 14 November 2026 (setelah tahap 6): 19 butir selesai, 4 sebagian (3, 
 |---|---|---|---|
 | 1 | Ponsel: pratinjau Reels tetap terlihat saat panel terbuka, dan garis waktu putar ditampilkan | S | Selesai |
 | 2 | Ponsel: placeholder gambar tidak menimpa judul dan memakai kata "Ketuk" | K | Selesai |
-| 3 | Sembunyikan "Lainnya" yang kosong; pindahkan kontrol tanpa penanda ke tugasnya | K | Sebagian: Lainnya yang kosong disembunyikan dan dua tombol "Terapkan ke semua halaman" punya tugasnya; kontrol Perbandingan, pemutar Musik, dan Ranking masih di Lainnya |
+| 3 | Sembunyikan "Lainnya" yang kosong; pindahkan kontrol tanpa penanda ke tugasnya | K | Selesai (1 Desember 2026): tidak ada desain bawaan yang masih menyisakan pengaturan di Lainnya; dijaga `tests/editor_tasks_browser.test.ts` yang membuka semuanya, foto dan Reels |
 | 4 | Reels Card: Kiri/Tengah/Kanan, dan kolom angka kosong tidak menghentikan simpan | K | Selesai |
 | 5 | Keterangan header mengikuti template yang dipakai | K | Selesai |
 | 6 | Rapikan istilah dan teks usang | K | Selesai |
@@ -193,7 +193,7 @@ Status per 14 November 2026 (setelah tahap 6): 19 butir selesai, 4 sebagian (3, 
 | 27 | Audio: volume atau bisukan video sumber, fade, musik latar | B | Selesai (22 Desember 2026, tahap 7 rencana kanvas); satu lagu per reels |
 | 28 | Timeline: snap ke posisi putar, zoom, belah klip, beberapa klip | B | Selesai (22 Desember 2026, tahap 3 dan 6 rencana kanvas), termasuk Gabung video |
 | 29 | Panduan area aman TikTok | K | Selesai: Ruler caption punya pilihan TikTok (angka perkiraan) |
-| 30 | Cari gambar: konteks dari halaman isi; kunci pencarian gambar khusus untuk hasil HD yang lebih stabil | K | Sebagian: pencarian membaca judul dan isi halaman isi; kunci pencarian gambar khusus belum |
+| 30 | Cari gambar: konteks dari halaman isi; kunci pencarian gambar khusus untuk hasil HD yang lebih stabil | K | Selesai untuk konteksnya: pencarian membaca judul dan isi halaman isi. Kunci khusus tidak dibuat (24 Desember 2026): fiturnya jarang dipakai, lihat status di atas |
 | 35 | Rasio video hanya menawarkan yang benar-benar dirender. Ditemukan 13 November: Classic White dan Reels berita selalu dirender 1080 × 1920 walau editor menawarkan 4:5 dan 1:1 | S | Selesai untuk Classic White: 4:5 dirender 1080 × 1350 dan pratinjau sama dengan hasil render (diuji otomatis). 1:1 dan rasio lain di Reels berita dimatikan di editor karena memang tidak pernah dirender; menambahkannya butuh tata letak sendiri |
 
 ### D. Fondasi kode
@@ -202,7 +202,7 @@ Status per 14 November 2026 (setelah tahap 6): 19 butir selesai, 4 sebagian (3, 
 |---|---|---|---|
 | 31 | Kontrol tiap template dideklarasikan sebagai daftar kolom, menggantikan rantai `if` per template | B | Belum |
 | 32 | Satu bilah putar, satu timeline, dan satu lapisan seret untuk semua pratinjau | B | Belum |
-| 33 | Satu antrean simpan untuk photo; render selalu menyimpan dulu; Urungkan mencakup halaman dan template | S | Sebagian: render selalu menyimpan dulu di semua desain Reels; satu antrean simpan untuk photo dan render ditolak bila ada halaman yang gagal tersimpan; Urungkan di Reels kini mengembalikan template. Urungkan untuk tambah / hapus / urut halaman masih lewat notifikasi, belum lewat Ctrl+Z |
+| 33 | Satu antrean simpan untuk photo; render selalu menyimpan dulu; Urungkan mencakup halaman dan template | S | Selesai: render selalu menyimpan dulu, dan yang gagal tersimpan dikirim sekali lagi. Ctrl+Z mencakup urutan halaman, halaman yang ditambah atau dihapus (15 November 2026), lalu juga gambar yang ditempel, Sumber di semua halaman, brand kit, dan desain builder (24 Desember 2026). Langkah yang ditolak server tidak hilang |
 | 34 | Komponen lama dipindah ke runes saat disentuh | bertahap | Berjalan saat komponen disentuh |
 
 Kelompok D membuat kelompok B dan C murah: sekarang satu kontrol baru harus ditulis di 5 sampai 13

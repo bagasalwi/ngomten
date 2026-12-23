@@ -276,9 +276,9 @@
   async function runRender() {
     if (!currentOutput || isRendering) return;
     if (currentOutput.type === "video" && canvaEditor) return canvaEditor.renderSavedOutput();
-    // Photo: every queued save first; a page that could not be saved is never rendered as it was before.
+    // Photo: every queued save first, and what did not get through once more; a page that cannot be saved is never rendered as it was before.
     if (currentOutput.type === "carousel" && carouselEditor && !(await carouselEditor.pendingSave())) {
-      toast.error("Perubahan terakhir belum tersimpan, jadi render belum dimulai. Periksa koneksi, ubah lagi halaman itu, lalu render.");
+      toast.error("Perubahan terakhir belum tersimpan, jadi render belum dimulai. Periksa koneksi, lalu render lagi.");
       return;
     }
     return handleRenderOutput();
