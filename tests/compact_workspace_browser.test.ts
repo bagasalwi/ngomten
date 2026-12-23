@@ -79,7 +79,7 @@ test("Desktop content workspace fits viewport and keeps controls reachable", asy
             await openTaskAdvanced(page, 'Gambar / Video');
             expect(await page.locator('.reels-media').isVisible()).toBe(true);
             if(width === 1280) {
-              await page.getByRole('button',{name:'Opsi studio reels',exact:true}).click();
+              await page.getByRole('button',{name:'Opsi lain',exact:true}).click();
               await page.getByRole('menuitem',{name:'Layar penuh'}).click();
               await page.waitForFunction(() => !!document.fullscreenElement);
               await page.waitForTimeout(250);
@@ -87,7 +87,7 @@ test("Desktop content workspace fits viewport and keeps controls reachable", asy
               // The editor already fills the window edge to edge: full screen only drops the browser's own bars, so the canvas never shrinks.
               expect(enlarged!.height).toBeGreaterThanOrEqual(canvas!.height);
               await page.screenshot({path:'/tmp/ngomten-layout-validation/screenshots/video-fullscreen.png'});
-              await page.getByRole('button',{name:'Opsi studio reels',exact:true}).click();
+              await page.getByRole('button',{name:'Opsi lain',exact:true}).click();
               await page.getByRole('menuitem',{name:'Keluar layar penuh'}).click();
               await page.waitForFunction(() => !document.fullscreenElement);
             }

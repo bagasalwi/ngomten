@@ -18,7 +18,7 @@
   import RankingStyleControls from "./RankingStyleControls.svelte";
   import type { OutputRenderState } from "$lib/workflow";
   import StudioShell from "./StudioShell.svelte";
-  import MoreMenu from "./MoreMenu.svelte";
+  import type { EditorChromeItem, EditorNote } from "$lib/editor-layout";
   import BrandKitApply from "./BrandKitApply.svelte";
   import { applyBrandKit, applyBrandKitToSlideStyle, revertBrandKit, type BrandKitRecord } from "@ngomten/template-engine";
   import ScaledPreview from "./ScaledPreview.svelte";
@@ -661,7 +661,6 @@
   ];
   /** The canvas' size cap (1 = 360 px wide); it never grows past the stage. Besar fills the stage on a laptop. */
   let carouselZoom = 1.5;
-  let notice = "";
 
   // --- Saving ---
   let slideSaveStatus: "idle" | "saving" | "saved" | "error" = "idle";
@@ -872,14 +871,13 @@
     // notice's Urungkan brings it back where it was, with its text, pictures and look.
     const entry = removedEntry(currentSlides[index]);
     deletingSlideId = slideId;
-    notice = "";
     try {
       await slideContentSave;
       await removeSlide(slideId);
       history.record(entry, true);
       toast(`Halaman ${index + 1} dihapus`, { action: { label: "Urungkan", onClick: () => { void undoRemoval(entry); } } });
     } catch (error) {
-      notice = error instanceof Error ? error.message : "Halaman gagal dihapus. Coba lagi.";
+      toast.error(error instanceof Error ? error.message : "Halaman gagal dihapus. Coba lagi.");
     } finally {
       deletingSlideId = "";
     }
@@ -1149,7 +1147,6 @@
   }
 
   let isSavingCarouselDefault = false;
-  let carouselDefaultMessage = "";
   async function saveCarouselDefault() {
     if (!output?.templateId || !currentSlide) return;
     // A builder design is saved as the builder template it came from (the page decides where: templateDefaultTarget).
@@ -1158,12 +1155,11 @@
       : "Gaya halaman ini dipakai untuk konten baru yang memakai template ini.";
     if (!(await confirmAction({ title: "Jadikan default template?", description, confirmLabel: "Simpan default" }))) return;
     isSavingCarouselDefault = true;
-    carouselDefaultMessage = "";
     try {
       if (isLayers) {
         await pendingSave();
         await onSaveTemplateDefault(output.templateId, { ...(output.config || {}), layerDoc: layerDoc ?? output.config?.layerDoc });
-        carouselDefaultMessage = "Default template tersimpan untuk konten baru.";
+        toast.success("Default template tersimpan untuk konten baru.");
         return;
       }
       // Page styles live on the slide as editorial keys (headline, byline, backgroundColor…);
@@ -1175,9 +1171,9 @@
         ...(variantId ? { variantId } : {}),
         editorialStyle: { ...(config.editorialStyle || {}), ...(nestedStyle || {}), ...pageStyle },
       });
-      carouselDefaultMessage = "Default template tersimpan untuk konten baru.";
+      toast.success("Default template tersimpan untuk konten baru.");
     } catch (error) {
-      carouselDefaultMessage = error instanceof Error ? error.message : "Gagal menyimpan default carousel.";
+      toast.error(error instanceof Error ? error.message : "Gagal menyimpan default. Coba lagi.");
     } finally {
       isSavingCarouselDefault = false;
     }
@@ -1575,12 +1571,39 @@
   function assetName(id: string | undefined, empty: string) {
     return imageAssets.find((asset: any) => asset.id === id)?.originalFilename || empty;
   }
-</script>
 
+  // --- The header's "⋯" and chip (StudioShell): what this editor adds to them. ---
+  /** What acts on the open page is beside the pages; only a phone, which has no page bar, finds it here. */
+  $: pageMenu = !canAddPage || !currentSlide ? [] : [
+    { group: "Halaman", phone: true, label: "Duplikat halaman ini", icon: "copy", onSelect: () => void handleDuplicateSlide(currentSlide.id) },
+    ...(currentSlides.length > 1 ? [
+      { group: "Halaman", phone: true, label: "Geser ke kiri", icon: "chevron-left", disabled: slideIndex <= 0, onSelect: () => void handleMoveSlide(slideIndex, "up") },
+      { group: "Halaman", phone: true, label: "Geser ke kanan", icon: "chevron-right", disabled: slideIndex >= currentSlides.length - 1, onSelect: () => void handleMoveSlide(slideIndex, "down") },
+      { group: "Halaman", phone: true, label: "Hapus halaman ini", icon: "trash", disabled: Boolean(deletingSlideId), onSelect: () => void handleDeleteSlide(currentSlide.id) },
+      ...(canCopyLook ? [
+        { group: "Halaman", label: "Salin gaya halaman ini", icon: "copy", title: "Ctrl+Alt+C", onSelect: copyLook },
+        ...(copiedLook ? [{ group: "Halaman", label: `Tempel gaya${pickedIds.length > 1 ? ` ke ${pickedIds.length} halaman` : ""}`, icon: "palette", title: "Ctrl+Alt+V", disabled: applyingBranding, onSelect: () => void pasteLook() }] : []),
+      ] : []),
+    ] : []),
+  ];
+  $: studioMenu = [
+    ...pageMenu,
+    ...(isLayers
+      ? (userRole === "admin" && layerSource ? [{ group: "Desain", label: `Edit template “${layerSource.name}”`, icon: "edit", href: `/templates/builder/${layerSource.id}` }] : [])
+      : [{ group: "Desain", label: "Terapkan brand kit…", icon: "palette", onSelect: () => void brandKitPicker.show() }]),
+    ...(userRole === "admin" && (!isLayers || layerSource) ? [{ group: "Desain", label: isSavingCarouselDefault ? "Menyimpan default…" : "Jadikan default template", icon: "templates", disabled: isSavingCarouselDefault, onSelect: () => void saveCarouselDefault() }] : []),
+  ] as EditorChromeItem[];
+  $: studioNotes = [
+    ...(pendingRender ? [{ id: "pending-render", tone: "error", urgent: true, title: "Hasil render belum tersimpan ke Ngomten", text: `${renderMessage ? `${renderMessage} ` : ""}Unduh file ini agar tidak hilang.`, action: { label: "Unduh ke perangkat", disabled: isRendering || !onDownloadPendingRender, onSelect: () => onDownloadPendingRender?.() } }]
+      : renderMessage && !isRendering ? [{ id: "render", tone: "error", urgent: true, title: "Render belum berhasil", text: renderMessage, testid: "render-note" }] : []),
+    ...(slideSaveStatus === "error" ? [{ id: "save", tone: "error", title: "Perubahan belum tersimpan", text: "Periksa koneksi, lalu ubah lagi halaman itu.", testid: "save-note" }] : []),
+    ...(rankingIssue ? [{ id: "ranking", tone: "check", title: rankingIssue, testid: "ranking-issue" }] : []),
+  ] as EditorNote[];
+</script>
 
 <svelte:window on:keydown={onEditorKey} />
 
-<StudioShell mediaLabel="Gambar" imageTask={design && !isRanking ? () => openAssetPicker("image") : null} label={currentImageMode === "single" ? "Studio gambar" : "Studio carousel"} tabs={inspectorTabs} bind:activeTab={activePanel} templateTab="template" editTab="text" stageWidth="wide" previewClass="carousel-artboard">
+<StudioShell mediaLabel="Gambar" imageTask={design && !isRanking ? () => openAssetPicker("image") : null} label={currentImageMode === "single" ? "Studio gambar" : "Studio carousel"} tabs={inspectorTabs} bind:activeTab={activePanel} templateTab="template" editTab="text" stageWidth="wide" previewClass="carousel-artboard" menu={studioMenu} notes={studioNotes}>
   <!-- The Template view: the frame every page of this template is drawn in (pages are chosen in the strip under the canvas). -->
   <svelte:fragment slot="format">
     <span class="text-muted-foreground text-xs tabular-nums">{isRanking ? `${rankingFormat.width} × ${rankingFormat.height}` : layerSize ? `${layerSize.width} × ${layerSize.height}` : templateSize ? `${templateSize.width} × ${templateSize.height}` : "1080 × 1350"}</span>
@@ -1592,55 +1615,19 @@
     </span>
   </svelte:fragment>
 
-  <svelte:fragment slot="menu">
+  <svelte:fragment slot="history">
     <div class="flex gap-1" role="group" aria-label="Riwayat perubahan">
       <button type="button" class="{buttonVariants({ variant: "outline", size: "icon" })}" on:click={() => applyHistory("undo")} disabled={!$historyState.canUndo} aria-label="Urungkan" title="Urungkan (Ctrl+Z)"><Icon name="undo" size={16} /></button>
       <button type="button" class="{buttonVariants({ variant: "outline", size: "icon" })}" on:click={() => applyHistory("redo")} disabled={!$historyState.canRedo} aria-label="Ulangi" title="Ulangi (Ctrl+Shift+Z)"><Icon name="redo" size={16} /></button>
     </div>
-    <MoreMenu label="Opsi carousel">
-      {#if canAddPage}
-        <button type="button" role="menuitem" on:click={() => (addSlideOpen = true)}><Icon name="plus" size={16} />Tambah halaman…</button>
-        {#if currentSlide}<button type="button" role="menuitem" on:click={() => handleDuplicateSlide(currentSlide.id)}><Icon name="copy" size={16} />Duplikat halaman ini</button>{/if}
-        {#if currentSlide && currentSlides.length > 1}
-          <button type="button" role="menuitem" disabled={slideIndex <= 0} on:click={() => handleMoveSlide(slideIndex, "up")}><Icon name="chevron-left" size={16} />Geser ke kiri</button>
-          <button type="button" role="menuitem" disabled={slideIndex >= currentSlides.length - 1} on:click={() => handleMoveSlide(slideIndex, "down")}><Icon name="chevron-right" size={16} />Geser ke kanan</button>
-        {/if}
-        {#if currentSlide && currentSlides.length > 1}
-          <button type="button" role="menuitem" disabled={Boolean(deletingSlideId)} on:click={() => handleDeleteSlide(currentSlide.id)}><Icon name="trash" size={16} />Hapus halaman ini</button>
-        {/if}
-        {#if canCopyLook && currentSlides.length > 1}
-          <button type="button" role="menuitem" title="Ctrl+Alt+C" on:click={copyLook}><Icon name="copy" size={16} />Salin gaya halaman ini</button>
-          <button type="button" role="menuitem" title="Ctrl+Alt+V" disabled={!copiedLook || applyingBranding} on:click={pasteLook}><Icon name="palette" size={16} />Tempel gaya{pickedIds.length > 1 ? ` ke ${pickedIds.length} halaman` : ""}</button>
-        {/if}
-      {/if}
-      {#if isLayers}
-        {#if userRole === "admin" && layerSource}<a role="menuitem" href={`/templates/builder/${layerSource.id}`}><Icon name="edit" size={16} />Edit template “{layerSource.name}”</a>{/if}
-      {:else}
-      <button type="button" role="menuitem" on:click={() => brandKitPicker.show()}><Icon name="palette" size={16} />Terapkan brand kit…</button>
-      {/if}
-      {#if userRole === "admin" && (!isLayers || layerSource)}
-        {#if !singlePage || isLayers}<hr />{/if}
-        <button type="button" role="menuitem" disabled={isSavingCarouselDefault} on:click={saveCarouselDefault}><Icon name="templates" size={16} />{isSavingCarouselDefault ? "Menyimpan default…" : "Jadikan default template"}</button>
-      {/if}
-    </MoreMenu>
   </svelte:fragment>
 
   <svelte:fragment slot="action">
     <slot name="action" />
   </svelte:fragment>
 
-  <svelte:fragment slot="notices">
-    {#if notice}<p role="alert" class="studio-notice" data-tone="error">{notice}</p>{/if}
-    {#if rankingIssue}<p role="alert" class="studio-notice" data-tone="error" data-testid="ranking-issue">{rankingIssue}</p>{/if}
-    {#if carouselDefaultMessage}<p role="status" class="studio-notice">{carouselDefaultMessage}</p>{/if}
+  <svelte:fragment slot="dialogs">
     <BrandKitApply bind:this={brandKitPicker} apply={applyBrandKitToCarousel} />
-    {#if renderMessage}<p role="status" class="studio-notice studio-render-message" aria-live="polite">{renderMessage}</p>{/if}
-    {#if pendingRender}
-      <div class="studio-notice" data-tone="error" aria-live="polite">
-        <span>Hasil render belum tersimpan ke Ngomten. Unduh file ini agar tidak hilang.</span>
-        <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => onDownloadPendingRender?.()} disabled={isRendering || !onDownloadPendingRender}><Icon name="download" size={14} />Unduh ke perangkat</button>
-      </div>
-    {/if}
   </svelte:fragment>
 
   <svelte:fragment slot="preview">

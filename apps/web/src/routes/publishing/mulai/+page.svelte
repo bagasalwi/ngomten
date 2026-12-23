@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import { page } from "$app/stores";
   import { toast } from "svelte-sonner";
+  import BackLink from "$lib/components/BackLink.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import StepBar from "$lib/components/StepBar.svelte";
   import MetaGuideArt, { type GuideStep } from "$lib/components/publish/MetaGuideArt.svelte";
@@ -223,7 +224,7 @@
 
 <div data-slot="page" class="grid gap-6">
   <header class="grid gap-3">
-    <span class="text-muted-foreground font-mono text-xs tracking-[.08em] uppercase">Siapkan publikasi</span>
+    <BackLink href="/publishing" label="Akun publikasi" />
     <h1 class="font-serif text-4xl leading-[1.05] font-normal tracking-tight text-balance md:text-5xl">
       {#if current.id === "selesai"}Publikasi <em class="font-semibold">siap.</em>{:else}Siapkan <em class="font-semibold">publikasi.</em>{/if}
     </h1>

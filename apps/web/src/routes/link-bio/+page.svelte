@@ -5,6 +5,7 @@
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
+  import SaveBar from "$lib/components/SaveBar.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
@@ -136,13 +137,7 @@
             <span class="text-muted-foreground text-xs leading-snug">12 post terakhir yang tayang lewat Ngomten (tanpa Story). Setiap gambar membuka post-nya di Instagram atau TikTok.</span>
           </Label>
         </div>
-
-        {#if formError}<p class="text-destructive text-sm" role="alert">{formError}</p>{/if}
       </Card.Content>
-      <Card.Footer class="flex flex-col-reverse justify-end gap-2 border-t sm:flex-row">
-        <Button variant="ghost" onclick={discard} disabled={!dirty || saving}>Batalkan perubahan</Button>
-        <Button onclick={save} disabled={!dirty || saving}>{saving ? "Menyimpan…" : "Simpan"}</Button>
-      </Card.Footer>
     </Card.Root>
 
     <aside class="grid gap-2 lg:sticky lg:top-4" aria-label="Pratinjau">
@@ -164,4 +159,6 @@
       </div>
     </aside>
   </div>
+
+  <SaveBar label="Simpan link in bio" {dirty} {saving} error={formError} onsave={save} ondiscard={discard}>Perubahan belum tampil di halaman publik.</SaveBar>
 </div>

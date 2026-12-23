@@ -3,6 +3,7 @@
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
+  import PageHeader from "$lib/components/PageHeader.svelte";
   import FileDrop from "$lib/components/FileDrop.svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
@@ -130,13 +131,7 @@
 {/snippet}
 
 <div data-slot="page" class="grid gap-4">
-  <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-    <div class="grid gap-0.5">
-      <a class="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1.5 text-sm font-medium no-underline" href="/posts"><Icon name="arrow-left" size={15} />Publikasi</a>
-      <h1 class="text-2xl font-semibold tracking-tight">Buat post</h1>
-    </div>
-    <p class="text-muted-foreground max-w-xl text-sm">Post diunggah di latar belakang; statusnya tampil di halaman Publikasi.</p>
-  </div>
+  <PageHeader title="Buat post" back={{ href: "/posts", label: "Publikasi" }} description="Post diunggah di latar belakang; statusnya tampil di halaman Publikasi." />
 
   <PostWizard accounts={data.accounts as any} {files} media={mediaCard} {payload} caption={data.selected?.caption || ""} captionKey={data.selected?.outputId || ""} busy={uploading > 0}
     storyDefaults={data.storyDefaults} contentThumb={source === "content" ? thumbUrl(selectedRow?.thumbAssetId ?? null) : null} bind:dirty

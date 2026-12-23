@@ -24,15 +24,15 @@ describe("publication summary text", () => {
 
   test("the editor's badge: posted today, scheduled, failed", () => {
     const posted = summarizeRows([{ platform: "instagram", status: "published", scheduledAt: null, publishedAt: at("2026-10-28T12:40:00Z"), settings: { manual: true } }]);
-    expect(publicationBadge(posted, NOW)).toMatchObject({ tone: "success", label: "Sudah diposting · IG 19.40", title: "Tayang di Instagram (manual)" });
+    expect(publicationBadge(posted, NOW)).toMatchObject({ tone: "success", label: "Tayang di Instagram (manual)", title: "Terakhir tayang 19.40" });
     const yesterday = summarizeRows([{ platform: "tiktok", status: "published", scheduledAt: null, publishedAt: at("2026-10-27T03:05:00Z") }]);
-    expect(publicationBadge(yesterday, NOW)?.label).toBe("Sudah diposting · TikTok 27 Okt 10.05");
+    expect(publicationBadge(yesterday, NOW)).toMatchObject({ label: "Tayang di TikTok", short: "Tayang di TikTok", title: "Terakhir tayang 27 Okt 10.05" });
     const scheduled = summarizeRows([
       { platform: "tiktok", status: "queued", scheduledAt: at("2026-10-29T12:00:00Z"), publishedAt: null },
       { platform: "instagram", status: "queued", scheduledAt: at("2026-10-28T12:00:00Z"), publishedAt: null },
     ]);
     expect(publicationBadge(scheduled, NOW)?.label).toBe("Terjadwal 19.00 · Instagram");
-    expect(publicationBadge(summarizeRows([{ platform: "instagram", status: "failed", scheduledAt: null, publishedAt: null }]), NOW)).toMatchObject({ tone: "danger", label: "Gagal diposting" });
+    expect(publicationBadge(summarizeRows([{ platform: "instagram", status: "failed", scheduledAt: null, publishedAt: null }]), NOW)).toMatchObject({ tone: "danger", label: "Gagal tayang" });
     expect(publicationBadge(summarizeRows([]), NOW)).toBeNull();
   });
 

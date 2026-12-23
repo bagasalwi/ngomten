@@ -1,8 +1,3 @@
-<script lang="ts" module>
-  export type NavItem = { label: string; href: string; icon: string; badge?: number };
-  export type NavGroup = { key: string; heading: string; items: NavItem[] };
-</script>
-
 <script lang="ts">
   import Wordmark from "./Wordmark.svelte";
   import BrandMark from "./BrandMark.svelte";
@@ -10,19 +5,22 @@
   import Icon from "$lib/components/Icon.svelte";
   import AccountMenu from "./AccountMenu.svelte";
   import WorkspaceSwitcher from "./WorkspaceSwitcher.svelte";
+  import type { NavLink } from "$lib/navigation";
   import { untrack } from "svelte";
 
   let {
     groups,
-    isActive,
+    active,
     pathname,
     workspace,
     workspaces,
     user,
     onShortcutHelp,
   }: {
-    groups: NavGroup[];
-    isActive: (href: string) => boolean;
+    /** $lib/navigation: the pages of every day, then Pengaturan workspace and Admin aplikasi. */
+    groups: NavLink[][];
+    /** The link of the open page ("" when it is not in the menu). */
+    active: string;
     pathname: string;
     workspace: { id: string; name: string } | null;
     workspaces: Array<{ id: string; name: string; role: string }>;
@@ -58,25 +56,40 @@
     </Sidebar.Menu>
     {#if workspace}
       <WorkspaceSwitcher active={workspace} options={workspaces} {pathname} />
+      <!-- Quiet here: the ink button is the page's own main action. On a phone "Buat" is in the bottom bar. -->
+      {#if !sidebar.isMobile}
+        <Sidebar.Menu>
+          <Sidebar.MenuItem>
+            <Sidebar.MenuButton tooltipContent="Buat konten" class="bg-background border-border border">
+              {#snippet child({ props })}
+                <a href="/content/new" {...props} aria-current={pathname === "/content/new" ? "page" : undefined}>
+                  <Icon name="plus" />
+                  <span>Buat konten</span>
+                </a>
+              {/snippet}
+            </Sidebar.MenuButton>
+          </Sidebar.MenuItem>
+        </Sidebar.Menu>
+      {/if}
     {/if}
   </Sidebar.Header>
 
   <Sidebar.Content id="sidebar-menu">
-      {#each groups as group (group.key)}
+      {#each groups as links, index (index)}
+        {#if index}<Sidebar.Separator />{/if}
         <Sidebar.Group>
-          {#if group.heading}<Sidebar.GroupLabel>{group.heading}</Sidebar.GroupLabel>{/if}
           <Sidebar.Menu>
-            {#each group.items as item (item.href)}
+            {#each links as link (link.href)}
               <Sidebar.MenuItem>
-                <Sidebar.MenuButton isActive={isActive(item.href)} tooltipContent={item.label}>
+                <Sidebar.MenuButton isActive={active === link.href} tooltipContent={link.label}>
                   {#snippet child({ props })}
-                    <a href={item.href} {...props} aria-current={isActive(item.href) ? "page" : undefined}>
-                      <Icon name={item.icon} />
-                      <span>{item.label}</span>
+                    <a href={link.href} {...props} aria-current={active === link.href ? (pathname === link.href ? "page" : "true") : undefined}>
+                      <Icon name={link.icon} />
+                      <span>{link.label}</span>
+                      {#if link.area}<Icon name="chevron-right" class="text-muted-foreground ms-auto group-data-[collapsible=icon]:hidden" />{/if}
                     </a>
                   {/snippet}
                 </Sidebar.MenuButton>
-                {#if item.badge}<Sidebar.MenuBadge aria-label={`${item.badge} baru`}>{item.badge > 99 ? "99+" : item.badge}</Sidebar.MenuBadge>{/if}
               </Sidebar.MenuItem>
             {/each}
           </Sidebar.Menu>
@@ -86,17 +99,6 @@
 
   <Sidebar.Footer>
     <Sidebar.Menu>
-      <Sidebar.MenuItem>
-        <!-- Quiet here: the ink button is the page's own main action. -->
-        <Sidebar.MenuButton tooltipContent="Buat konten" class="bg-background border-border border">
-          {#snippet child({ props })}
-            <a href="/content/new" {...props} aria-current={pathname === "/content/new" ? "page" : undefined}>
-              <Icon name="plus" />
-              <span>Buat konten</span>
-            </a>
-          {/snippet}
-        </Sidebar.MenuButton>
-      </Sidebar.MenuItem>
       {#if !sidebar.isMobile}
         <Sidebar.MenuItem>
           <Sidebar.MenuButton tooltipContent="Buka sidebar" onclick={() => sidebar.toggle()} aria-label={sidebar.open ? "Ciutkan sidebar" : "Buka sidebar"}>

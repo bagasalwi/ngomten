@@ -12,6 +12,7 @@
   import SizeField from "$lib/components/editor/SizeField.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
+  import SaveBar from "$lib/components/SaveBar.svelte";
   import Segmented from "$lib/components/Segmented.svelte";
   import TemplateLogoCard from "$lib/components/TemplateLogoCard.svelte";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -85,9 +86,7 @@
 <svelte:head><title>Ukuran logo · Ngomten</title></svelte:head>
 
 <div class="grid gap-6">
-  <PageHeader title="Ukuran logo" description={`Satu ukuran untuk logo di semua template ${$page.data.workspace?.name || "workspace ini"}. Berlaku untuk konten baru; konten yang sudah dibuat tidak berubah.`}>
-    {#snippet actions()}<Button variant="outline" href="/templates"><Icon name="arrow-left" />Kembali ke Template</Button>{/snippet}
-  </PageHeader>
+  <PageHeader title="Ukuran logo" description={`Satu ukuran untuk logo di semua template ${$page.data.workspace?.name || "workspace ini"}. Berlaku untuk konten baru; konten yang sudah dibuat tidak berubah.`} />
 
   {#if data.templates.length}
     <!-- By the width the card really has: beside an open sidebar a tablet leaves no room for two columns. -->
@@ -135,14 +134,5 @@
     </div>
   {/if}
 
-  {#if dirty || formError}
-    <div class="bg-background/95 supports-backdrop-filter:bg-background/80 sticky bottom-(--bottom-nav) z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 shadow-sm backdrop-blur" role="region" aria-label="Simpan ukuran logo">
-      {#if formError}<p class="text-destructive text-sm" role="alert">{formError}</p>
-      {:else}<p class="text-muted-foreground flex items-center gap-2 text-sm"><span class="size-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true"></span><span><strong class="text-foreground font-medium tabular-nums">Ukuran umum {percent(size)}</strong>{changed.length ? ` · ${changed.length} template diubah sendiri` : ""} · belum disimpan</span></p>{/if}
-      <div class="ms-auto flex gap-2">
-        {#if dirty}<Button variant="ghost" onclick={discard} disabled={saving}>Batalkan</Button>{/if}
-        <Button onclick={save} disabled={saving || !dirty}>{saving ? "Menyimpan…" : "Simpan ukuran"}</Button>
-      </div>
-    </div>
-  {/if}
+  <SaveBar label="Simpan ukuran logo" {dirty} {saving} error={formError} saveLabel="Simpan ukuran" onsave={save} ondiscard={discard}><strong class="text-foreground font-medium tabular-nums">Ukuran umum {percent(size)}</strong>{changed.length ? ` · ${changed.length} template diubah sendiri` : ""} · belum disimpan</SaveBar>
 </div>

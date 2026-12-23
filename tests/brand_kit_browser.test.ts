@@ -154,7 +154,7 @@ test("Brand page: Identitas and Gaya tabs manage the brand and kits; editors app
     // --- Reels editor: apply, content untouched, undo once ---
     kits = [{ id: "bk_mokultur", name: "Mokultur", isDefault: false, config: mokultur }, { id: "bk_ngobrolin", name: "Ngobrolin Kultur", isDefault: true, config: ngobrolin }];
     await go("video");
-    await page.getByRole("button", { name: "Opsi studio reels" }).click();
+    await page.getByRole("button", { name: "Opsi lain" }).click();
     await page.getByRole("menuitem", { name: "Terapkan brand kit…" }).click();
     const picker = page.getByRole("dialog", { name: "Terapkan brand kit" });
     await picker.getByRole("button", { name: /Ngobrolin Kultur/ }).waitFor();
@@ -177,7 +177,7 @@ test("Brand page: Identitas and Gaya tabs manage the brand and kits; editors app
     // --- Carousel editor: output editorialStyle and styled pages ---
     await go("carousel");
     await page.locator(".carousel-preview iframe").waitFor();
-    await page.getByRole("button", { name: "Opsi carousel" }).click();
+    await page.getByRole("button", { name: "Opsi lain" }).click();
     await page.getByRole("menuitem", { name: "Terapkan brand kit…" }).click();
     await page.getByRole("dialog", { name: "Terapkan brand kit" }).getByRole("button", { name: /^Mokultur/ }).click();
     await page.waitForTimeout(150);

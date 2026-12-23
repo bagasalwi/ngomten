@@ -10,7 +10,7 @@
   import { page, updated } from "$app/stores";
   import { toast } from "svelte-sonner";
   import { onDestroy, onMount, setContext, tick, untrack } from "svelte";
-  import { EDITOR_CHROME_CONTEXT, type EditorChrome, type EditorChromeItem } from "$lib/editor-layout";
+  import { EDITOR_CHROME_CONTEXT, type EditorChrome, type EditorChromeItem, type EditorNote } from "$lib/editor-layout";
   import { copyText } from "$lib/copy-text";
   import { autoPickedGeneration, firstCaptionReviewed, loadFirstCaptionReviewed } from "$lib/first-caption.svelte";
   import { frequentTemplateIds } from "$lib/template-usage";
@@ -41,6 +41,7 @@
   import StatusBadge, { type StatusTone } from "$lib/components/StatusBadge.svelte";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import * as Tabs from "$lib/components/ui/tabs/index.js";
   import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
@@ -57,11 +58,11 @@
   // The full-page editor's header: title, output, and this content's menu.
   const editorChrome = writable<EditorChrome>({ title: "", subtitle: "", backHref: "/content", onCaption: null, items: [] });
   setContext(EDITOR_CHROME_CONTEXT, editorChrome);
-  /** Ringkasan, Sumber and Riwayat aktivitas open as dialogs over the editor (the Konten menu). */
-  let infoDialog: "overview" | "source" | "activity" | null = $state(null);
+  /** Ringkasan dan riwayat, and Sumber, open as dialogs over the editor (the "⋯" menu). */
+  let infoDialog: "overview" | "source" | null = $state(null);
+  let overviewTab = $state("summary");
 
   const NEW_OUTPUT_NAMES = { video: "Instagram Reel", carousel: "Instagram Carousel", single: "Gambar Tunggal" } as const;
-  let existingSourceNotice = $state(false);
   let isRetryingPreparation = $state(false);
   let pollInFlight = false;
 
@@ -106,7 +107,7 @@
   }
 
   onMount(() => {
-    existingSourceNotice = new URLSearchParams(window.location.search).get("existing") === "1";
+    if (new URLSearchParams(window.location.search).get("existing") === "1") toast("Sumber ini sudah punya konten", { description: "Konten yang ada dibuka tanpa membuat duplikat.", duration: 8000 });
     const runningVideo = outputs.find((output: any) => output.type === "video" && output.status === "rendering");
     if (runningVideo) {
       serverRenderOutputId = runningVideo.id;
@@ -129,7 +130,7 @@
       if (!response.ok) throw new Error("Gagal menjadwalkan ulang. Coba sekali lagi.");
       await invalidateAll();
     } catch (error: any) {
-      renderStatusMessage = error?.message || "Gagal menjadwalkan ulang. Coba sekali lagi.";
+      toast.error(error?.message || "Gagal menjadwalkan ulang. Coba sekali lagi.");
     } finally {
       isRetryingPreparation = false;
     }
@@ -297,7 +298,6 @@
     // Images and client videos are drawn by this tab's code: after a deploy, an old tab would draw
     // with the previous renderer (a fix would not apply). Reload first.
     if (await appIsOutdated()) {
-      renderStatusMessage = "Ngomten baru saja diperbarui. Muat ulang halaman ini, lalu render lagi.";
       toast.error("Ngomten baru saja diperbarui. Muat ulang halaman ini dulu supaya render memakai versi terbaru.", { action: { label: "Muat ulang", onClick: () => location.reload() }, duration: 15000 });
       return;
     }
@@ -394,7 +394,8 @@
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
     await discardPendingRender();
-    renderStatusMessage = "File tersimpan di perangkat.";
+    renderStatusMessage = "";
+    toast.success("File tersimpan di perangkat.");
   }
 
   async function uploadPendingRender() {
@@ -454,13 +455,12 @@
     else { clearTimeout(downloadRefresh); downloadRefresh = setTimeout(() => void refreshContentState(), 1500); }
   }
 
-  /** Salin caption (the button beside the panel's Desain | Caption switch, the Konten menu). `announce`: from a menu that closes, so a toast confirms. */
-  async function copyCaption(announce = false) {
+  /** Salin caption: the button beside the panel's Desain | Caption switch. */
+  async function copyCaption() {
     if (!currentCaption) return;
     if (await copyText(currentCaption.renderedContent)) {
       copyFeedback = true;
       setTimeout(() => (copyFeedback = false), 2500);
-      if (announce) toast.success("Caption tersalin");
     } else {
       toast.error("Caption tidak bisa disalin otomatis", { description: "Browser menolak akses clipboard. Buka Caption, lalu pilih teksnya dan salin manual.", action: { label: "Buka Caption", onClick: openCaption } });
     }
@@ -512,22 +512,11 @@
   }
 
   const sourceLabel: Record<string, string> = { x: "X / Twitter", youtube: "YouTube", tiktok: "TikTok", facebook: "Facebook", upload: "Unggahan", text: "Teks" };
-  /** Daur ulang: a new draft from this content (designs, media, identity), then its editor. */
-  async function recycleContent() {
-    try {
-      const response = await fetch(`/api/content/${content.id}/recycle`, { method: "POST" });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || "Konten belum bisa didaur ulang. Coba lagi.");
-      toast.success("Draft daur ulang dibuat. Buat caption baru di Caption.");
-      await goto(`/content/${result.contentId}${result.outputId ? `?output=${result.outputId}` : ""}`);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Konten belum bisa didaur ulang. Coba lagi.");
-    }
-  }
-
-  /** Duplikat output: the same design, texts and pages as a second output; `ratio` puts it in the design's other frame. */
+  /** Duplikat: the same design, texts and pages as a second output; `ratio` puts it in the design's other frame. */
+  let duplicateOpen = $state(false);
   async function duplicateCurrentOutput(ratio?: OutputRatio) {
     if (!currentOutput) return;
+    duplicateOpen = false;
     try {
       // The copy is made from what is stored: pending edits go first.
       if (currentOutput.type === "carousel") await carouselEditor?.pendingSave();
@@ -564,6 +553,16 @@
       regenerating = false;
     }
   }
+  /** What Hapus file (or Setelah tayang) took away, in words. */
+  const purged = $derived.by(() => {
+    const purge = (content.mediaPurge || {}) as { lost?: string[]; scope?: string; auto?: boolean };
+    const lost = Array.isArray(purge.lost) ? purge.lost.length : 0;
+    return {
+      title: purge.scope === "videos" ? "Hasil render dan video sumber sudah dihapus" : "File konten ini sudah dihapus",
+      text: `Dihapus ${purge.auto ? "otomatis setelah tayang, " : ""}${content.mediaPurgedAt ? formatPurgeDay(content.mediaPurgedAt) : ""}. Caption, desain, dan halaman masih ada. ${content.sourceUrl ? "Buat ulang mengunduh lagi media dari link-nya, lalu merender ulang desain yang tadinya sudah dirender." : "Konten ini tidak punya link sumber."}${lost ? ` ${lost} file unggahan tidak bisa dibuat ulang; unggah lagi di editor.` : ""}`,
+    };
+  });
+  const captionNeedsContext = $derived(["youtube", "tiktok", "facebook"].includes(content.sourceType) && !content.sourceText && !content.context);
   // --- Arsip: this content left the Konten list (by hand, or Setelah tayang). ---
   let unarchiving = $state(false);
   async function unarchive() {
@@ -606,18 +605,6 @@
     }
   }
 
-  // Tandai final: headline, category, source and caption are final (pipelineStage "curated").
-  async function setCurated(curated: boolean) {
-    try {
-      const response = await fetch(`/api/content/${content.id}/curate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ curated }) });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || "Belum tersimpan. Coba lagi.");
-      data = { ...data, content: { ...data.content, curatedAt: result.curatedAt, curatedBy: result.curatedBy } };
-      toast.success(curated ? "Ditandai final." : "Tanda final dihapus.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Belum tersimpan. Coba lagi.");
-    }
-  }
   let outputs = $derived(data.outputs || []);
   let assets = $derived(data.assets || []);
   let captions = $derived(data.captions || []);
@@ -752,37 +739,40 @@
     document.querySelector("section.studio")?.dispatchEvent(new CustomEvent("studio-task", { detail: issue.task }));
   }
   let stageIndex = $derived(stages.indexOf(workflow.stage));
+  /** In Layar penuh a dialog would open behind the design: leave it first. */
+  const overDesign = (open: () => void) => () => { if (document.fullscreenElement) void document.exitFullscreen(); open(); };
   /**
-   * The Konten menu: the editor's header and, before there is an output, the page's own header.
-   * Three groups, so what only opens something (Buka) is apart from what acts on the output
-   * (Render ulang starts a render) and on the content as a whole.
+   * The page's lines of the editor's one "⋯" (and of ContentHeader, before there is a design). What is done
+   * with the finished file is under Download ▾ (OutputPrimaryAction); Caption and Salin caption are in the panel.
    */
   let contentMenuItems = $derived<EditorChromeItem[]>([
-        { group: "Buka", label: "Caption", icon: "captions", onSelect: openCaption },
-        { group: "Buka", label: "Sumber", icon: "sources", onSelect: () => (infoDialog = "source") },
-        { group: "Buka", label: "Ringkasan konten", icon: "info", onSelect: () => (infoDialog = "overview") },
-        { group: "Buka", label: "Riwayat aktivitas", icon: "clock", onSelect: () => (infoDialog = "activity") },
-        ...(allDownloads.length ? [{ group: "Buka", label: `Unduhan (${allDownloads.length})`, icon: "download", testid: "downloads-menu", onSelect: () => { downloadsOpen = true; } }] : []),
-        ...(outputs.length > 1 ? [{ group: "Output", label: `Ganti output (${outputs.length})`, icon: "assets", onSelect: () => (showOutputSheet = true) }] : []),
-        ...(currentOutput ? [{ group: "Output", label: "Render ulang", icon: "refresh", onSelect: () => void runRender() }] : []),
-        // Publish the rendered output in a dialog (the composer opens with it and the caption filled in).
-        ...(currentRenderFiles.length && currentOutput ? [{ group: "Output", label: "Publikasikan", icon: "send", testid: "publish-menu", onSelect: () => { publishOpen = true; } }] : []),
-        // The whole render in one file (a ZIP for slides); the server records the download.
-        ...(currentRenderFiles.length && currentOutput ? [{ group: "Output", label: "Unduh hasil render", icon: "download", onSelect: () => { window.location.href = `/api/outputs/${currentOutput!.id}/download`; afterDownload("link"); } }] : []),
-        ...(currentRenderFiles.length && currentOutput ? [
-          { group: "Output", label: "Simpan / bagikan", icon: "share", onSelect: () => shareDialog?.start() },
-          { group: "Output", label: "Tandai sudah diposting", icon: "check-circle", onSelect: () => { markOpen = true; } },
-        ] : []),
-        { group: "Output", label: "Tambah output", icon: "plus", onSelect: openCreateOutput },
-        ...(currentOutput ? [{ group: "Output", label: "Duplikat output", icon: "copy", testid: "duplicate-output", onSelect: () => void duplicateCurrentOutput() }] : []),
-        ...(currentOutput && currentOtherRatio ? [{ group: "Output", label: `Duplikat sebagai ${currentOtherRatio}`, icon: "copy", testid: "duplicate-output-ratio", onSelect: () => void duplicateCurrentOutput(currentOtherRatio!) }] : []),
-        ...(currentCaption ? [{ group: "Konten", label: "Salin caption", icon: "copy", onSelect: () => void copyCaption(true) }] : []),
-        { group: "Konten", label: "Ganti nama", icon: "pen", testid: "rename", onSelect: openRename },
-        content.curatedAt
-          ? { group: "Konten", label: "Batalkan tanda final", icon: "x-circle", testid: "uncurate", onSelect: () => void setCurated(false) }
-          : { group: "Konten", label: "Tandai final", icon: "check-circle", testid: "curate", onSelect: () => void setCurated(true) },
-        { group: "Konten", label: "Daur ulang jadi draft baru", icon: "recycle", onSelect: () => void recycleContent() },
+    { group: "Konten", label: "Ringkasan dan riwayat", icon: "info", testid: "content-summary", onSelect: overDesign(() => { overviewTab = "summary"; infoDialog = "overview"; }) },
+    { group: "Konten", label: "Sumber", icon: "sources", testid: "content-source", onSelect: overDesign(() => (infoDialog = "source")) },
+    { group: "Konten", label: "Ganti nama", icon: "pen", testid: "rename", onSelect: overDesign(openRename) },
+    ...(outputs.length > 1 ? [{ group: "Desain", label: `Ganti desain (${outputs.length})`, icon: "assets", testid: "switch-output", onSelect: overDesign(() => (showOutputSheet = true)) }] : []),
+    { group: "Desain", label: "Tambah desain", icon: "plus", testid: "add-output", onSelect: overDesign(openCreateOutput) },
+    ...(currentOutput ? [{ group: "Desain", label: currentOtherRatio ? `Duplikat, juga sebagai ${currentOtherRatio}` : "Duplikat", icon: "copy", testid: "duplicate-output", onSelect: overDesign(() => { if (currentOtherRatio) duplicateOpen = true; else void duplicateCurrentOutput(); }) }] : []),
   ]);
+  /** Everything the page has to say about this content, for the header's chip: each with its own button. */
+  let askOpen = $state(false);
+  let contentNotes = $derived.by((): EditorNote[] => {
+    const notes: EditorNote[] = [];
+    if (isAutoProcessing) notes.push({ id: "processing", tone: "busy", short: "Menyiapkan konten…", title: "Menyiapkan konten…", text: "Sumber sedang diproses dan caption AI sedang dibuat. Halaman ini memperbarui diri begitu media siap." });
+    else if (content.contentStatus === "ingest_failed" && content.sourceUrl) {
+      notes.push({ id: "source", tone: "error", urgent: true, title: "Media dari link belum ada", text: failure.text, detail: failure.detail, action: { label: "Unggah sendiri atau coba lagi", testid: "source-ask-open", onSelect: overDesign(() => (askOpen = true)) } });
+    } else if (["ingest_failed", "processing_failed"].includes(content.contentStatus)) {
+      notes.push({ id: "failed", tone: "error", urgent: true, title: content.contentStatus === "ingest_failed" ? "Sumber belum berhasil diimpor" : "Konten belum berhasil diproses", text: failure.text, detail: failure.detail, action: { label: isRetryingPreparation ? "Menjadwalkan…" : "Coba lagi", disabled: isRetryingPreparation, onSelect: () => void retryPreparation() } });
+    } else if (content.contentStatus === "caption_failed") {
+      notes.push({ id: "caption", tone: "check", title: "Caption AI belum berhasil dibuat", text: captionNeedsContext ? "Deskripsi video tidak tersedia. Tambahkan konteks di Caption untuk membuat caption." : "Desain tetap bisa dikerjakan. Coba lagi untuk mengisi judul dan hak cipta dari AI.",
+        action: captionNeedsContext ? { label: "Tambah konteks", onSelect: openCaption } : { label: isRetryingPreparation ? "Menjadwalkan…" : "Buat caption lagi", disabled: isRetryingPreparation, onSelect: () => void retryPreparation() } });
+    }
+    if (content.mediaPurgedAt) notes.push({ id: "purged", tone: "check", testid: "files-purged", title: purged.title, text: purged.text, action: { label: regenerating ? "Menjadwalkan…" : "Buat ulang", disabled: regenerating, testid: "regenerate-content", onSelect: () => void regenerateFiles() } });
+    if (currentOutput && latestDownload && downloadChanged) {
+      notes.push({ id: "changed", tone: "check", testid: "download-changed", title: "Versi yang diunduh sudah berbeda", text: `${downloadLabel(latestDownload)}. ${freshnessMessage(latestDownload.freshness)} File yang sudah diunduh atau diposting tidak ikut berubah.`, action: { label: "Lihat unduhan", onSelect: overDesign(() => (downloadsOpen = true)) } });
+    }
+    if (content.archivedAt) notes.push({ id: "archived", tone: "info", testid: "content-archived", short: "Di Arsip", title: "Konten ini di Arsip", text: content.archivedBy === "system" ? "Dipindahkan otomatis setelah tayang." : undefined, action: { label: "Keluarkan dari Arsip", disabled: unarchiving, onSelect: () => void unarchive() } });
+    return notes;
+  });
   $effect.pre(() => {
     editorChrome.set({
       title: contentTitle,
@@ -803,6 +793,7 @@
         blocking: publishBlocking.length > 0,
         items: publishIssues.map((issue) => ({ message: issue.message, action: ISSUE_ACTIONS[issue.task], onOpen: () => openIssue(issue) })),
       } : null,
+      notes: contentNotes,
       items: contentMenuItems,
     });
   });
@@ -823,19 +814,18 @@
   </button>
 {/snippet}
 
+<!-- One status, as in Konten: where it is live or scheduled, else who downloaded it. -->
 {#snippet postedBadge()}
-  <span class="inline-flex flex-wrap items-center gap-1">
+  {#if currentPublications.length}
     <PublicationBadge publications={currentPublications} onclick={() => (markOpen = true)} />
-    {#if latestDownload}
-      <!-- "Diunduh 7 Nov 14.20 oleh @bagas"; amber when the design or render changed since. -->
-      <button type="button" class="inline-flex shrink-0 items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&>*]:hover:bg-muted"
-        data-testid="downloaded-badge" data-freshness={latestDownload.freshness} onclick={() => (downloadsOpen = true)}
-        title={[downloadLabel(latestDownload), freshnessMessage(latestDownload.freshness), latestDownload.note ? `Catatan: ${latestDownload.note}` : ""].filter(Boolean).join(" · ")}
-        aria-label={`${downloadLabel(latestDownload)}${downloadChanged ? ", versinya sudah berbeda" : ""}. Lihat unduhan`}>
-        <StatusBadge tone={downloadChanged ? "warning" : "success"} label={downloadLabel(latestDownload)} class="tabular-nums" />
-      </button>
-    {/if}
-  </span>
+  {:else if latestDownload}
+    <button type="button" class="inline-flex shrink-0 items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&>*]:hover:bg-muted"
+      data-testid="downloaded-badge" data-freshness={latestDownload.freshness} onclick={() => (downloadsOpen = true)}
+      title={[downloadLabel(latestDownload), freshnessMessage(latestDownload.freshness), latestDownload.note ? `Catatan: ${latestDownload.note}` : ""].filter(Boolean).join(" · ")}
+      aria-label={`${downloadLabel(latestDownload)}${downloadChanged ? ", versinya sudah berbeda" : ""}. Lihat unduhan`}>
+      <StatusBadge tone={downloadChanged ? "warning" : "success"} label={downloadLabel(latestDownload)} class="tabular-nums" />
+    </button>
+  {/if}
 {/snippet}
 
 {#snippet captionPanel()}
@@ -849,83 +839,24 @@
     </ContentHeader>
   {/if}
 
-  <!-- Notices: only real states -->
-  {#if existingSourceNotice}
-    <Alert.Root>
-      <Icon name="info" />
-      <Alert.Title>Sumber ini sudah punya konten</Alert.Title>
-      <Alert.Description>Konten yang ada dibuka tanpa membuat duplikat.</Alert.Description>
-      <Alert.Action><Button variant="ghost" size="icon-sm" onclick={() => (existingSourceNotice = false)} aria-label="Tutup pemberitahuan"><Icon name="close" /></Button></Alert.Action>
-    </Alert.Root>
-  {/if}
-
-  {#if isAutoProcessing}
-    <Alert.Root role="status" aria-live="polite">
-      <Icon name="loader" class="animate-spin" />
-      <Alert.Title>Menyiapkan konten…</Alert.Title>
-      <Alert.Description>Sumber sedang diproses dan caption AI sedang dibuat. Studio muncul otomatis begitu media siap.</Alert.Description>
-    </Alert.Root>
-  {:else if content.contentStatus === "ingest_failed" && content.sourceUrl}
-    <!-- Any link that gave nothing: say why, and offer the way on (upload the media, or try the link again). -->
-    <SourceAskCard contentId={content.id} reason={failure.text} detail={failure.detail} context={content.context} />
-  {:else if ["ingest_failed", "processing_failed"].includes(content.contentStatus)}
-    <Alert.Root variant="destructive">
-      <Icon name="x-circle" />
-      <Alert.Title>{content.contentStatus === "ingest_failed" ? "Sumber belum berhasil diimpor" : "Konten belum berhasil diproses"}</Alert.Title>
-      <Alert.Description>
-        <p>{failure.text}</p>
-        <FailureDetail detail={failure.detail} />
-        <Button variant="outline" size="sm" class="mt-2" onclick={retryPreparation} disabled={isRetryingPreparation}>{isRetryingPreparation ? "Menjadwalkan…" : "Coba lagi"}</Button>
-      </Alert.Description>
-    </Alert.Root>
-  {:else if content.contentStatus === "caption_failed"}
-    {@const needsContext = ["youtube", "tiktok", "facebook"].includes(content.sourceType) && !content.sourceText && !content.context}
-    <Alert.Root variant="destructive">
-      <Icon name="x-circle" />
-      <Alert.Title>Caption AI belum berhasil dibuat</Alert.Title>
-      <Alert.Description>
-        <p>{needsContext ? "Deskripsi video tidak tersedia. Tambahkan konteks di Caption untuk membuat caption." : "Studio tetap bisa dipakai. Coba lagi untuk mengisi judul dan hak cipta dari AI."}</p>
-        {#if needsContext}
-          <Button variant="outline" size="sm" class="mt-2" onclick={openCaption}>Tambah konteks</Button>
-        {:else}
-          <Button variant="outline" size="sm" class="mt-2" onclick={retryPreparation} disabled={isRetryingPreparation}>{isRetryingPreparation ? "Menjadwalkan…" : "Buat caption lagi"}</Button>
-        {/if}
-      </Alert.Description>
-    </Alert.Root>
-  {/if}
-
-  {#if content.archivedAt}
-    <div class="bg-muted/40 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2 text-sm" data-testid="content-archived">
-      <Icon name="archive" size={16} class="text-muted-foreground shrink-0" />
-      <p class="text-muted-foreground min-w-0 flex-1">Konten ini di Arsip{content.archivedBy === "system" ? ", dipindahkan otomatis setelah tayang" : ""}.</p>
-      <Button variant="outline" size="sm" onclick={unarchive} disabled={unarchiving}><Icon name="unarchive" size={15} />Keluarkan dari Arsip</Button>
-    </div>
-  {/if}
-
-  {#if content.mediaPurgedAt}
-    <!-- Hapus file: the files are gone, the content is not; Buat ulang fetches from the link and renders again. -->
-    {@const purge = (content.mediaPurge || {}) as { lost?: string[]; scope?: string; auto?: boolean }}
-    {@const lostCount = Array.isArray(purge.lost) ? purge.lost.length : 0}
-    <Alert.Root data-testid="files-purged">
-      <Icon name="alert-triangle" />
-      <Alert.Title>{purge.scope === "videos" ? "Hasil render dan video sumber sudah dihapus" : "File konten ini sudah dihapus"}</Alert.Title>
-      <Alert.Description>
-        <p>Dihapus {purge.auto ? "otomatis setelah tayang, " : ""}{formatPurgeDay(content.mediaPurgedAt)}. Caption, desain, dan halaman masih ada. {content.sourceUrl ? "Buat ulang mengunduh lagi media dari link-nya, lalu merender ulang desain yang tadinya sudah dirender." : "Konten ini tidak punya link sumber."}{lostCount ? ` ${lostCount} file unggahan tidak bisa dibuat ulang; unggah lagi di editor.` : ""}</p>
-        <Button variant="outline" size="sm" class="mt-2" data-testid="regenerate-content" onclick={regenerateFiles} disabled={regenerating}><Icon name={regenerating ? "loader" : "refresh"} class={regenerating ? "animate-spin" : ""} />{regenerating ? "Menjadwalkan…" : "Buat ulang"}</Button>
-      </Alert.Description>
-    </Alert.Root>
-  {/if}
-
-  {#if currentOutput && latestDownload && downloadChanged}
-    <!-- The file someone downloaded (and may have posted) is no longer what this output renders. -->
-    <Alert.Root data-testid="download-changed">
-      <Icon name="alert-triangle" />
-      <Alert.Title>Versi yang diunduh sudah berbeda</Alert.Title>
-      <Alert.Description>
-        <p>{downloadLabel(latestDownload)}. {freshnessMessage(latestDownload.freshness)} File yang sudah diunduh atau diposting tidak ikut berubah.</p>
-        <Button variant="outline" size="sm" class="mt-2" onclick={() => (downloadsOpen = true)}>Lihat unduhan</Button>
-      </Alert.Description>
-    </Alert.Root>
+  <!-- Before there is a design the notices stand on the page; the editor keeps them in its header's chip. -->
+  {#if !fullEditor}
+    {#each contentNotes as note (note.id)}
+      {#if note.id === "source"}
+        <!-- Any link that gave nothing: say why, and offer the way on (upload the media, or try the link again). -->
+        <SourceAskCard contentId={content.id} reason={failure.text} detail={failure.detail} context={content.context} />
+      {:else}
+        <Alert.Root variant={note.tone === "error" ? "destructive" : "default"} role={note.tone === "busy" ? "status" : undefined} data-testid={note.testid}>
+          <Icon name={note.tone === "busy" ? "loader" : note.tone === "error" ? "x-circle" : note.tone === "info" ? "archive" : "alert-triangle"} class={note.tone === "busy" ? "animate-spin" : ""} />
+          <Alert.Title>{note.title}</Alert.Title>
+          <Alert.Description>
+            {#if note.text}<p>{note.text}</p>{/if}
+            {#if note.detail}<FailureDetail detail={note.detail} />{/if}
+            {#if note.action}<Button variant="outline" size="sm" class="mt-2" data-testid={note.action.testid} onclick={note.action.onSelect} disabled={note.action.disabled}>{note.action.label}</Button>{/if}
+          </Alert.Description>
+        </Alert.Root>
+      {/if}
+    {/each}
   {/if}
 
   {#if currentOutput}
@@ -954,7 +885,7 @@
           onSaveTemplateDefault={handleSaveTemplateDefault}
         >
           <svelte:fragment slot="action">
-            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={renderBlocked} blockedReason={renderBlockedReason} onRender={runRender} onPublish={() => (publishOpen = true)} onShare={() => shareDialog?.start()} {shareFirst} onDownload={afterDownload} onCancel={cancelRender} onPreview={currentResultFiles.length ? () => (resultOpen = true) : undefined} previewLabel="Lihat hasil" downloadHref={currentOutput ? `/api/outputs/${currentOutput.id}/download` : ""} primaryAction={data.primaryActionAfterRender || "download"} />
+            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={renderBlocked} blockedReason={renderBlockedReason} onRender={runRender} onPublish={overDesign(() => (publishOpen = true))} onShare={overDesign(() => shareDialog?.start())} onMarkPosted={overDesign(() => (markOpen = true))} {shareFirst} onDownload={afterDownload} onCancel={cancelRender} onPreview={currentResultFiles.length ? overDesign(() => (resultOpen = true)) : undefined} previewLabel="Lihat hasil" downloadHref={currentOutput ? `/api/outputs/${currentOutput.id}/download` : ""} primaryAction={data.primaryActionAfterRender || "download"} />
           </svelte:fragment>
         </CarouselEditor>
       {/key}
@@ -982,7 +913,7 @@
           onDownloadPendingRender={downloadPendingRender}
         >
           <svelte:fragment slot="action" let:render>
-            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} coverFile={currentCoverFile} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={renderBlocked} blockedReason={renderBlockedReason} onRender={render} onPublish={() => (publishOpen = true)} onShare={() => shareDialog?.start()} {shareFirst} onDownload={afterDownload} onCancel={cancelRender} onPreview={currentResultFiles.length ? () => (resultOpen = true) : undefined} previewLabel="Putar hasil" downloadHref={currentOutput ? `/api/outputs/${currentOutput.id}/download` : ""} primaryAction={data.primaryActionAfterRender || "download"} />
+            <OutputPrimaryAction state={currentRenderState} renderLabel={currentRenderLabel} files={currentRenderFiles} coverFile={currentCoverFile} formatLabel={currentFormatLabel} progress={renderStatusMessage} blocked={renderBlocked} blockedReason={renderBlockedReason} onRender={render} onPublish={overDesign(() => (publishOpen = true))} onShare={overDesign(() => shareDialog?.start())} onMarkPosted={overDesign(() => (markOpen = true))} {shareFirst} onDownload={afterDownload} onCancel={cancelRender} onPreview={currentResultFiles.length ? overDesign(() => (resultOpen = true)) : undefined} previewLabel="Putar hasil" downloadHref={currentOutput ? `/api/outputs/${currentOutput.id}/download` : ""} primaryAction={data.primaryActionAfterRender || "download"} />
           </svelte:fragment>
         </CanvaEditor>
       {/key}
@@ -1035,49 +966,102 @@
   <MarkPostedDialog bind:open={markOpen} outputId={currentOutput.id} publications={currentPublications} caption={currentCaption?.renderedContent || ""} onChange={setPublications} />
 {/if}
 
-<!-- Ringkasan konten, Sumber and Riwayat aktivitas: dialogs from the Konten menu, over the design. -->
+<!-- Ringkasan dan riwayat, and Sumber: dialogs from the "⋯" menu, over the design. -->
 <Dialog.Root open={infoDialog === "overview"} onOpenChange={(open) => { if (!open) infoDialog = null; }}>
-  <Dialog.Content class="max-h-[90dvh] gap-5 overflow-y-auto sm:max-w-xl">
+  <Dialog.Content class="max-h-[90dvh] gap-4 overflow-y-auto sm:max-w-xl" data-testid="summary-dialog">
     <Dialog.Header>
-      <Dialog.Title>Ringkasan konten</Dialog.Title>
+      <Dialog.Title>Ringkasan dan riwayat</Dialog.Title>
       <Dialog.Description class="line-clamp-2">{contentTitle}</Dialog.Description>
     </Dialog.Header>
-    <ol class="flex flex-wrap items-center gap-1.5" aria-label={`Tahap: ${workflowStageLabel[workflow.stage]}`}>
-      {#each stages as stage, index (stage)}
-        {#if index > 0}<li class="bg-border h-px w-3" aria-hidden="true"></li>{/if}
-        <li aria-current={index === stageIndex ? "step" : undefined}
-          class={cn("inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium", index === stageIndex ? (stage === "rendered" ? "border-emerald-600/40 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400" : "border-foreground text-foreground") : index < stageIndex ? "text-foreground" : "text-muted-foreground border-dashed")}>
-          <Icon name={index < stageIndex ? "check" : stage === "rendered" ? "flag" : "clock"} size={13} />{workflowStageLabel[stage]}
-        </li>
-      {/each}
-    </ol>
-    <section class="grid gap-1.5" aria-labelledby="overview-context">
-      <h3 id="overview-context" class="text-sm font-medium">Konteks editorial</h3>
-      <p class="text-muted-foreground text-sm whitespace-pre-wrap">{content.context || "Belum ada konteks editorial."}</p>
-    </section>
-    <section class="grid gap-2" aria-labelledby="overview-outputs">
-      <h3 id="overview-outputs" class="text-sm font-medium">Output <span class="text-muted-foreground font-normal tabular-nums">· {workflow.renderedCount} dari {workflow.outputCount} dirender</span></h3>
-      {#if outputs.length === 0}
-        <p class="text-muted-foreground text-sm">Belum ada output.</p>
-      {:else}
-        <ul class="grid gap-1.5">
-          {#each outputs as out (out.id)}
-            {@const state = outputStates.get(out.id) || "idle"}
-            <li>
-              <button type="button" class="hover:bg-muted flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border px-3 text-left text-sm" onclick={() => { selectOutput(out.id); infoDialog = null; }}>
-                <span class="min-w-0 truncate">{outputLabels.get(out.id)}</span>
-                <StatusBadge tone={RENDER_TONE[state] || "neutral"} label={outputStatusLabel[state]} />
-              </button>
+    <Tabs.Root bind:value={overviewTab}>
+      <Tabs.List class="w-full"><Tabs.Trigger value="summary">Ringkasan</Tabs.Trigger><Tabs.Trigger value="activity">Riwayat{auditLogs.length ? ` (${auditLogs.length})` : ""}</Tabs.Trigger></Tabs.List>
+      <Tabs.Content value="summary" class="grid gap-5 pt-3">
+        <ol class="flex flex-wrap items-center gap-1.5" aria-label={`Tahap: ${workflowStageLabel[workflow.stage]}`}>
+          {#each stages as stage, index (stage)}
+            {#if index > 0}<li class="bg-border h-px w-3" aria-hidden="true"></li>{/if}
+            <li aria-current={index === stageIndex ? "step" : undefined}
+              class={cn("inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium", index === stageIndex ? (stage === "rendered" ? "border-emerald-600/40 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400" : "border-foreground text-foreground") : index < stageIndex ? "text-foreground" : "text-muted-foreground border-dashed")}>
+              <Icon name={index < stageIndex ? "check" : stage === "rendered" ? "flag" : "clock"} size={13} />{workflowStageLabel[stage]}
             </li>
           {/each}
-        </ul>
-      {/if}
-    </section>
-    <Dialog.Footer>
-      <Button variant="outline" onclick={copyContentId}><Icon name="copy" />{idCopied ? "ID tersalin" : "Salin ID konten"}</Button>
-    </Dialog.Footer>
+        </ol>
+        <section class="grid gap-1.5" aria-labelledby="overview-context">
+          <h3 id="overview-context" class="text-sm font-medium">Konteks editorial</h3>
+          <p class="text-muted-foreground text-sm whitespace-pre-wrap">{content.context || "Belum ada konteks editorial."}</p>
+        </section>
+        <section class="grid gap-2" aria-labelledby="overview-outputs">
+          <h3 id="overview-outputs" class="text-sm font-medium">Output <span class="text-muted-foreground font-normal tabular-nums">· {workflow.renderedCount} dari {workflow.outputCount} dirender</span></h3>
+          {#if outputs.length === 0}
+            <p class="text-muted-foreground text-sm">Belum ada output.</p>
+          {:else}
+            <ul class="grid gap-1.5">
+              {#each outputs as out (out.id)}
+                {@const state = outputStates.get(out.id) || "idle"}
+                <li>
+                  <button type="button" class="hover:bg-muted flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border px-3 text-left text-sm" onclick={() => { selectOutput(out.id); infoDialog = null; }}>
+                    <span class="min-w-0 truncate">{outputLabels.get(out.id)}</span>
+                    <StatusBadge tone={RENDER_TONE[state] || "neutral"} label={outputStatusLabel[state]} />
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </section>
+        <div class="flex flex-wrap justify-end gap-2">
+          {#if allDownloads.length}<Button variant="outline" data-testid="downloads-menu" onclick={() => { infoDialog = null; downloadsOpen = true; }}><Icon name="download" />Unduhan ({allDownloads.length})</Button>{/if}
+          <Button variant="outline" onclick={copyContentId}><Icon name="copy" />{idCopied ? "ID tersalin" : "Salin ID konten"}</Button>
+        </div>
+      </Tabs.Content>
+      <Tabs.Content value="activity" class="pt-3">
+        {#if auditLogs.length}
+          <ol class="grid">
+            {#each auditLogs as log (log.id)}
+              {@const activity = activityOf(log.eventType)}
+              {@const details = activityDetails(log.details)}
+              {@const lines = changeLines(log.eventType, details)}
+              {@const undone = undoneSet.has(log.id)}
+              <li class="flex items-start gap-3 border-b py-2.5 last:border-b-0" data-testid="activity-entry" data-event={log.eventType}>
+                <span class="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-full"><Icon name={activity.icon} size={15} /></span>
+                <div class="grid min-w-0 flex-1 gap-0.5">
+                  <span class="flex flex-wrap items-center gap-2 text-sm font-medium">{activity.label}{#if undone}<StatusBadge tone="neutral" label="Diurungkan" />{/if}</span>
+                  {#each lines as line (line)}<span class="text-muted-foreground text-xs break-words">{line}</span>{/each}
+                  <span class="text-muted-foreground text-xs"><time datetime={new Date(log.createdAt).toISOString()}>{new Date(log.createdAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</time> · {actorLabel(log, data.activity?.actorNames || {})}</span>
+                </div>
+                {#if isUndoable(log.eventType) && !undone && (lines.length || !log.eventType.endsWith("fields_changed"))}
+                  <Button variant="ghost" size="sm" class="shrink-0" data-testid="undo-activity" disabled={undoing === log.id} onclick={() => void undoActivity(log)}><Icon name="undo" size={14} />Urungkan</Button>
+                {/if}
+              </li>
+            {/each}
+          </ol>
+        {/if}
+      </Tabs.Content>
+    </Tabs.Root>
   </Dialog.Content>
 </Dialog.Root>
+
+<!-- Duplikat: the same size, or the design's other frame. -->
+<Dialog.Root bind:open={duplicateOpen}>
+  <Dialog.Content class="sm:max-w-md">
+    <Dialog.Header>
+      <Dialog.Title>Duplikat desain</Dialog.Title>
+      <Dialog.Description>Teks, gambar, dan halamannya ikut. Desain yang sekarang tidak berubah.</Dialog.Description>
+    </Dialog.Header>
+    <div class="grid gap-2">
+      <Button variant="outline" class="h-auto min-h-14 justify-start gap-3 py-2.5 text-start whitespace-normal" data-testid="duplicate-same" onclick={() => void duplicateCurrentOutput()}><Icon name="copy" size={18} /><span class="grid gap-0.5">Ukuran yang sama<span class="text-muted-foreground text-xs font-normal">Untuk membuat versi lain dari desain ini</span></span></Button>
+      {#if currentOtherRatio}<Button variant="outline" class="h-auto min-h-14 justify-start gap-3 py-2.5 text-start whitespace-normal" data-testid="duplicate-output-ratio" onclick={() => void duplicateCurrentOutput(currentOtherRatio!)}><Icon name="copy" size={18} /><span class="grid gap-0.5">Sebagai {currentOtherRatio}<span class="text-muted-foreground text-xs font-normal">Elemennya ditata ulang untuk ukuran itu; periksa posisinya, lalu render</span></span></Button>{/if}
+    </div>
+  </Dialog.Content>
+</Dialog.Root>
+
+<!-- A link that gave no media, while there already is a design: the same card, over it. -->
+{#if fullEditor}
+  <Dialog.Root bind:open={askOpen}>
+    <Dialog.Content class="max-h-[90dvh] overflow-y-auto p-0 sm:max-w-xl">
+      <Dialog.Title class="sr-only">Apa isi kontennya?</Dialog.Title>
+      <SourceAskCard contentId={content.id} reason={failure.text} detail={failure.detail} context={content.context} />
+    </Dialog.Content>
+  </Dialog.Root>
+{/if}
 
 <Dialog.Root open={infoDialog === "source"} onOpenChange={(open) => { if (!open) infoDialog = null; }}>
   <Dialog.Content class="max-h-[90dvh] gap-5 overflow-y-auto sm:max-w-2xl">
@@ -1126,37 +1110,6 @@
     </section>
   </Dialog.Content>
 </Dialog.Root>
-
-<Dialog.Root open={infoDialog === "activity"} onOpenChange={(open) => { if (!open) infoDialog = null; }}>
-  <Dialog.Content class="max-h-[90dvh] gap-4 overflow-y-auto sm:max-w-lg">
-    <Dialog.Header>
-      <Dialog.Title>Riwayat aktivitas</Dialog.Title>
-      <Dialog.Description>{auditLogs.length ? `${auditLogs.length} catatan, terbaru di atas.` : "Belum ada aktivitas yang dicatat."}</Dialog.Description>
-    </Dialog.Header>
-    {#if auditLogs.length}
-      <ol class="grid">
-        {#each auditLogs as log (log.id)}
-          {@const activity = activityOf(log.eventType)}
-          {@const details = activityDetails(log.details)}
-          {@const lines = changeLines(log.eventType, details)}
-          {@const undone = undoneSet.has(log.id)}
-          <li class="flex items-start gap-3 border-b py-2.5 last:border-b-0" data-testid="activity-entry" data-event={log.eventType}>
-            <span class="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-full"><Icon name={activity.icon} size={15} /></span>
-            <div class="grid min-w-0 flex-1 gap-0.5">
-              <span class="flex flex-wrap items-center gap-2 text-sm font-medium">{activity.label}{#if undone}<StatusBadge tone="neutral" label="Diurungkan" />{/if}</span>
-              {#each lines as line (line)}<span class="text-muted-foreground text-xs break-words">{line}</span>{/each}
-              <span class="text-muted-foreground text-xs"><time datetime={new Date(log.createdAt).toISOString()}>{new Date(log.createdAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</time> · {actorLabel(log, data.activity?.actorNames || {})}</span>
-            </div>
-            {#if isUndoable(log.eventType) && !undone && (lines.length || !log.eventType.endsWith("fields_changed"))}
-              <Button variant="ghost" size="sm" class="shrink-0" data-testid="undo-activity" disabled={undoing === log.id} onclick={() => void undoActivity(log)}><Icon name="undo" size={14} />Urungkan</Button>
-            {/if}
-          </li>
-        {/each}
-      </ol>
-    {/if}
-  </Dialog.Content>
-</Dialog.Root>
-
 
 <Dialog.Root bind:open={showOutputSheet}>
   <Dialog.Content class="max-h-[85vh] overflow-y-auto sm:max-w-lg">

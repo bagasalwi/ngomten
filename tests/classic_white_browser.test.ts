@@ -196,7 +196,7 @@ test("Classic White: drag, select-to-resize, inspector focus selects, persists",
 
     // "Kembalikan posisi elemen" puts every element back (sizes stay). It belongs to no single
     // element: it is in the studio menu (⋯).
-    await page.getByRole("button", { name: "Opsi studio reels" }).click();
+    await page.getByRole("button", { name: "Opsi lain" }).click();
     await page.getByRole("menuitem", { name: "Kembalikan posisi elemen" }).click();
     await waitStored(page, "c => c.headlineOffsetY === 0 && c.logoOffsetX === 0 && c.mediaOffsetY === 0");
     expect((await stored(page)).headlineSize).toBe(grown);

@@ -60,7 +60,8 @@ test("reels designs editor: subtitles, translation, media B, playback modes, fac
       templates: ${JSON.stringify(REELS_DESIGNS.map((d) => ({ id: d.id, name: `Mokultur ${d.name}`, isActive: true, defaultConfig: {} })))},
       onSave: async (config: any, templateId: string) => { localStorage.setItem('rd-config', JSON.stringify(config)); localStorage.setItem('rd-template', templateId); },
       onRender: async () => { (window as any).renderRequested = true; },
-    }, context: new Map([[Symbol.for('ngomten.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
+    // The content page gives the editor its header, where its messages are.
+    }, context: new Map<any, any>([[Symbol.for('ngomten.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})], ['editor-chrome', writable({ title: 'Uji', subtitle: '', backHref: '/content', onCaption: null, items: [] })]]) });
   `);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", "reels-designs.vite.ts", "--port", String(PORT)], { cwd: root, stdout: "ignore", stderr: "ignore" });
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });

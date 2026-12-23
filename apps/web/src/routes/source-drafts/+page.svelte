@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
   import { DEFAULT_TIME_ZONE } from "@ngomten/shared/src/timezone";
   import { onMount, untrack } from "svelte";
@@ -43,6 +44,8 @@
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || "Belum bisa dinyalakan. Coba lagi.");
       paused = Boolean(payload.paused);
+      // The menu shows this page only while the sources run.
+      void invalidateAll();
       toast.success("Sumber otomatis dinyalakan. Artikel baru masuk sesuai jadwal tiap sumber.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Belum bisa dinyalakan. Coba lagi.");

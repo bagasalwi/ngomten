@@ -170,7 +170,6 @@
 <div data-slot="page" class="grid gap-6">
   <PageHeader title="Pengguna" description="Semua akun di aplikasi. Anggota tiap workspace juga bisa dikelola admin workspace-nya sendiri di halaman Anggota.">
     {#snippet actions()}
-      <Button variant="outline" href="/workspaces"><Icon name="workspaces" />Workspace</Button>
       <Button onclick={openCreate}><Icon name="plus" />Tambah pengguna</Button>
     {/snippet}
   </PageHeader>

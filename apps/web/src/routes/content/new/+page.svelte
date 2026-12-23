@@ -6,6 +6,7 @@
   import LayerTemplatePreview from "$lib/components/builder/LayerTemplatePreview.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
+  import BackLink from "$lib/components/BackLink.svelte";
   import EditorialPreview from "$lib/components/EditorialPreview.svelte";
   import ScaledPreview from "$lib/components/ScaledPreview.svelte";
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
@@ -341,7 +342,7 @@
   <Card.Root class="max-sm:[--card-spacing:--spacing(4)]">
     <Card.Content class="grid min-w-0 gap-4">
       {#if mode !== "url"}
-        <a href="/content/new" class="text-muted-foreground hover:text-foreground -mb-1 inline-flex w-fit items-center gap-1.5 text-sm font-medium no-underline max-md:min-h-11"><Icon name="arrow-left" size={15} />Mulai dari link</a>
+        <BackLink href="/content/new" label="Mulai dari link" class="-mb-1" />
       {/if}
 
       {#if mode === "url"}

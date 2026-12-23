@@ -314,11 +314,10 @@
 {/snippet}
 
 <div data-slot="page" class="grid gap-4 md:gap-6">
-  <PageHeader title={tab === "trash" ? "Tempat sampah" : "Aset"} listFirst={tab !== "trash"}
+  <PageHeader title={tab === "trash" ? "Tempat sampah" : "Aset"} listFirst={tab !== "trash"} back={tab === "trash" ? { href: "/assets", label: "Aset" } : undefined}
     description={tab === "trash" ? `File yang dihapus tetap tersimpan ${days} hari, lalu terhapus permanen.${data.trash.files ? ` Sekarang ${data.trash.files} file, ${formatBytes(data.trash.bytes)}.` : ""}` : "Semua file workspace: sumber dan hasil render tiap konten, plus Pustaka untuk file yang dipakai berulang."}>
     {#snippet actions()}
       {#if tab === "trash"}
-        <Button variant="outline" href="/assets"><Icon name="arrow-left" size={16} />Kembali ke Aset</Button>
         {#if data.canPurge && data.trash.files > 0}
           <Button variant="outline" class="hover:text-destructive" onclick={emptyTrash} disabled={working} data-testid="trash-empty"><Icon name="trash" />Kosongkan</Button>
         {/if}

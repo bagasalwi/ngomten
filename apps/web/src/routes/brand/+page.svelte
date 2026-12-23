@@ -5,6 +5,7 @@
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
+  import SaveBar from "$lib/components/SaveBar.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import EditorialPreview from "$lib/components/EditorialPreview.svelte";
@@ -158,14 +159,5 @@
   </div>
 
   <!-- Identitas and the palette save together; brand kits save in their own dialog. -->
-  {#if dirty || formError}
-    <div class="bg-background/95 supports-backdrop-filter:bg-background/80 sticky bottom-(--bottom-nav) z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 shadow-sm backdrop-blur" role="region" aria-label="Simpan brand">
-      {#if formError}<p class="text-destructive text-sm" role="alert">{formError}</p>
-      {:else}<p class="text-muted-foreground flex items-center gap-2 text-sm"><span class="size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>Ada perubahan identitas atau palet yang belum disimpan.</p>{/if}
-      <div class="ms-auto flex gap-2">
-        {#if dirty}<Button variant="ghost" onclick={discard} disabled={saving}>Batalkan</Button>{/if}
-        <Button onclick={save} disabled={saving || !!uploading || !dirty}>{saving ? "Menyimpan…" : "Simpan brand"}</Button>
-      </div>
-    </div>
-  {/if}
+  <SaveBar label="Simpan brand" {dirty} {saving} error={formError} saveLabel="Simpan brand" disabled={!!uploading} onsave={save} ondiscard={discard}>Ada perubahan identitas atau palet yang belum disimpan.</SaveBar>
 </div>

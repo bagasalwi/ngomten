@@ -43,7 +43,8 @@ test("Mokultur Highlight editor: choose template, headline boxes per line, AI la
       templates: [{ id: 'tmpl_classic_white_reels', name: 'Mokultur Classic White', defaultConfig: {} }, { id: 'tmpl_highlight_reels', name: 'Mokultur Highlight', defaultConfig: {} }],
       onSave: async (config: any, templateId: string) => { localStorage.setItem('highlight-config', JSON.stringify(config)); localStorage.setItem('highlight-template', templateId); (window as any).savedTemplate = templateId; },
       onRender: async () => { (window as any).renderRequested = true; },
-    }, context: new Map([[Symbol.for('ngomten.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})]]) });
+    // The content page gives the editor its header, where its messages are.
+    }, context: new Map<any, any>([[Symbol.for('ngomten.workspace-brand'), writable(${JSON.stringify(MOKULTUR)})], ['editor-chrome', writable({ title: 'Uji', subtitle: '', backHref: '/content', onCaption: null, items: [] })]]) });
   `);
   const server = Bun.spawn([process.execPath, "x", "vite", "--config", "highlight-validation.vite.ts", "--port", String(PORT)], { cwd: root, stdout: "ignore", stderr: "ignore" });
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });

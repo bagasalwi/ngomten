@@ -6,9 +6,18 @@ import { pushEnabled } from "@ngomten/content-engine/src/push";
 import { listAndroidDownloads } from "$lib/server/android-downloads";
 import { appTimeZone, timeZoneLabel } from "@ngomten/shared";
 import { readSidebar, SIDEBAR_COOKIE } from "$lib/sidebar-state";
+import { draftSourcesRun } from "$lib/server/draft-sources";
 
 export const load: LayoutServerLoad = async ({ locals, cookies }) => {
   const user = locals.user;
+  const workspaceId = locals.workspace?.id;
+  // Asked for together: this runs before every page.
+  const [brand, fonts, androidFiles, draftSources] = await Promise.all([
+    workspaceId ? workspaceBrand(workspaceId) : EMPTY_BRAND,
+    workspaceId ? listWorkspaceFonts(workspaceId).catch(() => []) : [],
+    user ? listAndroidDownloads().catch(() => []) : [],
+    workspaceId ? draftSourcesRun(workspaceId).catch(() => false) : false,
+  ]);
   return {
     user: user
       ? {
@@ -25,13 +34,15 @@ export const load: LayoutServerLoad = async ({ locals, cookies }) => {
     workspaces: locals.workspaces ?? [],
     isAppAdmin: user?.role === "admin",
     /** The active workspace's brand identity, for previews and editors (empty without a workspace). */
-    brand: locals.workspace ? await workspaceBrand(locals.workspace.id) : EMPTY_BRAND,
+    brand,
     /** Font sendiri (0048): the workspace's uploaded fonts, a choice in every font menu. Empty until the table exists. */
-    workspaceFonts: locals.workspace ? await listWorkspaceFonts(locals.workspace.id).then((fonts) => fonts.map((font) => ({ id: font.id, name: font.name }))).catch(() => []) : [],
+    workspaceFonts: fonts.map((font) => ({ id: font.id, name: font.name })),
     /** Push notifications are set up on this server (VAPID keys): the account menu shows "Notifikasi". */
     pushNotifications: pushEnabled(),
-    /** An APK is on this server: the sidebar offers "Aplikasi Android" (App Admins always see it). */
-    androidApp: user ? (await listAndroidDownloads().catch(() => [])).length > 0 : false,
+    /** An APK is on this server: the account menu offers "Aplikasi Android" (App Admins always see it). */
+    androidApp: androidFiles.length > 0,
+    /** Sumber otomatis runs here: the menu shows "Draft sumber". */
+    draftSources,
     /** The sidebar as this browser last had it, so the page is drawn that way at once. */
     sidebar: readSidebar(cookies.get(SIDEBAR_COOKIE)),
     /** The app's time zone (APP_TIMEZONE, default Asia/Jakarta): pages format times in it. */

@@ -141,7 +141,6 @@
   <PageHeader title="Template" description={`Template yang dipakai ${$page.data.workspace?.name || "workspace ini"}. Creator hanya melihat template di daftar ini, dengan urutan dan nama di sini. Default template disimpan dari editor (menu ⋯ → “Jadikan default template”) dan bisa dikembalikan ke bawaan dari menu ⋯ kartunya di sini.`}>
     {#snippet actions()}
       <Button variant="outline" href="/brand"><Icon name="brand" />Brand &amp; brand kit</Button>
-      <Button variant="outline" href="/templates/logo"><Icon name="stamp" />Ukuran logo</Button>
       {#if mine.length}<Button variant="outline" href="/templates/pilih"><Icon name="add-template" />Pilih template</Button>{/if}
     {/snippet}
   </PageHeader>

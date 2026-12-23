@@ -29,7 +29,7 @@ beforeAll(async () => {
     const view = query.get('view')!, props = JSON.parse(query.get('props') || '{}');
     const wizard = { accounts: [{ id: 'ig', platform: 'instagram', username: 'uji', displayName: 'Uji', status: 'active', metadata: { connection: 'meta_token' } }], onCreated() {}, payload: () => ({}), caption: '', files: [{ storageKey: 'uji.mp4', mimeType: 'video/mp4', width: 1080, height: 1920, duration: 20, bytes: 1000000 }], media: createRawSnippet(() => ({ render: () => '<div style="height:1600px">Media</div>' })) };
     mount(Toaster, { target: document.body }); mount(ConfirmHost, { target: document.body });
-    mount(views[view], { target: document.getElementById('app')!, props: view === 'wizard' ? wizard : view === 'ask' ? props : { data: props } });
+    mount(views[view], { target: document.getElementById('app')!, props: view === 'wizard' ? { ...wizard, ...props } : view === 'ask' ? props : { data: props } });
   `);
   server = Bun.spawn([process.execPath, "x", "vite", "--config", `${NAME}.vite.ts`], { cwd: root, stdout: "ignore", stderr: "ignore" });
   browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ["--no-sandbox"] });
@@ -305,6 +305,25 @@ test("Buat post on a phone: Lanjut is in view while a long step scrolls", async 
   await close();
 }, 60_000);
 
+test("Buat post: the preview comes with the media, and under its question on a phone", async () => {
+  const empty = await open("wizard", { files: [] });
+  expect(await empty.page.getByRole("complementary", { name: "Pratinjau" }).count()).toBe(0);
+  await empty.close();
+  const wide = await open("wizard", {});
+  expect(await wide.page.getByRole("complementary", { name: "Pratinjau" }).isVisible()).toBe(true);
+  await wide.close();
+  const { page, errors, close } = await open("wizard", { storyDefaults: { enabled: true, label: "POST BARU", hint: null, background: { kind: "blur" }, showLogo: true } }, { phone: true });
+  const next = page.getByTestId("wizard-actions").getByRole("button", { name: "Lanjut" });
+  for (let step = 0; step < 3; step++) await next.click();
+  const question = await page.locator("#post-step-title").boundingBox(), story = await page.getByTestId("story-preview").boundingBox();
+  // The question is on the first screen, the small Story right under it.
+  expect(question.y).toBeLessThan(400);
+  expect(story.y).toBeGreaterThan(question.y);
+  expect(story.height).toBeLessThan(844 * 0.45);
+  expect([await page.getByTestId("story-preview").count(), await overflow(page), errors]).toEqual([1, 0, []]);
+  await close();
+}, 90_000);
+
 // --- Aset ---
 const asset = (id: string) => ({ id, type: "image", role: "render", originalFilename: `${id}.png`, storageKey: `${id}.png`, sizeBytes: 2048, isStored: true, createdAt: "2026-12-20T03:00:00Z", contentId: "c", contentTitle: "Judul" });
 const assets = (change: object = {}) => ({ tab: "content", filter: "all", type: "all", folder: "", sort: "newest", q: "", page: 1, pages: 1, total: 4, totalAssetCount: 4, missingCount: 0, assets: ["a", "b", "c", "d"].map(asset), items: [], trashed: [], library: { files: 12, bytes: 1_048_576, folders: [] }, trash: { files: 3, bytes: 4096, days: 30 }, localCount: 564, renderedCount: 210, totalStorageCount: 774, totalStorageBytes: 3_221_225_472, renderedFileCount: 210, renderedFileBytes: 0, canPurge: true, canDeleteRendered: true,
@@ -325,7 +344,10 @@ test("Aset: the files come first on a phone, the notice is folded, Tempat sampah
   await close();
   const trash = await open("aset", assets({ tab: "trash" }), { extra: "&path=/assets" });
   expect(await trash.page.getByRole("heading", { level: 1 }).innerText()).toBe("Tempat sampah");
-  expect(await trash.page.getByRole("link", { name: "Kembali ke Aset" }).getAttribute("href")).toBe("/assets");
+  // The one way back: a small link above the title.
+  const back = trash.page.getByTestId("back-link");
+  expect([await back.innerText(), await back.getAttribute("href")]).toEqual(["Aset", "/assets"]);
+  expect((await back.boundingBox()).y).toBeLessThan((await trash.page.getByRole("heading", { level: 1 }).boundingBox()).y);
   expect([await trash.page.getByTestId("trash-empty").count(), trash.errors]).toEqual([1, []]);
   await trash.close();
 }, 90_000);

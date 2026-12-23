@@ -92,7 +92,7 @@
   import EditorialStyleControls from "./EditorialStyleControls.svelte";
   import { capitalizeWords } from "$lib/text";
   import StudioShell from "./StudioShell.svelte";
-  import MoreMenu from "./MoreMenu.svelte";
+  import type { EditorChromeItem, EditorNote } from "$lib/editor-layout";
   import BrandKitApply from "./BrandKitApply.svelte";
   import { applyBrandKit, ownLogoSize, revertBrandKit, setLogoSize, type BrandKitRecord } from "@ngomten/template-engine";
   import {
@@ -135,17 +135,16 @@
   export let renderState: OutputRenderState = "idle";
   export let userRole: string = "editor";
   export let onSaveDefault: ((templateId: string, config: any) => Promise<void>) | null = null;
-  let upgradeMessage = "";
 
   async function checkBetterSource() {
-    upgradeMessage = "Memeriksa sumber terbaik...";
+    const id = toast.loading("Memeriksa sumber terbaik…");
     try {
       const response = await fetch(`/api/content/${content.id}/media/upgrade`, { method: "POST" });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.message || body.error || "Pengecekan gagal");
-      upgradeMessage = "Pengecekan dijadwalkan. Muat ulang aset setelah selesai.";
+      toast.success("Pengecekan dijadwalkan. Muat ulang aset setelah selesai.", { id });
     } catch (error) {
-      upgradeMessage = error instanceof Error ? error.message : "Pengecekan gagal";
+      toast.error(error instanceof Error ? error.message : "Pengecekan gagal. Coba lagi.", { id });
     }
   }
 
@@ -444,6 +443,9 @@
   let subtitleLines: any[] = [];
   let pinnedSubtitle: any = null;
   let saveError = "";
+  /** How often Render was pressed and could not start: each time the chip's list opens to say why. Typing alone never opens it. */
+  let renderHeld = 0;
+  $: if (!saveError) renderHeld = 0;
   let activeTemplateId = output?.templateId || templateIdForSlug(config.layoutStyle) || "tmpl_classic_white_reels";
 
   // Media added in this editor (Compare's media B: uploads and imported links) until the page reloads.
@@ -664,14 +666,12 @@
   let playbackError = "";
   let isFullscreen = false;
   let fullscreenAvailable = false;
-  let fullscreenError = "";
   async function toggleFullscreen() {
-    fullscreenError = "";
     try {
       if (document.fullscreenElement === studioElement) await document.exitFullscreen();
       else await studioElement?.requestFullscreen();
     } catch {
-      fullscreenError = "Layar penuh belum tersedia. Coba kembali melalui tombol Layar penuh.";
+      toast.error("Layar penuh belum bisa dibuka di browser ini.");
     }
   }
   onMount(() => {
@@ -776,8 +776,6 @@
   let isSaving = false;
   let saveSuccess = false;
   let isSavingDefault = false;
-  let defaultSaveSuccess = false;
-  let defaultSaveError = "";
 
   /** A change from a panel block: into the config and saved. */
   function patchConfig(patch: Record<string, unknown>) {
@@ -1078,10 +1076,13 @@
       try {
         await saveNow();
         saveError = "";
+        toast.dismiss("editor-save");
         saveSuccess = true;
         setTimeout(() => (saveSuccess = false), 2000);
       } catch (err) {
         saveError = err instanceof Error ? err.message : "Perubahan belum tersimpan. Coba lagi.";
+        // One toast however often it is tried; the chip keeps it until a save gets through.
+        toast.error("Perubahan belum tersimpan", { id: "editor-save", description: saveError });
         console.error(err);
       } finally {
         isSaving = false;
@@ -1111,10 +1112,10 @@
     const style = config.layoutStyle;
     const previewReports = isReelsCard(style) || isMusicLyrics(style) || isMusicLayout(style) || isHighlight(style) || isReelsDesign(style);
     const issue = designIssue(true) || (previewReports ? cardPreviewIssue : "");
-    if (issue) { saveError = issue; return; }
+    if (issue) { saveError = issue; renderHeld += 1; return; }
     isSaving = true;
     try { await saveNow(); saveError = ""; }
-    catch (error) { saveError = error instanceof Error ? error.message : "Perubahan belum tersimpan, jadi render belum dimulai. Coba lagi."; return; }
+    catch (error) { saveError = error instanceof Error ? error.message : "Perubahan belum tersimpan, jadi render belum dimulai. Coba lagi."; renderHeld += 1; return; }
     finally { isSaving = false; }
     await onRender();
   }
@@ -1127,14 +1128,11 @@
       : "Desain ini dipakai untuk konten baru yang memakai template ini.";
     if (!(await confirmAction({ title: "Jadikan default template?", description, confirmLabel: "Simpan default" }))) return;
     isSavingDefault = true;
-    defaultSaveError = "";
-    defaultSaveSuccess = false;
     try {
       await onSaveDefault(activeTemplateId, config);
-      defaultSaveSuccess = true;
-      setTimeout(() => (defaultSaveSuccess = false), 3000);
+      toast.success("Default template tersimpan untuk konten baru.");
     } catch (error) {
-      defaultSaveError = error instanceof Error ? error.message : "Gagal menyimpan default.";
+      toast.error(error instanceof Error ? error.message : "Gagal menyimpan default. Coba lagi.");
     } finally {
       isSavingDefault = false;
     }
@@ -1154,6 +1152,27 @@
     { name: "Ungu Sinema", hex: "#7C3AED" },
     { name: "Charcoal Gelap", hex: "#1E293B" },
   ];
+
+  // --- The header's "⋯" and chip (StudioShell): what this editor adds to them. ---
+  $: moved = isClassicWhite && classicWhiteMoved(config, Number(initialDefaults.mediaOffsetY ?? 0));
+  function resetPositions() {
+    config = { ...config, ...classicWhiteResetPositions(Number(initialDefaults.mediaOffsetY ?? 0)) };
+    triggerAutoSave();
+  }
+  $: studioMenu = [
+    ...(!isReelsDesign(config.layoutStyle) && !layersReel ? [{ group: "Desain", label: "Terapkan brand kit…", icon: "palette", onSelect: () => void brandKitPicker.show() }] : []),
+    // Only while something was moved.
+    ...(moved ? [{ group: "Desain", label: "Kembalikan posisi elemen", icon: "refresh", title: "Kembalikan logo, video, badge, judul, sumber, dan footer ke posisi awal", onSelect: resetPositions }] : []),
+    ...(userRole === "admin" && onSaveDefault ? [{ group: "Desain", label: isSavingDefault ? "Menyimpan default…" : "Jadikan default template", icon: "templates", disabled: isSavingDefault, onSelect: () => void saveAsDefault() }] : []),
+    ...(fullscreenAvailable ? [{ group: "Tampilan", label: isFullscreen ? "Keluar layar penuh" : "Layar penuh", icon: "maximize", onSelect: () => void toggleFullscreen() }] : []),
+    ...(content?.sourceUrl && isVideo ? [{ group: "Tampilan", label: "Cek kualitas sumber", icon: "search", onSelect: () => void checkBetterSource() }] : []),
+  ] as EditorChromeItem[];
+  $: studioNotes = [
+    ...(pendingRender ? [{ id: "pending-render", tone: "error", urgent: true, title: "Hasil render belum tersimpan ke Ngomten", text: `${renderMessage ? `${renderMessage} ` : ""}Unduh file ini agar tidak hilang.`, action: { label: "Unduh ke perangkat", disabled: isRendering || !onDownloadPendingRender, onSelect: () => onDownloadPendingRender?.() } }]
+      : renderMessage && !isRendering ? [{ id: "render", tone: "error", urgent: true, title: "Render belum berhasil", text: renderMessage, testid: "render-note" }] : []),
+    ...(saveError ? [{ id: renderHeld ? `render-held-${renderHeld}` : "save", tone: "error", urgent: renderHeld > 0, title: renderHeld ? "Render belum dimulai" : "Perubahan belum tersimpan", text: saveError, testid: "save-note" }] : []),
+    ...(playbackError ? [{ id: "playback", tone: "check", title: "Video tidak bisa diputar", text: playbackError, action: { label: "Tutup", onSelect: () => (playbackError = "") } }] : []),
+  ] as EditorNote[];
 </script>
 
 <svelte:head>
@@ -1174,6 +1193,8 @@
   stageWidth="narrow"
   bind:element={studioElement}
   previewClass="canva-preview-panel"
+  menu={studioMenu}
+  notes={studioNotes}
 >
   <svelte:fragment slot="status">
     {#if isSaving}
@@ -1187,58 +1208,19 @@
     {/if}
   </svelte:fragment>
 
-  <svelte:fragment slot="menu">
+  <svelte:fragment slot="history">
     <div class="flex gap-1" role="group" aria-label="Riwayat perubahan">
       <button type="button" class="{buttonVariants({ variant: "outline", size: "icon" })}" on:click={() => applyConfigHistory("undo")} disabled={!$configHistoryState.canUndo} aria-label="Urungkan" title="Urungkan (Ctrl+Z)"><Icon name="undo" size={16} /></button>
       <button type="button" class="{buttonVariants({ variant: "outline", size: "icon" })}" on:click={() => applyConfigHistory("redo")} disabled={!$configHistoryState.canRedo} aria-label="Ulangi" title="Ulangi (Ctrl+Shift+Z)"><Icon name="redo" size={16} /></button>
     </div>
-    <MoreMenu label="Opsi studio reels">
-        {#if fullscreenAvailable}
-          <button type="button" role="menuitem" on:click={toggleFullscreen}><Icon name="maximize" size={16} />{isFullscreen ? "Keluar layar penuh" : "Layar penuh"}</button>
-        {/if}
-        {#if content?.sourceUrl && isVideo}
-          <button type="button" role="menuitem" on:click={checkBetterSource}><Icon name="search" size={16} />Cek kualitas sumber</button>
-        {/if}
-        {#if !isReelsDesign(config.layoutStyle) && !layersReel}
-          <button type="button" role="menuitem" on:click={() => brandKitPicker.show()}><Icon name="palette" size={16} />Terapkan brand kit…</button>
-        {/if}
-        {#if isClassicWhite}
-          <button type="button" role="menuitem" title="Kembalikan logo, video, badge, judul, sumber, dan footer ke posisi awal" disabled={!classicWhiteMoved(config, Number(initialDefaults.mediaOffsetY ?? 0))} on:click={() => { config = { ...config, ...classicWhiteResetPositions(Number(initialDefaults.mediaOffsetY ?? 0)) }; triggerAutoSave(); }}><Icon name="refresh" size={16} />Kembalikan posisi elemen</button>
-        {/if}
-        {#if renderedCoverAsset}
-          <a role="menuitem" href="/api/storage/{renderedCoverAsset.storageKey}?download=1&filename={encodeURIComponent(renderedCoverAsset.originalFilename || 'cover.jpg')}" download={renderedCoverAsset.originalFilename || "cover.jpg"}><Icon name="image" size={16} />Unduh cover<small>JPEG</small></a>
-        {/if}
-        {#if userRole === "admin" && onSaveDefault}
-          <hr />
-          <button type="button" role="menuitem" disabled={isSavingDefault} on:click={saveAsDefault}><Icon name="templates" size={16} />{isSavingDefault ? "Menyimpan default…" : "Jadikan default template"}</button>
-        {/if}
-      </MoreMenu>
   </svelte:fragment>
 
   <svelte:fragment slot="action">
     <slot name="action" render={renderSavedOutput} />
   </svelte:fragment>
 
-  <svelte:fragment slot="notices">
-    {#if fullscreenError}<p role="alert" class="studio-notice" data-tone="error">{fullscreenError}</p>{/if}
-    {#if saveError}<p role="alert" class="studio-notice" data-tone="error">{saveError}</p>{/if}
-    {#if playbackError}
-      <div role="alert" class="studio-notice" data-tone="error">
-        <span>{playbackError}</span>
-        <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label="Tutup pesan" on:click={() => (playbackError = "")}><Icon name="close" size={14} /></button>
-      </div>
-    {/if}
-    {#if defaultSaveSuccess}<p role="status" class="studio-notice" data-tone="success">Default template tersimpan untuk konten baru.</p>{/if}
-    {#if defaultSaveError}<p role="alert" class="studio-notice" data-tone="error">{defaultSaveError}</p>{/if}
-    {#if upgradeMessage}<p role="status" class="studio-notice">{upgradeMessage}</p>{/if}
+  <svelte:fragment slot="dialogs">
     <BrandKitApply bind:this={brandKitPicker} apply={applyBrandKitToVideo} />
-    {#if renderMessage}<p role="status" class="studio-notice studio-render-message" aria-live="polite">{renderMessage}</p>{/if}
-    {#if pendingRender}
-      <div class="studio-notice" data-tone="error" aria-live="polite">
-        <span>Hasil render belum tersimpan ke Ngomten. Unduh file ini agar tidak hilang.</span>
-        <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" on:click={() => onDownloadPendingRender?.()} disabled={isRendering || !onDownloadPendingRender}><Icon name="download" size={14} />Unduh ke perangkat</button>
-      </div>
-    {/if}
   </svelte:fragment>
 
   <svelte:fragment slot="inspector">

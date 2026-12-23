@@ -6,7 +6,44 @@ import type { Snippet } from "svelte";
  */
 export const EDITOR_CHROME_CONTEXT = "editor-chrome";
 
-export interface EditorChromeItem { label: string; icon: string; onSelect: () => void; /** data-testid for automation (e.g. "publish"). */ testid?: string; /** Menu group ("Buka", "Output", "Konten"): items of one group sit together under its name. */ group?: string }
+/** One line of the editor's "⋯" menu. The page and the open editor both add theirs. */
+export interface EditorChromeItem {
+  label: string;
+  icon: string;
+  onSelect?: () => void;
+  /** A link instead of an action (Edit template). */
+  href?: string;
+  /** data-testid for automation (e.g. "rename"). */
+  testid?: string;
+  /** Items of one group sit together under its name: see EDITOR_MENU_GROUPS. */
+  group?: string;
+  title?: string;
+  disabled?: boolean;
+  /** Only on a phone: a computer has this beside the pages. */
+  phone?: boolean;
+}
+/** The groups of "⋯", always in this order. What is done with the finished file is under Download ▾ instead. */
+export const EDITOR_MENU_GROUPS = ["Konten", "Halaman", "Desain", "Tampilan"];
+
+/**
+ * Something the editor has to say: it waits in the header's chip, each with its own button, so
+ * nothing ever stands above the design. A short confirmation is a toast.
+ */
+export interface EditorNote {
+  id: string;
+  /** error: it went wrong · check: look at it · busy: wait for it · info: good to know. */
+  tone: "error" | "check" | "busy" | "info";
+  title: string;
+  text?: string;
+  /** The server's own words, folded under "Detail teknis". */
+  detail?: string | null;
+  action?: { label: string; onSelect: () => void; disabled?: boolean; testid?: string };
+  /** The chip's words while there is nothing to check ("Di Arsip", "Menyiapkan konten…"). */
+  short?: string;
+  /** The list opens by itself, once: this has to be seen. */
+  urgent?: boolean;
+  testid?: string;
+}
 /** The post's caption for the panel's Salin caption button and the count on its Caption switch. */
 export interface EditorChromeCaption {
   /** First line of the caption; empty while there is none. */
@@ -32,21 +69,27 @@ export interface EditorChrome {
   captionPanel?: Snippet | null;
   /** Given with captionPanel: Salin caption beside the panel's Desain | Caption switch, in every task. */
   caption?: EditorChromeCaption | null;
-  /** Publication state ("Sudah diposting · IG 19.40"): beside the primary action, in the title line on smaller screens. */
+  /** What became of it ("Tayang di Instagram", "Diunduh 7 Nov"): in the line under the title. */
   badge?: Snippet | null;
+  /** Notices of the content (a failed source, Arsip, removed files): in the chip, before the checks. */
+  notes?: EditorNote[];
   /** Publish readiness (output-readiness.ts): the header's "N perlu dicek" chip; null or empty hides it. */
   checks?: EditorChromeChecks | null;
   items: EditorChromeItem[];
 }
 
-/** Menu items as their groups, in the order given (items without a group form one unnamed group). */
+/** Menu items as their groups, in the order of EDITOR_MENU_GROUPS (within a group: as given). */
 export function groupChromeItems(items: EditorChromeItem[]): { label: string; items: EditorChromeItem[] }[] {
-  const groups: { label: string; items: EditorChromeItem[] }[] = [];
-  for (const item of items) {
-    const label = item.group || "";
-    const group = groups.find((entry) => entry.label === label);
-    if (group) group.items.push(item);
-    else groups.push({ label, items: [item] });
-  }
-  return groups;
+  const place = (label: string) => { const index = EDITOR_MENU_GROUPS.indexOf(label); return index < 0 ? EDITOR_MENU_GROUPS.length : index; };
+  const labels = [...new Set(items.map((item) => item.group || ""))].sort((a, b) => place(a) - place(b));
+  return labels.map((label) => ({ label, items: items.filter((item) => (item.group || "") === label) }));
+}
+
+/** What the header's chip says: how much there is to check, else what is going on, else a quiet note. */
+export function noteChip(notes: EditorNote[], checks: Pick<EditorChromeChecks, "blocking"> & { items: unknown[] } | null | undefined): { tone: "blocking" | "check" | "busy" | "info"; count: number; label: string } | null {
+  const left = checks?.items.length ?? 0;
+  const count = notes.filter((note) => note.tone === "error" || note.tone === "check").length + left;
+  if (count) return { tone: checks?.blocking || notes.some((note) => note.tone === "error") ? "blocking" : "check", count, label: checks?.blocking && count === left ? "perlu dilengkapi" : "perlu dicek" };
+  const said = notes.find((note) => note.tone === "busy") ?? notes[0];
+  return said ? { tone: said.tone as "busy" | "info", count: 0, label: said.short ?? said.title } : null;
 }

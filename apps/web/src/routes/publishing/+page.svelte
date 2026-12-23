@@ -309,7 +309,6 @@
   <PageHeader title="Akun publikasi" description={`Hubungkan ${data.metaToken ? "satu akun Instagram, Halaman Facebook-nya," : "satu akun Instagram"} dan satu akun TikTok ke ${workspaceName}. Anggota bisa mempublikasikan hasil render ke akun ini dari halaman Publikasi.`}>
     {#snippet actions()}
       <Button variant="outline" href="/publishing/mulai"><Icon name="sparkles" />Panduan</Button>
-      <Button variant="outline" href="/posts"><Icon name="send" />Publikasi</Button>
     {/snippet}
   </PageHeader>
 

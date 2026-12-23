@@ -1,6 +1,7 @@
 <script lang="ts">
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { badgeVariants } from "$lib/components/ui/badge/index.js";
+  import { toast } from "svelte-sonner";
   import { modal } from "$lib/modal";
   import { loadBrandKits } from "$lib/brand-kits";
   import type { BrandKitRecord } from "@ngomten/template-engine";
@@ -8,7 +9,7 @@
   import Icon from "./Icon.svelte";
 
   /**
-   * "Terapkan brand kit…": a picker dialog plus the result notice with one undo.
+   * "Terapkan brand kit…": a picker dialog; the result is a toast with Urungkan.
    * `apply` writes the kit through the editor's own save path and returns the undo.
    */
   export let apply: (kit: BrandKitRecord) => Promise<(() => unknown) | void>;
@@ -20,10 +21,6 @@
   let error = "";
   let kits: BrandKitRecord[] = [];
   let selectedId = "";
-  let notice = "";
-  let noticeTone: "success" | "error" = "success";
-  let undo: (() => unknown) | null = null;
-  let undoing = false;
 
   /** Opens the picker; the list is fetched each time so new kits show up without a reload. */
   export async function show() {
@@ -47,10 +44,8 @@
     error = "";
     try {
       const result = await apply(kit);
-      undo = typeof result === "function" ? result : null;
-      notice = `Brand kit “${kit.name}” diterapkan.`;
-      noticeTone = "success";
       open = false;
+      toast.success(`Brand kit “${kit.name}” diterapkan.`, { duration: 10_000, ...(typeof result === "function" ? { action: { label: "Urungkan", onClick: () => void revert(result) } } : {}) });
     } catch (cause) {
       error = cause instanceof Error ? cause.message : "Brand kit gagal diterapkan.";
     } finally {
@@ -58,33 +53,15 @@
     }
   }
 
-  async function revert() {
-    if (!undo || undoing) return;
-    const run = undo;
-    undo = null;
-    undoing = true;
+  async function revert(undo: () => unknown) {
     try {
-      await run();
-      notice = "Brand kit diurungkan. Gaya sebelumnya dikembalikan.";
-      noticeTone = "success";
+      await undo();
+      toast.success("Brand kit diurungkan. Gaya sebelumnya dikembalikan.");
     } catch (cause) {
-      notice = cause instanceof Error ? cause.message : "Gagal mengurungkan brand kit.";
-      noticeTone = "error";
-    } finally {
-      undoing = false;
+      toast.error(cause instanceof Error ? cause.message : "Brand kit belum bisa diurungkan. Coba lagi.");
     }
   }
 </script>
-
-{#if notice}
-  <div class="studio-notice brand-kit-notice" data-tone={noticeTone} role="status" aria-live="polite">
-    <span>{notice}</span>
-    <span class="brand-kit-notice__actions">
-      {#if undo}<button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" disabled={undoing} on:click={revert}>Urungkan</button>{/if}
-      <button type="button" class="{buttonVariants({ variant: "outline", size: "sm" })}" aria-label="Tutup pemberitahuan brand kit" on:click={() => { notice = ""; undo = null; }}><Icon name="close" size={14} /></button>
-    </span>
-  </div>
-{/if}
 
 {#if open}
   <dialog class="app-dialog app-dialog--sheet" aria-labelledby={`brand-kit-apply-${uid}`} use:modal={open} on:close={() => (open = false)}>
@@ -127,7 +104,6 @@
 {/if}
 
 <style>
-  .brand-kit-notice__actions { display: inline-flex; flex: none; gap: .5rem; }
   .brand-kit-apply { display: grid; gap: .75rem; }
   .brand-kit-apply__list { display: grid; gap: .5rem; }
   .brand-kit-apply__body { display: grid; flex: 1; gap: .4rem; min-width: 0; }

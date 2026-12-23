@@ -2,7 +2,8 @@
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import { getContext, onMount, tick } from "svelte";
   import { readable, type Readable } from "svelte/store";
-  import { EDITOR_CHROME_CONTEXT, groupChromeItems, type EditorChrome } from "$lib/editor-layout";
+  import { EDITOR_CHROME_CONTEXT, groupChromeItems, noteChip, type EditorChrome, type EditorChromeItem, type EditorNote } from "$lib/editor-layout";
+  import FailureDetail from "./FailureDetail.svelte";
   import MoreMenu from "./MoreMenu.svelte";
   import { workspaceHeight } from "$lib/workspace-height";
   import Icon from "./Icon.svelte";
@@ -34,6 +35,10 @@
    * section (the tab after Teks).
    */
   export let imageTask: (() => void) | null = null;
+  /** This editor's own lines in the header's "⋯", beside the page's (chrome.items). */
+  export let menu: EditorChromeItem[] = [];
+  /** What this editor has to say (a save that failed, a render that stopped): in the header's chip. */
+  export let notes: EditorNote[] = [];
   /** The media task's rail label: "Gambar" for image designs. */
   export let mediaLabel = "Gambar / Video";
 
@@ -90,16 +95,32 @@
   }
   function resetPanel() { panelWidth = 0; savePanel(); }
 
-  // The header's "N perlu dicek" chip: what is left before Publikasikan, opened as a short list.
+  // The header's chip: every notice and what is left before Publikasikan, opened as a short list.
+  // Nothing stands above the design, so the editor never changes height.
   let checksOpen = false;
   let checksEl: HTMLElement | undefined;
   $: checks = chrome?.checks?.items.length ? chrome.checks : null;
-  $: if (!checks) checksOpen = false;
+  $: allNotes = [...notes, ...(chrome?.notes ?? [])];
+  $: chip = noteChip(allNotes, checks);
+  $: if (!chip) checksOpen = false;
   $: checksHeading = checks?.blocking ? "Belum siap dipublikasikan" : "Periksa sebelum dipublikasikan";
+  /** A notice that has to be seen opens the list by itself, once each. */
+  const shownNotes = new Set<string>();
+  $: openUrgent(allNotes);
+  function openUrgent(list: EditorNote[]) {
+    for (const id of shownNotes) if (!list.some((note) => note.id === id)) shownNotes.delete(id);
+    const fresh = list.filter((note) => note.urgent && !shownNotes.has(note.id));
+    if (!fresh.length) return;
+    fresh.forEach((note) => shownNotes.add(note.id));
+    checksOpen = true;
+  }
   onMount(() => {
     const onPointer = (event: PointerEvent) => { if (checksOpen && !checksEl?.contains(event.target as Node)) checksOpen = false; };
+    // A list that opened by itself has no focus in it: Escape closes it from anywhere in the editor.
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && checksOpen && !event.defaultPrevented && !checksEl?.contains(event.target as Node)) checksOpen = false; };
     document.addEventListener("pointerdown", onPointer);
-    return () => document.removeEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("pointerdown", onPointer); document.removeEventListener("keydown", onKey); };
   });
   function onChecksKey(event: KeyboardEvent) {
     if (event.key !== "Escape" || !checksOpen) return;
@@ -409,48 +430,69 @@
         <h1 title={chrome.title}>{chrome.title}</h1>
         <p><span class="studio-header__status"><slot name="status" /></span>{#if chrome.subtitle}<span aria-hidden="true">·</span><span class="truncate">{chrome.subtitle}</span>{/if}{#if chrome.badge}<span class="studio-header__badge-line"><RenderSnippet snippet={chrome.badge} /></span>{/if}</p>
       </div>
-      {#if checks}
-        <!-- Publish readiness: a chip, so the editor keeps its height (it was a line above the header). -->
+      {#if chip}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="studio-checks" bind:this={checksEl} on:keydown={onChecksKey} data-testid="output-readiness">
-          <button type="button" class="studio-checks__chip" data-tone={checks.blocking ? "blocking" : "check"} aria-haspopup="dialog" aria-expanded={checksOpen} aria-controls={`studio-checks-${uid}`} title={checks.items.map((item) => item.message).join(" ")} on:click={() => (checksOpen = !checksOpen)}>
-            <span class="studio-checks__dot" aria-hidden="true"></span><span class="studio-checks__count">{checks.items.length}</span><span class="studio-checks__word">{checks.blocking ? "perlu dilengkapi" : "perlu dicek"}</span>
+          <button type="button" class="studio-checks__chip" data-tone={chip.tone} aria-haspopup="dialog" aria-expanded={checksOpen} aria-controls={`studio-checks-${uid}`} title={[...allNotes.map((note) => note.title), ...(checks?.items ?? []).map((item) => item.message)].join(" · ")} on:click={() => (checksOpen = !checksOpen)}>
+            {#if chip.tone === "busy"}<Icon name="loader" size={14} class="animate-spin" />{:else if chip.tone === "info"}<Icon name="info" size={14} />{:else}<span class="studio-checks__dot" aria-hidden="true"></span><span class="studio-checks__count">{chip.count}</span>{/if}<span class="studio-checks__word">{chip.label}</span>
           </button>
           {#if checksOpen}
-            <div id={`studio-checks-${uid}`} class="studio-checks__panel" role="dialog" aria-label={checksHeading}>
-              <p class="studio-checks__title">{checksHeading}</p>
-              <ul>
-                {#each checks.items as item (item.message)}
-                  <li><span>{item.message}</span><button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} on:click={() => { checksOpen = false; item.onOpen(); }}>{item.action}</button></li>
-                {/each}
-              </ul>
-              {#if checks.blocking}<p class="studio-checks__hint">Render tetap bisa dijalankan; Publikasikan menunggu sampai ini beres.</p>{/if}
+            <div id={`studio-checks-${uid}`} class="studio-checks__panel" role="dialog" aria-label={chip.count ? "Perlu dicek" : chip.label}>
+              {#if allNotes.length}
+                <ul>
+                  {#each allNotes as note (note.id)}
+                    <li data-testid={note.testid} data-tone={note.tone}>
+                      <strong>{note.title}</strong>
+                      {#if note.text}<span>{note.text}</span>{/if}
+                      {#if note.detail}<FailureDetail detail={note.detail} />{/if}
+                      {#if note.action}<button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} disabled={note.action.disabled} data-testid={note.action.testid} on:click={() => { checksOpen = false; note.action?.onSelect(); }}>{note.action.label}</button>{/if}
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+              {#if checks}
+                <section class="studio-checks__publish">
+                  <p class="studio-checks__title">{checksHeading}</p>
+                  <ul>
+                    {#each checks.items as item (item.message)}
+                      <li><span>{item.message}</span><button type="button" class={buttonVariants({ variant: "outline", size: "sm" })} on:click={() => { checksOpen = false; item.onOpen(); }}>{item.action}</button></li>
+                    {/each}
+                  </ul>
+                  {#if checks.blocking}<p class="studio-checks__hint">Render tetap bisa dijalankan; Publikasikan menunggu sampai ini beres.</p>{/if}
+                </section>
+              {/if}
             </div>
           {/if}
         </div>
       {/if}
+      <!-- Always there, so a screen reader hears a notice when it appears, whether the list is open or not. -->
+      <span class="sr-only" role="status" data-testid="notes-said">{allNotes.filter((note) => note.tone !== "info").map((note) => note.title).join(". ")}</span>
       <div class="studio-header__actions">
         {#if chrome.onCaption && !captionTask}<button type="button" class="{buttonVariants({ variant: "outline" })} studio-header__caption" on:click={chrome.onCaption}><Icon name="captions" size={16} />Caption</button>{/if}
-        <MoreMenu label="Opsi konten">
-          <svelte:fragment slot="trigger"><Icon name="folder" size={18} /><span class="studio-header__menu-label">Konten</span></svelte:fragment>
-          {#each groupChromeItems(chrome.items) as group, index (group.label)}
-            {#if index}<hr />{/if}
-            <div role="group" aria-label={group.label || undefined}>
+        <slot name="history" />
+        <!-- The one menu for the content and its design; what is done with the finished file is under Download ▾. -->
+        <MoreMenu label="Opsi lain">
+          {#each groupChromeItems([...chrome.items, ...menu]) as group, index (group.label)}
+            {#if index}<hr class:studio-phone={group.items.every((item) => item.phone)} />{/if}
+            <div role="group" aria-label={group.label || undefined} class:studio-phone={group.items.every((item) => item.phone)}>
               {#if group.label}<p class="more-menu__label" aria-hidden="true">{group.label}</p>{/if}
               {#each group.items as item (item.label)}
-                <button type="button" role="menuitem" data-testid={item.testid} on:click={item.onSelect}><Icon name={item.icon} size={16} />{item.label}</button>
+                {#if item.href}
+                  <a role="menuitem" href={item.href} data-testid={item.testid} title={item.title}><Icon name={item.icon} size={16} />{item.label}</a>
+                {:else}
+                  <button type="button" role="menuitem" class:studio-phone={item.phone} data-testid={item.testid} title={item.title} disabled={item.disabled} on:click={item.onSelect}><Icon name={item.icon} size={16} />{item.label}</button>
+                {/if}
               {/each}
             </div>
           {/each}
         </MoreMenu>
-        <slot name="menu" />
-        {#if chrome.badge}<div class="studio-header__badge"><RenderSnippet snippet={chrome.badge} /></div>{/if}
         <div class="studio-header__primary"><slot name="action" /></div>
       </div>
     </header>
   {/if}
 
-  <div class="studio-notices"><slot name="notices" /></div>
+  <!-- Dialogs an editor brings along (the brand kit picker); they take no room here. -->
+  <slot name="dialogs" />
 
   <div class="studio-body">
     <nav class="studio-rail" aria-label="Tugas editor">
@@ -630,8 +672,6 @@
   }
   @media (max-width: 767px) and (prefers-reduced-motion: reduce) { .studio-preview { transition: none; } }
 
-  .studio-notices { display: grid; gap: .5rem; min-width: 0; }
-  .studio-notices:empty { display: none; }
 
   /* --- Redesign layout ("tasks") --------------------------------------------------------- */
   .studio-rail, .studio-bottombar, .studio-sheet-head, .studio-all { display: none; }
@@ -648,17 +688,14 @@
       height: calc(var(--workspace-height, 100dvh) + var(--page-padding-y, 0px) * 2);
       margin: 0 calc(var(--page-gutter-x, 0px) * -.5) calc(var(--page-padding-y, 0px) * -1);
       grid-template-columns: var(--rail-w) minmax(0, 1fr) clamp(20rem, var(--panel-w, var(--panel-default)), calc(100% - var(--rail-w) - 20rem));
-      grid-template-rows: auto auto minmax(0, 1fr);
-      grid-template-areas: "header header header" "notices notices notices" "rail stage inspector";
+      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-areas: "header header header" "rail stage inspector";
       border-top: 1px solid var(--border);
     }
     /* Nothing above it (no page notice): the header starts at the window's top. */
     .studio:first-child { margin-top: calc(var(--page-padding-y, 0px) * -1); border-top: 0; }
     .studio:fullscreen { height: 100dvh; margin: 0; padding: 0; overflow: hidden; border-top: 0; }
     .studio-body { display: contents; }
-    .studio-notices { grid-area: notices; max-height: 9rem; overflow-y: auto; }
-    /* Only with a notice in it: the slot always holds the editors' dialogs, which draw nothing here. */
-    .studio-notices:has(> :global(.studio-notice)) { padding: .5rem .75rem; border-bottom: 1px solid var(--border); }
 
     .studio-rail { grid-area: rail; display: flex; min-height: 0; flex-direction: column; padding: .5rem .1875rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-right: 1px solid var(--border); background: var(--background); }
     .studio-rail::-webkit-scrollbar { display: none; }
@@ -758,6 +795,8 @@
   .studio-header__title h1 { margin: 0; overflow: hidden; font-size: 1.125rem; font-weight: 700; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
   .studio-header__title p { display: flex; min-width: 0; align-items: center; gap: .35rem; margin: 0; color: var(--muted-foreground); font-size: .75rem; }
   .studio-header__status { flex-shrink: 0; }
+  /* A menu line only phones need: a computer has it beside the pages. */
+  @media (min-width: 768px) { .studio-phone { display: none !important; } }
   .studio-header__actions { display: flex; flex-shrink: 0; align-items: center; gap: .5rem; }
   .studio-header__primary { display: flex; }
   /* Every header button the same size: one height, one radius, square when icon-only. */
@@ -768,15 +807,9 @@
   .studio-header__actions :global(:is(button, a)[data-size="icon"]) { width: var(--header-button); min-width: var(--header-button); padding: 0; }
   /* Undo / redo are plain icon buttons: square too (this also keeps app.css's 44px off the narrowest phones' 40px row). */
   .studio-header__actions :global(.group\/button.size-9) { width: var(--header-button); min-width: var(--header-button); }
-  /* Publication badge: beside the primary action where the header has room, else in the title line. */
-  .studio-header__badge { display: none; }
+  /* What became of it (Tayang, Diunduh): in the title line, at every width. */
   .studio-header__badge-line { display: inline-flex; flex-shrink: 0; margin-left: .15rem; }
   .studio-header .studio-header__badge-line :global(button) { height: auto; min-height: 0; padding: 0; border-radius: 999px; }
-  .studio-header .studio-header__badge :global(button) { padding-inline: .125rem; }
-  @media (min-width: 1440px) {
-    .studio-header__badge { display: flex; }
-    .studio-header__badge-line { display: none; }
-  }
   /* A mouse needs less height per row: the Konten menu's three groups fit a laptop screen. */
   @media (min-width: 768px) and (pointer: fine) {
     .studio-header :global(.more-menu__panel [role="menuitem"]) { min-height: 2.25rem; padding-block: .375rem; }
@@ -789,23 +822,22 @@
     .studio-header__title { min-width: 7rem; }
     .studio-header__title p { overflow: hidden; }
   }
-  /*
-   * Tablets: a rendered output keeps its main action only, as on phones (Putar hasil and the cover
-   * are in its menu, Render ulang and Unduh hasil render in Konten), so the row fits beside the title.
-   */
-  @media (min-width: 768px) and (max-width: 1099px) { .studio-header__primary :global([data-state="rendered"] > :not(:first-child)) { display: none; } }
-  /* Publish readiness: a chip beside the title that opens what is left, each line with its task. It is a header button: their height and radius. */
+  /* The chip beside the title: every notice and what is left before publishing, each with its own button. A header button: their height and radius. */
   .studio-checks { position: relative; display: flex; flex-shrink: 0; }
   .studio-checks__chip { display: inline-flex; align-items: center; gap: .3rem; padding: 0 .75rem 0 .625rem; border: 1px solid var(--border); background: var(--background); color: var(--foreground); font-size: .8125rem; font-weight: 500; white-space: nowrap; cursor: pointer; }
   .studio-checks__chip:hover, .studio-checks__chip[aria-expanded="true"] { background: var(--accent); }
   .studio-checks__dot { width: .5rem; height: .5rem; flex-shrink: 0; margin-right: .1rem; border-radius: 999px; background: var(--color-amber-500); }
   .studio-checks__chip[data-tone="blocking"] .studio-checks__dot { background: var(--color-red-500); }
   .studio-checks__count { font-variant-numeric: tabular-nums; font-weight: 650; }
-  .studio-checks__panel { position: absolute; z-index: 50; top: calc(100% + .35rem); right: 0; display: grid; width: min(22rem, calc(100vw - 1.5rem)); gap: .625rem; padding: .75rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * .8); background: var(--popover); color: var(--popover-foreground); box-shadow: 0 4px 16px rgb(0 0 0 / .1); }
+  .studio-checks__panel { position: absolute; z-index: 50; top: calc(100% + .35rem); right: 0; display: grid; width: min(24rem, calc(100vw - 1.5rem)); max-height: min(34rem, calc(100dvh - 8rem)); gap: .75rem; padding: .75rem; overflow-y: auto; border: 1px solid var(--border); border-radius: calc(var(--radius) * .8); background: var(--popover); color: var(--popover-foreground); box-shadow: 0 4px 16px rgb(0 0 0 / .1); }
   .studio-checks__title { margin: 0; font-size: .8125rem; font-weight: 650; }
   .studio-checks__panel ul { display: grid; gap: .625rem; margin: 0; padding: 0; list-style: none; }
   .studio-checks__panel li { display: grid; justify-items: start; gap: .375rem; color: var(--muted-foreground); font-size: .8125rem; line-height: 1.45; }
   .studio-checks__panel li + li { padding-top: .625rem; border-top: 1px solid var(--border); }
+  .studio-checks__panel li strong { color: var(--foreground); font-weight: 600; }
+  .studio-checks__panel li[data-tone="error"] strong { color: var(--destructive); }
+  .studio-checks__publish { display: grid; gap: .625rem; }
+  .studio-checks__panel > ul + .studio-checks__publish { padding-top: .75rem; border-top: 1px solid var(--border); }
   .studio-checks__hint { margin: 0; color: var(--muted-foreground); font-size: .75rem; line-height: 1.4; }
   /* Tablets and phones: the chip is its dot and count (its words stay its name). */
   @media (max-width: 1023px) {
@@ -818,13 +850,12 @@
     .studio-checks__panel { top: calc(100% - .25rem); right: .75rem; }
   }
   /* Tablet: six buttons share the row with the title, so the Konten menu is its icon (as on phones). */
-  @media (min-width: 768px) and (max-width: 1023px) { .studio-header__menu-label { display: none; } }
   @media (max-width: 767px) {
     .studio.is-tasks { --app-topbar-height: 6.5rem; }
     /* Above the task sheet (44) and bar (45), so its menus open over them. */
     .studio-header { --header-button: 2.75rem; position: sticky; top: 0; z-index: 46; gap: .35rem; margin-inline: calc(var(--page-gutter-x) * -.5); padding: .25rem calc(var(--page-gutter-x) * .5) .35rem; background: color-mix(in srgb, var(--background) 96%, transparent); backdrop-filter: blur(12px); }
     .studio-header__back { padding: 0; min-width: 2.75rem; justify-content: center; }
-    .studio-header__caption, .studio-header__menu-label { display: none; }
+    .studio-header__caption { display: none; }
     .studio-header__title h1 { font-size: 1rem; }
     /*
      * Phones: back and the title on the first row, every button on the second with the main action at
@@ -838,13 +869,8 @@
     .studio-header__primary { min-width: 0; margin-left: auto; }
     /* The save state lives in the editor on phones: no leftover separator before the output name. */
     .studio-header__status, .studio-header__title p > span[aria-hidden="true"] { display: none; }
-    /* Phones: only the main action fits next to the title (Render ulang is in the Konten menu). */
-    .studio-header__primary :global([data-state] > :not(:first-child)) { display: none; }
-    /*
-     * Phone menus span the width under the header instead of hanging off one edge, and scroll above
-     * the task bar (4.5rem more: the header, which this panel is placed in, starts below a notice).
-     */
-    .studio-header :global(.more-menu__panel) { position: fixed; top: 6.6rem; right: .5rem; left: .5rem; max-width: none; max-height: calc(100dvh - 6.6rem - 4.5rem - 4.75rem - env(safe-area-inset-bottom)); }
+    /* Phone menus span the width under the header instead of hanging off one edge, and scroll above the task bar. */
+    .studio-header :global(.more-menu__panel) { position: fixed; top: 6.6rem; right: .5rem; left: .5rem; max-width: none; max-height: calc(100dvh - 6.6rem - 4.75rem - env(safe-area-inset-bottom)); }
   }
   /* Phones up to 389 px: a rendered output's Download and its menu fit the row beside the four icon buttons. */
   @media (max-width: 389px) { .studio-header__actions { gap: .25rem; } }

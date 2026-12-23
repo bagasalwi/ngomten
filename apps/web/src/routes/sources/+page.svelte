@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { invalidateAll } from "$app/navigation";
   import { onDestroy, untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
@@ -212,6 +213,8 @@
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || "Sakelar gagal diubah.");
       paused = Boolean(payload.paused);
+      // The menu shows Draft sumber only while this is on.
+      void invalidateAll();
       toast.success(paused ? "Sumber otomatis dimatikan. Tidak ada sumber yang dicek sampai dinyalakan lagi." : "Sumber otomatis dinyalakan. Sumber dicek lagi sesuai jadwalnya.");
     } catch (error) {
       paused = before;

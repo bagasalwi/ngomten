@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MediaQuery } from "svelte/reactivity";
   import { DEFAULT_TIME_ZONE, fromWallTime } from "@ngomten/shared/src/timezone";
   import type { Snippet } from "svelte";
   import { page } from "$app/stores";
@@ -318,6 +319,8 @@
   let step = $state(untrack(() => start));
   const current = $derived(STEPS[step]);
   const storySkipped = $derived(!toFeed || igKind === "story");
+  /** The preview has its own column from 1024 px. */
+  const beside = new MediaQuery("min-width: 1024px", true);
   const stepItems = $derived(STEPS.map((item) => ({ id: item.id, label: item.label, skipped: item.id === "story" && storySkipped })));
   const isSkipped = (index: number) => STEPS[index].id === "story" && storySkipped;
   function go(target: number) {
@@ -381,8 +384,14 @@
       {/if}
     </div>
     {#if files.length > 1}<p class="text-muted-foreground mt-2 text-center text-xs">+{files.length - 1} media lain</p>{/if}
+  {/if}
+{/snippet}
+
+{#snippet storyPreview()}
+  {#if storyEnabled && !storyBlocked}
+    <StoryPreview settings={storySettings} file={files[0] || null} thumbUrl={contentThumb} username={storyUsername} page={storyPage} {aspect} />
   {:else}
-    <p class="text-muted-foreground text-sm">Belum ada media.</p>
+    <p class="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-sm">Story mati untuk post ini.</p>
   {/if}
 {/snippet}
 
@@ -396,7 +405,8 @@
 <div class="grid min-w-0 gap-4" data-testid="post-wizard">
   <StepBar id="post-steps" label="Langkah Buat post" steps={stepItems} current={step} onselect={go} />
 
-  <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,18rem)]">
+  <!-- The preview has a column of its own once there is something to show. -->
+  <div class={cn("grid items-start gap-4", files.length > 0 && "lg:grid-cols-[minmax(0,1fr)_minmax(15rem,18rem)]")}>
     <!-- Phones: the card does not clip, so Kembali and Lanjut can stay in view while a long step scrolls under them. -->
     <Card.Root class="min-w-0 max-md:overflow-visible" role="region" aria-labelledby="post-step-title" data-testid={`post-step-${current.id}`}>
       <Card.Header>
@@ -577,6 +587,8 @@
           {@render stepProblems("caption")}
 
         {:else if current.id === "story"}
+          <!-- Without the column beside it, the Story stands small under the question, above its settings. -->
+          {#if !beside.current && !storySkipped && storyEnabled && !storyBlocked}<div class="mx-auto w-full max-w-[min(11rem,calc(36vh*9/16))]">{@render storyPreview()}</div>{/if}
           {#if storySkipped}
             <p class="text-muted-foreground text-sm">{!toFeed ? "Story hanya untuk Instagram dan Facebook, dan keduanya tidak dicentang di langkah Tujuan." : "Post ini sendiri sebuah Story, jadi tidak ada Story tambahan."}</p>
           {:else}
@@ -668,17 +680,15 @@
       </Card.Footer>
     </Card.Root>
 
-    <aside class={cn("grid min-w-0 gap-3 lg:sticky lg:top-4", current.id === "story" && !storySkipped ? "max-lg:order-first" : "max-lg:hidden")} aria-label="Pratinjau">
-      {#if current.id === "story" && !storySkipped}
-        {#if storyEnabled && !storyBlocked}
-          <StoryPreview settings={storySettings} file={files[0] || null} thumbUrl={contentThumb} username={storyUsername} page={storyPage} {aspect} />
+    {#if files.length}
+      <aside class="grid min-w-0 gap-3 max-lg:hidden lg:sticky lg:top-4" aria-label="Pratinjau">
+        {#if current.id === "story" && !storySkipped}
+          {#if beside.current}{@render storyPreview()}{/if}
         {:else}
-          <p class="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-sm">Story mati untuk post ini.</p>
+          <p class="text-muted-foreground text-xs font-medium">Pratinjau</p>
+          {@render mediaPreview()}
         {/if}
-      {:else}
-        <p class="text-muted-foreground text-xs font-medium">Pratinjau</p>
-        {@render mediaPreview()}
-      {/if}
-    </aside>
+      </aside>
+    {/if}
   </div>
 </div>

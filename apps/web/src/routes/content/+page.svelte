@@ -707,12 +707,10 @@
 
 <div data-slot="page" class="grid gap-4">
   <SkipLink to="daftar" label="Lewati ke daftar konten" />
-  <PageHeader title={data.trash ? "Tempat sampah" : "Konten"} listFirst={!data.trash}
+  <PageHeader title={data.trash ? "Tempat sampah" : "Konten"} listFirst={!data.trash} back={data.trash ? { href: "/content", label: "Konten" } : undefined}
     description={data.trash ? `Konten yang dihapus. Pulihkan sebelum ${data.trashDays} hari; setelah itu terhapus permanen bersama file medianya.` : "Semua yang Anda buat dari link, unggahan, atau naskah, beserta hasil render-nya."}>
     {#snippet actions()}
-      {#if data.trash}
-        <Button variant="outline" href="/content"><Icon name="arrow-left" size={16} />Kembali ke Konten</Button>
-      {:else if data.counts.all || isFiltered}
+      {#if !data.trash && (data.counts.all || isFiltered)}
         <!-- Phones have "Buat" in the bottom bar; an empty library has the button in the middle. -->
         <Button href="/content/new" class="max-md:hidden" aria-keyshortcuts="N"><Icon name="plus" size={16} />Buat konten</Button>
       {/if}

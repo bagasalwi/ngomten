@@ -7,7 +7,7 @@
 
   /**
    * The content page's header when no editor is open (no output yet): the same back button, title
-   * line and Konten menu as the studio header (StudioShell), so the page looks the same either way.
+   * line and "⋯" as the studio header (StudioShell), so the page looks the same either way.
    */
   let { title, subtitle = "", backHref = "/content", items = [], status }: {
     title: string;
@@ -28,8 +28,8 @@
   </div>
   {#if items.length}
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", class: "content-header__menu" })} aria-label="Opsi konten">
-        <Icon name="folder" size={18} /><span class="max-sm:sr-only">Konten</span>
+      <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "icon", class: "content-header__menu" })} aria-label="Opsi lain">
+        <Icon name="more" size={18} />
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="end" class="min-w-60">
         {#each groupChromeItems(items) as group, index (group.label)}
@@ -37,7 +37,7 @@
           <DropdownMenu.Group>
             {#if group.label}<DropdownMenu.GroupHeading>{group.label}</DropdownMenu.GroupHeading>{/if}
             {#each group.items as item (item.label)}
-              <DropdownMenu.Item onSelect={item.onSelect} data-testid={item.testid}><Icon name={item.icon} />{item.label}</DropdownMenu.Item>
+              <DropdownMenu.Item onSelect={() => item.onSelect?.()} disabled={item.disabled} data-testid={item.testid}><Icon name={item.icon} />{item.label}</DropdownMenu.Item>
             {/each}
           </DropdownMenu.Group>
         {/each}
@@ -52,7 +52,7 @@
   .content-header__title { display: grid; min-width: 0; flex: 1; }
   .content-header__title h1 { margin: 0; overflow: hidden; font-size: 1.125rem; font-weight: 700; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
   .content-header__title p { display: flex; min-width: 0; align-items: center; gap: .35rem; margin: 0; color: var(--muted-foreground); font-size: .75rem; }
-  .content-header :global(.content-header__menu) { height: var(--header-button); border-radius: .625rem; }
+  .content-header :global(.content-header__menu) { width: var(--header-button); height: var(--header-button); border-radius: .625rem; }
   @media (max-width: 767px) {
     .content-header { --header-button: 2.75rem; gap: .5rem; }
     .content-header__title h1 { font-size: 1rem; }

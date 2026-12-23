@@ -9,6 +9,7 @@
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
+  import SaveBar from "$lib/components/SaveBar.svelte";
   import Segmented from "$lib/components/Segmented.svelte";
   import TemplateChoiceCard from "$lib/components/TemplateChoiceCard.svelte";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -86,9 +87,7 @@
 <svelte:head><title>Pilih template · Ngomten</title></svelte:head>
 
 <div class="grid gap-6">
-  <PageHeader title="Pilih template" description={`Centang template yang dipakai ${$page.data.workspace?.name || "workspace ini"}. Hanya yang dicentang muncul saat membuat konten dan di editor. Konten yang sudah dibuat dengan template lain tetap utuh.`}>
-    {#snippet actions()}<Button variant="outline" href="/templates"><Icon name="arrow-left" />Kembali ke Template</Button>{/snippet}
-  </PageHeader>
+  <PageHeader title="Pilih template" back={{ href: "/templates", label: "Template" }} description={`Centang template yang dipakai ${$page.data.workspace?.name || "workspace ini"}. Hanya yang dicentang muncul saat membuat konten dan di editor. Konten yang sudah dibuat dengan template lain tetap utuh.`} />
 
   <div class="grid gap-3">
     <div class="flex flex-wrap items-center gap-2">
@@ -125,14 +124,5 @@
     </Empty.Root>
   {/if}
 
-  {#if dirty || formError}
-    <div class="bg-background/95 supports-backdrop-filter:bg-background/80 sticky bottom-(--bottom-nav) z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 shadow-sm backdrop-blur" role="region" aria-label="Simpan pilihan template">
-      {#if formError}<p class="text-destructive text-sm" role="alert">{formError}</p>
-      {:else}<p class="text-muted-foreground flex items-center gap-2 text-sm"><span class="size-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true"></span><span><strong class="text-foreground font-medium tabular-nums">{chosen.length} template aktif</strong>{added ? ` · ${added} ditambah` : ""}{removed ? ` · ${removed} dimatikan` : ""} · belum disimpan</span></p>{/if}
-      <div class="ms-auto flex gap-2">
-        {#if dirty}<Button variant="ghost" onclick={discard} disabled={saving}>Batalkan</Button>{/if}
-        <Button onclick={save} disabled={saving || !dirty}>{saving ? "Menyimpan…" : "Simpan pilihan"}</Button>
-      </div>
-    </div>
-  {/if}
+  <SaveBar label="Simpan pilihan template" {dirty} {saving} error={formError} saveLabel="Simpan pilihan" onsave={save} ondiscard={discard}><strong class="text-foreground font-medium tabular-nums">{chosen.length} template aktif</strong>{added ? ` · ${added} ditambah` : ""}{removed ? ` · ${removed} dimatikan` : ""} · belum disimpan</SaveBar>
 </div>

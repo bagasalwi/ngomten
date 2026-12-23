@@ -183,7 +183,7 @@
             <p class={profileErrors.currentPassword ? "text-destructive text-xs" : "text-muted-foreground text-xs"}>{profileErrors.currentPassword || "Mengganti email butuh password Anda."}</p>
           </div>
         {/if}
-        <div><Button type="submit" disabled={!profileDirty || profileBusy} aria-busy={profileBusy}>{#if profileBusy}<Icon name="loader" class="animate-spin" />{/if}Simpan profil</Button></div>
+        <div class="flex justify-end"><Button type="submit" disabled={!profileDirty || profileBusy} aria-busy={profileBusy}>{#if profileBusy}<Icon name="loader" class="animate-spin" />{/if}Simpan profil</Button></div>
       </form>
     </Card.Content>
   </Card.Root>
@@ -202,7 +202,7 @@
           {#if passwordErrors.currentPassword}<p class="text-destructive text-xs" role="alert">{passwordErrors.currentPassword}</p>{/if}
         </div>
         <NewPasswordFields bind:password bind:confirmPassword errors={passwordErrors} idPrefix="account" />
-        <div><Button type="submit" disabled={passwordBusy || !password} aria-busy={passwordBusy}>{#if passwordBusy}<Icon name="loader" class="animate-spin" />{/if}Ganti password</Button></div>
+        <div class="flex justify-end"><Button type="submit" disabled={passwordBusy || !password} aria-busy={passwordBusy}>{#if passwordBusy}<Icon name="loader" class="animate-spin" />{/if}Ganti password</Button></div>
       </form>
     </Card.Content>
   </Card.Root>

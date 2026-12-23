@@ -3,6 +3,7 @@
   import { page } from "$app/stores";
   import { onMount, tick, untrack } from "svelte";
   import { toast } from "svelte-sonner";
+  import BackLink from "$lib/components/BackLink.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import TemplatePreview from "$lib/components/TemplatePreview.svelte";
   import HexColorControl from "$lib/components/HexColorControl.svelte";
@@ -378,7 +379,7 @@
 <div data-slot="page" class="grid gap-6">
   <!-- The dashboard's voice: a serif title with the workspace name in the bold italic. -->
   <header class="grid gap-3">
-    <span class="text-muted-foreground font-mono text-xs tracking-[.08em] uppercase">Siapkan workspace</span>
+    <BackLink href="/brand" label="Brand" />
     <h1 class="font-serif text-4xl leading-[1.05] font-normal tracking-tight text-balance md:text-5xl">
       Siapkan <em class="font-semibold">{name.trim() || "workspace"}.</em>
     </h1>

@@ -32,5 +32,5 @@
 
 <svelte:head><title>Desain konten ini · {data.output.name}</title></svelte:head>
 
-<LayerBuilder {initialDoc} bind:name onSave={save} backHref={back} backLabel="Kembali ke editor" ownCopy={true}
+<LayerBuilder {initialDoc} bind:name onSave={save} backHref={back} backLabel="Editor" ownCopy={true}
   initialSample={data.sample} extraContent={data.extras} photoUrls={data.photos.length ? data.photos : undefined} />

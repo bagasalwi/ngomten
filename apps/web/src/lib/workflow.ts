@@ -74,3 +74,6 @@ export const workflowStageLabel: Record<WorkflowStage, string> = {
   generated: "Siap render",
   rendered: "Dirender",
 };
+
+/** A render's progress text as a word for the button: "40%", "2 dari 5"; empty while there is no number. */
+export const shortProgress = (progress: string): string => progress.match(/\d+%/)?.[0] ?? progress.match(/\d+ dari \d+/)?.[0] ?? "";

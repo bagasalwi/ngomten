@@ -1,7 +1,7 @@
 ---
 name: Ngomten
 description: Editorial content workbench on shadcn-svelte (Tailwind v4), paper-and-ink theme from the public page. Calm chrome, posts as the loudest thing on screen.
-updated: 2026-12-23 (Step 2 of the front-end audit, the pages used every day: one Filter button, one status and one button a row, picking on a phone and Tempat sampah in "⋯" on Konten; Publikasi as a searchable list with one state per platform; Buat konten with the link first and the rest folded; FileDrop for choosing files; the wizard's buttons always in view; the files first on Aset. Before: Step 1 of the front-end audit: the sidebar folds on a tablet and is remembered, page buttons always top right, one ink button per page, red only in menus and confirmations, lists that follow their own width, failures in plain words. Before: Setelah tayang and Arsip. Before: Page weight: previews near the view, no waiting for other services. Before: Ukuran logo: one size for the logo of every template, with exceptions. Before: Pilih template: the whole bank as cards to tick, saved at once, instead of adding and removing one by one. Before: Cahaya and Arcade complete: 29 templates, "Isi khusus halaman ini" (FamilyFields) for scores, rows and arrangements, Maskot with a pose per page, six mascot pictures, its name and the one-colour logo on Brand → Identitas, a dark or light theme for a Cahaya cover. Before: Two template families: Cahaya, dark or light, and Arcade. Before: Facebook beside Instagram: a third account card with Aktifkan, a ticked Facebook target sharing kind, caption and Story in Buat post, Kirim ke Facebook / Kirim ke Instagram on Publikasi. Before: One form for sizes, logo, footer, moments and saved title styles in every editor: SizeField, LogoField, FooterField, TimeField, TextStylesField; "+30 menit / +1 jam / +2 jam" beside a schedule field. Then: the logo side shown is the one drawn, Selesai never before Mulai, Reels Card cuts within 3 minutes. Before: Audio in the Reels editor: the video's volume, mute and fades, and uploaded music that steps back under speech, heard in the preview and shown as a Musik row. Before: Gabung video, several videos of a content joined into one. Before: Belah klip: the video split at the playhead, pieces numbered on the Video row, dropped with Delete and ordered in the panel. Before: Potong video in every reel: the Video row with the kept part and its wave under each design's preview, VideoTimeline, the cut kept on reopening and on a template switch, the cover's frame picked inside it. Before: Publishing review fixes: the Story preview laid out at 1080 × 1920 and scaled, a readable Story label pill on every palette, StepBar labels by the bar's own width, a picked render that cannot be used says why on Konten. Before: Ubah Story in Publikasi while a post is scheduled. Before: Buat post as a six-step wizard, PostWizard replacing PostComposer: picture cards with Sudah diposting, a Story step, Cek & kirim with Ubah per row. Before: Story setelah tayang: what goes to Story, its label, line, background and logo chosen in StoryEditor with a live StoryPreview drawn by the worker's own template. Before: Siapkan publikasi: a guided connect at /publishing/mulai, seven steps with a shared StepBar, Persiapan ticks with how-tos, the Graph API Explorer steps drawn as pictures, a pasted token checked into a plain-sentence checklist, Perpanjang only for a short-lived token, TikTok through the same TiktokConnect as Akun publikasi. Before: Token Meta: Instagram can be connected with a Meta token (official API) as a fourth way in the connect dialog, a short-lived token warned in amber and one without publish permission not connectable; token accounts show how they are connected, the token's expiry and the API quota on their card; the composer hides what the token cannot do with one muted line. Before: Apa isi kontennya?: a link without usable media (an X post that cannot be opened, a video that cannot be downloaded) makes nothing and asks for the video or photo and a Referensi on the content page; no stand-in photo or made-up text. Before: Self-hosting: Status sistem at /status for App Admins, a server pill and Atur AI on the dashboard, Topik konten on Brand → Identitas and in the setup wizard, no landing page at /. Before: Hapus file and Buat ulang on Konten: a content's files removed with its record kept, fetched again from the link and rendered again. Before: Penyimpanan in Pengaturan: a bucket (Cloudflare R2, Amazon S3, MinIO) tried before it is saved, turned on for new files, old files moved in the background and then removed from the server. Before: Masuk di aplikasi: a one-time QR code on /aplikasi signs the Android app in. Before: Aplikasi Android: /aplikasi for every member, the APK from the server's downloads folder behind sign-in, install steps and a QR code to open the page on the phone. Before: Akun & keamanan: Akun page, forced password change on /amankan-akun, Lupa password and password links by email, two-step verification with recovery codes, sign-in history, Keluar by POST. Before: Paper and ink: the app takes the public page's colours, a cream sidebar, warm page, white cards and warm near-black, with a neutral --canvas for the editor and builder stages. Before: Siapkan workspace in six steps: Isi dari website, category and watermark, Versi latar gelap for logos (also on Brand), Desain and Caption steps, a browser draft to pick up later, Undang tim on the done card. Before: Default kit on new images: "Pakai juga untuk gambar dan carousel baru" in Siapkan workspace and the brand kit form, colours and fonts in the plain designs, each design keeping its light or dark. Before: Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
+updated: 2026-12-23 (Step 3 of the front-end audit, the editor and the navigation: eight links in the sidebar, Pengaturan workspace and Admin aplikasi as one page each with tabs; one "⋯" and one "▾" in the editor's header, every action in one place; every notice in the "perlu dicek" chip, nothing above the design; one way back, one save bar; Buat post's preview with its media. Before: Step 2 of the front-end audit, the pages used every day: one Filter button, one status and one button a row, picking on a phone and Tempat sampah in "⋯" on Konten; Publikasi as a searchable list with one state per platform; Buat konten with the link first and the rest folded; FileDrop for choosing files; the wizard's buttons always in view; the files first on Aset. Before: Step 1 of the front-end audit: the sidebar folds on a tablet and is remembered, page buttons always top right, one ink button per page, red only in menus and confirmations, lists that follow their own width, failures in plain words. Before: Setelah tayang and Arsip. Before: Page weight: previews near the view, no waiting for other services. Before: Ukuran logo: one size for the logo of every template, with exceptions. Before: Pilih template: the whole bank as cards to tick, saved at once, instead of adding and removing one by one. Before: Cahaya and Arcade complete: 29 templates, "Isi khusus halaman ini" (FamilyFields) for scores, rows and arrangements, Maskot with a pose per page, six mascot pictures, its name and the one-colour logo on Brand → Identitas, a dark or light theme for a Cahaya cover. Before: Two template families: Cahaya, dark or light, and Arcade. Before: Facebook beside Instagram: a third account card with Aktifkan, a ticked Facebook target sharing kind, caption and Story in Buat post, Kirim ke Facebook / Kirim ke Instagram on Publikasi. Before: One form for sizes, logo, footer, moments and saved title styles in every editor: SizeField, LogoField, FooterField, TimeField, TextStylesField; "+30 menit / +1 jam / +2 jam" beside a schedule field. Then: the logo side shown is the one drawn, Selesai never before Mulai, Reels Card cuts within 3 minutes. Before: Audio in the Reels editor: the video's volume, mute and fades, and uploaded music that steps back under speech, heard in the preview and shown as a Musik row. Before: Gabung video, several videos of a content joined into one. Before: Belah klip: the video split at the playhead, pieces numbered on the Video row, dropped with Delete and ordered in the panel. Before: Potong video in every reel: the Video row with the kept part and its wave under each design's preview, VideoTimeline, the cut kept on reopening and on a template switch, the cover's frame picked inside it. Before: Publishing review fixes: the Story preview laid out at 1080 × 1920 and scaled, a readable Story label pill on every palette, StepBar labels by the bar's own width, a picked render that cannot be used says why on Konten. Before: Ubah Story in Publikasi while a post is scheduled. Before: Buat post as a six-step wizard, PostWizard replacing PostComposer: picture cards with Sudah diposting, a Story step, Cek & kirim with Ubah per row. Before: Story setelah tayang: what goes to Story, its label, line, background and logo chosen in StoryEditor with a live StoryPreview drawn by the worker's own template. Before: Siapkan publikasi: a guided connect at /publishing/mulai, seven steps with a shared StepBar, Persiapan ticks with how-tos, the Graph API Explorer steps drawn as pictures, a pasted token checked into a plain-sentence checklist, Perpanjang only for a short-lived token, TikTok through the same TiktokConnect as Akun publikasi. Before: Token Meta: Instagram can be connected with a Meta token (official API) as a fourth way in the connect dialog, a short-lived token warned in amber and one without publish permission not connectable; token accounts show how they are connected, the token's expiry and the API quota on their card; the composer hides what the token cannot do with one muted line. Before: Apa isi kontennya?: a link without usable media (an X post that cannot be opened, a video that cannot be downloaded) makes nothing and asks for the video or photo and a Referensi on the content page; no stand-in photo or made-up text. Before: Self-hosting: Status sistem at /status for App Admins, a server pill and Atur AI on the dashboard, Topik konten on Brand → Identitas and in the setup wizard, no landing page at /. Before: Hapus file and Buat ulang on Konten: a content's files removed with its record kept, fetched again from the link and rendered again. Before: Penyimpanan in Pengaturan: a bucket (Cloudflare R2, Amazon S3, MinIO) tried before it is saved, turned on for new files, old files moved in the background and then removed from the server. Before: Masuk di aplikasi: a one-time QR code on /aplikasi signs the Android app in. Before: Aplikasi Android: /aplikasi for every member, the APK from the server's downloads folder behind sign-in, install steps and a QR code to open the page on the phone. Before: Akun & keamanan: Akun page, forced password change on /amankan-akun, Lupa password and password links by email, two-step verification with recovery codes, sign-in history, Keluar by POST. Before: Paper and ink: the app takes the public page's colours, a cream sidebar, warm page, white cards and warm near-black, with a neutral --canvas for the editor and builder stages. Before: Siapkan workspace in six steps: Isi dari website, category and watermark, Versi latar gelap for logos (also on Brand), Desain and Caption steps, a browser draft to pick up later, Undang tim on the done card. Before: Default kit on new images: "Pakai juga untuk gambar dan carousel baru" in Siapkan workspace and the brand kit form, colours and fonts in the plain designs, each design keeping its light or dark. Before: Siapkan workspace: the guided setup at /brand/mulai, name and accounts, logo, colours from ready palettes or the logo, font pairs, writing the brand and the default brand kit. Before: Generic names: template families Stiker and Bincang, the Bincang logo slot drawn from the workspace name, no media names in labels. Before: Ngomten brand: new mark (fanned cards + n), lower-case wordmark, Oranye replaces Merah pena. Before: Pengaturan: Pembaruan aplikasi, the App Admin pulls, rebuilds and restarts from the page. Before: template builder: Gambar tetap, the design's own pictures, and Impor desain from Canva or Figma on the Template page and under "Mulai dari". Before: typing on the canvas, Ikon, Gradasi, more shapes and Bingkai foto, a canvas switch that re-places the design; Template page: Duplikat and "Buat ukuran lain" in each built design's menu. Before: Font sendiri, multi-selection, copy and paste)
 colors:
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -169,22 +169,32 @@ All UI colour comes from the shadcn tokens in `src/app.css` (`--background`, `--
 
 ## 4. Layout
 
-- **Shell** (`src/routes/+layout.svelte`): shadcn `Sidebar` with groups (member · Workspace ·
-  Admin aplikasi; a creator sees one plain list). New nav items go in `navItems` with an `access`
-  level. A page that is the setup half of another has no item of its own: **Akun publikasi**
-  (`/publishing`) opens from Publikasi's header, and Publikasi stays marked while it is open.
-  Its "Buat konten" is outlined: the ink button is the page's own.
+- **Shell** (`src/routes/+layout.svelte`): shadcn `Sidebar` with an outlined **Buat konten** on top (the
+  ink button is the page's own), then at most eight links and nothing to scroll: Dashboard, Konten,
+  (Draft sumber, only while Sumber otomatis runs), Publikasi, Aset, Template, Brand, a line, **Pengaturan
+  workspace** and **Admin aplikasi**. What is in it, for whom, and which link a page marks is all in
+  `$lib/navigation` (`menuFor`, `activeHref`). A new page is a tab of an area or part of a page that is
+  there already; a ninth link needs a very good reason.
+  - **Areas** (`AreaTabs`): Pengaturan workspace (Akun publikasi, Profil caption, Sumber otomatis, Link in
+    bio, Ukuran logo, Anggota, Token API) and Admin aplikasi (Status sistem, Antrian proses, Workspace,
+    Pengguna, Bank template, Mesin render, Pengaturan sistem) are one page each: the area's title, a tab
+    for each page (`LinkTabs`), then the page. Each keeps its own address. Its `PageHeader` starts with the
+    description there, because the tab already says the name. Where seven tabs do not fit (under 48rem of
+    page) they are one outline button that lists them all.
   - **Open or folded** (`$lib/sidebar-state`): what a person chose is kept for a year (cookie
     `sidebar_state`, read by the server, so a page is drawn that way at once). Until they choose, the
     width decides: folded to icons below 1024 px, where the open sidebar takes 256 of 820 px.
   - **Below 768 px** the sidebar is a sheet. The top bar (`PhoneBar`) says where and who you are: the
     mark, the workspace's name (tap to switch) and the account (`AccountMenu`: Tema, Akun,
-    Notifikasi, Keluar). The fixed bottom nav (`BottomNav`: Dashboard, Konten, Buat, Lainnya) has the
+    Notifikasi, Aplikasi Android, Keluar). The fixed bottom nav (`BottomNav`: Dashboard, Konten, Buat, Lainnya) has the
     rest and stays until the sidebar appears. Nothing is in both bars.
   - A bar that sticks to the bottom of the screen uses `bottom-(--bottom-nav)`, never `bottom-0`: the
     layout sets how much the bottom nav covers (0 where there is none).
   - **"Lewati ke isi"** (`SkipLink`) is the first stop of the Tab key; a page with many controls
     before its list adds one of its own ("Lewati ke daftar konten").
+- **One way back** (`BackLink`, `PageHeader back={{ href, label }}`): a page inside another one has a small
+  muted link above its title, named after where it goes ("← Template", "← Publikasi", "← Konten"), never
+  "Kembali ke …" and never a button on the right. The content editor keeps its ink arrow.
 - **Page**: `<div data-slot="page" class="grid gap-6">` → `PageHeader` (title, one-line
   description, actions) → content. `data-slot="page"` keeps the column from growing past the screen.
   The actions always sit **top right, level with the title**: the text gives way (at most 74ch) and
@@ -200,8 +210,8 @@ All UI colour comes from the shadcn tokens in `src/app.css` (`--background`, `--
 - **Full-window tools** have no sidebar: the content editor (`/content/[id]`, `StudioShell`) and
   the template builder (`/templates/builder/[id]`, desktop only, shows a "not optimized on
   mobile" warning on phones).
-- **Studio** (`StudioShell.svelte`): header (back, title, readiness chip, Konten menu, editor menu,
-  primary action) · icon rail · stage · panel. One screen and edge to edge from 768px (the rail and
+- **Studio** (`StudioShell.svelte`): header (back, title, the "perlu dicek" chip, undo / redo, "⋯",
+  the main button with "▾") · icon rail · stage · panel. One screen and edge to edge from 768px (the rail and
   the panel scroll inside themselves, the stage takes the width they leave); phones get the preview
   on top and a bottom sheet per task. See §6 Studio → "The shell".
 - Gaps: `gap-6` between page sections, `gap-4` between cards, `gap-2`/`gap-3` inside rows.
@@ -225,7 +235,8 @@ App-level building blocks:
 
 | Need | Use |
 |---|---|
-| Page title row | `PageHeader` (`title`, `description` string or snippet, `actions` snippet, `listFirst`) |
+| Page title row | `PageHeader` (`title`, `description` string or snippet, `actions` snippet, `listFirst`, `back`) |
+| Saving a long form | `SaveBar` (floats once something changed) |
 | Search of a list | `SearchField` (icon, "×" while it has text, `slash` for the "/" key) |
 | Tabs kept in the URL | `LinkTabs` (`count` beside the label, `unit` for screen readers, `fill` on phones) |
 | Choosing files | `FileDrop` (never the browser's own "Choose Files") |
@@ -503,12 +514,11 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
 ### Forms
 - Group fields in `Card`s with `Card.Title` + `Card.Description` saying what the fields are for
   and where they show up. Label above control; hint below in `text-xs text-muted-foreground`.
-- Long forms save with a **sticky save bar** that appears only when something changed: amber dot
-  + "belum disimpan" text, `Batalkan` (ghost) and the primary save button. Warn before leaving
-  with unsaved changes (`beforeNavigate` + `beforeunload`). It sticks at `bottom-(--bottom-nav)`, so
-  the phone's bottom nav never covers it.
-- Dialog forms (`Dialog.Content class="flex max-h-[92vh] flex-col p-0"`): fixed header and
-  footer, only the fields scroll; a live preview on the right on desktop, above on phones.
+- **Where Simpan is.** A long form (Brand, Pilih template, Ukuran logo, Link in bio) saves with the one
+  floating bar, `SaveBar`: there only once something changed, an amber dot and what changed, `Batalkan`
+  (ghost) and the primary button; an error stands in its place. It sticks at `bottom-(--bottom-nav)`, so
+  the phone's bottom nav never covers it. A single card (Akun, the cards of Profil caption) has its button at
+  its **bottom right**. Warn before leaving with unsaved changes (`beforeNavigate` + `beforeunload`).
 
 ### Uploads (progress, Coba lagi)
 - Every upload goes through `$lib/upload` (`uploadContentAsset`, `uploadBrandingImage`,
@@ -577,15 +587,15 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
 - Use `confirmAction` for permanent, single, high-cost actions (delete a brand kit, a workspace).
 
 ### Studio (content editor)
-- **One content page, no tabs.** With an output, the page is the editor (StudioShell); Ringkasan
-  konten, Sumber and Riwayat aktivitas open as dialogs from the Konten menu (`Dialog`, Tailwind
-  utilities: muted `dl` tiles, a stage row of pills, an activity list with an icon per event and
-  its words, e.g. "Sumber selesai diproses"). Without an output, `ContentHeader` (the same solid
-  back button, title line and Konten menu) sits over an `Empty` "Belum ada output" with Tambah output
-  and the caption panel beside it (stacked on phones). Page notices use `Alert` (destructive for
-  failures). There is no "Kembali ke desain" and no Desain/Caption/Sumber tab strip on the page; the
+- **One content page, no tabs.** With an output, the page is the editor (StudioShell); **Ringkasan dan
+  riwayat** (two tabs: stage, context, the designs, Unduhan; and the activity) and **Sumber** open as
+  dialogs from the header's "⋯" (`Dialog`, Tailwind utilities: muted `dl` tiles, a stage row of pills). In
+  Layar penuh a dialog leaves full screen first. Without an output, `ContentHeader` (the same solid
+  back button, title line and "⋯") sits over an `Empty` "Belum ada output" with Tambah output
+  and the caption panel beside it (stacked on phones), and the content's notices stand on the page as `Alert`
+  (destructive for failures). There is no "Kembali ke desain" and no Desain/Caption/Sumber tab strip on the page; the
   only switch is inside the editor's panel (Desain | Caption, below).
-- **Riwayat aktivitas** (Konten menu → dialog): one row per entry — icon, label
+- **Riwayat** (tab of Ringkasan dan riwayat): one row per entry — icon, label
   (`$lib/activity`), "Judul: lama → baru" lines for changed values (muted, wrapped), the time and
   who ("oleh @bagas", "oleh token OpenBot", "otomatis"), and a ghost **Urungkan** for entries that
   can go back (`data-testid="undo-activity"`); undone entries carry a neutral "Diurungkan" badge.
@@ -594,17 +604,26 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
 - **A content's name** (0045): `contents.title` is null until the AI or a person names it; every
   screen shows `displayTitle` (`@ngomten/shared/src/content-title`; import that path in client
   code, not the package root) — the title, else "X Post 1890…" / "Video TikTok …" / "Unggahan tanpa
-  judul". The name follows the first output's headline without `**`; **Ganti nama** (Konten menu,
+  judul". The name follows the first output's headline without `**`; **Ganti nama** ("⋯",
   `data-testid="rename"`) opens a small dialog that locks the name ("Nama ini diberi manual…") with
-  **Ikuti judul video** (ghost) to follow the headline again. **Tandai final** / **Batalkan tanda
-  final** (Konten menu) mark headline, kategori, sumber and caption final (pipelineStage `curated`).
+  **Ikuti judul video** (ghost) to follow the headline again. Marking a content final (pipelineStage
+  `curated`) is only in the API: nobody used the button.
 - **The shell** (from 768 px; `StudioShell.svelte`): the editor fills the window, no page gutter and
   no rounded panels. Depth is borders and surface steps: header and rail on `--background`, the
   stage on `--muted`, the panel on `--card`, each parted by a 1px border.
-  - **Header**, one row (58px): solid back button, title with the save state and output name under
-    it, the readiness chip, Konten, undo / redo, "…", the primary action. The title keeps at least
-    7rem. From 768 to 1099px a rendered output shows its main action only, as on phones (Putar hasil
-    and the cover are in its menu, Render ulang and Unduh hasil render in Konten).
+  - **Header**, one row (58px), at most seven buttons: solid back button, title with the save state, the
+    design's name and what became of it (`chrome.badge`: Tayang di Facebook, Instagram · Terjadwal … ·
+    Diunduh …, one of them) under it, the chip, undo / redo, "⋯", the main button and its "▾". The title keeps
+    at least 7rem.
+    - **"⋯"** is the one menu about the content and its design. The page (`chrome.items`) and the open
+      editor (`menu` of StudioShell) both add lines; `groupChromeItems` keeps the groups in one order:
+      **Konten** (Ringkasan dan riwayat, Sumber, Ganti nama) · **Halaman** (a carousel) · **Desain** (Ganti
+      desain with more than one, Tambah desain, Duplikat, Terapkan brand kit…, Kembalikan posisi elemen
+      once something was moved, Jadikan default template) · **Tampilan** (Layar penuh, Cek kualitas sumber).
+      A line marked `phone` shows only where a computer has the same thing beside the pages.
+    - **"▾"** beside the main button is the one menu about the finished file (§12).
+    - **Every action has one place.** Caption and Salin caption are in the panel, Unduhan in Ringkasan, Daur
+      ulang in Konten's rows. Before adding a line, look whether it is somewhere already.
   - **Icon rail** (72px, 68px under 1100px): one button per task, a 20px icon over its name (11px,
     two lines at most, wrapped between words), at least 52px tall. "Gambar / Video" shows as
     "Gambar" and keeps the full name as its accessible name. Groups (Konten, Media, Brand) are
@@ -643,20 +662,26 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
     gets narrower than 320px for it.
   - Do not bring back a page-scrolling editor for some width: every desktop and tablet size is the
     same grid, only the rail and panel widths step down.
-- **Readiness chip** (`chrome.checks`, `data-testid="output-readiness"`): what `publishReadiness`
-  finds is a header button beside the title, not a notice above the editor (as a line or an `Alert`
-  it cost the canvas 44 to 170px on almost every content). An amber dot and "N perlu dicek" when
-  nothing blocks Publikasikan, a red dot and "N perlu dilengkapi" when something does; under
-  1024px and on phones it shows the dot and the count (the words stay its name). It opens a small
-  list (`role="dialog"`, Escape or a click outside closes it): the heading "Periksa sebelum
-  dipublikasikan" / "Belum siap dipublikasikan", every message with an outline button to its task
-  (Isi judul, Perbaiki sumber, Buka Caption), and for a blocking one "Render tetap bisa
-  dijalankan; Publikasikan menunggu sampai ini beres." No chip when nothing is found.
-- **Phone header** (< 768 px): two rows at every width. The readiness chip sits right of the title. Back and the title (output name under it)
-  on the first; the Konten menu, undo/redo, "…" and the main action (right-aligned) on the second.
-  Below 360 px the header buttons shrink to 40 px. From 768 to 1023 px the Konten menu is its
-  folder icon too (six buttons share the row with the title); "Konten" is written from 1024 px.
-  Icon-only header buttons are square, undo / redo included. The preview adds no third row when
+- **The chip** (`noteChip`, `data-testid="output-readiness"`) is where the editor says anything. Nothing
+  stands above the design: a row there cost it 44 to 230px on almost every content, and moved it while
+  someone was working.
+  - It holds the content's notices (`chrome.notes`: media that could not be fetched, a failed caption, removed
+    files, "Versi yang diunduh sudah berbeda", Arsip), the open editor's (`notes` of StudioShell: a save or
+    render that failed, a render not stored yet) and what `publishReadiness` finds (`chrome.checks`), each
+    with its own outline button (Buat ulang, Lihat unduhan, Isi judul, Perbaiki sumber, Buka Caption).
+  - What it says: a red dot and "N perlu dilengkapi" when something blocks Publikasikan, a dot (red with a
+    failure, else amber) and "N perlu dicek", a spinner and "Menyiapkan konten…" while there is nothing to do but
+    wait, and a quiet "Di Arsip" when that is all. No chip when there is nothing. Under
+    1024px and on phones it shows the dot and the count (the words stay its name).
+  - The list is `role="dialog"`; Escape or a click outside closes it. It opens by itself, once, only for an
+    `urgent` note: a failure the person must see (the source, a render), or Render pressed while something is
+    missing. Never while someone types.
+  - For a blocking one: "Render tetap bisa dijalankan; Publikasikan menunggu sampai ini beres."
+  - A short confirmation ("Default template tersimpan…", a brand kit with Urungkan) is a toast.
+- **Phone header** (< 768 px): two rows at every width. Back, the title (the design's name and what became
+  of it under it) and the chip on the first; undo / redo, "⋯" and the main button with "▾" (right-aligned) on
+  the second. The menus span the width under it. Below 360 px the header buttons shrink to 40 px.
+  Icon-only header buttons are square. The preview adds no third row when
   its tools float (see "Tools beside the canvas": a Reels design on a phone gets a column of icons
   a side, and about 12% more canvas); a page that fills the phone's width keeps the tool row.
 - **Photo editor, the page bar** (`.carousel-page-bar`, above the page strip from 768 px): "Halaman
@@ -666,7 +691,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   editor's header in both editors (outline icon buttons, group "Riwayat perubahan"). Adding a page
   stays the gallery dialog (`AddSlideGallery`): its choices are drawn previews and differ per
   template, which a small popover over the strip cannot show. Phones: the page's name stays in the
-  preview header and the page actions are in the "…" menu.
+  preview header and the page actions are in "⋯" → Halaman.
 - **Phone bottom bar**: five fixed slots, nothing scrolls out of sight (a bar that scrolled hid half
   the tasks behind a fade). The first two tasks of the design, its media task, **Caption**, and
   **Semua**. Semua opens the sheet as "Semua tugas": every task as a tile (icon over name, four
@@ -683,7 +708,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   rail: a rail task always answers "which part of the design". Desain returns to the task that was
   open. The content page passes its caption panel as `chrome.captionPanel`; the panel shows it in
   place of the design's blocks, cards flat (no card-in-card). There is no Caption button in the
-  header. The content's Konten menu "Caption" and the readiness chip's "Buka Caption" open it
+  header. The chip's "Buka Caption" opens it
   (`studio-task` event with `detail: "caption"`). Phones: Caption is a bottom-bar task and the
   sheet's head has ghost **Salin caption** (`sheet-copy-caption`) beside Selesai, both 44 px tall.
 - **Tipe konten** (Berita · Reupload adegan · Fan / AI): a `.seg` on Buat konten (in "Referensi, tipe,
@@ -767,7 +792,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   `caption-generate`, `caption-status` (with `data-stage`), `caption-cancel`, `caption-error`,
   `caption-option-apply-N` (aria-label "Pakai yang ini (pilihan N)").
 - **Never sample text as if final:** without an AI answer nothing is saved (no template caption,
-  headline left empty, no "© SOURCE …" credit). When something blocks Publikasikan the header's readiness chip reads
+  headline left empty, no "© SOURCE …" credit). When something blocks Publikasikan the header's chip reads
   "N perlu dilengkapi" and its list ("Belum siap dipublikasikan") names each missing piece with an
   outline button to its task (Isi judul, Perbaiki sumber, Buka Caption) and "Render tetap bisa
   dijalankan; Publikasikan menunggu sampai ini beres." Render is never refused for it (Bagas, 2 Nov 2026); the post API refuses with the
@@ -837,7 +862,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   with what to do.
 - **Sumber** under the reels editor's source field: an imported post's credit as "Saran dari post:
   Sumber: X / @akun" with a text-button **Pakai**; it is never written by itself.
-- **Asal konten in the readiness chip:** AI or fan content whose headline or caption does not say so
+- **Asal konten in the chip:** AI or fan content whose headline or caption does not say so
   waits for posting with the reason (Render still runs); "Tidak jelas", or an imported post with
   no confirmed origin, is a warning in the same list ("Periksa sebelum dipublikasikan") that does
   not block: the chip reads "N perlu dicek" with an amber dot, and the reason is read in full in
@@ -1135,11 +1160,10 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
     take seconds and have no Batalkan.
   - once rendered, an outline **Putar hasil** (video) or **Lihat hasil** (images) opens
     `RenderResultDialog`: the stored file itself, a video with its native controls and sound,
-    images in page order. On phones the label is hidden in the bar and the same action is in the
-    Download menu ("Putar hasil render").
-- **Duplikat output** (Konten menu): a copy with the same design, texts and pages, selected at
+    images in page order. It is in the "▾" beside the main button (`data-testid="render-preview"`).
+- **Duplikat** ("⋯" → Desain): a copy with the same design, texts and pages, selected at
   once, named "<nama> (salinan)". Designs rendered in two frames (Classic White and Kutipan +
-  Gambar as a Reel, Ranking List) also get **Duplikat sebagai 4:5 / 9:16**, named "<nama> 4:5".
+  Gambar as a Reel, Ranking List) say **Duplikat, juga sebagai 4:5 / 9:16** and ask which in a small dialog; that copy is named "<nama> 4:5".
   The rule for which designs have a second frame is `otherRatio` (template-engine
   `output-frames.ts`).
 - **Rasio video offers only what is rendered.** A ratio button is shown when the renderer draws
@@ -1466,7 +1490,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   what is shown and say so when a filter is on ("Pilih yang tampil").
 - What makes content by itself with a design is written on its card ("Dipakai draft otomatis, 2 sumber
   otomatis."); unticked, the same line turns amber and says what stops.
-- The sticky save bar counts ("10 template aktif · 3 ditambah · 31 dimatikan · belum disimpan"). Saving
+- The save bar (`SaveBar`) counts ("10 template aktif · 3 ditambah · 31 dimatikan · belum disimpan"). Saving
   asks nothing: the toast's **Urungkan** puts the whole old choice back. A template turned off keeps
   its saved default and name, and content made with it stays.
 - One template can still go from its card's ⋯ menu ("Hapus dari workspace"); order and names stay there too.
@@ -1705,7 +1729,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
   name); selects add " · Sering dipakai"; the editors' Template panel has them as its first group. The first choice, and so the default, is the most used.
 
 ### Daur ulang (Konten)
-- Row menu "Daur ulang" and the editor's Konten menu "Daur ulang jadi draft baru" copy a content into
+- Konten's row menu "Daur ulang" copies a content into
   a new draft (outputs with their pages, media with subtitles, identity and facts; no renders,
   captions or publications) and open its editor with a toast to make a new caption. The kind filter
   "Siap daur ulang" lists contents rendered at least once and older than 30 days.
@@ -1719,7 +1743,7 @@ status (e.g. "Lengkap", "2 brand kit"); active card `border-foreground/80 shadow
 - **Two parts** as `LinkTabs` with their counts, kept in the URL (`?tab=`): **File konten** (every
   content's source files and renders; the default) and **Pustaka** (files the workspace keeps for
   reuse: partner logos, stickers, b-roll; table `workspace_assets`, 0047). **Tempat sampah**
-  (`?tab=trash`) is in the page's "⋯" and has its own title, with "Kembali ke Aset".
+  (`?tab=trash`) is in the page's "⋯" and has its own title, with "← Aset" above it.
   Above them four summary tiles (Total storage, Sumber konten, Hasil render, Pustaka), on a phone one
   muted line ("3.6 GB · 804 sumber · 61 hasil render · 12 di Pustaka"), and one page
   action, the default button **Unggah ke Pustaka** ("Unggah" on a phone).
@@ -1841,11 +1865,11 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
 
 | Tier | Who | Sees / manages |
 |---|---|---|
-| **App Admin** | `users.role = "admin"` | Everything, every workspace (acts as admin inside each): Workspace, Pengguna, Pengaturan (AI), Waitlist, Antrian proses, Bank template |
-| **Admin workspace** | `workspace_members.role = "admin"` | Its workspace: Sumber otomatis, Template, Brand, **Anggota**, Profil caption, Akun publikasi. Never the App Admin pages |
-| **Creator** | `workspace_members.role = "creator"` | Dashboard, Konten, Aset in its workspaces |
+| **App Admin** | `users.role = "admin"` | Everything, every workspace (acts as admin inside each), and **Admin aplikasi**: Status sistem, Antrian proses, Workspace, Pengguna, Bank template, Mesin render, Pengaturan sistem |
+| **Admin workspace** | `workspace_members.role = "admin"` | Template, Brand and **Pengaturan workspace** (Akun publikasi, Profil caption, Sumber otomatis, Link in bio, Ukuran logo, Anggota, Token API). Never the App Admin pages |
+| **Creator** | `workspace_members.role = "creator"` | Dashboard, Konten, Publikasi, Aset in its workspaces (and Draft sumber while Sumber otomatis runs) |
 
-- Nav items carry an `access` level (`member` / `workspaceAdmin` / `appAdmin`) in `+layout.svelte`;
+- Links and areas carry an `access` level (`member` / `workspaceAdmin` / `appAdmin`) in `$lib/navigation`;
   page loads use `requireWorkspaceAdminPage` / `requireAppAdminPage` (redirect to /dashboard);
   APIs use `requireWorkspaceAdmin` / `requireAppAdmin`. Links to a page a role cannot open are
   hidden (e.g. dashboard "Antrian" links, `g j`).
@@ -1941,8 +1965,8 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   (`$lib/components/publish/`), with the shared `StepBar`: **Konten · Tujuan · Caption · Story ·
   Waktu · Cek & kirim**, one card per step (title with `tabindex=-1` that takes the focus, one
   line under it, Kembali / Lanjut in a `border-t` footer that on phones stays in view while the step
-  scrolls, also in the editor's dialog) and a sticky preview column on `lg`
-  (`minmax(15rem,18rem)`; hidden below `lg` except on the Story step, where the Story preview sits
+  scrolls, also in the editor's dialog) and, once media is chosen, a sticky preview column on `lg`
+  (`minmax(15rem,18rem)`; below `lg` only the Story step has a preview, small, under its question and
   above the fields). The preview keeps the media's shape (9:16 reels/story, 4:5 feed) within
   `58vh`, `object-contain`, never cropped. Platform limits come from
   `@ngomten/shared/src/social-limits` and are checked live and again on the server.
@@ -1983,25 +2007,22 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
   anything else), its caption, and shows one toast with "Lihat status". In the editor a ready render's
   primary action follows the workspace's **Setelah render** setting (Akun publikasi;
   `workspace_prefs:<id>.primaryActionAfterRender`, default `download`, since 7 Nov 2026):
-  - **Download** (default): a split button, ink **Download MP4** (`data-testid="download-mp4"`, its
-    `href` is `/api/outputs/<id>/download`, so the server records the download) joined to an ink ▾
-    (`download-more`) whose menu holds **Publikasikan** (`data-testid="publish"`), Simpan / Bagikan
-    and Unduh cover. Phones keep the same split button ("Download" without the format). Before the
-    render is ready a disabled outline Download sits beside Render / Merender… (tablet and
-    desktop; a phone shows only the main action beside the title, so it has no dead button).
-  - **Publikasikan**: as before — Publikasikan leads with Download and an icon-only "Simpan /
-    Bagikan" beside it in outline; a **carousel while `INSTAGRAM_CAROUSELS_PAUSED`** leads with
-    **Simpan / Bagikan** ("Bagikan" on phones) and Publikasikan turns outline.
-  "Unduh hasil render", "Simpan / bagikan", "Tandai sudah diposting" and Publikasikan
-  (`publish-menu`) stay in the Konten menu either way.
-- **Konten menu** (editor header and ContentHeader, since 30 Nov 2026): three named groups, each
-  item carrying its `group` (`groupChromeItems` in `editor-layout.ts`): **Buka** (Caption, Sumber,
-  Ringkasan konten, Riwayat aktivitas, Unduhan), **Output** (Ganti output, Render ulang (only with
-  an output), Publikasikan, Unduh hasil render, Simpan / bagikan, Tandai sudah diposting, Tambah
-  output, Duplikat) and **Konten** (Salin caption, Ganti nama, Tandai final, Daur ulang). The panel
-  scrolls when it is taller than the screen; phones keep it above the task bar.
+  The main button (`OutputPrimaryAction`) is always the next step, and everything done with the finished file
+  is in the one **"▾"** joined to it (`download-more`), at every width:
+  - Not rendered yet: **Render video** / carousel / gambar (`render`), with a disabled outline Download beside
+    it from 1024 px. While it runs: "Merender… 40%" (or "2 dari 5") on the button itself, and **Batalkan**.
+  - Rendered: ink **Download MP4** (`data-testid="download-mp4"`, its
+    `href` is `/api/outputs/<id>/download`, so the server records the download; "Download" on phones). "▾":
+    **Publikasikan** (`publish`) and Simpan / bagikan (`share`) · Putar hasil / Lihat hasil
+    (`render-preview`), Render ulang (`render-again`), Unduh cover, Unduh satu ZIP (several pages) · Tandai
+    sudah diposting (`mark-posted`).
+  - Changed since: **Render ulang** leads; "▾" says "Hasil render sebelum desain diubah" and starts with Unduh
+    versi lama.
+  - With **Publikasikan** as the setting it leads and Download is the first line of "▾"; a **carousel while
+    `INSTAGRAM_CAROUSELS_PAUSED`** leads with **Bagikan**.
+  - In Layar penuh the menu is drawn inside the full-screen element, and what opens a dialog leaves it first.
 - **Salin caption** is always in reach: the icon button beside Desain | Caption (phones: in the
-  sheet's head), and "Salin caption" in the Konten menu. Copying goes through `copyText`
+  sheet's head). Copying goes through `copyText`
   (`lib/copy-text.ts`: clipboard API, then a hidden textarea for pages opened over plain http);
   when both fail a toast says so and offers "Buka Caption". (The caption strip under the panel,
   30 Nov 2026, was replaced by the switch on 1 Dec 2026: it repeated the Caption task's entry.)
@@ -2072,18 +2093,18 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
     (migration 0041); the worker never sees it. Konten's Status says "Tayang" with "Instagram
     (manual)"; Publikasi lists it like any post ("diposting manual", "ditandai manual (diunggah
     sendiri)") with **Hapus tanda** instead of Coba lagi; link in bio shows it once it has a link.
-  - **Publication badge** (`PublicationBadge`, `chrome.badge`): a StatusBadge as a button,
-    "Sudah diposting · IG 19.40" (time alone today, else "27 Okt 10.05"), "Terjadwal 19.00 ·
-    Instagram", "Gagal diposting". Beside the primary action at ≥1440 px, in the title line below
-    that (the phone header has no room); a tap opens Tandai sudah diposting.
+  - **Publication badge** (`PublicationBadge`, `chrome.badge`): a StatusBadge as a button in the line under
+    the editor's title, in Konten's words: "Tayang di Facebook, Instagram" (when, in its title), "Terjadwal
+    19.00 · Instagram", "Gagal tayang"; a tap opens Tandai sudah diposting. Without a post the same place says
+    "Diunduh 7 Nov 14.20 oleh @bagas".
   - **Unduhan** (0044, `content_downloads`): every Download / Unduh cover / bulk ZIP / Simpan /
     Bagikan is recorded with the render it was (`$lib/server/content-downloads`, words from
-    `$lib/downloads`). The editor shows a second badge beside the publication badge, "Diunduh 7 Nov
+    `$lib/downloads`). The editor says it under the title while there is no post, "Diunduh 7 Nov
     14.20 oleh @bagas" (`data-testid="downloaded-badge"`, success; **warning** once the output was
     edited or rendered again), which opens the **Unduhan** dialog (`DownloadsDialog`: each download,
     "Versi lama", and a **Catatan** per download). When the newest download is no longer the current
-    render the editor's first notice is **"Versi yang diunduh sudah berbeda"** (`download-changed`)
-    with "Lihat unduhan". Konten says it in its one Status:
+    render the chip holds **"Versi yang diunduh sudah berbeda"** (`download-changed`)
+    with "Lihat unduhan". The dialog also opens from Ringkasan dan riwayat. Konten says it in its one Status:
     "Dirender" with "sudah diunduh", "ditandai diunduh" or, in amber, "versi lama diunduh"; a post that is
     out or scheduled takes over. A rendered content nobody took yet has its Download button instead of words.
   - **Konten filters for the day's work** (`$lib/content-filters`, client-safe): **Tanggal** (Semua waktu /
@@ -2122,7 +2143,7 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
 
 ## 12b. Token API (workspace admins)
 
-- `/api-tokens` ("Token API" in the Workspace sidebar group): an info `Alert` "Cara memakai" (the
+- `/api-tokens` (Pengaturan workspace → Token API): an info `Alert` "Cara memakai" (the
   header and the API base in `font-mono text-xs`), then one `Card` per token: name + StatusBadge
   Aktif/Dicabut, the prefix (`ngt_ab12…`, mono, muted), its permissions as `Badge`s (secondary;
   **destructive** for Hapus and Publikasikan), "Dibuat … oleh @x · terakhir dipakai …", and an
@@ -2261,7 +2282,7 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
 
 ## 12e. Mesin render (App Admin)
 
-- `/render-nodes` (sidebar "Mesin render", App Admin): the computers running the Ngomten Render
+- `/render-nodes` (Admin aplikasi → Mesin render): the computers running the Ngomten Render
   app. A table (Nama, Status badge Menyala/Jeda/Mati/Dicabut, Komputer, Terakhir melapor, Selesai,
   Cabut) and "Encode terakhir" (output link, status with %, mesin, lama encode). The page refreshes
   every 10 s. "Tambah mesin" opens a dialog: name → the server address and the token (shown once,
@@ -2281,7 +2302,7 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
 
 ## 12f. Aplikasi Android (members)
 
-- `/aplikasi` (sidebar "Aplikasi Android", every member, after Publikasi): the Android app
+- `/aplikasi` (the account menu's "Aplikasi Android", every member): the Android app
   (apps/android) as an APK from the server's downloads folder (ANDROID_DOWNLOADS_DIR, default the
   render node folder), named `ngomten-android-<versi>[-debug].apk`. Card **Versi x.y.z** (badge
   "Uji coba" for a debug build; size, upload time, "Android 10 atau lebih baru"): **Unduh APK**
@@ -2394,12 +2415,13 @@ Three tiers; the sidebar, the pages and the APIs all enforce them (server first,
 ## 13. Do / Don't
 
 - **Do** use shadcn components and tokens. **Don't** add one-off colours, shadows or radii.
+- **Do** give every action one place. **Don't** put the same one in two menus, or a notice above the design.
 - **Do** keep one primary (ink) action per view. **Don't** colour tabs, filters or toggles.
 - **Do** put row actions in a "⋯" menu, and show a button only while there is something to do with it.
   **Don't** show a red trash icon, or the same button, on every row.
 - **Do** say where a setting shows up. **Don't** ship a form field without a label and a hint
   when its effect is not obvious.
-- **Do** keep publishing in Publikasi (and the editor's Konten menu "Publikasikan"); the Konten list
+- **Do** keep publishing in Publikasi (and the editor's "▾" → Publikasikan); the Konten list
   shows publication *status* only (in its Status).
 - **Do** offer a way out where sending is not possible (Simpan / Bagikan, then Tandai sudah
   diposting). **Don't** leave a primary action that ends in "Belum bisa dikirim".

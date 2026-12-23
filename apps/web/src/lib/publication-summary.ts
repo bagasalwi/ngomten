@@ -1,7 +1,7 @@
 /**
  * Where a content (or one output) stands on social media, in the words the UI uses: Konten's
- * Publikasi column ("Tayang · Instagram (manual)") and the editor's badge ("Sudah diposting ·
- * IG 19.40", "Terjadwal 19.00 · Instagram"). Client-safe: the server summary
+ * Status ("Tayang", Instagram (manual)) and the editor's badge ("Tayang di Instagram (manual)",
+ * "Terjadwal 19.00 · Instagram"). Client-safe: the server summary
  * (`$lib/server/content-publications`) and the pages share it.
  */
 import { appTimeZone } from "@ngomten/shared/src/timezone";
@@ -121,19 +121,18 @@ export function publicationState(summary: PublicationSummary | null | undefined,
   return null;
 }
 
-/** The editor's badge near the primary action: "Sudah diposting · IG 19.40", "Terjadwal 19.00 · Instagram". */
-export function publicationBadge(summary: PublicationSummary | null | undefined, now = new Date(), timeZone: string = appTimeZone()): { tone: StatusTone; label: string; title: string } | null {
+/** The editor's badge under the title: "Tayang di Facebook, Instagram" (when, in its title), "Terjadwal 19.00 · Instagram". */
+export function publicationBadge(summary: PublicationSummary | null | undefined, now = new Date(), timeZone: string = appTimeZone()): { tone: StatusTone; label: string; /** Where the line under the title is narrow (a phone, a tablet). */ short?: string; title: string } | null {
   if (!summary) return null;
   if (summary.published) {
-    const where = summary.platforms.map((platform) => PLATFORM_SHORT[platform] || platform).join(", ");
     const at = summary.lastPublishedAt ? formatPublicationTime(summary.lastPublishedAt, now, { today: true, timeZone }) : "";
-    return { tone: "success", label: ["Sudah diposting", [where, at].filter(Boolean).join(" ")].filter(Boolean).join(" · "), title: `Tayang di ${platformList(summary)}` };
+    return { tone: "success", label: `Tayang di ${platformList(summary)}`, short: `Tayang di ${summary.platforms.map((platform) => PLATFORM_SHORT[platform] || platform).join(", ")}`, title: at ? `Terakhir tayang ${at}` : "Sudah tayang" };
   }
   if (summary.scheduled) {
     const at = summary.nextScheduledAt ? ` ${formatPublicationTime(summary.nextScheduledAt, now, { today: true, timeZone })}` : "";
     const where = summary.nextScheduledPlatform ? ` · ${PLATFORM_NAME[summary.nextScheduledPlatform] || summary.nextScheduledPlatform}` : "";
     return { tone: "info", label: `Terjadwal${at}${where}`, title: `${summary.scheduled} post menunggu jadwal` };
   }
-  if (summary.failed) return { tone: "danger", label: "Gagal diposting", title: `${summary.failed} posting gagal. Lihat di Publikasi.` };
+  if (summary.failed) return { tone: "danger", label: "Gagal tayang", title: `${summary.failed} posting gagal. Lihat di Publikasi.` };
   return null;
 }

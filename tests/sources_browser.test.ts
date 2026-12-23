@@ -64,8 +64,9 @@ test("Sumber otomatis lists monitors and drives add, check, pause and delete", a
     await page.goto(`http://localhost:${port}/${prefix}.html`, { timeout: 30_000 });
     await page.getByRole("heading", { name: "Sumber otomatis" }).waitFor({ timeout: 30_000 });
 
-    // Sidebar entry is present and current.
-    expect(await page.locator('#sidebar-menu a[href="/sources"]').getAttribute("aria-current")).toBe("page");
+    // A tab of Pengaturan workspace, which the menu marks.
+    expect(await page.getByRole("navigation", { name: "Pengaturan workspace" }).locator('a[href="/sources"]').getAttribute("aria-current")).toBe("page");
+    expect(await page.locator("#sidebar-menu [aria-current]").allInnerTexts()).toEqual(["Pengaturan workspace"]);
     // Rows show status, last error and counts.
     await page.getByText("Perlu dicek", { exact: true }).waitFor();
     expect(await page.locator(".source-row").count()).toBe(3);

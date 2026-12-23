@@ -2,9 +2,15 @@
   import Icon from "./Icon.svelte";
   import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
-  import type { OutputRenderState } from "$lib/workflow";
+  import { shortProgress, type OutputRenderState } from "$lib/workflow";
 
+  /**
+   * The editor's main button and, once there is a file, the ▾ beside it: everything that is done
+   * with the finished file is in that one menu (audit A1, 23 Dec 2026). The button is the next step:
+   * Render, Render ulang after a change, else Download (or Publikasikan, a workspace setting).
+   */
   type DownloadFile = { href: string; filename: string };
+  type Lead = "render" | "download" | "publish" | "share";
 
   let {
     // Named renderState in here: a variable called `state` would turn `$state` into a store read.
@@ -13,7 +19,6 @@
     files = [],
     downloadHref = "",
     coverFile = null,
-    coverLabel = "",
     formatLabel = "",
     progress = "",
     blocked = false,
@@ -27,6 +32,7 @@
     onCancel = undefined,
     onPreview = undefined,
     previewLabel = "Putar hasil",
+    onMarkPosted = undefined,
   }: {
     /** Current render state of the selected output (see getOutputRenderState). */
     state?: OutputRenderState;
@@ -39,10 +45,8 @@
      * recorded as a download by the server. A single file uses it as the Download button's href.
      */
     downloadHref?: string;
-    /** Cover image of a rendered video (JPEG 1080 × 1920), offered next to the video download. */
+    /** Cover image of a rendered video (JPEG 1080 × 1920). */
     coverFile?: DownloadFile | null;
-    /** A named cover download ("Cover"); empty keeps the icon-only button. */
-    coverLabel?: string;
     /** Short format hint shown on the download button, e.g. "MP4" or "4 PNG". */
     formatLabel?: string;
     /** Progress text reported by the renderer while it runs. */
@@ -50,16 +54,12 @@
     /** Blocks rendering, e.g. while the source is still being prepared. */
     blocked?: boolean;
     blockedReason?: string;
-    /**
-     * The main button once the render is ready (workspace setting primaryActionAfterRender):
-     * "download" (default) — Download leads, Publikasikan sits in the menu beside it;
-     * "publish" — Publikasikan leads and Download turns outline, as before 7 Nov 2026.
-     */
+    /** The main button once the render is ready (workspace setting primaryActionAfterRender). */
     primaryAction?: "download" | "publish";
     onRender?: () => void | Promise<void>;
     /** Publikasikan (the editor's dialog). */
     onPublish?: () => void;
-    /** Simpan / Bagikan (ShareRenderDialog): the phone's share sheet, else the files one by one. */
+    /** Simpan / bagikan (ShareRenderDialog): the phone's share sheet, else the files one by one. */
     onShare?: () => void;
     /** With primaryAction "publish": sharing leads (carousels while Instagram carousels are paused). */
     shareFirst?: boolean;
@@ -71,7 +71,10 @@
     onPreview?: () => void;
     /** "Putar hasil" for a video, "Lihat hasil" for images. */
     previewLabel?: string;
+    /** Tandai sudah diposting: posted by hand, outside Ngomten. */
+    onMarkPosted?: () => void;
   } = $props();
+
   let cancelling = $state(false);
   async function cancel() {
     if (cancelling) return;
@@ -79,11 +82,13 @@
     try { await onCancel?.(); } finally { cancelling = false; }
   }
 
-  const hasFiles = $derived(files.length > 0);
-  const shareLeads = $derived(Boolean(onShare && shareFirst && primaryAction === "publish"));
+  const stale = $derived(renderState === "stale");
+  const hasFile = $derived(files.length > 0 && (renderState === "rendered" || stale));
+  const lead = $derived<Lead>(!hasFile || stale ? "render" : primaryAction !== "publish" ? "download" : onShare && shareFirst ? "share" : onPublish ? "publish" : "download");
   const downloadText = $derived(formatLabel ? `Download ${formatLabel}` : "Download");
   /** One file: a plain link (agents can read its href). Several: each file on its own. */
   const singleHref = $derived(files.length === 1 ? (downloadHref || files[0].href) : "");
+  const how = $derived(shortProgress(progress));
 
   function downloadAll() {
     // Carousel renders produce one PNG per slide. Trigger them one after
@@ -98,111 +103,79 @@
         anchor.remove();
       }, index * 350);
     });
+    onDownload?.("files");
   }
+
+  /** In Layar penuh only what is inside the full-screen element is drawn: the menu opens there. */
+  let host = $state<Element | undefined>();
 </script>
 
-{#snippet downloadButton(variant: "default" | "outline", extraClass = "")}
-  {#if singleHref}
-    <Button {variant} class={extraClass} href={singleHref} download={files[0].filename} data-testid="download-mp4" aria-label={downloadText} onclick={() => onDownload?.("link")}><Icon name="download" size={17} />Download{#if formatLabel}<span class="max-sm:hidden">{formatLabel}</span>{/if}</Button>
+{#snippet leadButton()}
+  {@const shape = hasFile ? "rounded-r-none" : ""}
+  {#if lead === "render"}
+    <Button class={shape} onclick={() => onRender()} disabled={blocked} title={blocked ? blockedReason : undefined} data-testid="render">
+      <Icon name={renderState === "failed" || stale ? "refresh" : "film"} size={17} />{stale ? "Render ulang" : renderState === "failed" ? "Coba render lagi" : renderLabel}
+    </Button>
+  {:else if lead === "publish"}
+    <Button class={shape} data-testid="publish" onclick={() => onPublish?.()}><Icon name="send" size={17} />Publikasikan</Button>
+  {:else if lead === "share"}
+    <Button class={shape} data-testid="share" onclick={() => onShare?.()} title="Simpan ke galeri, atau bagikan ke Instagram, WhatsApp, dan aplikasi lain"><Icon name="share" size={17} />Bagikan</Button>
+  {:else if singleHref}
+    <Button class={shape} href={singleHref} download={files[0].filename} data-testid="download-mp4" aria-label={downloadText} onclick={() => onDownload?.("link")}><Icon name="download" size={17} />Download{#if formatLabel}<span class="max-sm:hidden">{formatLabel}</span>{/if}</Button>
   {:else}
-    <Button {variant} class={extraClass} data-testid="download-mp4" aria-label={downloadText} onclick={() => { downloadAll(); onDownload?.("files"); }}><Icon name="download" size={17} />Download{#if formatLabel}<span class="max-sm:hidden">{formatLabel}</span>{/if}</Button>
+    <Button class={shape} data-testid="download-mp4" aria-label={downloadText} onclick={downloadAll}><Icon name="download" size={17} />Download{#if formatLabel}<span class="max-sm:hidden">{formatLabel}</span>{/if}</Button>
   {/if}
 {/snippet}
 
-{#snippet previewButton()}
-  {#if onPreview}
-    <Button variant="outline" data-testid="render-preview" onclick={() => onPreview?.()} title="{previewLabel} render di sini, tanpa mengunduh"><Icon name={previewLabel.startsWith("Putar") ? "play" : "eye"} size={16} /><span class="max-sm:hidden">{previewLabel}</span></Button>
+{#snippet downloadItem(label: string)}
+  {#if singleHref}
+    <DropdownMenu.Item data-testid="download-file">{#snippet child({ props })}<a {...props} href={singleHref} download={files[0].filename} onclick={() => onDownload?.("link")}><Icon name="download" />{label}</a>{/snippet}</DropdownMenu.Item>
+  {:else}
+    <DropdownMenu.Item data-testid="download-file" onSelect={downloadAll}><Icon name="download" />{label}</DropdownMenu.Item>
   {/if}
-{/snippet}
-
-{#snippet disabledDownload()}
-  <!-- Present (disabled) before the render is ready, so it is clear where the file will be. -->
-  <Button variant="outline" disabled aria-disabled="true" data-testid="download-mp4" title="Bisa diunduh setelah render selesai"><Icon name="download" size={15} />Download</Button>
 {/snippet}
 
 <div class="flex min-w-0 items-center gap-2 *:whitespace-nowrap" data-state={renderState} data-primary-action={primaryAction}>
   {#if renderState === "rendering"}
-    <Button disabled aria-describedby={progress ? "primary-action-progress" : undefined}>
-      <Icon name="loader" class="animate-spin" />Merender…
-    </Button>
-    {#if progress}
-      <span id="primary-action-progress" class="text-muted-foreground max-w-64 truncate text-xs" aria-live="polite">{progress}</span>
-    {/if}
+    <!-- How far it is stands on the button, so a phone shows it too; the full sentence is its title. -->
+    <Button disabled title={progress || undefined} data-testid="rendering"><Icon name="loader" class="animate-spin" />Merender…{#if how}<span class="tabular-nums">{how}</span>{/if}</Button>
+    <span class="sr-only" role="status">{progress}</span>
     {#if onCancel}
-      <Button variant="outline" data-testid="render-cancel" disabled={cancelling} onclick={cancel} title="Hentikan render ini. Desain tidak berubah."><Icon name="close" size={15} />{cancelling ? "Membatalkan…" : "Batalkan"}</Button>
-    {:else}
-      {@render disabledDownload()}
+      <Button variant="outline" data-testid="render-cancel" disabled={cancelling} onclick={cancel} title="Hentikan render ini. Desain tidak berubah."><Icon name="close" size={15} /><span class="max-sm:sr-only">{cancelling ? "Membatalkan…" : "Batalkan"}</span></Button>
     {/if}
-  {:else if renderState === "rendered" && hasFiles && primaryAction === "download"}
-    <!-- Download leads; Publikasikan, Simpan / Bagikan and the cover are in the menu beside it (also on phones). -->
-    <div class="flex min-w-0 items-center" role="group" aria-label="Unduh hasil render">
-      {@render downloadButton("default", onPublish || onShare || coverFile ? "rounded-r-none" : "")}
-      {#if onPublish || onShare || coverFile}
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger data-testid="download-more" data-size="icon" class={buttonVariants({ variant: "default", size: "icon", class: "rounded-l-none border-l border-l-primary-foreground/20" })} aria-label="Opsi lain: Publikasikan, Simpan / Bagikan" title="Publikasikan, Simpan / Bagikan">
-            <Icon name="chevron-down" size={16} />
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content align="end" class="min-w-56">
-            {#if onPublish}
-              <DropdownMenu.Item data-testid="publish" onSelect={() => onPublish?.()}><Icon name="send" />Publikasikan</DropdownMenu.Item>
-            {/if}
-            {#if onShare}
-              <DropdownMenu.Item data-testid="share" onSelect={() => onShare?.()}><Icon name="share" />Simpan / Bagikan</DropdownMenu.Item>
-            {/if}
-            {#if onPreview}
-              <DropdownMenu.Item data-testid="render-preview-item" onSelect={() => onPreview?.()}><Icon name={previewLabel.startsWith("Putar") ? "play" : "eye"} />{previewLabel} render</DropdownMenu.Item>
-            {/if}
-            {#if coverFile}
-              <DropdownMenu.Item data-testid="download-cover">
-                {#snippet child({ props })}<a {...props} href={coverFile.href} download={coverFile.filename} onclick={() => onDownload?.("link")}><Icon name="image" />Unduh cover<span class="text-muted-foreground ms-auto text-xs">JPEG</span></a>{/snippet}
-              </DropdownMenu.Item>
-            {/if}
-          </DropdownMenu.Content>
-        </DropdownMenu.Root>
-      {/if}
+  {:else if hasFile}
+    <div class="flex min-w-0 items-center" role="group" aria-label="Hasil render">
+      {@render leadButton()}
+      <DropdownMenu.Root onOpenChange={(open) => { if (open) host = document.fullscreenElement ?? undefined; }}>
+        <DropdownMenu.Trigger data-testid="download-more" data-size="icon" class={buttonVariants({ variant: "default", size: "icon", class: "rounded-l-none border-l border-l-primary-foreground/20" })} aria-label="Publikasikan, bagikan, dan pilihan lain untuk hasil render" title="Publikasikan, bagikan, putar hasil">
+          <Icon name="chevron-down" size={16} />
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content align="end" class="min-w-56" portalProps={{ to: host }}>
+          {#if stale}<DropdownMenu.Label class="text-muted-foreground text-xs font-normal">Hasil render sebelum desain diubah</DropdownMenu.Label>{/if}
+          {#if lead !== "download"}{@render downloadItem(stale ? "Unduh versi lama" : downloadText)}{/if}
+          {#if onPublish && lead !== "publish"}<DropdownMenu.Item data-testid="publish" onSelect={() => onPublish?.()}><Icon name="send" />Publikasikan</DropdownMenu.Item>{/if}
+          {#if onShare && lead !== "share"}<DropdownMenu.Item data-testid="share" onSelect={() => onShare?.()}><Icon name="share" />Simpan / bagikan</DropdownMenu.Item>{/if}
+          <DropdownMenu.Separator />
+          {#if onPreview}<DropdownMenu.Item data-testid="render-preview" onSelect={() => onPreview?.()}><Icon name={previewLabel.startsWith("Putar") ? "play" : "eye"} />{previewLabel}</DropdownMenu.Item>{/if}
+          {#if lead !== "render"}<DropdownMenu.Item data-testid="render-again" disabled={blocked} title={blocked ? blockedReason : undefined} onSelect={() => void onRender()}><Icon name="refresh" />Render ulang</DropdownMenu.Item>{/if}
+          {#if coverFile}
+            <DropdownMenu.Item data-testid="download-cover">
+              {#snippet child({ props })}<a {...props} href={coverFile.href} download={coverFile.filename} onclick={() => onDownload?.("link")}><Icon name="image" />Unduh cover<span class="text-muted-foreground ms-auto text-xs">JPEG</span></a>{/snippet}
+            </DropdownMenu.Item>
+          {/if}
+          {#if files.length > 1 && downloadHref}
+            <DropdownMenu.Item data-testid="download-zip">{#snippet child({ props })}<a {...props} href={downloadHref} onclick={() => onDownload?.("link")}><Icon name="folder" />Unduh satu ZIP</a>{/snippet}</DropdownMenu.Item>
+          {/if}
+          {#if onMarkPosted}
+            <DropdownMenu.Separator />
+            <DropdownMenu.Item data-testid="mark-posted" onSelect={() => onMarkPosted?.()}><Icon name="check-circle" />Tandai sudah diposting</DropdownMenu.Item>
+          {/if}
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
     </div>
-    {@render previewButton()}
-    {#if coverFile && coverLabel}
-      <Button variant="outline" href={coverFile.href} download={coverFile.filename} title="Unduh cover (JPEG 1080 × 1920)" onclick={() => onDownload?.("link")}><Icon name="image" size={17} />{coverLabel}</Button>
-    {/if}
-    <Button variant="ghost" onclick={() => onRender()} disabled={blocked} title="Render ulang dengan desain saat ini"><Icon name="refresh" size={15} />Render ulang</Button>
-  {:else if renderState === "rendered" && hasFiles}
-    <!-- primaryAction "publish": Publikasikan leads (phones show only the first button here: sharing when it leads). -->
-    {#if shareLeads}
-      <Button onclick={() => onShare?.()} title="Simpan ke galeri, atau bagikan ke Instagram, WhatsApp, dan aplikasi lain"><Icon name="share" size={17} /><span class="max-sm:hidden">Simpan /</span> Bagikan</Button>
-    {/if}
-    {#if onPublish}
-      <Button variant={shareLeads ? "outline" : "default"} data-testid="publish" onclick={() => onPublish?.()}><Icon name="send" size={17} />Publikasikan</Button>
-    {/if}
-    {@render downloadButton(onPublish || shareLeads ? "outline" : "default")}
-    {@render previewButton()}
-    {#if onShare && !shareLeads}
-      <Button variant="outline" size="icon" onclick={() => onShare?.()} title="Simpan / Bagikan: simpan ke galeri, atau bagikan ke Instagram, WhatsApp, dan aplikasi lain" aria-label="Simpan / Bagikan"><Icon name="share" size={17} /></Button>
-    {/if}
-    {#if coverFile && coverLabel}
-      <Button variant="outline" href={coverFile.href} download={coverFile.filename} title="Unduh cover (JPEG 1080 × 1920)" onclick={() => onDownload?.("link")}><Icon name="image" size={17} />{coverLabel}</Button>
-    {:else if coverFile}
-      <!-- Icon-only so the studio toolbar keeps room for status and menu. -->
-      <Button variant="outline" size="icon" href={coverFile.href} download={coverFile.filename} title="Unduh cover (JPEG 1080 × 1920)" aria-label="Unduh cover" onclick={() => onDownload?.("link")}><Icon name="image" size={17} /></Button>
-    {/if}
-    <Button variant="ghost" onclick={() => onRender()} disabled={blocked} title="Render ulang dengan desain saat ini"><Icon name="refresh" size={15} />Render ulang</Button>
-  {:else if renderState === "stale"}
-    <Button onclick={() => onRender()} disabled={blocked} title={blocked ? blockedReason : undefined}><Icon name="refresh" />Render ulang</Button>
-    {#if hasFiles}
-      {#if singleHref}
-        <Button variant="outline" href={singleHref} download={files[0].filename} title="File ini dibuat sebelum desain terakhir diubah" onclick={() => onDownload?.("link")}>
-          <Icon name="download" size={15} />Unduh versi lama
-        </Button>
-      {:else}
-        <Button variant="outline" onclick={() => { downloadAll(); onDownload?.("files"); }} title="File ini dibuat sebelum desain terakhir diubah">
-          <Icon name="download" size={15} />Unduh versi lama
-        </Button>
-      {/if}
-    {/if}
   {:else}
-    <Button onclick={() => onRender()} disabled={blocked} title={blocked ? blockedReason : undefined}>
-      <Icon name={renderState === "failed" ? "refresh" : "film"} />{renderState === "failed" ? "Coba render lagi" : renderLabel}
-    </Button>
-    {@render disabledDownload()}
+    {@render leadButton()}
+    <!-- Present (disabled) before the render is ready, so it is clear where the file will be. -->
+    <Button variant="outline" class="max-lg:hidden" disabled aria-disabled="true" data-testid="download-mp4" title="Bisa diunduh setelah render selesai"><Icon name="download" size={15} />Download</Button>
   {/if}
 </div>

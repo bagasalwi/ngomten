@@ -15,6 +15,7 @@
   import { useWorkspaceBrand } from "$lib/workspace-brand";
   import { ui } from "$lib/ui-classes";
   import { cn } from "$lib/utils";
+  import BackLink from "$lib/components/BackLink.svelte";
   import Icon from "../Icon.svelte";
   import { LAYER_PRESETS } from "./presets";
   import { samplePhotos } from "./sample-photos";
@@ -664,12 +665,17 @@
 <div class="builder">
   <p class="builder-mobile-warn" role="note"><Icon name="monitor" size={16} />Template builder belum dioptimalkan untuk tampilan mobile. Buka di desktop untuk hasil terbaik.</p>
   <header class="builder-top">
-    <a href={backHref} class={buttonVariants({ variant: "ghost", size: "sm" })}><Icon name="arrow-left" size={16} />{backLabel}</a>
-    {#if ownCopy}
-      <!-- One content's own design: its name and canvas stay as they are. -->
-      <p class="builder-own" data-testid="own-design-title"><strong>Desain konten ini</strong><span>{name} · {doc.format}. Template dan konten lain tidak ikut berubah.</span></p>
-    {:else}
-      <input class="builder-name" aria-label="Nama template" maxlength="80" bind:value={name} placeholder="Nama template" />
+    <div class="builder-title">
+      <BackLink href={backHref} label={backLabel} class="text-xs" />
+      {#if ownCopy}
+        <!-- One content's own design: its name and canvas stay as they are. -->
+        <h1 class="builder-own" data-testid="own-design-title"><strong>Desain konten ini</strong><span>{name} · {doc.format}. Template dan konten lain tidak ikut berubah.</span></h1>
+      {:else}
+        <h1 class="sr-only">Template builder</h1>
+        <input class="builder-name" aria-label="Nama template" maxlength="80" bind:value={name} placeholder="Nama template" />
+      {/if}
+    </div>
+    {#if !ownCopy}
       <div class="seg" role="group" aria-label="Ukuran kanvas">
         {#each Object.entries(LAYER_FORMATS) as [key, f] (key)}
           <button type="button" aria-pressed={doc.format === key} title={`${f.width} × ${f.height}`} onclick={() => setFormat(key as LayerFormat)}>{key}</button>
@@ -1206,9 +1212,10 @@
   .builder { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; min-height: 34rem; background: var(--card); overflow: hidden; }
   .builder-mobile-warn { display: none; }
   .builder-top { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .5rem .75rem; border-bottom: 1px solid var(--border); }
-  .builder-name { flex: 1 1 12rem; min-width: 0; max-width: 22rem; height: 2.25rem; padding: 0 .6rem; border: 1px solid transparent; border-radius: .5rem; background: transparent; color: var(--foreground); font-weight: 650; }
+  .builder-title { display: grid; flex: 1 1 12rem; min-width: 0; max-width: 32rem; gap: .125rem; }
+  .builder-name { width: 100%; max-width: 22rem; height: 1.875rem; margin-left: -.375rem; padding: 0 .375rem; border: 1px solid transparent; border-radius: .5rem; background: transparent; color: var(--foreground); font-weight: 650; }
   .builder-name:hover, .builder-name:focus { border-color: var(--border); background: var(--muted); outline: none; }
-  .builder-own { display: grid; flex: 1 1 12rem; min-width: 0; margin: 0; line-height: 1.25; }
+  .builder-own { display: grid; min-width: 0; margin: 0; font-size: 1rem; font-weight: inherit; line-height: 1.25; }
   .builder-own strong { font-size: .9375rem; }
   .builder-own span { overflow: hidden; color: var(--muted-foreground); font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
   .builder-top__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-left: auto; }

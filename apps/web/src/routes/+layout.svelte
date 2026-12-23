@@ -12,11 +12,14 @@
   import ShortcutHelp from "$lib/components/ShortcutHelp.svelte";
   import ConfirmHost from "$lib/components/ConfirmHost.svelte";
   import UploadTray from "$lib/components/UploadTray.svelte";
-  import AppSidebar, { type NavGroup } from "$lib/components/shell/AppSidebar.svelte";
+  import AppSidebar from "$lib/components/shell/AppSidebar.svelte";
+  import AreaTabs from "$lib/components/shell/AreaTabs.svelte";
   import BottomNav from "$lib/components/shell/BottomNav.svelte";
   import PhoneBar from "$lib/components/shell/PhoneBar.svelte";
   import SkipLink from "$lib/components/shell/SkipLink.svelte";
   import { GO_TARGETS, QUICK_ACTIONS, isTypingTarget } from "$lib/shortcuts";
+  import { activeHref, menuFor, tabsAt } from "$lib/navigation";
+  import { providePageArea } from "$lib/page-area";
   import type { LayoutData } from "./$types";
   import { EMPTY_BRAND } from "@ngomten/template-engine/src/brand";
   import { provideWorkspaceBrand } from "$lib/workspace-brand";
@@ -51,48 +54,15 @@
   // … and so does "Edit desain konten ini": the same builder on one content's own copy of a design.
   const isTemplateBuilder = $derived(activePathname.startsWith("/templates/builder/") || /^\/content\/[^/]+\/design\/[^/]+$/.test(activePathname));
 
-  type Access = "member" | "workspaceAdmin" | "appAdmin";
-  // Each item shows for one level and above; the pages and APIs refuse lower roles on the server too.
-  // Creator: Dashboard, Konten, Aset (+ the create button). Workspace admin: + the workspace group. App Admin: + the app group.
-  // Groups get a heading only when more than one group is visible, so a creator sees a plain list.
-  // Akun publikasi (/publishing) has no item of its own: Publikasi's header opens it, and Publikasi stays marked there.
-  const navItems: Array<{ label: string; href: string; icon: string; access: Access }> = [
-    { label: "Dashboard", href: "/dashboard", icon: "dashboard", access: "member" },
-    { label: "Konten", href: "/content", icon: "content", access: "member" },
-    { label: "Draft sumber", href: "/source-drafts", icon: "inbox", access: "member" },
-    { label: "Aset", href: "/assets", icon: "assets", access: "member" },
-    { label: "Publikasi", href: "/posts", icon: "send", access: "member" },
-    { label: "Aplikasi Android", href: "/aplikasi", icon: "download", access: "member" },
-    { label: "Sumber otomatis", href: "/sources", icon: "sources", access: "workspaceAdmin" },
-    { label: "Template", href: "/templates", icon: "templates", access: "workspaceAdmin" },
-    { label: "Brand", href: "/brand", icon: "brand", access: "workspaceAdmin" },
-    { label: "Anggota", href: "/members", icon: "users", access: "workspaceAdmin" },
-    { label: "Profil caption", href: "/caption-profiles", icon: "captions", access: "workspaceAdmin" },
-    { label: "Link in bio", href: "/link-bio", icon: "link", access: "workspaceAdmin" },
-    { label: "Token API", href: "/api-tokens", icon: "lock", access: "workspaceAdmin" },
-    { label: "Antrian proses", href: "/jobs", icon: "jobs", access: "appAdmin" },
-    { label: "Workspace", href: "/workspaces", icon: "workspaces", access: "appAdmin" },
-    { label: "Pengguna", href: "/users", icon: "users", access: "appAdmin" },
-    { label: "Mesin render", href: "/render-nodes", icon: "monitor", access: "appAdmin" },
-    { label: "Bank template", href: "/template-bank", icon: "bank", access: "appAdmin" },
-    { label: "Status sistem", href: "/status", icon: "activity", access: "appAdmin" },
-    { label: "Pengaturan", href: "/settings", icon: "settings", access: "appAdmin" },
-  ];
-  const navGroupHeading: Record<Access, string> = { member: "", workspaceAdmin: "Workspace", appAdmin: "Admin aplikasi" };
-
   const activeWorkspace = $derived(data?.workspace ?? null);
   const isAppAdmin = $derived(Boolean(data?.isAppAdmin));
   const isWorkspaceAdmin = $derived(data?.workspaceRole === "admin");
-  const navGroups = $derived.by((): NavGroup[] => {
-    const visible = navItems.filter((item) => item.href === "/aplikasi" && !data?.androidApp && !isAppAdmin ? false
-      : item.access === "appAdmin" ? isAppAdmin
-      : item.access === "workspaceAdmin" ? Boolean(activeWorkspace) && isWorkspaceAdmin
-      : Boolean(activeWorkspace));
-    const groups = (["member", "workspaceAdmin", "appAdmin"] as Access[])
-      .map((access) => ({ key: access, heading: navGroupHeading[access], items: visible.filter((item) => item.access === access) }))
-      .filter((group) => group.items.length);
-    return groups.length > 1 ? groups : groups.map((group) => ({ ...group, heading: "" }));
-  });
+  // What the menu holds is in $lib/navigation; the pages and APIs refuse lower roles on the server too.
+  const navGroups = $derived(menuFor({ hasWorkspace: Boolean(activeWorkspace), isWorkspaceAdmin, isAppAdmin, sourcesOn: Boolean(data?.draftSources) }));
+  const activeLink = $derived(activeHref(activePathname));
+  // Pengaturan workspace and Admin aplikasi: the area's title and tabs stand above each of its pages.
+  const area = $derived(tabsAt(activePathname));
+  providePageArea(() => area);
 
   const mobilePrimaryNav = [
     { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
@@ -100,19 +70,8 @@
     { label: "Buat", href: "/content/new", icon: "plus" },
   ];
 
-  const isContentRoute = () => activePathname === "/content" || activePathname.startsWith("/content/");
-  function isDesktopActive(href: string): boolean {
-    if (href === "/content") return isContentRoute() && activePathname !== "/content/new";
-    // Brand kit has its own item under /templates.
-    if (href === "/templates") return ["/templates", "/templates/pilih", "/templates/logo"].includes(activePathname);
-    if (href === "/posts" && (activePathname === "/publishing" || activePathname.startsWith("/publishing/"))) return true;
-    return activePathname === href || activePathname.startsWith(`${href}/`);
-  }
-  function isMobileActive(href: string): boolean {
-    if (href === "/content") return isContentRoute() && activePathname !== "/content/new";
-    if (href === "/content/new") return activePathname === "/content/new";
-    return activePathname === href || activePathname.startsWith(`${href}/`);
-  }
+  /** The phone's bar: Buat has a slot of its own there. */
+  const isMobileActive = (href: string) => (activePathname === "/content/new" ? href === "/content/new" : activeLink === href);
 
   // The sidebar: as the person left it, or by width until they choose (folded to icons on a tablet).
   const kept = untrack(() => data?.sidebar);
@@ -197,7 +156,7 @@
     <SkipLink to="isi" label="Lewati ke isi" />
     <AppSidebar
       groups={navGroups}
-      isActive={isDesktopActive}
+      active={activeLink}
       pathname={activePathname}
       workspace={activeWorkspace}
       workspaces={data?.workspaces ?? []}
@@ -218,6 +177,7 @@
 
       <main id="isi" tabindex="-1" class="page-body my-(--page-padding-y) outline-none max-md:pb-18" aria-busy={$navigating ? "true" : undefined}>
         <div class="mx-auto w-full max-w-[1320px] px-[calc(var(--page-gutter-x)/2)]">
+          {#if area}<AreaTabs {area} pathname={activePathname} />{/if}
           {@render children()}
         </div>
       </main>

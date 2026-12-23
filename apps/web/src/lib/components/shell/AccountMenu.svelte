@@ -9,7 +9,7 @@
   import { page } from "$app/state";
 
   /**
-   * The signed-in person: Tema, Akun, Notifikasi, Keluar. The sidebar's footer shows the name; the
+   * The signed-in person: Tema, Akun, Notifikasi, Aplikasi Android, Keluar. The sidebar's footer shows the name; the
    * phone's top bar (`bar`) only the initials, and leaves out the keyboard shortcuts.
    */
   let { user, bar = false, onShortcutHelp }: {
@@ -69,6 +69,13 @@
       <DropdownMenu.Item>
         {#snippet child({ props })}
           <a href="/notifications" {...props}><Icon name="bell" />Notifikasi</a>
+        {/snippet}
+      </DropdownMenu.Item>
+    {/if}
+    {#if page.data?.androidApp || page.data?.isAppAdmin}
+      <DropdownMenu.Item>
+        {#snippet child({ props })}
+          <a href="/aplikasi" {...props}><Icon name="smartphone" />Aplikasi Android</a>
         {/snippet}
       </DropdownMenu.Item>
     {/if}

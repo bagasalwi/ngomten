@@ -223,11 +223,13 @@ describe.skipIf(!allowed)("Ranking List editor (browser)", () => {
       await page.locator(".rk-row__summary").filter({ has: page.locator(".rk-row__num", { hasText: /^3$/ }) }).click();
       await page.getByRole("textbox", { name: "Judul baris 3" }).fill("Antidisestablishmentarianismeyangsangatpanjangsekali");
       await page.locator("#ranking-title").focus();
-      await page.getByTestId("ranking-issue").filter({ hasText: "terlalu panjang. Persingkat atau pakai logo judul." }).waitFor();
+      // What is wrong waits in the header's chip; a screen reader hears it.
+      const said = async () => (await page.getByTestId("notes-said").allInnerTexts()).join(" ");
+      await until("issue said", async () => (await said()).includes("terlalu panjang. Persingkat atau pakai logo judul."));
       await shot(page, "e2e-04-overflow-1440");
       await page.getByRole("textbox", { name: "Judul baris 3" }).fill("Kota Hujan");
       await page.locator("#ranking-title").focus();
-      await until("issue cleared", async () => (await page.getByTestId("ranking-issue").count()) === 0);
+      await until("issue cleared", async () => !(await said()).includes("terlalu panjang"));
 
       // Media & Gaya: the 9:16 story format.
       const mediaTab = page.getByRole("tab", { name: "Media & Gaya" });
