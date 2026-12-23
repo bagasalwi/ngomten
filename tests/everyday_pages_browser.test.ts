@@ -43,7 +43,7 @@ async function open(view: string, props: object, { phone = false, extra = "", co
   const sent: Array<[string, string, any]> = [], errors: string[] = [];
   const page = await ctx.newPage();
   page.on("pageerror", (error: Error) => errors.push(error.message));
-  await page.route("**/api/**", (route: any) => { const request = route.request(); let body = null; try { body = request.postDataJSON(); } catch { /* a form or none */ } if (request.method() !== "GET") sent.push([request.method(), new URL(request.url()).pathname, body]); return route.fulfill({ json: { content: { id: "c_baru" }, outputs: [], created: true, restorable: ["fb2"], posts: 2, restored: 1 } }); });
+  await page.route("**/api/**", (route: any) => { const request = route.request(); if (request.url().endsWith("/thumbnail")) return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="3"><rect width="4" height="3" fill="#885533"/></svg>' }); let body = null; try { body = request.postDataJSON(); } catch { /* a form or none */ } if (request.method() !== "GET") sent.push([request.method(), new URL(request.url()).pathname, body]); return route.fulfill({ json: { content: { id: "c_baru" }, outputs: [], created: true, restorable: ["fb2"], posts: 2, restored: 1 } }); });
   await page.goto(`${base}?view=${view}&props=${encodeURIComponent(JSON.stringify(props))}${extra}`);
   await page.locator('#app :is(h1, [data-slot="card"])').first().waitFor({ timeout: 25_000 }).catch((error: Error) => { throw new Error(`${error.message}\n${errors.join("\n")}`); });
   return { page, sent, errors, ctx, went: () => page.evaluate(() => (window as any).went), close: () => ctx.close() };
@@ -396,3 +396,62 @@ test("Aset: the files come first on a phone, the notice is folded, Tempat sampah
   expect([await trash.page.getByTestId("trash-empty").count(), trash.errors]).toEqual([1, []]);
   await trash.close();
 }, 90_000);
+
+test("Aset on a phone: pictures three across, a tap opens the file, Pilih beberapa ticks several", async () => {
+  const files = [{ ...asset("cover"), role: "cover" }, { ...asset("reels"), type: "video", duration: 91 }, { ...asset("foto"), role: "source" }, { ...asset("hilang"), isStored: false }, { ...asset("suara"), type: "audio", role: "music", duration: 30, originalFilename: "lagu-pembuka.mp3" }];
+  const { page, errors, close } = await open("aset", assets({ assets: files, total: 5 }), { phone: true, extra: "&path=/assets" });
+  const tiles = page.getByTestId("asset-grid").getByRole("article");
+  const boxes = await Promise.all([0, 1, 2, 3].map((index) => tiles.nth(index).boundingBox()));
+  expect([boxes[0].y === boxes[2].y, boxes[3].y > boxes[0].y, Math.abs(boxes[0].width - boxes[0].height) < 3]).toEqual([true, true, true]);
+  // On the picture: what it is and how long. A file without a picture says its name.
+  expect((await tiles.allInnerTexts()).map(words)).toEqual(["Cover", "Hasil render 1:31", "Sumber", "File hilang", "lagu-pembuka.mp3 Musik 0:30"]);
+  expect([await seen(page.getByRole("checkbox")).count(), await seen(page.getByRole("link", { name: /^Download/ })).count()]).toEqual([0, 0]);
+  await tiles.nth(1).getByRole("button", { name: /^Lihat detail/ }).click();
+  const detail = page.getByTestId("asset-detail");
+  await detail.getByRole("link", { name: "Download" }).waitFor();
+  expect(await detail.getByRole("button", { name: "Hapus" }).isVisible()).toBe(true);
+  await detail.getByRole("button", { name: /^(Tutup|Close)/ }).click();
+  await detail.waitFor({ state: "detached" });
+
+  await seen(page.getByTestId("page-menu")).click();
+  await page.getByTestId("pick-several").click();
+  expect(await seen(tiles.getByRole("checkbox")).count()).toBe(5);
+  // While picking, a tap on the picture ticks it.
+  await tiles.nth(0).getByRole("button").first().click();
+  await tiles.nth(2).getByRole("button").first().click();
+  const bar = page.getByRole("toolbar", { name: "Aksi untuk file terpilih" });
+  await bar.getByText("2 dipilih").waitFor();
+  expect(await detail.count()).toBe(0);
+  const box = await bar.boundingBox();
+  expect([Math.round(box.y + box.height), Math.round(box.width)]).toEqual([844, 390]);
+  expect(new URL(await bar.getByRole("link", { name: /^Download/ }).getAttribute("href"), "http://x").searchParams.get("ids")).toBe("cover,foto");
+  expect(await bar.getByRole("button", { name: "Hapus" }).isVisible()).toBe(true);
+  await bar.getByRole("button", { name: "Batalkan pilihan" }).click();
+  await bar.waitFor({ state: "detached" });
+  expect([await seen(page.getByRole("checkbox")).count(), await overflow(page), errors]).toEqual([0, 0, []]);
+  await close();
+
+  // A computer keeps the names, Download on the card and the bar above the list.
+  const wide = await open("aset", assets({ assets: files, total: 5 }), { extra: "&path=/assets" });
+  const card = wide.page.getByTestId("asset-grid").getByRole("article").nth(1);
+  expect([await card.getByRole("link", { name: /^Download/ }).isVisible(), await card.getByText("Hasil render").filter({ visible: true }).count()]).toEqual([true, 1]);
+  await card.getByRole("checkbox").click();
+  const line = wide.page.getByRole("toolbar", { name: "Aksi untuk file terpilih" });
+  await line.getByText("1 dipilih").waitFor();
+  expect((await line.boundingBox()).y).toBeLessThan((await card.boundingBox()).y);
+  expect([words(await line.innerText()), wide.errors]).toEqual(["1 dipilih Download ZIP Hapus", []]);
+  await wide.close();
+}, 90_000);
+
+test("Pustaka on a phone: files keep their names, and Unggah stands once", async () => {
+  const item = (id: string) => ({ id, name: `Logo ${id}.png`, type: "image", sizeBytes: 1000, createdAt: "2026-12-20T03:00:00Z", url: "/brand/icon.svg", thumbnailUrl: "/brand/icon.svg", folder: null });
+  const { page, errors, close } = await open("aset", assets({ tab: "library", assets: [], items: ["a", "b", "c"].map(item), total: 3 }), { phone: true, extra: "&path=/assets?tab=library" });
+  expect((await page.getByTestId("asset-grid").getByRole("article").allInnerTexts()).map(words)).toEqual(["Logo a.png", "Logo b.png", "Logo c.png"]);
+  expect(await seen(page.getByRole("button", { name: /Unggah/ })).count()).toBe(1);
+  expect([await overflow(page), errors]).toEqual([0, []]);
+  await close();
+  // An empty one has the place to add the first.
+  const empty = await open("aset", assets({ tab: "library", assets: [], items: [], total: 0 }), { phone: true, extra: "&path=/assets?tab=library" });
+  expect((await empty.page.getByRole("button", { name: /Unggah file/ }).boundingBox()).width).toBeGreaterThan(300);
+  await empty.close();
+}, 60_000);

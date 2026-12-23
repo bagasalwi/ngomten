@@ -31,7 +31,8 @@ export const load: PageServerLoad = async ({ locals }) => {
   return {
     jobs: jobs.map((job) => ({
       id: job.id, type: job.type, status: job.status, attempt: job.attempt, maxAttempt: job.maxAttempt, error: job.error, createdAt: job.createdAt, completedAt: job.completedAt,
-      title: titles.get(contentOf(job) ?? "") ?? null, workspace: names.get(job.workspaceId ?? "") ?? null,
+      contentId: contentOf(job), title: titles.get(contentOf(job) ?? "") ?? null, workspace: names.get(job.workspaceId ?? "") ?? null,
+      target: String(job.payload?.outputId ?? job.payload?.publicationId ?? ""),
     })),
   };
 };

@@ -5,6 +5,7 @@
   import EmptyState from "$lib/components/EmptyState.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
+  import PickBar from "$lib/components/PickBar.svelte";
   import LinkTabs from "$lib/components/LinkTabs.svelte";
   import SearchField from "$lib/components/SearchField.svelte";
   import AssetMenu from "$lib/components/assets/AssetMenu.svelte";
@@ -19,6 +20,7 @@
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
   import { confirmAction } from "$lib/confirm.svelte";
+  import { IsMobile } from "$lib/hooks/is-mobile.svelte.js";
   import { cn } from "$lib/utils.js";
   import { uploadLibraryFile } from "$lib/upload";
   import { formatBytes, formatSeconds, formatShortDay, fromContentAsset, fromLibraryAsset, isRenderFile, typeLabel, type AssetFile } from "$lib/asset-files";
@@ -84,6 +86,13 @@
     selected = next;
   }
   const toggleAll = () => (selected = allSelected ? new Set() : new Set(files.map((file) => file.key)));
+
+  // Phones: tick boxes only while picking ("Pilih beberapa" in "⋯"), as on Konten; a computer shows them under the pointer.
+  const phone = new IsMobile();
+  let picking = $state(false);
+  const ticking = $derived(picking && phone.current);
+  function stopPicking() { picking = false; selected = new Set(); }
+  $effect.pre(() => { void tab; untrack(() => { picking = false; }); });
   const idsOf = (list: AssetFile[]) => ({ ids: list.filter((file) => file.source === "content").map((file) => file.id), libraryIds: list.filter((file) => file.source === "library").map((file) => file.id) });
   const zipHref = $derived.by(() => {
     const { ids, libraryIds } = idsOf(selectedFiles.filter((file) => file.isStored));
@@ -130,7 +139,7 @@
       const { ok, result } = await call("/api/assets/bulk", "POST", { action: "delete", ...target, force: true });
       if (!ok) throw new Error(result.error || "File belum bisa dihapus. Coba lagi.");
       detailOpen = false;
-      selected = new Set();
+      stopPicking();
       await invalidateAll();
       toast(one ? `“${one.name}” dipindahkan ke Tempat sampah` : `${result.deleted} file dipindahkan ke Tempat sampah`, {
         description: `Bisa dipulihkan selama ${days} hari.`, duration: 10_000,
@@ -202,7 +211,7 @@
         const { ok, result } = await call("/api/assets/bulk", "POST", { action: "move", libraryIds: list.map((file) => file.id), folder: value.trim() || null });
         if (!ok) throw new Error(result.error || "File belum bisa dipindahkan. Coba lagi.");
         toast.success(result.folder ? `${result.moved} file masuk koleksi “${result.folder}”.` : `${result.moved} file keluar dari koleksinya.`);
-        selected = new Set();
+        stopPicking();
       }
       nameDialogOpen = false;
       await invalidateAll();
@@ -310,7 +319,7 @@
 <input bind:this={fileInput} type="file" class="hidden" multiple accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm" onchange={(event) => void uploadFiles(event.currentTarget.files)} data-testid="library-file-input" />
 
 {#snippet menu(className: string)}
-  <AssetMenu sort={data.sort} options={sortOptions} trashFiles={data.trash.files} trashHref={href({ tab: "trash" })} onsort={(value) => filterTo({ sort: value })} class={className} />
+  <AssetMenu sort={data.sort} options={sortOptions} trashFiles={data.trash.files} trashHref={href({ tab: "trash" })} onsort={(value) => filterTo({ sort: value })} onpick={() => (picking = true)} class={className} />
 {/snippet}
 
 <div data-slot="page">
@@ -453,36 +462,33 @@
       {@render menu(cn("max-md:hidden", tab === "library" && "md:ms-auto"))}
     </section>
 
-    {#if selected.size > 0}
-      <div class="bg-muted/60 flex min-h-11 flex-wrap items-center gap-2 rounded-xl border px-3 py-1.5 text-sm" role="toolbar" aria-label="Aksi untuk file terpilih" data-testid="asset-bulk">
-        <span class="font-medium tabular-nums">{selected.size} dipilih</span>
-        <Button variant="ghost" size="sm" onclick={() => (selected = new Set())}>Batal</Button>
-        <span class="ms-auto flex flex-wrap items-center gap-2">
-          {#if selectedFiles.some((file) => file.isStored)}
-            <a href={zipHref} download class={buttonVariants({ variant: "outline", size: "sm" })} title="Satu ZIP berisi file yang dipilih"><Icon name="download" size={15} />Download ZIP</a>
-          {/if}
-          {#if tab === "library"}<Button variant="outline" size="sm" onclick={() => askMove(selectedFiles)}><Icon name="folder" size={15} />Koleksi</Button>{/if}
-          <Button variant="outline" size="sm" class="hover:text-destructive" onclick={() => void removeFiles(selectedFiles)} disabled={working} data-testid="bulk-delete"><Icon name="trash" size={15} />Hapus</Button>
-        </span>
-      </div>
+    {#if selected.size > 0 || ticking}
+      <PickBar count={selected.size} empty="Pilih file" label="Aksi untuk file terpilih" onclose={stopPicking} data-testid="asset-bulk">
+        {#if selectedFiles.some((file) => file.isStored)}
+          <a href={zipHref} download class={buttonVariants({ variant: "outline", size: "sm" })} title="Satu ZIP berisi file yang dipilih"><Icon name="download" size={15} /><span>Download <span class="max-md:sr-only">ZIP</span></span></a>
+        {/if}
+        {#if tab === "library"}<Button variant="outline" size="sm" class="max-md:px-2.5" onclick={() => askMove(selectedFiles)} title="Pindahkan ke koleksi"><Icon name="folder" size={15} /><span class="max-md:sr-only">Koleksi</span></Button>{/if}
+        <Button variant="outline" size="sm" class="hover:text-destructive" onclick={() => void removeFiles(selectedFiles)} disabled={working} data-testid="bulk-delete"><Icon name="trash" size={15} />Hapus</Button>
+      </PickBar>
     {/if}
 
     {#if files.length === 0 && !(tab === "library" && !isFiltered)}
       <EmptyState card icon="assets" text={isFiltered ? "Tidak ada file yang cocok." : "Belum ada file: sumber dan hasil render muncul di sini."}>{#if isFiltered}<Button variant="outline" href={href({ q: "", type: "all", filter: "all", folder: "" })}>Tampilkan semua</Button>{/if}</EmptyState>
     {:else}
-      <div class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6" data-testid="asset-grid">
+      <!-- Phones: a gallery, three pictures across. -->
+      <div class="grid grid-cols-3 gap-1.5 md:gap-3 lg:grid-cols-4 2xl:grid-cols-6" data-testid="asset-grid">
         {#if tab === "library"}
           <button type="button" onclick={() => fileInput?.click()} disabled={uploading > 0}
             ondragover={(event) => { event.preventDefault(); dragging = true; }} ondragleave={() => (dragging = false)}
             ondrop={(event) => { event.preventDefault(); dragging = false; void uploadFiles(event.dataTransfer?.files); }}
-            class={cn("text-muted-foreground hover:text-foreground hover:border-foreground/40 focus-visible:ring-ring/50 grid min-h-44 place-content-center justify-items-center gap-2 rounded-xl border border-dashed p-3 text-center text-sm outline-none focus-visible:ring-[3px]", dragging && "border-foreground bg-muted text-foreground")}>
+            class={cn("text-muted-foreground hover:text-foreground hover:border-foreground/40 focus-visible:ring-ring/50 grid min-h-44 place-content-center justify-items-center gap-2 rounded-xl border border-dashed p-3 text-center text-sm outline-none focus-visible:ring-[3px]", files.length ? "max-md:hidden" : "max-md:col-span-full", dragging && "border-foreground bg-muted text-foreground")}>
             <Icon name={uploading ? "loader" : "upload"} size={22} class={uploading ? "animate-spin" : ""} />
             <span class="text-foreground font-medium">{uploading ? `Mengunggah ${uploading} file…` : "Unggah file"}</span>
             <span class="text-xs">{data.folder && data.folder !== "-" ? `Masuk koleksi “${data.folder}”. ` : ""}Gambar sampai 20 MB, video sampai 95 MB. Bisa juga seret ke sini.</span>
           </button>
         {/if}
         {#each files as file (file.key)}
-          <AssetCard {file} selected={selected.has(file.key)} busy={busyKey === file.key}
+          <AssetCard {file} selected={selected.has(file.key)} picking={ticking} busy={busyKey === file.key}
             onselect={(checked) => toggle(file, checked)} onopen={() => openDetail(file)} onrename={() => askRename(file)}
             onmove={file.source === "library" ? () => askMove([file]) : undefined}
             onsave={file.source === "content" && file.isStored && !isRenderFile(file) && (file.type === "image" || file.type === "video") ? () => void saveToLibrary(file) : undefined}
@@ -496,7 +502,7 @@
 
     <div class="flex flex-wrap items-center gap-3 text-sm">
       {#if files.length}
-        <label class="flex items-center gap-2"><Checkbox bind:checked={() => allSelected, () => toggleAll()} aria-label="Pilih semua yang tampil" /><span class="text-muted-foreground">Pilih semua yang tampil</span></label>
+        <label class={cn("flex items-center gap-2", !ticking && "max-md:hidden")}><Checkbox bind:checked={() => allSelected, () => toggleAll()} aria-label="Pilih semua yang tampil" /><span class="text-muted-foreground">Pilih semua yang tampil</span></label>
       {/if}
       <span class="text-muted-foreground tabular-nums">{files.length} dari {data.total} file{tab === "content" ? " · total storage diperbarui tiap menit" : ""}</span>
       {#if tab === "content" && data.canDeleteRendered && data.renderedFileCount > 0}

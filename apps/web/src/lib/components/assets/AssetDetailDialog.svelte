@@ -56,15 +56,16 @@
         <Dialog.Title class="truncate text-base" title={file.name}>{file.name}</Dialog.Title>
         <Dialog.Description class="sr-only">Pratinjau dan keterangan file.</Dialog.Description>
       </Dialog.Header>
-      <div class="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <!-- Rows as tall as what is in them: in a low dialog an auto row stops at min-h, and the video covered the facts. -->
+      <div class="grid min-h-0 flex-1 auto-rows-max overflow-y-auto md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div class="bg-muted text-muted-foreground grid min-h-56 place-items-center p-4 md:min-h-80">
           {#if !file.isStored}
             <div class="grid justify-items-center gap-2 text-center text-sm"><Icon name="alert-triangle" size={24} />File ini sudah tidak ada di storage.</div>
           {:else if file.type === "image"}
-            <img src={file.url} alt={file.name} class="max-h-[60vh] max-w-full rounded-md object-contain" onload={(event) => { const image = event.currentTarget as HTMLImageElement; natural = { width: image.naturalWidth, height: image.naturalHeight }; }} />
+            <img src={file.url} alt={file.name} class="max-h-[44vh] max-w-full rounded-md object-contain md:max-h-[60vh]" onload={(event) => { const image = event.currentTarget as HTMLImageElement; natural = { width: image.naturalWidth, height: image.naturalHeight }; }} />
           {:else if file.type === "video"}
             <!-- svelte-ignore a11y_media_has_caption -->
-            <video src={file.url} controls preload="metadata" playsinline class="max-h-[60vh] w-full rounded-md bg-black" style:aspect-ratio={file.width && file.height ? `${file.width} / ${file.height}` : undefined} poster={file.thumbnailUrl || undefined}></video>
+            <video src={file.url} controls preload="metadata" playsinline class="max-h-[44vh] w-full rounded-md bg-black md:max-h-[60vh]" style:aspect-ratio={file.width && file.height ? `${file.width} / ${file.height}` : undefined} poster={file.thumbnailUrl || undefined}></video>
           {:else}
             <Icon name="assets" size={32} />
           {/if}

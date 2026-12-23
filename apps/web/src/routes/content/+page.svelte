@@ -7,6 +7,7 @@
   import EmptyState from "$lib/components/EmptyState.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
+  import PickBar from "$lib/components/PickBar.svelte";
   import SkipLink from "$lib/components/shell/SkipLink.svelte";
   import SearchField from "$lib/components/SearchField.svelte";
   import LinkTabs from "$lib/components/LinkTabs.svelte";
@@ -780,47 +781,40 @@
   {/if}
 
   {#if selectedIds.size > 0 || picking}
-    <!-- The ticked contents: a line above the list on a computer, a bar in thumb reach (over the bottom nav) on a phone. -->
-    <div class="max-md:bg-background md:bg-muted/60 flex items-center gap-2 text-sm max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:min-h-15.5 max-md:border-t max-md:px-3 max-md:pt-2 max-md:pb-[max(0.5rem,env(safe-area-inset-bottom))] md:min-h-11 md:rounded-xl md:border md:px-3 md:py-1.5" role="toolbar" aria-label="Aksi untuk konten terpilih">
-      <Button variant="ghost" size="icon-sm" onclick={stopPicking} aria-label="Batalkan pilihan" title="Batalkan pilihan"><Icon name="close" size={16} /></Button>
-      <span class="font-medium tabular-nums" aria-live="polite">{selectedIds.size ? `${selectedIds.size} dipilih` : "Pilih konten"}</span>
-      {#if selectedIds.size}
-        <span class="ms-auto flex items-center gap-2">
-          {#if data.trash}
-            <Button variant="outline" size="sm" onclick={() => void restoreContents([...selectedIds])}><Icon name="undo" size={15} />Pulihkan</Button>
-          {:else}
-            {#if selectedDownloadable.length}
-              <a href={bulkDownloadHref} download onclick={afterDownload} data-testid="bulk-download" class={buttonVariants({ variant: "outline", size: "sm" })} title="Satu ZIP: folder per konten berisi hasil render-nya">
-                <Icon name="download" size={15} />Download{#if selectedDownloadable.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedDownloadable.length}</span>{/if}
-              </a>
-            {/if}
-            {#if selectedRenderable.length}
-              <!-- Phones: Render waits in "⋯" while there is something to download. -->
-              <Button variant="outline" size="sm" class={selectedDownloadable.length ? "max-md:hidden" : ""} data-testid="bulk-render" disabled={bulkRendering} onclick={() => void renderSelected(selectedRenderable.map((content) => content.id), true)} title="Merender semua desain yang belum dirender di konten terpilih, di server">
-                <Icon name={bulkRendering ? "loader" : "film"} size={15} class={bulkRendering ? "animate-spin" : ""} />Render{#if selectedRenderable.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedRenderable.length}</span>{/if}
-              </Button>
-            {/if}
-          {/if}
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "icon-sm" })} aria-label="Aksi lain untuk konten terpilih" data-testid="bulk-menu"><Icon name="more" size={16} /></DropdownMenu.Trigger>
-            <DropdownMenu.Content align="end" class="w-64">
-              {#if data.trash}
-                {#if data.canPurge}<DropdownMenu.Item variant="destructive" onSelect={() => void purgeContents([...selectedIds])}><Icon name="trash" />Hapus permanen</DropdownMenu.Item>{/if}
-              {:else}
-                {#if selectedRenderable.length && selectedDownloadable.length}<DropdownMenu.Item class="md:hidden" disabled={bulkRendering} onSelect={() => void renderSelected(selectedRenderable.map((content) => content.id), true)}><Icon name="film" />Render{@render some(selectedRenderable.length)}</DropdownMenu.Item>{/if}
-                {#if selectedMarkable.length}<DropdownMenu.Item data-testid="bulk-mark-downloaded" disabled={marking} onSelect={() => void markDownloaded({ ids: selectedMarkable.map((content) => content.id) })}><Icon name="check-circle" />Tandai sudah di-download{@render some(selectedMarkable.length)}</DropdownMenu.Item>{/if}
-                {#if selectedListed.length}<DropdownMenu.Item data-testid="bulk-archive" disabled={archiving} onSelect={() => void setArchived(selectedListed.map((content) => content.id), true)}><Icon name="archive" />Arsipkan{@render some(selectedListed.length)}</DropdownMenu.Item>{/if}
-                {#if selectedArchived.length}<DropdownMenu.Item data-testid="bulk-unarchive" disabled={archiving} onSelect={() => void setArchived(selectedArchived.map((content) => content.id), false)}><Icon name="unarchive" />Keluarkan dari Arsip{@render some(selectedArchived.length)}</DropdownMenu.Item>{/if}
-                {#if selectedPurged.length}<DropdownMenu.Item data-testid="bulk-regenerate" disabled={purging} onSelect={() => void regenerate(selectedPurged.map((content) => content.id))}><Icon name="refresh" />Buat ulang{@render some(selectedPurged.length)}</DropdownMenu.Item>{/if}
-                <DropdownMenu.Separator />
-                {#if data.canPurge && selectedWithFiles.length}<DropdownMenu.Item variant="destructive" data-testid="bulk-purge-files" disabled={purging} onSelect={() => void purgeFiles({ ids: selectedWithFiles.map((content) => content.id) }, selectedWithFiles.length)}><Icon name="trash" />Hapus file{@render some(selectedWithFiles.length)}</DropdownMenu.Item>{/if}
-                <DropdownMenu.Item variant="destructive" data-testid="bulk-delete" onSelect={() => void deleteContents([...selectedIds])}><Icon name="trash" />Hapus</DropdownMenu.Item>
-              {/if}
-            </DropdownMenu.Content>
-          </DropdownMenu.Root>
-        </span>
+    <PickBar count={selectedIds.size} empty="Pilih konten" label="Aksi untuk konten terpilih" onclose={stopPicking}>
+      {#if data.trash}
+        <Button variant="outline" size="sm" onclick={() => void restoreContents([...selectedIds])}><Icon name="undo" size={15} />Pulihkan</Button>
+      {:else}
+        {#if selectedDownloadable.length}
+          <a href={bulkDownloadHref} download onclick={afterDownload} data-testid="bulk-download" class={buttonVariants({ variant: "outline", size: "sm" })} title="Satu ZIP: folder per konten berisi hasil render-nya">
+            <Icon name="download" size={15} />Download{#if selectedDownloadable.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedDownloadable.length}</span>{/if}
+          </a>
+        {/if}
+        {#if selectedRenderable.length}
+          <!-- Phones: Render waits in "⋯" while there is something to download. -->
+          <Button variant="outline" size="sm" class={selectedDownloadable.length ? "max-md:hidden" : ""} data-testid="bulk-render" disabled={bulkRendering} onclick={() => void renderSelected(selectedRenderable.map((content) => content.id), true)} title="Merender semua desain yang belum dirender di konten terpilih, di server">
+            <Icon name={bulkRendering ? "loader" : "film"} size={15} class={bulkRendering ? "animate-spin" : ""} />Render{#if selectedRenderable.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedRenderable.length}</span>{/if}
+          </Button>
+        {/if}
       {/if}
-    </div>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "icon-sm" })} aria-label="Aksi lain untuk konten terpilih" data-testid="bulk-menu"><Icon name="more" size={16} /></DropdownMenu.Trigger>
+        <DropdownMenu.Content align="end" class="w-64">
+          {#if data.trash}
+            {#if data.canPurge}<DropdownMenu.Item variant="destructive" onSelect={() => void purgeContents([...selectedIds])}><Icon name="trash" />Hapus permanen</DropdownMenu.Item>{/if}
+          {:else}
+            {#if selectedRenderable.length && selectedDownloadable.length}<DropdownMenu.Item class="md:hidden" disabled={bulkRendering} onSelect={() => void renderSelected(selectedRenderable.map((content) => content.id), true)}><Icon name="film" />Render{@render some(selectedRenderable.length)}</DropdownMenu.Item>{/if}
+            {#if selectedMarkable.length}<DropdownMenu.Item data-testid="bulk-mark-downloaded" disabled={marking} onSelect={() => void markDownloaded({ ids: selectedMarkable.map((content) => content.id) })}><Icon name="check-circle" />Tandai sudah di-download{@render some(selectedMarkable.length)}</DropdownMenu.Item>{/if}
+            {#if selectedListed.length}<DropdownMenu.Item data-testid="bulk-archive" disabled={archiving} onSelect={() => void setArchived(selectedListed.map((content) => content.id), true)}><Icon name="archive" />Arsipkan{@render some(selectedListed.length)}</DropdownMenu.Item>{/if}
+            {#if selectedArchived.length}<DropdownMenu.Item data-testid="bulk-unarchive" disabled={archiving} onSelect={() => void setArchived(selectedArchived.map((content) => content.id), false)}><Icon name="unarchive" />Keluarkan dari Arsip{@render some(selectedArchived.length)}</DropdownMenu.Item>{/if}
+            {#if selectedPurged.length}<DropdownMenu.Item data-testid="bulk-regenerate" disabled={purging} onSelect={() => void regenerate(selectedPurged.map((content) => content.id))}><Icon name="refresh" />Buat ulang{@render some(selectedPurged.length)}</DropdownMenu.Item>{/if}
+            <DropdownMenu.Separator />
+            {#if data.canPurge && selectedWithFiles.length}<DropdownMenu.Item variant="destructive" data-testid="bulk-purge-files" disabled={purging} onSelect={() => void purgeFiles({ ids: selectedWithFiles.map((content) => content.id) }, selectedWithFiles.length)}><Icon name="trash" />Hapus file{@render some(selectedWithFiles.length)}</DropdownMenu.Item>{/if}
+            <DropdownMenu.Item variant="destructive" data-testid="bulk-delete" onSelect={() => void deleteContents([...selectedIds])}><Icon name="trash" />Hapus</DropdownMenu.Item>
+          {/if}
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
+    </PickBar>
   {/if}
 
   <!-- @container: the columns follow the width the list really has, beside an open or a folded sidebar. -->

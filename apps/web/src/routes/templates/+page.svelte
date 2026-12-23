@@ -2,7 +2,8 @@
   /**
    * Template: the designs this workspace makes content with, its own and the bank's. One card per
    * design: a design drawn as Post and as Reels has a tag for each. A card opens the design; what
-   * else can be done with it is in its "⋯".
+   * else can be done with it is in its "⋯". On a phone the cards are small, three across, and an own
+   * design opens large as the bank's do: the builder is made for a computer.
    */
   import { goto, invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
@@ -11,6 +12,7 @@
   import { DESIGN_IMAGE_ACCEPT, MAX_LAYER_PAGES, easyImageTemplate, imageDesignForTemplate, isReelsCoverTemplate, layerDocFromImages, resizeLayerDoc, type LayerFormat } from "@ngomten/template-engine";
   import { designNameFromFile, uploadDesignImages } from "$lib/design-images";
   import { DESIGN_FORMATS, groupDesigns, templateTag, versionName, type DesignCard, type DesignRow } from "$lib/template-cards";
+  import { IsMobile } from "$lib/hooks/is-mobile.svelte.js";
   import { TEMPLATE_FORMATS, templateFormat, templateSize } from "$lib/template-catalog";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import Icon from "$lib/components/Icon.svelte";
@@ -107,10 +109,30 @@
     }
   }
 
-  // A bank template opens large, with what it is for.
+  // A bank template opens large, with what it is for; on a phone an own design too, one size at a time.
+  const phone = new IsMobile();
   let shown = $state<Row | null>(null);
+  let shownDesign = $state<DesignCard | null>(null);
+  let shownFormat = $state<LayerFormat>("4:5");
+  const shownVersion = $derived(shownDesign?.versions.find((version) => version.format === shownFormat) ?? shownDesign?.versions[0]);
   let showOpen = $state(false);
-  const openBank = (template: Row) => { shown = template; showOpen = true; };
+  const openBank = (template: Row) => { shown = template; shownDesign = null; showOpen = true; };
+  function openDesign(event: MouseEvent, design: DesignCard) {
+    if (!phone.current) return;
+    event.preventDefault();
+    shown = null;
+    shownDesign = design;
+    shownFormat = design.versions[0].format;
+    showOpen = true;
+  }
+  /** Under the name on a phone, where the tags do not fit: "Post, Reels", or the one size in full. */
+  const sizes = (design: DesignCard) => (design.versions.length > 1 ? design.versions.map((version) => version.tag.split(" ")[0]) : [design.versions[0].tag]).join(", ");
+
+  // The same small tile for own designs and the bank's (phones); from 768px an ordinary card.
+  // A phone shows twelve at once, so fewer wait below: each preview is a document of its own.
+  const margin = $derived(phone.current ? "120px 0px" : undefined);
+  const tile = { shot: "max-md:h-28 max-md:p-1.5", body: "flex flex-1 flex-col gap-2 p-3 max-md:gap-0.5 max-md:p-2", name: "min-w-0 flex-1 text-sm leading-snug font-medium max-md:text-xs max-md:leading-snug", sizes: "text-muted-foreground mt-auto truncate pe-6 text-xs md:hidden" };
+  const more = buttonVariants({ variant: "ghost", size: "icon-sm", class: "text-muted-foreground relative z-1 -my-1.5 -me-1.5 max-md:absolute max-md:end-0.5 max-md:bottom-0.5 max-md:m-0 max-md:size-7 max-md:after:absolute max-md:after:-inset-2" });
   const makeHref = (template: Row) => (imageDesignForTemplate(template.id) && easyImageTemplate(template.id) ? `/content/new?mode=template&template=${template.id}` : "/content/new");
 
   // --- Designs drawn in the builder ---
@@ -196,18 +218,18 @@
       {:else}<Button variant="outline" href="/templates/pilih"><Icon name="add-template" />Pilih dari bank</Button>{/if}
     </EmptyState>
   {:else}
-    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" data-testid="template-cards">
+    <div class="grid grid-cols-3 gap-2 md:gap-3 lg:grid-cols-4 xl:grid-cols-5" data-testid="template-cards">
       {#if tab !== "bank"}
         {#each shownDesigns as design (design.key)}
           {@const first = design.versions[0]}
           <article class="box-flush focus-within:border-foreground/30 hover:border-foreground/30 relative flex flex-col transition-colors" aria-label={design.name}>
-            <TemplateShot doc={first.doc} />
-            <div class="flex flex-1 flex-col gap-2 p-3">
+            <TemplateShot doc={first.doc} class={tile.shot} {margin} />
+            <div class={tile.body}>
               <div class="flex items-start gap-1">
                 <!-- The whole card is the link; its tags and "⋯" lie above it. -->
-                <h2 class="min-w-0 flex-1 text-sm leading-snug font-medium"><a href={`/templates/builder/${first.id}`} class="text-foreground no-underline outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50">{design.name}</a></h2>
+                <h2 class={tile.name}><a href={`/templates/builder/${first.id}`} onclick={(event) => openDesign(event, design)} class="text-foreground no-underline outline-none after:absolute max-md:line-clamp-2 after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50">{design.name}</a></h2>
                 <DropdownMenu.Root>
-                  <DropdownMenu.Trigger class={buttonVariants({ variant: "ghost", size: "icon-sm", class: "text-muted-foreground relative z-1 -my-1.5 -me-1.5" })} aria-label={`Opsi ${design.name}`} disabled={busy === design.key}><Icon name={busy === design.key ? "loader" : "more"} class={busy === design.key ? "is-spinning" : ""} /></DropdownMenu.Trigger>
+                  <DropdownMenu.Trigger class={more} aria-label={`Opsi ${design.name}`} disabled={busy === design.key}><Icon name={busy === design.key ? "loader" : "more"} class={busy === design.key ? "is-spinning" : ""} /></DropdownMenu.Trigger>
                   <DropdownMenu.Content align="end" class="w-60">
                     <DropdownMenu.Item>{#snippet child({ props })}<a {...props} href={`/content/new?mode=template&layer=${first.id}`}><Icon name="plus" />Buat konten</a>{/snippet}</DropdownMenu.Item>
                     {#each design.versions as version (version.id)}
@@ -222,9 +244,10 @@
                   </DropdownMenu.Content>
                 </DropdownMenu.Root>
               </div>
-              <div class="mt-auto flex flex-wrap gap-1">
+              <p class={tile.sizes}>{sizes(design)}</p>
+              <div class="mt-auto flex flex-wrap gap-1 max-md:hidden">
                 {#each design.versions as version (version.id)}
-                  <a href={`/templates/builder/${version.id}`} class={badgeVariants({ variant: "outline", class: "relative z-1 font-normal no-underline max-md:h-7" })} aria-label={`Edit ${design.name}, ${version.tag}`}>{version.tag}</a>
+                  <a href={`/templates/builder/${version.id}`} class={badgeVariants({ variant: "outline", class: "relative z-1 font-normal no-underline" })} aria-label={`Edit ${design.name}, ${version.tag}`}>{version.tag}</a>
                 {/each}
                 {#if (first.doc.pages?.length ?? 0) > 0}<Badge variant="outline" class="font-normal">{(first.doc.pages?.length ?? 0) + 1} halaman</Badge>{/if}
               </div>
@@ -236,12 +259,12 @@
         {#each shownBank as template (template.id)}
           {@const position = mine.findIndex((item) => item.id === template.id)}
           <article class="box-flush focus-within:border-foreground/30 hover:border-foreground/30 relative flex flex-col transition-colors" aria-label={template.name}>
-            <TemplateShot {template} dim={!template.bankActive} />
-            <div class="flex flex-1 flex-col gap-2 p-3">
+            <TemplateShot {template} dim={!template.bankActive} class={tile.shot} {margin} />
+            <div class={tile.body}>
               <div class="flex items-start gap-1">
-                <h2 class="min-w-0 flex-1 text-sm leading-snug font-medium"><button type="button" onclick={() => openBank(template)} class="text-start outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50">{template.name}</button></h2>
+                <h2 class={tile.name}><button type="button" onclick={() => openBank(template)} class="text-start outline-none after:absolute max-md:line-clamp-2 after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50">{template.name}</button></h2>
                 <DropdownMenu.Root>
-                  <DropdownMenu.Trigger class={buttonVariants({ variant: "ghost", size: "icon-sm", class: "text-muted-foreground relative z-1 -my-1.5 -me-1.5" })} aria-label={`Opsi ${template.name}`} disabled={busy === template.id}><Icon name={busy === template.id ? "loader" : "more"} class={busy === template.id ? "is-spinning" : ""} /></DropdownMenu.Trigger>
+                  <DropdownMenu.Trigger class={more} aria-label={`Opsi ${template.name}`} disabled={busy === template.id}><Icon name={busy === template.id ? "loader" : "more"} class={busy === template.id ? "is-spinning" : ""} /></DropdownMenu.Trigger>
                   <DropdownMenu.Content align="end" class="w-60">
                     {#if !isReelsCoverTemplate(template.id)}<DropdownMenu.Item>{#snippet child({ props })}<a {...props} href={makeHref(template)}><Icon name="plus" />Buat konten</a>{/snippet}</DropdownMenu.Item>{/if}
                     <DropdownMenu.Item onSelect={() => openRename(template)}><Icon name="edit" />Ganti nama</DropdownMenu.Item>
@@ -253,7 +276,8 @@
                   </DropdownMenu.Content>
                 </DropdownMenu.Root>
               </div>
-              <div class="mt-auto flex flex-wrap gap-1"><Badge variant="outline" class="font-normal">{templateTag(template)}</Badge></div>
+              <p class={tile.sizes}>{templateTag(template).replace("Cover Reels", "Cover")}</p>
+              <div class="mt-auto flex flex-wrap gap-1 max-md:hidden"><Badge variant="outline" class="font-normal">{templateTag(template)}</Badge></div>
               {#if !template.bankActive}<p class="text-xs text-amber-700 dark:text-amber-400">Dimatikan App Admin, tidak bisa dipilih untuk konten baru.</p>{/if}
             </div>
           </article>
@@ -265,12 +289,23 @@
 
 <Dialog.Root bind:open={showOpen}>
   <Dialog.Content class="sm:max-w-md" data-testid="template-detail">
-    {#if shown}
+    {#if shownDesign && shownVersion}
+      <Dialog.Header>
+        <Dialog.Title>{shownDesign.name}</Dialog.Title>
+        <Dialog.Description>{shownVersion.tag}{(shownVersion.doc.pages?.length ?? 0) > 0 ? ` · ${(shownVersion.doc.pages?.length ?? 0) + 1} halaman` : ""}</Dialog.Description>
+      </Dialog.Header>
+      {#if shownDesign.versions.length > 1}<Segmented label="Ukuran desain" items={shownDesign.versions.map((version) => ({ value: version.format, label: version.tag }))} bind:value={shownFormat} fill />{/if}
+      {#key shownVersion.id}<div class="box-flush"><TemplateShot large doc={shownVersion.doc} class="h-[46dvh] border-b-0 md:h-[46dvh]" /></div>{/key}
+      <Dialog.Footer>
+        <Button variant="outline" href={`/templates/builder/${shownVersion.id}`}><Icon name="edit" />Edit</Button>
+        <Button href={`/content/new?mode=template&layer=${shownVersion.id}`}><Icon name="plus" />Buat konten</Button>
+      </Dialog.Footer>
+    {:else if shown}
       <Dialog.Header>
         <Dialog.Title>{shown.name}</Dialog.Title>
         <Dialog.Description>{templateTag(shown)} · {templateSize(shown).w} × {templateSize(shown).h}{shown.displayName ? ` · nama di bank: ${shown.bankName}` : ""}</Dialog.Description>
       </Dialog.Header>
-      <div class="box-flush"><TemplateShot template={shown} class="h-[52dvh] border-b-0 md:h-[52dvh]" /></div>
+      <div class="box-flush"><TemplateShot large template={shown} class="h-[52dvh] border-b-0 md:h-[52dvh]" /></div>
       {#if isReelsCoverTemplate(shown.id)}<p class="text-muted-foreground text-sm">Dipakai di editor Reels, di Cover → Desain.</p>{/if}
       <Dialog.Footer>
         <Button variant="ghost" onclick={() => (showOpen = false)}>Tutup</Button>

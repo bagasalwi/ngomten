@@ -11,11 +11,15 @@
   import { templateSize } from "$lib/template-catalog";
   import { cn } from "$lib/utils.js";
 
-  let { template, doc, dim = false, class: className = "" }: {
+  let { template, doc, dim = false, large = false, margin, class: className = "" }: {
     template?: { id: string; name: string; type: string; defaultConfig?: Record<string, any> | null };
     doc?: LayerDoc;
     /** Not in use (turned off in the bank). */
     dim?: boolean;
+    /** One design in a dialog: a preview is drawn at its own width at most, so a big place needs a wider one. */
+    large?: boolean;
+    /** How far outside the view it is drawn already (`NearView`); less where many small ones stand together. */
+    margin?: string;
     class?: string;
   } = $props();
 
@@ -27,8 +31,8 @@
 </script>
 
 <span class={cn("template-shot bg-muted pointer-events-none grid h-40 w-full shrink-0 place-items-center border-b p-2.5 md:h-54", dim && "opacity-55", className)} aria-hidden="true">
-  <NearView class="h-full max-w-full rounded-md" style={`aspect-ratio: ${ratio}`}>
-    {#if doc}<LayerTemplatePreview {doc} baseWidth={180} />{:else if template}<TemplatePreview {template} baseWidth={180} />{/if}
+  <NearView {margin} class="h-full max-w-full rounded-md" style={`aspect-ratio: ${ratio}`}>
+    {#if doc}<LayerTemplatePreview {doc} baseWidth={large ? 380 : 180} />{:else if template}<TemplatePreview {template} baseWidth={large ? 380 : 180} />{/if}
   </NearView>
 </span>
 

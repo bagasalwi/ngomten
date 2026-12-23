@@ -3,9 +3,12 @@
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
 
-  /** "⋯" of the Aset page, as on Konten: the order, and Tempat sampah. */
-  let { sort, options, trashFiles = 0, trashHref, onsort, class: className = "" }: {
-    sort: string; options: Array<{ key: string; label: string }>; trashFiles?: number; trashHref: string; onsort: (sort: string) => void; class?: string;
+  /** "⋯" of the Aset page, as on Konten: ticking several on a phone, the order, and Tempat sampah. */
+  let { sort, options, trashFiles = 0, trashHref, onsort, onpick, class: className = "" }: {
+    sort: string; options: Array<{ key: string; label: string }>; trashFiles?: number; trashHref: string; onsort: (sort: string) => void;
+    /** Phones: show the tick boxes. */
+    onpick: () => void;
+    class?: string;
   } = $props();
 </script>
 
@@ -14,6 +17,8 @@
     <Icon name="more" size={16} />
   </DropdownMenu.Trigger>
   <DropdownMenu.Content align="end" class="w-56">
+    <DropdownMenu.Item class="md:hidden" onSelect={onpick} data-testid="pick-several"><Icon name="check-circle" />Pilih beberapa</DropdownMenu.Item>
+    <DropdownMenu.Separator class="md:hidden" />
     <DropdownMenu.Label>Urutkan</DropdownMenu.Label>
     <DropdownMenu.RadioGroup value={sort} onValueChange={onsort}>
       {#each options as option (option.key)}<DropdownMenu.RadioItem closeOnSelect value={option.key}>{option.label}</DropdownMenu.RadioItem>{/each}

@@ -43,15 +43,15 @@ for (const which of ["templates", "template-bank"] as const) test(`${which}: onl
     expect(await cards.count()).toBeGreaterThanOrEqual(50);
     await cards.first().locator("iframe").first().waitFor();
     await page.waitForTimeout(500);
-    // A phone screen shows six cards; a few more wait just below it.
-    expect(await frames()).toBeLessThanOrEqual(14);
+    // A phone screen shows six cards of the bank, twelve small ones on Template; a few more wait just below it.
+    expect(await frames()).toBeLessThanOrEqual(which === "templates" ? 15 : 14);
     expect(await last.locator("iframe").count()).toBe(0);
     // The empty places keep the cards' size: nothing jumps when a preview arrives.
     const tall = await page.evaluate(() => document.documentElement.scrollHeight);
     if (shots) await page.screenshot({ path: resolve(shots, `${which}-hp.png`) });
     await last.scrollIntoViewIfNeeded();
     await last.locator("iframe").first().waitFor();
-    expect(await frames()).toBeLessThanOrEqual(16);
+    expect(await frames()).toBeLessThanOrEqual(which === "templates" ? 18 : 16);
     expect(Math.abs((await page.evaluate(() => document.documentElement.scrollHeight)) - tall)).toBeLessThanOrEqual(2);
     if (shots) { await page.setViewportSize({ width: 1440, height: 1000 }); await page.goto(base); await cards.first().locator("iframe").first().waitFor(); await page.waitForTimeout(1200); await page.screenshot({ path: resolve(shots, `${which}-desktop.png`) }); }
     expect(errors).toEqual([]);

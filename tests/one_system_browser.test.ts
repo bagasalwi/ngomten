@@ -112,9 +112,26 @@ test("Template: one card per design with a tag per size, one ⋯ each, and a cli
   expect(errors).toEqual([]);
   await close();
 
+  // A phone: three pictures across, and a tap shows the design large. The builder is for a computer.
   const phone = await open("templates", { width: 375, height: 667 });
-  const [first, second] = [(await phone.page.getByRole("article").nth(0).boundingBox())!, (await phone.page.getByRole("article").nth(1).boundingBox())!];
-  expect([first.y === second.y, await overflow(phone.page), (await screens(phone.page)) < 4]).toEqual([true, 0, true]);
+  const boxes = await Promise.all([0, 1, 2, 3].map((index) => phone.page.getByRole("article").nth(index).boundingBox()));
+  expect([boxes[0]!.y === boxes[2]!.y, boxes[3]!.y > boxes[0]!.y, await overflow(phone.page), (await screens(phone.page)) < 2]).toEqual([true, true, 0, true]);
+  const tile = phone.page.getByRole("article", { name: "Kaca · Lembar" });
+  expect(words(await tile.innerText())).toBe("Kaca · Lembar Post, Reels");
+  await tile.getByRole("link", { name: "Kaca · Lembar" }).click();
+  const large = phone.page.getByTestId("template-detail");
+  await large.waitFor();
+  const links = () => large.getByRole("link").evaluateAll((all: HTMLAnchorElement[]) => all.map((link) => [link.innerText.trim(), link.getAttribute("href")]));
+  expect(await links()).toEqual([["Edit", "/templates/builder/p1"], ["Buat konten", "/content/new?mode=template&layer=p1"]]);
+  await large.getByRole("button", { name: "Reels 9:16" }).click();
+  expect(await links()).toEqual([["Edit", "/templates/builder/r1"], ["Buat konten", "/content/new?mode=template&layer=r1"]]);
+  await large.getByRole("button", { name: "Tutup", exact: true }).first().click();
+  await large.waitFor({ state: "detached" });
+  // Everything else is still in the one "⋯", in thumb size.
+  const more = tile.getByRole("button", { name: "Opsi Kaca · Lembar" });
+  await more.click();
+  await phone.page.getByRole("menuitem", { name: "Duplikat" }).waitFor();
+  expect([await overflow(phone.page), phone.errors]).toEqual([0, []]);
   await phone.close();
 }, 120_000);
 
@@ -293,17 +310,24 @@ test("Brand on a phone: rows that say what is filled in, a dot on what is missin
   await empty.close();
 }, 90_000);
 
-test("Antrean proses: the content and how it went come first, the ID is folded", async () => {
-  const job = (id: string, change: object) => ({ id, type: "video.render", status: "completed", attempt: 1, maxAttempt: 3, error: null, createdAt: "2026-12-23T08:00:00Z", completedAt: null, title: "Trailer Zelda tayang", workspace: "Mokusei", ...change });
-  const { page, sent, errors, close } = await open("jobs", { width: 375, height: 667, props: { jobs: [job("job_1", {}), job("job_2", { type: "source-monitor.poll", title: null, workspace: null, status: "failed", attempt: 3, error: "HTTP 500" })] } });
+test("Antrean proses: one row per content with how it stands, its steps inside, a failure open by itself", async () => {
+  const job = (id: string, change: object) => ({ id, type: "video.render", status: "completed", attempt: 1, maxAttempt: 3, error: null, createdAt: "2026-12-23T08:00:00Z", completedAt: null, title: "Trailer Zelda tayang", workspace: "Mokusei", contentId: "c1", target: "", ...change });
+  const jobs = [
+    job("job_5", { type: "publication.facebook", createdAt: "2026-12-23T08:04:00Z", status: "failed", attempt: 3, error: "HTTP 500" }), job("job_4", { type: "source-monitor.poll", createdAt: "2026-12-23T08:03:00Z", title: null, workspace: null, contentId: null }),
+    job("job_3", { createdAt: "2026-12-23T08:02:00Z", title: "Wawancara sutradara", contentId: "c2" }), job("job_2", { createdAt: "2026-12-23T08:01:00Z" }), job("job_1", { type: "caption.generate", title: "Wawancara sutradara", contentId: "c2" }),
+  ];
+  const { page, sent, errors, close } = await open("jobs", { width: 375, height: 667, props: { jobs } });
   const rows = page.getByTestId("job-row");
-  expect((await rows.allInnerTexts()).map(words)).toEqual(["Trailer Zelda tayang Render video · Mokusei · 23 Des, 15.00 Selesai", "Cek sumber otomatis 23 Des, 15.00 · percobaan 3 dari 3 Gagal Coba lagi"]);
+  const heads = async () => (await rows.locator("summary").allInnerTexts()).map(words);
+  expect(await heads()).toEqual(["Trailer Zelda tayang 23 Des, 15.04 · 2 proses · Mokusei Gagal", "Cek sumber otomatis 23 Des, 15.03 Selesai", "Wawancara sutradara 23 Des, 15.02 · 2 proses · Mokusei Selesai"]);
+  // What failed is open: which step, the server's words and the way on.
+  expect((await rows.first().getByTestId("job-step").allInnerTexts()).map(words)).toEqual(["Render video 23 Des, 15.01 · job_2 Selesai", "Publikasi ke Facebook 23 Des, 15.04 · percobaan 3 dari 3 · job_5 Gagal HTTP 500 Coba lagi"]);
   expect([await page.getByText("job_1").isVisible(), await overflow(page)]).toEqual([false, 0]);
-  await rows.first().locator("summary").click();
-  expect(await page.getByText("job_1").isVisible()).toBe(true);
-  await rows.nth(1).getByRole("button", { name: "Coba lagi" }).click();
-  expect(sent).toEqual([["POST", "/api/jobs", { jobId: "job_2" }]]);
-  expect(errors).toEqual([]);
+  await rows.nth(2).locator("summary").click();
+  expect((await rows.nth(2).getByTestId("job-step").allInnerTexts()).map(words)).toEqual(["Buat caption 23 Des, 15.00 · job_1 Selesai", "Render video 23 Des, 15.02 · job_3 Selesai"]);
+  await rows.first().getByRole("button", { name: "Coba lagi" }).click();
+  expect(sent).toEqual([["POST", "/api/jobs", { jobId: "job_5" }]]);
+  expect([await overflow(page), errors]).toEqual([0, []]);
   await close();
 }, 60_000);
 
