@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { toast } from "svelte-sonner";
+  import FoldCard from "$lib/components/FoldCard.svelte";
   import Icon from "$lib/components/Icon.svelte";
-  import StatusBadge, { type StatusTone } from "$lib/components/StatusBadge.svelte";
+  import type { StatusTone } from "$lib/components/StatusBadge.svelte";
   import * as Alert from "$lib/components/ui/alert/index.js";
-  import * as Card from "$lib/components/ui/card/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
@@ -39,13 +39,15 @@
   let message = $state<{ ok: boolean; text: string } | null>(null);
   let form = $state({ provider: "r2" as Provider, endpoint: "", region: "auto", bucket: "", accessKeyId: "", secretAccessKey: "", publicUrlBase: "" });
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** Folded on a phone; files on the move, or a move that failed, are open by themselves. */
+  let open = $state(false);
 
   const mb = (bytes: number) => bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toLocaleString("id-ID", { maximumFractionDigits: 1 })} GB` : `${Math.round(bytes / 1024 ** 2).toLocaleString("id-ID")} MB`;
   const envManaged = $derived(info?.source === "env");
   const shown = $derived(info?.env ?? info?.saved ?? null);
   const moving = $derived(info?.migration.phase === "copying" || info?.migration.phase === "cleaning");
   const badge = $derived.by((): { tone: StatusTone; label: string } => {
-    if (!info) return { tone: "neutral", label: "Memuat" };
+    if (!info) return loadError ? { tone: "danger", label: "Tidak bisa dimuat" } : { tone: "neutral", label: "Memuat" };
     if (info.active === "s3") return { tone: "success", label: envManaged ? "Bucket (dari .env)" : `Bucket: ${shown?.bucket || ""}` };
     return { tone: "neutral", label: "Disk server" };
   });
@@ -60,6 +62,7 @@
       info = next;
       loadError = "";
       if (first && next.saved) form = { ...form, provider: next.saved.provider, endpoint: next.saved.endpoint, region: next.saved.region || "auto", bucket: next.saved.bucket, accessKeyId: "", secretAccessKey: "", publicUrlBase: next.saved.publicUrlBase };
+      if (first && ["copying", "cleaning", "failed"].includes(next.migration.phase)) open = true;
       if (next.migration.phase === "copying" || next.migration.phase === "cleaning") { if (!next.migration.interrupted) poll(); }
     } catch {
       loadError = "Status penyimpanan tidak bisa dimuat. Muat ulang halaman.";
@@ -134,15 +137,8 @@
   onDestroy(() => clearTimeout(timer));
 </script>
 
-<Card.Root class="gap-0 py-0" role="region" aria-labelledby="storage-title" data-testid="storage-settings">
-  <Card.Header class="flex flex-wrap items-start gap-3 border-b py-4">
-    <div class="grid gap-1.5">
-      <Card.Title id="storage-title">Penyimpanan</Card.Title>
-      <Card.Description>Tempat media konten, hasil render, dan unggahan disimpan: disk server atau bucket S3 (Cloudflare R2, Amazon S3, MinIO).</Card.Description>
-    </div>
-    <StatusBadge class="ml-auto" tone={badge.tone} label={badge.label} />
-  </Card.Header>
-
+<FoldCard flush bind:open title="Penyimpanan" titleId="storage-title" status={badge} data-testid="storage-settings"
+  description="Tempat media konten, hasil render, dan unggahan disimpan: disk server atau bucket S3 (Cloudflare R2, Amazon S3, MinIO).">
   {#if !info}
     <p class="text-muted-foreground px-(--card-spacing) py-4 text-sm" role={loadError ? "alert" : "status"}>{loadError || "Memuat penyimpanan…"}</p>
   {:else}
@@ -185,7 +181,8 @@
 
         <fieldset class="grid gap-3">
           <legend class="mb-3 text-sm font-medium">Penyedia bucket</legend>
-          <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <!-- By the card's own width: on a wide screen this card is a narrow column. -->
+          <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
             {#each PROVIDERS as provider (provider.id)}
               {@const on = form.provider === provider.id}
               <button type="button" onclick={() => choose(provider.id)} aria-pressed={on}
@@ -284,4 +281,4 @@
       </div>
     {/if}
   {/if}
-</Card.Root>
+</FoldCard>

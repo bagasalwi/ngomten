@@ -143,7 +143,7 @@ async function serverChecks(root: string): Promise<StatusCheck[]> {
       id: "storage", group: "Server", label: "Penyimpanan", state: low ? "warn" : "ok",
       detail: `${bucket ? "Bucket aktif; folder lokal" : "Disk server"} ${dir}: ${freeText}.`,
       ...(low ? { fix: "Disk hampir penuh: render dan unggahan akan gagal. Kosongkan disk atau pindahkan file ke bucket di Pengaturan → Penyimpanan." } : {}),
-      href: "/settings",
+      href: "/settings#storage-title",
     });
   } catch (error: any) {
     checks.push({ id: "storage", group: "Server", label: "Penyimpanan", state: "fail", detail: `Folder ${dir} tidak bisa ditulisi (${error?.code || error?.message}).`, fix: "Isi STORAGE_LOCAL_DIR di .env dengan folder yang bisa ditulisi user layanan, lalu nyalakan ulang." });
@@ -220,14 +220,14 @@ async function toolChecks(): Promise<StatusCheck[]> {
   const transcription = await getTranscriptionConfig().catch(() => null);
   if (transcription?.provider === "openai-compatible") {
     checks.push(transcription.apiKey
-      ? { id: "transcription", group: "Alat", label: "Transkripsi (subtitle otomatis)", state: "ok", detail: `API ${transcription.model} di ${new URL(transcription.apiBaseUrl).host}.`, href: "/settings" }
-      : { id: "transcription", group: "Alat", label: "Transkripsi (subtitle otomatis)", state: "warn", detail: "Provider API dipilih tetapi API key kosong.", fix: "Isi API key di Pengaturan → Transkripsi audio.", href: "/settings" });
+      ? { id: "transcription", group: "Alat", label: "Transkripsi (subtitle otomatis)", state: "ok", detail: `API ${transcription.model} di ${new URL(transcription.apiBaseUrl).host}.`, href: "/settings#transcription-settings-title" }
+      : { id: "transcription", group: "Alat", label: "Transkripsi (subtitle otomatis)", state: "warn", detail: "Provider API dipilih tetapi API key kosong.", fix: "Isi API key di Pengaturan → Transkripsi audio.", href: "/settings#transcription-settings-title" });
   } else {
     const { resolveWhisperLocal } = await import("@ngomten/transcription");
     const setup = await resolveWhisperLocal(transcription?.localModel || "").then((value) => ({ ok: true as const, value }), (error: Error) => ({ ok: false as const, error }));
     checks.push(setup.ok
-      ? { id: "transcription", group: "Alat", label: "Transkripsi (subtitle otomatis)", state: "ok", detail: `whisper.cpp lokal, model ${setup.value.model}.`, href: "/settings" }
-      : { id: "transcription", group: "Alat", label: "Transkripsi (subtitle otomatis)", state: "warn", detail: setup.error.message, fix: "Jalankan scripts/setup-whisper.sh, atau pilih API (Groq/OpenAI) di Pengaturan → Transkripsi audio.", href: "/settings" });
+      ? { id: "transcription", group: "Alat", label: "Transkripsi (subtitle otomatis)", state: "ok", detail: `whisper.cpp lokal, model ${setup.value.model}.`, href: "/settings#transcription-settings-title" }
+      : { id: "transcription", group: "Alat", label: "Transkripsi (subtitle otomatis)", state: "warn", detail: setup.error.message, fix: "Jalankan scripts/setup-whisper.sh, atau pilih API (Groq/OpenAI) di Pengaturan → Transkripsi audio.", href: "/settings#transcription-settings-title" });
   }
   return checks;
 }
@@ -237,14 +237,14 @@ async function serviceChecks(): Promise<StatusCheck[]> {
   const ai = await getAiConfig();
   const ready = aiReady(ai.apiKey, ai.apiBaseUrl);
   checks.push(ready
-    ? { id: "ai", group: "Layanan", label: "AI untuk caption", state: "ok", detail: `${ai.provider} · ${ai.model}${ai.fallbackModel ? ` (cadangan ${ai.fallbackModel})` : ""}.`, href: "/settings" }
-    : { id: "ai", group: "Layanan", label: "AI untuk caption", state: "fail", detail: "Belum diatur: caption, judul, dan saran AI tidak dibuat.", fix: "Pilih provider dan isi API key di Pengaturan → AI untuk caption, lalu Tes koneksi AI.", href: "/settings" });
+    ? { id: "ai", group: "Layanan", label: "AI untuk caption", state: "ok", detail: `${ai.provider} · ${ai.model}${ai.fallbackModel ? ` (cadangan ${ai.fallbackModel})` : ""}.`, href: "/settings#ai-settings-title" }
+    : { id: "ai", group: "Layanan", label: "AI untuk caption", state: "fail", detail: "Belum diatur: caption, judul, dan saran AI tidak dibuat.", fix: "Pilih provider dan isi API key di Pengaturan → AI untuk caption, lalu Tes koneksi AI.", href: "/settings#ai-settings-title" });
   const search = ai.webSearch === false ? "off" : ai.searchApiKey ? "tavily" : /gemini/i.test(ai.model) ? "gemini" : ai.provider === "anthropic" ? "none" : "proxy";
   checks.push(search === "off"
-    ? { id: "search", group: "Layanan", label: "Riset web (cek fakta, Cari gambar)", state: "off", detail: "Dimatikan di Pengaturan.", href: "/settings" }
-    : search === "tavily" ? { id: "search", group: "Layanan", label: "Riset web (cek fakta, Cari gambar)", state: "ok", detail: "Tavily.", href: "/settings" }
-    : search === "gemini" ? { id: "search", group: "Layanan", label: "Riset web (cek fakta, Cari gambar)", state: "ok", detail: "Google Search lewat Gemini (Cari gambar butuh Tavily).", href: "/settings" }
-    : { id: "search", group: "Layanan", label: "Riset web (cek fakta, Cari gambar)", state: "warn", detail: search === "none" ? "Anthropic tidak mencari di web sendiri." : "Lewat proxy AI (jalan hanya bila proxy-nya punya pencarian).", fix: "Isi Tavily API key di Pengaturan supaya fakta dicek dan Cari gambar jalan.", href: "/settings" });
+    ? { id: "search", group: "Layanan", label: "Riset web (cek fakta, Cari gambar)", state: "off", detail: "Dimatikan di Pengaturan.", href: "/settings#ai-web-search" }
+    : search === "tavily" ? { id: "search", group: "Layanan", label: "Riset web (cek fakta, Cari gambar)", state: "ok", detail: "Tavily.", href: "/settings#ai-web-search" }
+    : search === "gemini" ? { id: "search", group: "Layanan", label: "Riset web (cek fakta, Cari gambar)", state: "ok", detail: "Google Search lewat Gemini (Cari gambar butuh Tavily).", href: "/settings#ai-web-search" }
+    : { id: "search", group: "Layanan", label: "Riset web (cek fakta, Cari gambar)", state: "warn", detail: search === "none" ? "Anthropic tidak mencari di web sendiri." : "Lewat proxy AI (jalan hanya bila proxy-nya punya pencarian).", fix: "Isi Tavily API key di Pengaturan supaya fakta dicek dan Cari gambar jalan.", href: "/settings#ai-web-search" });
   checks.push(mailEnabled()
     ? { id: "mail", group: "Layanan", label: "Email", state: "ok", detail: "SMTP diatur: Lupa password dan undangan lewat email." }
     : { id: "mail", group: "Layanan", label: "Email", state: "off", detail: "Tidak diatur: admin membagikan password sementara.", fix: "Opsional: isi SMTP_HOST, SMTP_USER, SMTP_PASSWORD, dan MAIL_FROM di .env." });
@@ -263,7 +263,7 @@ async function serviceChecks(): Promise<StatusCheck[]> {
       : { id: "publishing", group: "Layanan", label: "Posting ke Instagram/TikTok", state: "fail", detail: up ? "SOCIAL_SERVICE_TOKEN kosong." : `Layanan publikasi di ${base} tidak menjawab.`, fix: "Nyalakan layanan ngomten-social dan samakan SOCIAL_SERVICE_TOKEN di .env-nya.", href: "/publishing" });
   }
   checks.push(process.env.SELF_UPDATE === "1"
-    ? { id: "update", group: "Layanan", label: "Pembaruan dari Pengaturan", state: "ok", detail: "Aktif.", href: "/settings" }
+    ? { id: "update", group: "Layanan", label: "Pembaruan dari Pengaturan", state: "ok", detail: "Aktif.", href: "/settings#update-title" }
     : { id: "update", group: "Layanan", label: "Pembaruan dari Pengaturan", state: "off", detail: "Mati: perbarui lewat SSH (git pull, bun run db:migrate, build).", fix: "Opsional: SELF_UPDATE=1 di .env (syaratnya di PRODUCTION.md)." });
   return checks;
 }

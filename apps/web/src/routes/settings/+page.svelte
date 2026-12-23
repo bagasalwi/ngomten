@@ -2,9 +2,9 @@
   import { page } from "$app/stores";
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
+  import FoldCard from "$lib/components/FoldCard.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
-  import StatusBadge from "$lib/components/StatusBadge.svelte";
   import AppUpdateCard from "$lib/components/AppUpdateCard.svelte";
   import StorageSettingsCard from "$lib/components/StorageSettingsCard.svelte";
   import TranscriptionSettingsCard from "$lib/components/TranscriptionSettingsCard.svelte";
@@ -23,6 +23,10 @@
   let { data } = $props();
   const envConfig = $derived(data.envConfig);
   const aiConfig = untrack(() => data.aiConfig);
+  /** What the server holds: the card's line says this, not what is being chosen. */
+  let savedAi = $state(untrack(() => data.aiConfig));
+  const PROVIDER_NAMES: Record<string, string> = { sumopod: "Sumopod", openai: "OpenAI", anthropic: "Anthropic", groq: "Groq", custom: "Endpoint sendiri" };
+  const hostOf = (url?: string) => { try { return new URL(url ?? "").host; } catch { return ""; } };
 
   // AI Configuration state
   let aiFormData = $state({
@@ -37,6 +41,8 @@
     searchApiKey: "",
   });
   let hasSearchApiKey = $state(Boolean(aiConfig?.hasSearchApiKey));
+  /** A stored key belongs to its endpoint: with another one it has to be filled in. */
+  const keyStored = $derived(Boolean(savedAi?.hasApiKey) && hostOf(savedAi?.apiBaseUrl) === hostOf(aiFormData.apiBaseUrl));
   // Where a caption's search goes with what the form holds now (a typed Tavily key counts).
   const searchRoute = $derived(webSearchRoute({
     webSearch: aiFormData.webSearch, apiBaseUrl: aiFormData.apiBaseUrl, model: aiFormData.model,
@@ -131,7 +137,8 @@
       if (res.ok && json.success) {
         toast.success("Konfigurasi AI disimpan dan langsung dipakai.");
         if (json.config) {
-          aiFormData = { ...aiFormData, ...json.config, searchApiKey: "" };
+          savedAi = json.config;
+          aiFormData = { ...aiFormData, ...json.config, apiKey: "", searchApiKey: "" };
           hasSearchApiKey = Boolean(json.config.hasSearchApiKey);
         }
       } else {
@@ -177,19 +184,10 @@
 
   <div class="grid items-start gap-4 2xl:grid-cols-3">
     <div class="grid min-w-0 gap-4 2xl:col-span-2">
-      <Card.Root role="region" aria-labelledby="ai-settings-title">
-        <Card.Header class="flex flex-wrap items-start gap-3">
-          <div class="grid gap-1.5">
-            <Card.Title id="ai-settings-title" class="flex items-center gap-2"><Icon name="sparkles" />AI untuk caption</Card.Title>
-            <Card.Description>Provider LLM, endpoint API, API key, model, dan parameter untuk pembuatan caption otomatis.</Card.Description>
-          </div>
-          <div class="ml-auto flex items-center gap-2">
-            {#if aiConfig?.ready}<StatusBadge tone="success" label={`${aiFormData.provider.toUpperCase()} aktif`} />{:else}<StatusBadge tone="warning" label="Belum diatur" />{/if}
-            {#if aiConfig?.hasApiKey}<span class="text-xs text-emerald-700 dark:text-emerald-400">API key tersimpan</span>{/if}
-          </div>
-        </Card.Header>
-        <Card.Content class="grid gap-6">
-          {#if !aiConfig?.ready && !aiStatusMessage}
+      <FoldCard title="AI untuk caption" titleId="ai-settings-title" status={savedAi?.ready ? { tone: "success", label: `${PROVIDER_NAMES[savedAi.provider] ?? savedAi.provider} aktif` } : { tone: "warning", label: "Belum diatur" }}
+        description="Provider LLM, endpoint API, API key, model, dan parameter untuk pembuatan caption otomatis.">
+        <div class="grid min-w-0 gap-6">
+          {#if !savedAi?.ready && !aiStatusMessage}
             <Alert.Root role="status">
               <Icon name="info" />
               <Alert.Title>AI belum diatur</Alert.Title>
@@ -222,7 +220,7 @@
           </fieldset>
 
           <div class="grid gap-4 md:grid-cols-2">
-            <div class="grid gap-2">
+            <div class="grid content-start gap-2">
               <Label for="ai-base-url">API Base URL</Label>
               <Input id="ai-base-url" class="font-mono" bind:value={aiFormData.apiBaseUrl} placeholder={aiFormData.provider === "anthropic" ? "https://api.anthropic.com/v1" : "https://ai.sumopod.com/v1"} />
               {#if aiFormData.provider === "anthropic"}
@@ -231,24 +229,25 @@
                 <p class="text-muted-foreground text-xs">Mendukung endpoint v1 OpenAI-compatible apa pun (<code class={code}>/chat/completions</code>).</p>
               {/if}
             </div>
-            <div class="grid gap-2">
+            <div class="grid content-start gap-2">
               <Label for="ai-model">Model AI</Label>
               <Input id="ai-model" class="font-mono" bind:value={aiFormData.model} placeholder="MiniMax-M2.7-highspeed" />
               <p class="text-muted-foreground text-xs">Contoh: <code class={code}>claude-opus-5-5</code>, <code class={code}>gpt-4o-mini</code>, <code class={code}>MiniMax-M2.7-highspeed</code></p>
             </div>
-            <div class="grid gap-2 md:col-span-2">
+            <div class="grid content-start gap-2 md:col-span-2">
               <Label for="ai-fallback-model">Model cadangan (opsional)</Label>
               <Input id="ai-fallback-model" class="font-mono" bind:value={aiFormData.fallbackModel} placeholder={aiFormData.provider === "anthropic" ? "claude-sonnet-5-5" : "Kosongkan kalau tidak perlu"} />
               <p class="text-muted-foreground text-xs">Dicoba sekali kalau model utama sedang penuh (HTTP 429, 503 atau 529), dengan provider dan API key yang sama. Kosongkan kalau tidak perlu.</p>
             </div>
-            <div class="grid gap-2 md:col-span-2">
+            <div class="grid content-start gap-2 md:col-span-2">
               <Label for="ai-key">API key / secret token</Label>
               <div class="flex gap-2">
-                <Input id="ai-key" type={showApiKey ? "text" : "password"} class="font-mono" bind:value={aiFormData.apiKey} placeholder={aiFormData.provider === "anthropic" ? "sk-ant-..." : "sk-..."} />
+                <Input id="ai-key" type={showApiKey ? "text" : "password"} class="font-mono" bind:value={aiFormData.apiKey} placeholder={keyStored ? "Tersimpan" : aiFormData.provider === "anthropic" ? "sk-ant-..." : "sk-..."} autocomplete="off" />
                 <Button variant="outline" onclick={() => (showApiKey = !showApiKey)} aria-pressed={showApiKey}>{showApiKey ? "Sembunyikan" : "Tampilkan"}</Button>
               </div>
+              {#if keyStored}<p class="text-muted-foreground text-xs">API key sudah tersimpan di server. Kosongkan kalau tidak diganti.</p>{/if}
             </div>
-            <div class="grid gap-2">
+            <div class="grid content-start gap-2">
               <div class="flex items-center justify-between">
                 <Label for="ai-temperature">Temperature (kreativitas)</Label>
                 <Badge variant="secondary" class="font-mono tabular-nums">{aiFormData.temperature}</Badge>
@@ -256,7 +255,7 @@
               <input id="ai-temperature" type="range" min="0.0" max="1.0" step="0.05" bind:value={aiFormData.temperature} class="accent-primary h-5 w-full" />
               <div class="text-muted-foreground flex flex-wrap justify-between gap-1 text-xs"><span>0.0 (presisi)</span><span>0.7 (rekomendasi)</span><span>1.0 (kreatif)</span></div>
             </div>
-            <div class="grid gap-2">
+            <div class="grid content-start gap-2">
               <Label for="ai-max-tokens">Max tokens</Label>
               <Input id="ai-max-tokens" type="number" min={200} max={16000} step={50} class="font-mono" bind:value={aiFormData.maxTokens} />
               <p class="text-muted-foreground text-xs">Batas panjang respons maksimum (default 4096). Model Gemini memakai minimal 4096 karena sebagian token dipakai untuk berpikir.</p>
@@ -265,7 +264,8 @@
 
           <div class="grid gap-4 border-t pt-6">
             <div class="flex items-start gap-3">
-              <Switch id="ai-web-search" bind:checked={aiFormData.webSearch} class="mt-0.5" />
+              <!-- Caption and Status sistem link to this switch: it stops below the phone's bar. -->
+              <Switch id="ai-web-search" bind:checked={aiFormData.webSearch} class="mt-0.5 scroll-mt-20" />
               <Label for="ai-web-search" class="grid gap-1 font-normal">
                 <span class="font-medium">Riset dengan pencarian web</span>
                 <span class="text-muted-foreground text-xs leading-snug">AI mencari studio, tanggal rilis, dan pemegang hak cipta di internet sebelum menulis. Fakta yang punya sumber dipakai di caption, dan sumbernya tampil di tab Caption.</span>
@@ -295,16 +295,18 @@
           </div>
 
           <p class="text-muted-foreground text-xs">Gaya caption (prompt, format, penutup) diatur per workspace oleh admin workspace di halaman Profil caption. Pengaturan di sini hanya provider AI yang dipakai semua workspace.</p>
-        </Card.Content>
-        <Card.Footer class="flex flex-col justify-between gap-2 border-t sm:flex-row">
-          <Button variant="outline" onclick={testAiConnection} disabled={isTestingAi || isSavingAi}>
-            {#if isTestingAi}<Icon name="loader" class="animate-spin" />Menguji koneksi…{:else}<Icon name="activity" />Tes koneksi AI{/if}
-          </Button>
-          <Button onclick={saveAiSettings} disabled={isTestingAi || isSavingAi}>
-            {#if isSavingAi}<Icon name="loader" class="animate-spin" />Menyimpan…{:else}<Icon name="check" />Simpan konfigurasi AI{/if}
-          </Button>
-        </Card.Footer>
-      </Card.Root>
+        </div>
+        {#snippet footer()}
+          <Card.Footer class="flex flex-col justify-between gap-2 border-t max-sm:items-stretch sm:flex-row">
+            <Button variant="outline" onclick={testAiConnection} disabled={isTestingAi || isSavingAi}>
+              {#if isTestingAi}<Icon name="loader" class="animate-spin" />Menguji koneksi…{:else}<Icon name="activity" />Tes koneksi AI{/if}
+            </Button>
+            <Button onclick={saveAiSettings} disabled={isTestingAi || isSavingAi}>
+              {#if isSavingAi}<Icon name="loader" class="animate-spin" />Menyimpan…{:else}<Icon name="check" />Simpan konfigurasi AI{/if}
+            </Button>
+          </Card.Footer>
+        {/snippet}
+      </FoldCard>
 
       <TranscriptionSettingsCard config={data.transcriptionConfig} localModels={data.whisperModels ?? []} />
     </div>
@@ -314,11 +316,7 @@
 
       <StorageSettingsCard />
 
-      <Card.Root class="gap-0 py-0" role="region" aria-labelledby="infra-title">
-        <Card.Header class="border-b py-4">
-          <Card.Title id="infra-title">Akses media</Card.Title>
-          <Card.Description>Alamat publik untuk file media yang dibaca crawler jejaring sosial.</Card.Description>
-        </Card.Header>
+      <FoldCard flush title="Akses media" titleId="infra-title" note={hostOf(envConfig.publicAppUrl)} description="Alamat publik untuk file media yang dibaca crawler jejaring sosial.">
         <dl>
           <div class="grid gap-1 px-(--card-spacing) py-3">
             <dt class="text-muted-foreground text-xs font-medium">Public base URL (crawler media)</dt>
@@ -326,28 +324,19 @@
             <dd class="text-muted-foreground text-xs">Dipakai untuk menyajikan file media yang bisa di-download.</dd>
           </div>
         </dl>
-      </Card.Root>
+      </FoldCard>
 
       <AppUpdateCard />
 
-      <Card.Root class="border-destructive/40" role="region" aria-labelledby="danger-title">
-        <Card.Header class="flex flex-wrap items-start gap-3">
-          <div class="grid gap-1.5">
-            <Card.Title id="danger-title">Kelola data</Card.Title>
-            <Card.Description>Penghapusan massal konten editorial dan pembersihan media storage.</Card.Description>
-          </div>
-          <Badge variant="outline" class="text-destructive border-destructive/40 ml-auto">Zona berbahaya</Badge>
-        </Card.Header>
-        <Card.Content class="grid gap-3">
-          <div class="grid gap-1">
-            <h2 class="text-sm font-semibold">Hapus semua konten {$page.data.workspace?.name || ""}</h2>
-            <p class="text-muted-foreground text-xs">Menghapus seluruh konten workspace aktif ({$page.data.workspace?.name || "-"}): desain video &amp; carousel, AI caption, riwayat publikasi, dan file medianya. Workspace lain tidak tersentuh.</p>
-          </div>
-          <Button variant="outline" class="text-destructive hover:text-destructive w-fit" onclick={handleDeleteAllContent} disabled={!$page.data.workspace || isDeletingAll}>
-            <Icon name={isDeletingAll ? "loader" : "trash"} class={isDeletingAll ? "animate-spin" : ""} />{isDeletingAll ? "Menghapus semua…" : "Hapus semua konten"}
-          </Button>
-        </Card.Content>
-      </Card.Root>
+      <FoldCard class="border-destructive/40" title="Kelola data" titleId="danger-title" status={{ tone: "danger", label: "Zona berbahaya" }} description="Penghapusan massal konten editorial dan pembersihan media storage.">
+        <div class="grid gap-1">
+          <h3 class="text-sm font-semibold">Hapus semua konten {$page.data.workspace?.name || ""}</h3>
+          <p class="text-muted-foreground text-xs">Menghapus seluruh konten workspace aktif ({$page.data.workspace?.name || "-"}): desain video &amp; carousel, AI caption, riwayat publikasi, dan file medianya. Workspace lain tidak tersentuh.</p>
+        </div>
+        <Button variant="outline" class="text-destructive hover:text-destructive w-fit" onclick={handleDeleteAllContent} disabled={!$page.data.workspace || isDeletingAll}>
+          <Icon name={isDeletingAll ? "loader" : "trash"} class={isDeletingAll ? "animate-spin" : ""} />{isDeletingAll ? "Menghapus semua…" : "Hapus semua konten"}
+        </Button>
+      </FoldCard>
     </div>
   </div>
 </div>

@@ -1612,7 +1612,7 @@
               size={{ value: config.logoScale || 0.8, min: 0.4, max: 1.6, step: 0.05, factor: 100 }} onsize={(logoScale) => patchConfig({ logoScale })}
               position={config.logoPosition} onposition={(logoPosition) => patchConfig({ logoPosition })}>
               {#if missingBrand.length}
-                <p class="text-muted-foreground text-xs brand-hint" role="note">Brand workspace belum lengkap ({missingBrand.join(" dan ")}), jadi bagian itu tidak tampil. Isi di <a href="/brand">halaman Brand</a> (admin workspace).</p>
+                <p class="text-muted-foreground text-xs brand-hint" role="note">Brand workspace belum lengkap ({missingBrand.join(" dan ")}), jadi bagian itu tidak tampil. Isi di <a href={liveBrand.primaryLogoUrl ? "/brand#brand-socials" : "/brand#brand-logos"}>halaman Brand</a> (admin workspace).</p>
               {/if}
             </LogoField>
           </section>

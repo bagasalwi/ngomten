@@ -267,6 +267,8 @@ test("Cahaya and Arcade are edited with their own fields and choices", async () 
     await view.getByText("Logo putih satu warna", { exact: true }).waitFor();
     for (const width of [1440, 768, 375]) {
       await view.setViewportSize({ width, height: 1000 });
+      // On a phone the card is one row that opens.
+      if (width < 768) await view.getByRole("button", { name: "Gambar untuk desain tertentu" }).click();
       expect(await view.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
       await view.getByText("Maskot", { exact: true }).first().scrollIntoViewIfNeeded();
       await shot(`brand-${width}`);

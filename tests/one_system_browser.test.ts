@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { viteAliases } from "./helpers/vite-aliases";
 const { chromium } = createRequire(new URL("../apps/web/package.json", import.meta.url))("playwright");
 
-/** Step 4 of the front-end audit (docs/audit-frontend-2026-12-23.md): Template, Bank template, Profil caption and the App Admin's lists, one look and short on a phone. */
+/** Step 4 of the front-end audit (docs/audit-frontend-2026-12-23.md): Template, Bank template, Profil caption, Pengaturan sistem, Brand and the App Admin's lists, one look and short on a phone. */
 const PORT = 3162, NAME = "one-system-validation";
 const root = resolve("apps/web"), files: string[] = [];
 const base = `http://127.0.0.1:${PORT}/${NAME}.html`;
@@ -20,9 +20,9 @@ beforeAll(async () => {
   const seed = JSON.parse(await readFile("packages/database/seeds/templates.json", "utf8")).templates.map((row: any) => ({ id: row.id, name: row.name, type: row.type }));
   await write("ts", `
     import { mount } from 'svelte';
-    import { DESIGN_PRESETS } from '@ngomten/template-engine'; import { DEFAULT_BANNED_PHRASES } from '@ngomten/caption-engine';
+    import { DEFAULT_BRAND_KIT, DESIGN_PRESETS, EMPTY_BRAND } from '@ngomten/template-engine'; import { DEFAULT_BANNED_PHRASES } from '@ngomten/caption-engine';
     import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES } from '@ngomten/caption-engine/src/content-types'; import { DEFAULT_WORK_KINDS, WORK_KIND_IDS } from '@ngomten/caption-engine/src/work-kinds'; import { defaultEditorialSwitches } from '@ngomten/caption-engine/src/editorial-rules';
-    import Templates from './src/routes/templates/+page.svelte'; import Bank from './src/routes/template-bank/+page.svelte'; import Captions from './src/routes/caption-profiles/+page.svelte'; import Jobs from './src/routes/jobs/+page.svelte'; import Nodes from './src/routes/render-nodes/+page.svelte'; import Drafts from './src/routes/source-drafts/+page.svelte';
+    import Templates from './src/routes/templates/+page.svelte'; import Bank from './src/routes/template-bank/+page.svelte'; import Captions from './src/routes/caption-profiles/+page.svelte'; import Jobs from './src/routes/jobs/+page.svelte'; import Nodes from './src/routes/render-nodes/+page.svelte'; import Drafts from './src/routes/source-drafts/+page.svelte'; import Settings from './src/routes/settings/+page.svelte'; import Brand from './src/routes/brand/+page.svelte';
     import StepBar from './src/lib/components/StepBar.svelte'; import ConfirmHost from './src/lib/components/ConfirmHost.svelte'; import { Toaster } from './src/lib/components/ui/sonner/index.js'; import './src/app.css';
     const seed = ${JSON.stringify(seed)}, query = new URLSearchParams(location.search), view = query.get('view')!, props = JSON.parse(query.get('props') || '{}');
     if (query.has('dark')) document.documentElement.classList.add('dark');
@@ -34,9 +34,13 @@ beforeAll(async () => {
       captions: () => ({ profiles: [{ id: 'p', name: 'Caption berita', trigger: 'CAPTION', language: 'id', version: 2, isActive: true, description: 'Untuk berita', systemPrompt: 'Tulis.', formatInstruction: 'Tiga paragraf', styleInstruction: '', footerInstruction: '', disclaimer: '' }], captionStyle: null, firstCaption: 'auto',
         presets: Object.fromEntries(CONTENT_TYPE_IDS.map((id) => [id, { ...DEFAULT_CONTENT_TYPES[id] }])), kinds: Object.fromEntries(WORK_KIND_IDS.map((id) => [id, { guidance: DEFAULT_WORK_KINDS[id].guidance, hashtags: DEFAULT_WORK_KINDS[id].hashtags }])),
         rules: { banned: ['gempar'], examples: [{ id: 'e', headline: 'Contoh', caption: 'Isi contoh', type: null, kind: null }], editorial: defaultEditorialSwitches(), franchises: [] }, defaultBanned: [...DEFAULT_BANNED_PHRASES] }),
+      settings: () => ({ aiConfig: { provider: 'anthropic', apiBaseUrl: 'https://api.anthropic.com/v1', model: 'claude-opus-5-5', temperature: 0.7, maxTokens: 4096, webSearch: true, hasApiKey: true, hasSearchApiKey: true, ready: true },
+        transcriptionConfig: { provider: 'whisper-local', localModel: 'small', language: '' }, whisperModels: ['small'], mail: { enabled: true, host: 'mail.contoh.com', port: 465, secure: true, from: 'Ngomten <no-reply@contoh.com>' }, security: { requireTwoFactorForAdmins: false }, envConfig: { publicAppUrl: 'https://konten.contoh.com' } }),
+      brand: () => ({ savedBrand: { ...EMPTY_BRAND, name: 'Workspace uji', ...query.has('empty') ? {} : { primaryLogoUrl: '/brand/icon.svg', mascotUrl: '/brand/icon.svg', instagram: '@uji', website: 'contoh.com', watermark: 'UJI', category: 'Info', accent: '#AD171C', ink: '#000000' } },
+        kits: query.has('empty') ? [] : [{ id: 'k', name: 'Rubrik uji', isDefault: true, config: DEFAULT_BRAND_KIT }, { id: 'k2', name: 'Kampanye', isDefault: false, config: DEFAULT_BRAND_KIT }], loadError: '', brandKit: DEFAULT_BRAND_KIT, tab: query.get('tab') ?? 'identitas', fonts: [] }),
       drafts: () => ({ drafts: [], total: 0, monitorId: '', monitors: [{ id: 'm', label: 'Kabar', inbox: 3 }], canManageSources: true, paused: false, templates: [], topics: [] }),
     };
-    const views: any = { templates: Templates, bank: Bank, captions: Captions, jobs: Jobs, nodes: Nodes, drafts: Drafts, steps: StepBar };
+    const views: any = { templates: Templates, bank: Bank, captions: Captions, jobs: Jobs, nodes: Nodes, drafts: Drafts, settings: Settings, brand: Brand, steps: StepBar };
     mount(Toaster, { target: document.body }); mount(ConfirmHost, { target: document.body });
     mount(views[view], { target: document.getElementById('app')!, props: view === 'steps' ? { steps: ['Nama', 'Logo', 'Warna', 'Font', 'Desain', 'Caption', 'Selesai'].map((label) => ({ id: label, label })), current: 1, onselect: (index: number) => ((window as any).step = index) } : { data: { ...make[view]?.(), ...props } } });
   `);
@@ -46,20 +50,22 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => { await browser?.close(); server?.kill(); for (const file of files) await unlink(file).catch(() => {}); });
 
-async function open(view: string, { props = {}, width = 1280, height = 900, ready = "h1" }: { props?: object; width?: number; height?: number; ready?: string } = {}) {
+async function open(view: string, { props = {}, width = 1280, height = 900, ready = "h1", query = "", api = {} }: { props?: object; width?: number; height?: number; ready?: string; query?: string; api?: Record<string, object> } = {}) {
   const phone = width < 768;
   const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone, permissions: ["clipboard-read", "clipboard-write"] });
   const sent: Array<[string, string, any]> = [], errors: string[] = [];
   const page = await context.newPage();
   page.on("pageerror", (error: Error) => errors.push(error.message));
-  await page.route("**/api/**", (route: any) => { const request = route.request(); if (request.method() !== "GET") sent.push([request.method(), new URL(request.url()).pathname, request.postDataJSON()]); return route.fulfill({ json: view === "captions" ? { presets: {}, kinds: {}, rules: { banned: [] } } : { template: { id: "baru" }, items: [], total: 0 } }); });
-  await page.goto(`${base}?view=${view}&props=${encodeURIComponent(JSON.stringify(props))}`);
+  await page.route("**/api/**", (route: any) => { const request = route.request(); if (request.method() !== "GET") sent.push([request.method(), new URL(request.url()).pathname, request.postDataJSON()]); const own = api[new URL(request.url()).pathname]; return route.fulfill({ json: own ? own : view === "captions" ? { presets: {}, kinds: {}, rules: { banned: [] } } : { template: { id: "baru" }, items: [], total: 0 } }); });
+  await page.goto(`${base}?view=${view}&props=${encodeURIComponent(JSON.stringify(props))}${query}`);
   await page.locator(ready).first().waitFor({ timeout: 40_000 }).catch((error: Error) => { throw new Error(`${error.message}\n${errors.join("\n")}`); });
   return { page, sent, errors, close: () => context.close() };
 }
 const words = (text: string) => text.replace(/\s+/g, " ").trim();
 const overflow = (page: any) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const screens = (page: any) => page.evaluate(() => document.documentElement.scrollHeight / innerHeight);
+/** Waits until `read` gives `want` (a scroll, a fade), and fails with what it was. */
+async function until(what: string, read: () => Promise<unknown>, want: unknown) { let last: unknown; for (let i = 0; i < 60; i++) { last = await read(); if (Bun.deepEquals(last, want)) return; await Bun.sleep(50); } throw new Error(`${what}: ${JSON.stringify(last)}`); }
 
 test("Template: one card per design with a tag per size, one ⋯ each, and a click opens it", async () => {
   const { page, sent, errors, close } = await open("templates");
@@ -170,6 +176,121 @@ test("Profil caption: a list of settings on a phone, folded rows for each type, 
   expect(await row.getByText("Diubah").count()).toBe(0);
   expect(errors).toEqual([]);
   await close();
+}, 90_000);
+
+/** What the two cards of Pengaturan sistem that ask the server get to hear. */
+const STORAGE = { active: "local", source: "local", env: null, saved: null, bucketUsed: false, secretsReady: true, localDir: "/var/lib/uji/uploads", local: { files: 1262, bytes: 3_973_000_000 }, migration: { phase: "idle", total: 0, done: 0, copied: 0, skipped: 0, failed: 0, bytesTotal: 0, bytesDone: 0, failures: [], interrupted: false }, updatedAt: null };
+const UPDATE = { enabled: true, unavailable: "", branch: "main", current: { hash: "abc1234", subject: "Versi uji", date: "2026-12-20T10:00:00+07:00" }, checked: true, checkError: "", incoming: [], ahead: 0, dirty: false, migrations: [], runningJobs: 0, run: null, log: "" };
+const serverSays = (storage: object = {}, update: object = {}) => ({ "/api/settings/storage": { ...STORAGE, ...storage }, "/api/settings/update": { ...UPDATE, ...update } });
+/** Every card on the page as a person sees it: what is folded is not in it, nor a card of the other tab. */
+const cards = async (page: any) => (await page.locator('#app [data-slot="card"]').evaluateAll((all: HTMLElement[]) => all.filter((card) => card.getClientRects().length).map((card) => card.innerText))).map(words);
+/** The cards whose rows are open on a phone. */
+const opened = (page: any) => page.locator('#app [data-slot="card"] button[aria-expanded="true"]').evaluateAll((all: HTMLElement[]) => all.map((button) => button.getAttribute("aria-label")));
+/** On the screen, and not under the phone's bar at the top. */
+const inView = (locator: any) => locator.evaluate((element: HTMLElement) => { const box = element.getBoundingClientRect(); return box.height > 0 && box.top >= 56 && box.bottom <= innerHeight; });
+
+test("Pengaturan sistem: on a phone a list of seven settings with how each stands, and what is filled in stays when folded", async () => {
+  const { page, sent, errors, close } = await open("settings", { width: 375, height: 667, api: { ...serverSays(), "/api/settings/ai": { success: true, config: { provider: "groq", apiBaseUrl: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile", temperature: 0.7, maxTokens: 4096, webSearch: true, hasApiKey: true, hasSearchApiKey: true, ready: true } } } });
+  await page.getByText("Versi terbaru", { exact: true }).waitFor();
+  await page.getByText("Disk server").first().waitFor();
+  expect(await cards(page)).toEqual(["AI untuk caption Anthropic aktif", "Transkripsi audio whisper.cpp lokal", "Akun & keamanan Email aktif", "Penyimpanan Disk server", "Akses media konten.contoh.com", "Pembaruan aplikasi Versi terbaru", "Kelola data Zona berbahaya"]);
+  expect([(await screens(page)) < 1.4, await overflow(page), await opened(page)]).toEqual([true, 0, []]);
+
+  const storage = page.getByRole("button", { name: "Penyimpanan", exact: true }), bucket = page.getByLabel("Nama bucket");
+  await storage.click();
+  await bucket.fill("uji-bucket");
+  await storage.click();
+  expect([await bucket.isVisible(), await opened(page)]).toEqual([false, []]);
+  await storage.click();
+  expect([await bucket.inputValue(), await bucket.isVisible(), await overflow(page)]).toEqual(["uji-bucket", true, 0]);
+  await storage.click();
+
+  // The line under the title says what is saved, not what is being chosen.
+  await page.getByRole("button", { name: "AI untuk caption", exact: true }).click();
+  await page.getByRole("button", { name: /^Groq/ }).click();
+  await page.getByLabel("API key / secret token").fill("gsk_uji");
+  expect(await page.getByText("Anthropic aktif").isVisible()).toBe(true);
+  await page.getByRole("button", { name: "Simpan konfigurasi AI" }).click();
+  await page.getByText("Groq aktif").waitFor();
+  expect(sent.at(-1)!.slice(0, 2)).toEqual(["POST", "/api/settings/ai"]);
+  // The key is on the server now: the field is empty again and says so.
+  expect(await page.getByLabel("API key / secret token").evaluate((input: HTMLInputElement) => [input.value, input.placeholder])).toEqual(["", "Tersimpan"]);
+  expect(errors).toEqual([]);
+  await close();
+}, 90_000);
+
+test("Pengaturan sistem: a link into a folded card opens it there, and work going on is open by itself", async () => {
+  const linked = await open("settings", { width: 375, height: 667, api: serverSays(), query: "#ai-web-search" });
+  await linked.page.getByRole("switch", { name: /Riset dengan pencarian web/ }).waitFor();
+  await until("the switch is on the screen", () => inView(linked.page.locator("#ai-web-search")), true);
+  expect(await opened(linked.page)).toEqual(["AI untuk caption"]);
+  // A link on the page itself.
+  await linked.page.evaluate(() => { location.hash = "storage-title"; });
+  await linked.page.getByLabel("Nama bucket").waitFor();
+  await until("the card is on the screen", () => inView(linked.page.locator("#storage-title")), true);
+  await linked.close();
+
+  const run = { state: "running", step: "build", message: "", from: "a", to: "b", backup: "", migrations: [], rolledBack: false, startedAt: "2026-12-23T10:00:00+07:00", finishedAt: null };
+  const busy = await open("settings", { width: 375, height: 667, api: serverSays({ active: "s3", source: "settings", saved: { provider: "r2", endpoint: "https://x.r2.contoh.com", region: "auto", bucket: "uji", accessKeyId: "ab…cd", publicUrlBase: "", hasSecret: true }, migration: { ...STORAGE.migration, phase: "copying", total: 10, done: 4 } }, { run }) });
+  await busy.page.getByText("Membangun aplikasi").waitFor();
+  await busy.page.getByText(/^Menyalin 4 dari 10 file/).waitFor();
+  expect(await opened(busy.page)).toEqual(["Penyimpanan", "Pembaruan aplikasi"]);
+  expect((await cards(busy.page))[0]).toBe("AI untuk caption Anthropic aktif");
+  await busy.close();
+
+  // What could not be asked says so in its row, and AI without a key is the one that stands out.
+  const broken = await open("settings", { width: 375, height: 667, api: { "/api/settings/update": UPDATE }, props: { aiConfig: { provider: "sumopod", ready: false, hasApiKey: false } } });
+  await broken.page.route("**/api/settings/storage", (route: any) => route.fulfill({ status: 500, json: {} }));
+  await broken.page.reload();
+  await broken.page.getByText("Tidak bisa dimuat", { exact: true }).waitFor();
+  expect((await cards(broken.page)).slice(0, 4)).toEqual(["AI untuk caption Belum diatur", "Transkripsi audio whisper.cpp lokal", "Akun & keamanan Email aktif", "Penyimpanan Tidak bisa dimuat"]);
+  expect(await broken.page.getByRole("region", { name: "AI untuk caption" }).locator(".bg-amber-500").count()).toBe(1);
+  await broken.close();
+}, 90_000);
+
+test("Pengaturan sistem on a computer: every card open, how it stands at the right of its title", async () => {
+  const { page, errors, close } = await open("settings", { width: 1280, api: serverSays() });
+  await page.getByText("Versi terbaru", { exact: true }).waitFor();
+  expect([await page.getByLabel("Model AI").isVisible(), await page.getByLabel("Nama bucket").isVisible(), await page.getByRole("button", { name: "Kirim email uji ke saya" }).isVisible()]).toEqual([true, true, true]);
+  expect(await page.locator("#app button[aria-expanded]").evaluateAll((all: HTMLElement[]) => all.filter((button) => button.offsetParent).length)).toBe(0);
+  const [title, status, card] = await Promise.all([page.locator("#ai-settings-title"), page.getByText("Anthropic aktif"), page.getByRole("region", { name: "AI untuk caption" })].map((part: any) => part.boundingBox()));
+  expect([Math.abs(status.y - title.y) < 8, card.x + card.width - (status.x + status.width) < 30]).toEqual([true, true]);
+  expect(errors).toEqual([]);
+  await close();
+}, 90_000);
+
+test("Brand on a phone: rows that say what is filled in, a dot on what is missing, and the example within reach", async () => {
+  const { page, errors, close } = await open("brand", { width: 375, height: 667 });
+  expect((await cards(page)).slice(0, 4)).toEqual(["Logo Logo utama", "Gambar untuk desain tertentu 1 pose maskot", "Akun media sosial Instagram, Website", "Teks brand 2 dari 5 diisi"]);
+  expect([(await screens(page)) < 2, await overflow(page), await opened(page)]).toEqual([true, 0, []]);
+  await page.getByRole("button", { name: "Akun media sosial", exact: true }).click();
+  await page.getByLabel("TikTok").fill("@uji");
+  await page.getByRole("button", { name: "Akun media sosial", exact: true }).click();
+  // The row follows the draft; the bar at the bottom saves it.
+  expect((await cards(page))[2]).toBe("Akun media sosial Instagram, TikTok, Website");
+  expect(await page.getByRole("region", { name: "Simpan brand" }).isVisible()).toBe(true);
+  await page.getByRole("tab", { name: /Gaya/ }).click();
+  expect((await cards(page)).slice(0, 3)).toEqual(["Palet brand 2 warna", "Brand kit Default: Rubrik uji", "Font sendiri Belum ada"]);
+  expect([(await screens(page)) < 2, await overflow(page)]).toEqual([true, 0]);
+  await page.getByRole("button", { name: "Brand kit", exact: true }).click();
+  expect([await page.getByRole("article").count(), await page.getByRole("button", { name: "Brand kit baru" }).isVisible(), await overflow(page)]).toEqual([2, true, 0]);
+  // The buttons of a card do not fold it.
+  await page.getByRole("button", { name: "Brand kit baru" }).click();
+  await page.getByRole("dialog", { name: "Brand kit baru" }).waitFor();
+  expect(errors).toEqual([]);
+  await close();
+
+  const empty = await open("brand", { width: 375, height: 667, query: "&empty#brand-texts" });
+  await empty.page.getByLabel("Topik konten").waitFor();
+  expect(await opened(empty.page)).toEqual(["Teks brand"]);
+  expect((await cards(empty.page)).slice(0, 3)).toEqual(["Logo Belum ada", "Gambar untuk desain tertentu Belum ada, opsional", "Akun media sosial Belum ada"]);
+  const dots = (name: string) => empty.page.getByRole("region", { name, exact: true }).locator(".bg-amber-500").count();
+  expect([await dots("Logo"), await dots("Gambar untuk desain tertentu"), await dots("Akun media sosial")]).toEqual([1, 0, 1]);
+  await empty.page.getByRole("tab", { name: /Gaya/ }).click();
+  await empty.page.getByRole("button", { name: "Font sendiri", exact: true }).click();
+  // One way to add the first of something, in the empty place itself.
+  expect(await empty.page.getByRole("button", { name: "Unggah font" }).count()).toBe(1);
+  await empty.close();
 }, 90_000);
 
 test("Antrean proses: the content and how it went come first, the ID is folded", async () => {

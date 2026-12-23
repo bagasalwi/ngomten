@@ -66,3 +66,12 @@ test("one word for each thing", () => {
 test("nobody is asked to type the bold marks", () => {
   expect(said(/\*\*kata\*\*|dua bintang/).filter((line) => !line.startsWith("lib/components/builder/"))).toEqual([]);
 });
+
+test("a link into a settings page names a part that is there (a folded card opens for it)", () => {
+  const all = files.map((file) => code(file)).join("\n") + [...new Glob("lib/server/**/*.ts").scanSync(SRC)].map(code).join("\n");
+  const links = [...all.matchAll(/"\/(?:settings|brand|caption-profiles)(?:\?[\w=&]+)?#([\w-]+)"/g)].map((match) => match[1]);
+  // Status sistem, the dashboard's first steps and the editors lead to the card itself, not to the top of a long page.
+  expect(links.length).toBeGreaterThan(8);
+  expect([...new Set(links)].filter((id) => !new RegExp(`(?:\\bid|titleId)="${id}"`).test(all))).toEqual([]);
+  expect(lines(/href: "\/settings"/, ["lib/server/system-status.ts", "routes/dashboard/+page.svelte"])).toEqual([]);
+});

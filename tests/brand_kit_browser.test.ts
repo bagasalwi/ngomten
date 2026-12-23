@@ -95,7 +95,7 @@ test("Brand page: Identitas and Gaya tabs manage the brand and kits; editors app
     await page.getByRole("region", { name: "Logo", exact: true }).waitFor();
     // Pictures only some designs draw: six mascot poses and two logos, uploaded here.
     const designImages = page.getByRole("region", { name: "Gambar untuk desain tertentu" });
-    expect(await designImages.getByText("Belum ada").count()).toBe(2);
+    expect(await designImages.getByText("Belum ada", { exact: true }).count()).toBe(2);
     expect(await designImages.getByRole("button", { name: /Unggah/ }).count()).toBe(8);
     await page.screenshot({ path: `${shots}/brand-identitas-1440.png`, fullPage: true });
     // Editing the identity shows the save bar; Batalkan restores it.
@@ -145,6 +145,7 @@ test("Brand page: Identitas and Gaya tabs manage the brand and kits; editors app
     await page.waitForTimeout(200);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: `${shots}/brand-gaya-375.png`, fullPage: true });
+    await page.getByRole("button", { name: "Brand kit", exact: true }).click();
     await page.getByRole("button", { name: "Ubah brand kit" }).first().click();
     await page.getByRole("dialog", { name: "Ubah brand kit" }).waitFor();
     await page.waitForTimeout(300);

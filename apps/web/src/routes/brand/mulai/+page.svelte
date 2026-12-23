@@ -386,7 +386,7 @@
       <Card.Footer class="flex flex-wrap gap-2 border-t">
         <Button href="/content/new"><Icon name="plus" size={16} />Buat konten pertama</Button>
         <Button variant="outline" href="/dashboard">Ke dashboard</Button>
-        <Button variant="ghost" href="/brand">Teks lain di Brand</Button>
+        <Button variant="ghost" href="/brand#brand-texts">Teks lain di Brand</Button>
       </Card.Footer>
     </Card.Root>
   {:else}
@@ -537,7 +537,7 @@
                   <NativeSelect.Root id="setup-body-font" class="w-full" bind:value={style.bodyFont}>{#each EDITORIAL_FONT_OPTIONS as font (font.id)}<NativeSelect.Option value={font.id}>{font.label}</NativeSelect.Option>{/each}<WorkspaceFontOptions /></NativeSelect.Root>
                 </div>
               </div>
-              <span class={hint}>Punya font sendiri? Unggah di <a href="/brand?tab=gaya" target="_blank" rel="noopener" class="text-foreground underline underline-offset-2">Brand → Gaya</a>, lalu pilih di sini. Reels Card dan Highlight hanya memakai Inter, Arial, atau Georgia.</span>
+              <span class={hint}>Punya font sendiri? Unggah di <a href="/brand?tab=gaya#brand-fonts-title" target="_blank" rel="noopener" class="text-foreground underline underline-offset-2">Brand → Gaya</a>, lalu pilih di sini. Reels Card dan Highlight hanya memakai Inter, Arial, atau Georgia.</span>
             </fieldset>
 
           {:else if current.id === "desain"}

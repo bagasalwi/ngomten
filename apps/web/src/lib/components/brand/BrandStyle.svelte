@@ -1,10 +1,10 @@
 <script lang="ts">
   import EmptyState from "$lib/components/EmptyState.svelte";
+  import FoldCard from "$lib/components/FoldCard.svelte";
   import WorkspaceFontOptions from "$lib/components/WorkspaceFontOptions.svelte";
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import Icon from "$lib/components/Icon.svelte";
-  import * as Card from "$lib/components/ui/card/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
@@ -47,6 +47,9 @@
     { key: "accent", label: "Aksen", hint: "Kata tebal di judul.", fallback: "#AD171C" },
     { key: "ink", label: "Tinta", hint: "Teks judul.", fallback: "#000000" },
   ];
+
+  const palette = $derived(PALETTE.map((color) => brand[color.key]).filter(Boolean));
+  const defaultKit = $derived(kits.find((item) => item.isDefault));
 
   // --- Create / edit dialog ---
   let editorOpen = $state(false);
@@ -190,38 +193,31 @@
 {/snippet}
 
 <div class="grid min-w-0 gap-4">
-  <Card.Root role="region" aria-labelledby="brand-palette">
-    <Card.Header>
-      <Card.Title id="brand-palette">Palet brand</Card.Title>
-      <Card.Description>Tiga warna dasar. Jadi titik awal brand kit baru dan muncul sebagai pilihan warna di editor. Kosongkan untuk memakai warna template.</Card.Description>
-    </Card.Header>
-    <Card.Content class="grid gap-4 sm:grid-cols-3">
+  {#snippet paletteNote()}
+    {#if palette.length}<span class="flex items-center gap-1.5">{#each palette as color, index (index)}<span class="size-3.5 rounded-full border" style:background={color} aria-hidden="true"></span>{/each}<span class="ms-0.5">{palette.length} warna</span></span>{:else}Belum diatur{/if}
+  {/snippet}
+  <FoldCard title="Palet brand" titleId="brand-palette" note={paletteNote} description="Tiga warna dasar. Jadi titik awal brand kit baru dan muncul sebagai pilihan warna di editor. Kosongkan untuk memakai warna template.">
+    <div class="grid min-w-0 gap-4 sm:grid-cols-3">
       {#each PALETTE as color (color.key)}
         <div class="grid content-start gap-1.5">
           <HexColorControl label={color.label} value={brand[color.key] || color.fallback} on:change={(event) => (brand = { ...brand, [color.key]: event.detail })} />
           <span class="text-muted-foreground text-xs">{color.hint}{#if brand[color.key]}{" "}<button type="button" class="text-foreground underline underline-offset-4" onclick={() => (brand = { ...brand, [color.key]: "" })}>Kosongkan</button>{:else}{" "}Belum diatur.{/if}</span>
         </div>
       {/each}
-    </Card.Content>
-  </Card.Root>
-
-  <section class="grid gap-3" aria-labelledby="brand-kits-title">
-    <div class="flex flex-wrap items-end justify-between gap-3">
-      <div class="grid gap-0.5">
-        <h2 id="brand-kits-title" class="text-base font-semibold">Brand kit</h2>
-        <p class="text-muted-foreground text-sm">Paket gaya siap pakai. Yang <strong class="text-foreground font-medium">default</strong> otomatis dipakai konten baru; konten lain bisa memilih dari menu editor.</p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <!-- With no kit yet this is the empty state's button. -->
-        {#if kits.length}<Button variant="outline" size="sm" onclick={fromPalette}><Icon name="palette" size={15} />Dari palet brand</Button>{/if}
-        <Button size="sm" onclick={() => openEditor(undefined, undefined, "")}><Icon name="plus" size={15} />Brand kit baru</Button>
-      </div>
     </div>
+  </FoldCard>
 
+  {#snippet kitDescription()}Paket gaya siap pakai. Yang <strong class="text-foreground font-medium">default</strong> otomatis dipakai konten baru; konten lain bisa memilih dari menu editor.{/snippet}
+  {#snippet kitActions()}
+    <!-- With no kit yet this is the empty state's button. -->
+    {#if kits.length}<Button variant="outline" size="sm" onclick={fromPalette}><Icon name="palette" size={15} />Dari palet brand</Button>{/if}
+    <Button size="sm" onclick={() => openEditor(undefined, undefined, "")}><Icon name="plus" size={15} />Brand kit baru</Button>
+  {/snippet}
+  <FoldCard title="Brand kit" titleId="brand-kits-title" note={defaultKit ? `Default: ${defaultKit.name}` : kits.length ? `${kits.length} brand kit` : "Belum ada"} description={kitDescription} actions={kitActions}>
     {#if loadError}<Alert.Root variant="destructive"><Icon name="x-circle" /><Alert.Description>{loadError}</Alert.Description></Alert.Root>{/if}
 
     {#if kits.length}
-      <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-3">
         {#each kits as record (record.id)}
           <article class="box-flush flex flex-col" aria-label={`Brand kit ${record.name}`}>
             <div class="grid flex-1 content-start gap-3 p-3">
@@ -247,9 +243,9 @@
         {/each}
       </div>
     {:else if !loadError}
-      <EmptyState card icon="palette" text="Belum ada brand kit untuk rubrik atau kampanye."><Button variant="outline" onclick={fromPalette}><Icon name="palette" />Dari palet brand</Button></EmptyState>
+      <EmptyState icon="palette" text="Belum ada brand kit untuk rubrik atau kampanye." class="py-4"><Button variant="outline" onclick={fromPalette}><Icon name="palette" />Dari palet brand</Button></EmptyState>
     {/if}
-  </section>
+  </FoldCard>
 </div>
 
 <Dialog.Root bind:open={editorOpen}>

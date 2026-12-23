@@ -75,7 +75,7 @@
   // Siapkan workspace (admins): three first steps; hidden for good with "Sembunyikan" (this browser).
   const brand = $derived(($page.data?.brand || {}) as Record<string, string>);
   const setupSteps = $derived(data.setup ? [
-    ...(data.setup.aiReady === false ? [{ key: "ai", done: false, label: "Atur AI", hint: "Provider dan API key untuk caption, judul, dan saran AI. Tanpa ini caption tidak dibuat.", href: "/settings", action: "Atur" }] : []),
+    ...(data.setup.aiReady === false ? [{ key: "ai", done: false, label: "Atur AI", hint: "Provider dan API key untuk caption, judul, dan saran AI. Tanpa ini caption tidak dibuat.", href: "/settings#ai-settings-title", action: "Atur" }] : []),
     { key: "brand", done: Boolean(brand.primaryLogoUrl && (brand.instagram || brand.tiktok || brand.website)), label: "Siapkan brand", hint: "Logo, warna, font, desain, dan gaya caption dalam enam langkah singkat.", href: "/brand/mulai", action: "Mulai" },
     ...(data.setup.publishingAvailable ? [{ key: "account", done: data.setup.accountConnected, label: "Hubungkan akun publikasi", hint: "Instagram atau TikTok, supaya hasil render bisa langsung diposting.", href: "/publishing/mulai", action: "Hubungkan" }] : []),
     { key: "content", done: data.setup.hasContent, label: "Buat konten pertama", hint: "Tempel link, unggah media, atau tulis naskah.", href: "/content/new", action: "Buat konten" },

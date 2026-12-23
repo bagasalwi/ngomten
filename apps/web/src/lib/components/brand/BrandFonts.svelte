@@ -4,8 +4,8 @@
   import { toast } from "svelte-sonner";
   import { customFontStack } from "@ngomten/template-engine";
   import EmptyState from "$lib/components/EmptyState.svelte";
+  import FoldCard from "$lib/components/FoldCard.svelte";
   import Icon from "$lib/components/Icon.svelte";
-  import * as Card from "$lib/components/ui/card/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
@@ -94,41 +94,36 @@
 
 <input bind:this={fileInput} type="file" class="hidden" multiple accept=".woff2,.woff,.ttf,.otf,font/woff2,font/woff,font/ttf,font/otf" onchange={(event) => void upload(event.currentTarget.files)} data-testid="font-file-input" />
 
-<Card.Root data-testid="brand-fonts">
-  <Card.Header class="flex flex-wrap items-start justify-between gap-3">
-    <div class="grid gap-1">
-      <Card.Title>Font sendiri</Card.Title>
-      <Card.Description>Unggah font merek (WOFF2, WOFF, TTF, atau OTF, sampai 5 MB). Tiap file jadi satu pilihan di semua menu font: brand kit, editor, dan template builder. Unggah gaya tebal dan tipis sebagai file terpisah.</Card.Description>
-    </div>
-    {#if isAdmin}
-      <Button variant="outline" size="sm" onclick={() => fileInput?.click()} disabled={uploading > 0} data-testid="font-upload">
-        <Icon name={uploading ? "loader" : "upload"} class={uploading ? "animate-spin" : ""} />{uploading ? `Mengunggah ${uploading}…` : "Unggah font"}
-      </Button>
-    {/if}
-  </Card.Header>
-  <Card.Content>
-    {#if fonts.length === 0}
-      <EmptyState icon="type" text="Belum ada font sendiri; pastikan lisensinya mengizinkan pemakaian di web." class="py-4" />
-    {:else}
-      <ul class="box-flush divide-y" data-testid="font-list">
-        {#each fonts as font (font.id)}
-          <li class="flex flex-wrap items-center gap-3 px-4 py-3">
-            <div class="grid min-w-0 flex-1 basis-56 gap-0.5">
-              <span class="truncate text-xl leading-tight" style:font-family={customFontStack(font.id)} title={font.name}>{font.name}</span>
-              <span class="text-muted-foreground text-xs tabular-nums">{font.format.toUpperCase()} · {kb(font.sizeBytes)}</span>
+{#snippet uploadButton()}
+  <Button variant="outline" size="sm" onclick={() => fileInput?.click()} disabled={uploading > 0} data-testid="font-upload">
+    <Icon name={uploading ? "loader" : "upload"} class={uploading ? "animate-spin" : ""} />{uploading ? `Mengunggah ${uploading}…` : "Unggah font"}
+  </Button>
+{/snippet}
+
+<!-- With no font yet the button stands in the empty place itself. -->
+<FoldCard title="Font sendiri" titleId="brand-fonts-title" note={fonts.length ? `${fonts.length} font` : "Belum ada"} actions={isAdmin && fonts.length ? uploadButton : undefined} data-testid="brand-fonts"
+  description="Unggah font merek (WOFF2, WOFF, TTF, atau OTF, sampai 5 MB). Tiap file jadi satu pilihan di semua menu font: brand kit, editor, dan template builder. Unggah gaya tebal dan tipis sebagai file terpisah.">
+  {#if fonts.length === 0}
+    <EmptyState icon="type" text="Belum ada font sendiri; pastikan lisensinya mengizinkan pemakaian di web." class="py-4">{#if isAdmin}{@render uploadButton()}{/if}</EmptyState>
+  {:else}
+    <ul class="box-flush divide-y" data-testid="font-list">
+      {#each fonts as font (font.id)}
+        <li class="flex flex-wrap items-center gap-3 px-4 py-3">
+          <div class="grid min-w-0 flex-1 basis-56 gap-0.5">
+            <span class="truncate text-xl leading-tight" style:font-family={customFontStack(font.id)} title={font.name}>{font.name}</span>
+            <span class="text-muted-foreground text-xs tabular-nums">{font.format.toUpperCase()} · {kb(font.sizeBytes)}</span>
+          </div>
+          {#if isAdmin}
+            <div class="flex items-center gap-1">
+              <Button variant="ghost" size="sm" onclick={() => askRename(font)}><Icon name="edit" />Ganti nama</Button>
+              <Button variant="ghost" size="icon-sm" class="text-muted-foreground hover:text-destructive" onclick={() => void remove(font)} disabled={busyId === font.id} aria-label={`Hapus font ${font.name}`}><Icon name={busyId === font.id ? "loader" : "trash"} class={busyId === font.id ? "animate-spin" : ""} /></Button>
             </div>
-            {#if isAdmin}
-              <div class="flex items-center gap-1">
-                <Button variant="ghost" size="sm" onclick={() => askRename(font)}><Icon name="edit" />Ganti nama</Button>
-                <Button variant="ghost" size="icon-sm" class="text-muted-foreground hover:text-destructive" onclick={() => void remove(font)} disabled={busyId === font.id} aria-label={`Hapus font ${font.name}`}><Icon name={busyId === font.id ? "loader" : "trash"} class={busyId === font.id ? "animate-spin" : ""} /></Button>
-              </div>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    {/if}
-  </Card.Content>
-</Card.Root>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  {/if}
+</FoldCard>
 
 <Dialog.Root bind:open={renameOpen}>
   <Dialog.Content class="sm:max-w-sm">

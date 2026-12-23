@@ -102,7 +102,7 @@
         <div class="text-muted-foreground grid gap-1 text-sm">
           <p role="status"><strong class="text-foreground font-semibold tabular-nums">{data.templates.length - withOwn}</strong> template ikut ukuran umum{#if withOwn}, <strong class="text-foreground font-semibold tabular-nums">{withOwn}</strong> punya ukuran sendiri dan tidak ikut berubah{/if}.</p>
           {#if data.kitWithSize}<p class="text-amber-700 dark:text-amber-400">Brand kit default “{data.kitWithSize}” punya ukuran logo sendiri. Reels baru memakai ukuran dari brand kit itu.</p>{/if}
-          {#if !$brand.primaryLogoUrl}<p>Workspace ini belum punya logo. <a class="text-foreground underline underline-offset-4" href="/brand">Unggah di Brand</a></p>{/if}
+          {#if !$brand.primaryLogoUrl}<p>Workspace ini belum punya logo. <a class="text-foreground underline underline-offset-4" href="/brand#brand-logos">Unggah di Brand</a></p>{/if}
         </div>
       </div>
       </Card.Content>

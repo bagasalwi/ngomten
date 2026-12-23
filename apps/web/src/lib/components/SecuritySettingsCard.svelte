@@ -1,9 +1,8 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
+  import FoldCard from "$lib/components/FoldCard.svelte";
   import Icon from "$lib/components/Icon.svelte";
-  import StatusBadge from "$lib/components/StatusBadge.svelte";
-  import * as Card from "$lib/components/ui/card/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
@@ -47,14 +46,8 @@
   }
 </script>
 
-<Card.Root class="gap-0 py-0" role="region" aria-labelledby="security-title">
-  <Card.Header class="flex flex-wrap items-start gap-3 border-b py-4">
-    <div class="grid gap-1.5">
-      <Card.Title id="security-title">Akun &amp; keamanan</Card.Title>
-      <Card.Description>Email untuk Lupa password, undangan anggota, dan pemberitahuan masuk dari perangkat baru.</Card.Description>
-    </div>
-    <StatusBadge class="ml-auto" tone={mail.enabled ? "success" : "neutral"} label={mail.enabled ? "Email aktif" : "Email belum diatur"} />
-  </Card.Header>
+<FoldCard flush title="Akun & keamanan" titleId="security-title" status={mail.enabled ? { tone: "success", label: "Email aktif" } : { label: "Email belum diatur" }}
+  description="Email untuk Lupa password, undangan anggota, dan pemberitahuan masuk dari perangkat baru.">
   <div class="divide-y">
     <div class="grid gap-2 px-(--card-spacing) py-4" data-testid="security-mail">
       {#if mail.enabled}
@@ -66,10 +59,10 @@
     </div>
     <div class="flex items-start justify-between gap-4 px-(--card-spacing) py-4">
       <div class="grid gap-1">
-        <Label for="require-two-factor">Wajibkan verifikasi dua langkah untuk App Admin</Label>
+        <Label for="require-two-factor" class="leading-snug">Wajibkan verifikasi dua langkah untuk App Admin</Label>
         <p class="text-muted-foreground text-xs">App Admin yang belum mengaktifkannya diminta menyiapkannya sebelum bisa membuka halaman lain.</p>
       </div>
       <Switch id="require-two-factor" checked={required} disabled={saving} onCheckedChange={setRequired} data-testid="require-two-factor" />
     </div>
   </div>
-</Card.Root>
+</FoldCard>

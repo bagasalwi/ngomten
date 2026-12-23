@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FoldCard from "$lib/components/FoldCard.svelte";
   import Icon from "$lib/components/Icon.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
   import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
@@ -42,6 +43,16 @@
     { key: "youtube", label: "YouTube", icon: "youtube", placeholder: "@namamedia", optional: true },
     { key: "x", label: "X", icon: "x", placeholder: "@namamedia", optional: true },
   ];
+  // What each card holds, for its row on a phone. What every design needs has a dot while it is missing.
+  const logoNote = $derived(!brand.primaryLogoUrl ? "Belum ada" : brand.secondaryLogoUrl ? "Logo utama dan logo kedua" : "Logo utama");
+  const designNote = $derived.by(() => {
+    const poses = MASCOT_POSES.filter((pose) => brand[pose.key]).length, logos = DESIGN_LOGOS.filter((slot) => brand[slot.key]).length;
+    return [poses ? `${poses} pose maskot` : "", logos ? `${logos} logo` : ""].filter(Boolean).join(", ") || "Belum ada, opsional";
+  });
+  const accounts = $derived(HANDLES.filter((handle) => brand[handle.key]).map((handle) => handle.label));
+  const socialNote = $derived(accounts.join(", ") || (brand.socialFooterUrl ? "Gambar footer" : "Belum ada"));
+  const TEXTS = ["watermark", "tagline", "byline", "topic", "category"] as const;
+  const textNote = $derived(`${TEXTS.filter((key) => brand[key]).length} dari ${TEXTS.length} diisi`);
   const socialsPreview = $derived(brandSocialFooterHtml(brand, { fontSize: "14px", color: "currentColor", justify: "flex-start" }));
 
   async function upload(event: Event, key: UrlKey) {
@@ -71,12 +82,8 @@
 {/snippet}
 
 <div class="grid min-w-0 gap-4">
-  <Card.Root role="region" aria-labelledby="brand-logos">
-    <Card.Header>
-      <Card.Title id="brand-logos">Logo</Card.Title>
-      <Card.Description>PNG transparan, WebP, atau SVG. Dicek di latar terang dan gelap.</Card.Description>
-    </Card.Header>
-    <Card.Content class="grid gap-6">
+  <FoldCard title="Logo" titleId="brand-logos" note={logoNote} tone={brand.primaryLogoUrl ? undefined : "warning"} description="PNG transparan, WebP, atau SVG. Dicek di latar terang dan gelap.">
+    <div class="grid min-w-0 gap-6">
       {#each LOGO_SLOTS as slot (slot.key)}
         {@const url = brand[slot.key]}
         <div class="grid items-start gap-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
@@ -102,15 +109,11 @@
           </div>
         </div>
       {/each}
-    </Card.Content>
-  </Card.Root>
+    </div>
+  </FoldCard>
 
-  <Card.Root role="region" aria-labelledby="brand-design-images">
-    <Card.Header>
-      <Card.Title id="brand-design-images">Gambar untuk desain tertentu</Card.Title>
-      <Card.Description>Opsional. Disimpan di workspace ini saja dan dipakai semua konten dengan desain itu.</Card.Description>
-    </Card.Header>
-    <Card.Content class="grid gap-6">
+  <FoldCard title="Gambar untuk desain tertentu" titleId="brand-design-images" note={designNote} description="Opsional. Disimpan di workspace ini saja dan dipakai semua konten dengan desain itu.">
+    <div class="grid min-w-0 gap-6">
       <div class="grid gap-3">
         <div class="grid gap-0.5">
           <span class="text-sm font-medium">Maskot</span>
@@ -153,15 +156,12 @@
           </div>
         </div>
       {/each}
-    </Card.Content>
-  </Card.Root>
+    </div>
+  </FoldCard>
 
-  <Card.Root role="region" aria-labelledby="brand-socials">
-    <Card.Header>
-      <Card.Title id="brand-socials">Akun media sosial</Card.Title>
-      <Card.Description>Tampil di footer “Media sosial resmi”. Instagram juga jadi teks footer bawaan.</Card.Description>
-    </Card.Header>
-    <Card.Content class="grid gap-4 sm:grid-cols-2">
+  <FoldCard title="Akun media sosial" titleId="brand-socials" note={socialNote} tone={accounts.length || brand.socialFooterUrl ? undefined : "warning"}
+    description="Tampil di footer “Media sosial resmi”. Instagram juga jadi teks footer bawaan.">
+    <div class="grid min-w-0 gap-4 sm:grid-cols-2">
       {#each HANDLES as handle (handle.key)}
         <div class="grid gap-2">
           <Label for={`brand-${handle.key}`}>{handle.label}{#if handle.optional}<span class="text-muted-foreground font-normal"> (opsional)</span>{/if}</Label>
@@ -171,32 +171,30 @@
           </div>
         </div>
       {/each}
-    </Card.Content>
-    <Card.Footer class="grid gap-3 border-t">
-      <div class="grid gap-0.5">
-        <span class="text-sm font-medium">Footer media sosial</span>
-        <span class={hint}>{brand.socialFooterUrl ? "Memakai gambar footer unggahan." : "Dibuat otomatis dari akun di atas. Unggah gambar bila media punya desain footer sendiri."}</span>
-      </div>
-      {#if brand.socialFooterUrl}
-        <div class="flex min-h-11 items-center overflow-x-auto rounded-md border bg-white px-3 py-2 text-black"><img class="max-h-7 max-w-full object-contain" src={brand.socialFooterUrl} alt="Gambar footer media sosial" /></div>
-      {:else if socialsPreview}
-        <div class="flex min-h-11 items-center overflow-x-auto rounded-md border bg-white px-3 py-2 text-black" aria-label="Contoh footer otomatis">{@html socialsPreview}</div>
-      {:else}
-        <p class="text-muted-foreground text-sm">Isi minimal satu akun agar footer tampil.</p>
-      {/if}
-      <div class="flex flex-wrap gap-2">
-        {@render uploadButton("socialFooterUrl", "Unggah gambar footer", "Ganti gambar footer")}
-        {#if brand.socialFooterUrl}<Button variant="ghost" size="sm" onclick={() => (brand = { ...brand, socialFooterUrl: "" })}>Pakai footer otomatis</Button>{/if}
-      </div>
-    </Card.Footer>
-  </Card.Root>
+    </div>
+    {#snippet footer()}
+      <Card.Footer class="grid gap-3 border-t">
+        <div class="grid gap-0.5">
+          <span class="text-sm font-medium">Footer media sosial</span>
+          <span class={hint}>{brand.socialFooterUrl ? "Memakai gambar footer unggahan." : "Dibuat otomatis dari akun di atas. Unggah gambar bila media punya desain footer sendiri."}</span>
+        </div>
+        {#if brand.socialFooterUrl}
+          <div class="flex min-h-11 items-center overflow-x-auto rounded-md border bg-white px-3 py-2 text-black"><img class="max-h-7 max-w-full object-contain" src={brand.socialFooterUrl} alt="Gambar footer media sosial" /></div>
+        {:else if socialsPreview}
+          <div class="flex min-h-11 items-center overflow-x-auto rounded-md border bg-white px-3 py-2 text-black" aria-label="Contoh footer otomatis">{@html socialsPreview}</div>
+        {:else}
+          <p class="text-muted-foreground text-sm">Isi minimal satu akun agar footer tampil.</p>
+        {/if}
+        <div class="flex flex-wrap gap-2">
+          {@render uploadButton("socialFooterUrl", "Unggah gambar footer", "Ganti gambar footer")}
+          {#if brand.socialFooterUrl}<Button variant="ghost" size="sm" onclick={() => (brand = { ...brand, socialFooterUrl: "" })}>Pakai footer otomatis</Button>{/if}
+        </div>
+      </Card.Footer>
+    {/snippet}
+  </FoldCard>
 
-  <Card.Root role="region" aria-labelledby="brand-texts">
-    <Card.Header>
-      <Card.Title id="brand-texts">Teks brand</Card.Title>
-      <Card.Description>Teks yang muncul di template dan caption bila desain tidak mengisinya sendiri.</Card.Description>
-    </Card.Header>
-    <Card.Content class="grid gap-4 sm:grid-cols-2">
+  <FoldCard title="Teks brand" titleId="brand-texts" note={textNote} description="Teks yang muncul di template dan caption bila desain tidak mengisinya sendiri.">
+    <div class="grid min-w-0 gap-4 sm:grid-cols-2">
       <div class="grid gap-2">
         <Label for="brand-watermark">Watermark</Label>
         <Input id="brand-watermark" class="uppercase" maxlength={BRAND_LIMITS.watermark} placeholder="NAMAMEDIA" bind:value={brand.watermark} />
@@ -222,6 +220,6 @@
         <Input id="brand-category" maxlength={BRAND_LIMITS.category} placeholder="Contoh: Info" bind:value={brand.category} />
         <span class={hint}>Kategori pertama di setiap caption, mis. “{brand.category || "Info"}, Berita”.</span>
       </div>
-    </Card.Content>
-  </Card.Root>
+    </div>
+  </FoldCard>
 </div>

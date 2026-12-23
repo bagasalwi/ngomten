@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { toast } from "svelte-sonner";
+  import FoldCard from "$lib/components/FoldCard.svelte";
   import Icon from "$lib/components/Icon.svelte";
-  import StatusBadge, { type StatusTone } from "$lib/components/StatusBadge.svelte";
+  import type { StatusTone } from "$lib/components/StatusBadge.svelte";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -25,13 +26,15 @@
   /** This page started or watched a run: when it ends well, the page's own code is old. */
   let watched = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** Folded on a phone; a run going on, or one that failed, is open by itself. */
+  let open = $state(false);
 
   const running = $derived(info?.run?.state === "running" || starting);
   const blocker = $derived(info ? updateBlocker(info) : "");
   const steps = $derived(shownSteps(Boolean(info?.migrations.length || info?.run?.migrations.length || info?.run?.backup || info?.run?.step === "backup" || info?.run?.step === "migrate")));
   const stepAt = $derived(info?.run ? steps.findIndex(([id]) => id === info!.run!.step) : -1);
   const badge = $derived.by((): { tone: StatusTone; label: string } => {
-    if (!info) return { tone: "neutral", label: "Memuat" };
+    if (!info) return loadError ? { tone: "danger", label: "Tidak bisa dimuat" } : { tone: "neutral", label: "Memuat" };
     if (running) return { tone: "info", label: "Sedang diperbarui" };
     if (!info.enabled) return { tone: "neutral", label: "Belum diaktifkan" };
     if (info.incoming.length) return { tone: "warning", label: `${info.incoming.length} perubahan baru` };
@@ -107,20 +110,13 @@
 
   onMount(async () => {
     await load();
+    if (info?.run?.state === "running" || info?.run?.state === "failed") open = true;
     if (info?.run?.state === "running") { watched = true; watch(); }
   });
   onDestroy(() => clearTimeout(timer));
 </script>
 
-<Card.Root class="gap-0 py-0" role="region" aria-labelledby="update-title" data-testid="app-update">
-  <Card.Header class="flex flex-wrap items-start gap-3 border-b py-4">
-    <div class="grid gap-1.5">
-      <Card.Title id="update-title">Pembaruan aplikasi</Card.Title>
-      <Card.Description>Ambil versi terbaru dari repositori, bangun ulang, lalu nyalakan lagi layanannya.</Card.Description>
-    </div>
-    <StatusBadge class="ml-auto" tone={badge.tone} label={badge.label} />
-  </Card.Header>
-
+<FoldCard flush bind:open title="Pembaruan aplikasi" titleId="update-title" status={badge} data-testid="app-update" description="Ambil versi terbaru dari repositori, bangun ulang, lalu nyalakan lagi layanannya.">
   {#if !info}
     <p class="text-muted-foreground px-(--card-spacing) py-4 text-sm" role={loadError ? "alert" : "status"}>{loadError || "Memuat status pembaruan…"}</p>
   {:else}
@@ -212,7 +208,7 @@
     </div>
 
     {#if info.enabled && !info.unavailable && !running}
-      <Card.Footer class="flex flex-col gap-2 border-t py-4 sm:flex-row sm:justify-end">
+      <Card.Footer class="flex flex-col gap-2 border-t py-4 max-sm:items-stretch sm:flex-row sm:justify-end">
         <Button variant="outline" onclick={check} disabled={checking} data-testid="update-check"><Icon name={checking ? "loader" : "refresh"} class={checking ? "is-spinning" : ""} />{checking ? "Memeriksa…" : "Periksa pembaruan"}</Button>
         {#if info.incoming.length && !blocker}
           <Button onclick={update} disabled={checking} data-testid="update-run"><Icon name="download" />Perbarui sekarang</Button>
@@ -220,4 +216,4 @@
       </Card.Footer>
     {/if}
   {/if}
-</Card.Root>
+</FoldCard>
