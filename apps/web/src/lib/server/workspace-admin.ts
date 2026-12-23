@@ -91,7 +91,7 @@ export async function membershipsByUser(userIds: string[]) {
 }
 
 /**
- * Templates a new workspace starts with (the rest stays one click away in "Tambah dari bank"):
+ * Templates a new workspace starts with (the rest is ticked in Template → Pilih template):
  * the Classic White reel and the main image designs. They include every format's default
  * template (output-formats.ts DEFAULT_OUTPUT_TEMPLATE and the worker's automatic drafts), so
  * "Buat juga", uploads and monitors work from day one, and they need no setup beyond the brand.

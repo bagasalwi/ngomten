@@ -3,11 +3,12 @@
   import { page } from "$app/stores";
   import { toast } from "svelte-sonner";
   import { confirmAction } from "$lib/confirm.svelte";
-  import { imageDesignForTemplate, easyImageTemplate, getBuiltInTemplateDefaults, isReelsCoverTemplate } from "@ngomten/template-engine";
+  import { imageDesignForTemplate, easyImageTemplate, isReelsCoverTemplate } from "@ngomten/template-engine";
   import TemplatePreview from "$lib/components/TemplatePreview.svelte";
   import LayerTemplatePreview from "$lib/components/builder/LayerTemplatePreview.svelte";
   import { DESIGN_IMAGE_ACCEPT, LAYER_FORMATS, MAX_LAYER_PAGES, layerDocFromImages, resizeLayerDoc, type LayerDoc, type LayerFormat } from "@ngomten/template-engine";
   import { designNameFromFile, uploadDesignImages } from "$lib/design-images";
+  import { TEMPLATE_FORMATS, templateFormat, templateFormatLabel, templateSize } from "$lib/template-catalog";
   import Icon from "$lib/components/Icon.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import Segmented from "$lib/components/Segmented.svelte";
@@ -22,15 +23,12 @@
 
   type Row = { id: string; name: string; bankName: string; displayName: string | null; type: string; isActive: boolean; bankActive: boolean; isEnabled: boolean; sort: number; defaultConfig: Record<string, any> };
   const templates = $derived((data.templates || []) as Row[]);
-  // This workspace's templates (in its order) and the rest of the bank it may add.
+  // This workspace's templates (in its order) and how many more the bank has (Pilih template).
   const mine = $derived(templates.filter((template) => template.isEnabled));
   const addable = $derived(templates.filter((template) => !template.isEnabled && template.bankActive));
 
-  const FORMATS = [{ value: "all", label: "Semua" }, { value: "carousel", label: "Gambar & carousel" }, { value: "video", label: "Video & reels" }];
   let filter = $state("all");
-  /** Reels covers are stored as image templates but belong with video (the Reels editor's Cover panel). */
-  const formatOf = (template: { id: string; type: string }) => (isReelsCoverTemplate(template.id) ? "video" : template.type);
-  const visible = $derived(mine.filter((template) => filter === "all" || formatOf(template) === filter));
+  const visible = $derived(mine.filter((template) => filter === "all" || templateFormat(template) === filter));
   let busy = $state("");
 
   async function call(url: string, method: string, body: unknown) {
@@ -134,12 +132,6 @@
     }
   }
 
-  let bankOpen = $state(false);
-  let bankFilter = $state("all");
-  const bankVisible = $derived(addable.filter((template) => bankFilter === "all" || formatOf(template) === bankFilter));
-  const dims = (template: Row) => { const d = { ...getBuiltInTemplateDefaults(template.id), ...template.defaultConfig }; return { w: Number(d.width) || 1080, h: Number(d.height) || (template.type === "video" ? 1920 : 1350) }; };
-  const size = (template: Row) => { const d = { ...getBuiltInTemplateDefaults(template.id), ...template.defaultConfig }; return `${d.width || 1080} × ${d.height || (template.type === "video" ? 1920 : 1350)}`; };
-  const formatLabel = (template: Row) => (isReelsCoverTemplate(template.id) ? "Cover Reels" : template.type === "carousel" ? "Gambar & carousel" : "Video & reels");
 </script>
 
 <svelte:head><title>Template · Ngomten</title></svelte:head>
@@ -148,7 +140,7 @@
   <PageHeader title="Template" description={`Template yang dipakai ${$page.data.workspace?.name || "workspace ini"}. Creator hanya melihat template di daftar ini, dengan urutan dan nama di sini. Default template disimpan dari editor (menu ⋯ → “Jadikan default template”) dan bisa dikembalikan ke bawaan dari menu ⋯ kartunya di sini.`}>
     {#snippet actions()}
       <Button variant="outline" href="/brand"><Icon name="brand" />Brand &amp; brand kit</Button>
-      <Button onclick={() => (bankOpen = true)}><Icon name="add-template" />Tambah dari bank</Button>
+      <Button href="/templates/pilih"><Icon name="add-template" />Pilih template</Button>
     {/snippet}
   </PageHeader>
 
@@ -204,7 +196,7 @@
 
   <h2 class="text-base font-semibold">Template bawaan</h2>
   <div class="flex flex-wrap items-center gap-2">
-    <Segmented label="Filter format template" items={FORMATS} bind:value={filter} />
+    <Segmented label="Filter format template" items={TEMPLATE_FORMATS} bind:value={filter} />
     <span class="text-muted-foreground ml-auto text-sm tabular-nums">{mine.length} template aktif · {addable.length} lagi di bank</span>
   </div>
 
@@ -216,11 +208,11 @@
         <article class="bg-card flex flex-col overflow-hidden rounded-xl border" aria-label={`Template ${template.name}`}>
           <!-- Same preview height on every card; the width follows the format (9:16 or 4:5). -->
           <div class="bg-muted pointer-events-none grid h-72 place-items-center border-b p-4">
-            <div class="catalog-frame h-full max-w-full overflow-hidden rounded-lg" style:aspect-ratio={`${dims(template).w} / ${dims(template).h}`}><TemplatePreview {template} /></div>
+            <div class="catalog-frame h-full max-w-full overflow-hidden rounded-lg" style:aspect-ratio={`${templateSize(template).w} / ${templateSize(template).h}`}><TemplatePreview {template} /></div>
           </div>
           <div class="grid flex-1 content-start gap-1 p-4">
             <h2 class="font-semibold">{template.name}</h2>
-            <p class="text-muted-foreground text-xs">{formatLabel(template)} · {size(template)}{#if template.displayName} · bank: {template.bankName}{/if}</p>
+            <p class="text-muted-foreground text-xs">{templateFormatLabel(template)} · {templateSize(template).w} × {templateSize(template).h}{#if template.displayName} · bank: {template.bankName}{/if}</p>
             {#if !template.bankActive}<p class="text-xs text-amber-700 dark:text-amber-400">Dinonaktifkan di bank oleh App Admin; tidak bisa dipilih untuk output baru.</p>{/if}
           </div>
           <!-- One row: the main action, everything else (rename, order, remove) in the menu. -->
@@ -250,39 +242,12 @@
       <Empty.Header>
         <Empty.Media variant="icon"><Icon name="templates" /></Empty.Media>
         <Empty.Title>{mine.length ? "Tidak ada template untuk format ini" : "Belum ada template di workspace ini"}</Empty.Title>
-        <Empty.Description>Tambahkan template dari bank template. Creator hanya bisa memakai template yang ada di sini.</Empty.Description>
+        <Empty.Description>Pilih dulu template dari bank. Creator hanya bisa memakai template yang ada di sini.</Empty.Description>
       </Empty.Header>
-      <Empty.Content><Button variant="outline" onclick={() => (bankOpen = true)}><Icon name="add-template" />Tambah dari bank</Button></Empty.Content>
+      <Empty.Content><Button variant="outline" href="/templates/pilih"><Icon name="add-template" />Pilih template</Button></Empty.Content>
     </Empty.Root>
   {/if}
 </div>
-
-<Dialog.Root bind:open={bankOpen}>
-  <Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
-    <Dialog.Header><Dialog.Title>Tambah dari bank template</Dialog.Title></Dialog.Header>
-    <Segmented label="Filter format bank" items={FORMATS} bind:value={bankFilter} />
-    {#if bankOpen}
-      {#if bankVisible.length}
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {#each bankVisible as template (template.id)}
-            <article class="bg-card flex flex-col overflow-hidden rounded-xl border" aria-label={`Bank ${template.name}`}>
-              <!-- The template's own shape (9:16 covers too), fitted in the card like the workspace list. -->
-              <div class="bg-muted pointer-events-none grid h-72 place-items-center border-b p-4"><div class="catalog-frame h-full max-w-full overflow-hidden rounded-lg" style:aspect-ratio={`${dims(template).w} / ${dims(template).h}`}><TemplatePreview {template} baseWidth={200} /></div></div>
-              <div class="grid gap-1 p-4">
-                <h3 class="font-semibold">{template.bankName}</h3>
-                <p class="text-muted-foreground text-xs">{formatLabel(template)} · {size(template)}</p>
-              </div>
-              <div class="mt-auto border-t p-3"><Button variant="outline" class="w-full" disabled={busy === template.id} onclick={() => add(template)}><Icon name="plus" />{busy === template.id ? "Menambahkan…" : "Tambah"}</Button></div>
-            </article>
-          {/each}
-        </div>
-      {:else}
-        <p class="text-muted-foreground text-sm">Semua template aktif di bank sudah ada di workspace ini.</p>
-      {/if}
-    {/if}
-    <Dialog.Footer><Button variant="outline" onclick={() => (bankOpen = false)}>Selesai</Button></Dialog.Footer>
-  </Dialog.Content>
-</Dialog.Root>
 
 <Dialog.Root bind:open={renameOpen}>
   <Dialog.Content>

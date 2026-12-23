@@ -7,9 +7,10 @@ import { requireWorkspaceAdmin } from "$lib/server/workspace";
 import { setWorkspaceTemplateEnabled } from "$lib/server/workspace-templates";
 
 /**
- * Workspace admins add a bank template to their workspace ("Tambah dari bank", isEnabled true)
- * or remove it (false). Removing keeps the workspace's saved defaults and name, so adding it back
- * restores them. Only templates the App Admin has active in the bank can be added.
+ * Workspace admins remove one template from their workspace ("Hapus dari workspace", isEnabled
+ * false) or add it back (true, the toast's Urungkan); PUT /api/templates/enabled chooses many at
+ * once. Removing keeps the workspace's saved defaults and name, so adding it back restores them.
+ * Only templates the App Admin has active in the bank can be added.
  */
 export const PATCH: RequestHandler = async ({ locals, params, request, url }) => {
   const { workspace } = requireWorkspaceAdmin(locals);

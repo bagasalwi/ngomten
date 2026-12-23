@@ -85,6 +85,7 @@ const cases: Case[] = [
   { level: "workspaceAdmin", name: "PUT /api/brand", load: () => import("../apps/web/src/routes/api/brand/+server"), method: "PUT", path: "/api/brand", body: { brand: { accent: "red" } } },
   { level: "workspaceAdmin", name: "POST /api/caption-profiles", load: () => import("../apps/web/src/routes/api/caption-profiles/+server"), method: "POST", path: "/api/caption-profiles" },
   { level: "workspaceAdmin", name: "PATCH /api/templates/[id]", load: () => import("../apps/web/src/routes/api/templates/[id]/+server"), method: "PATCH", path: "/api/templates/tmpl_x", params: { id: "tmpl_x" }, body: { displayName: "X" } },
+  { level: "workspaceAdmin", name: "PUT /api/templates/enabled", load: () => import("../apps/web/src/routes/api/templates/enabled/+server"), method: "PUT", path: "/api/templates/enabled", body: { templateIds: ["tmpl_x"] } },
   { level: "workspaceAdmin", name: "PUT /api/templates/order", load: () => import("../apps/web/src/routes/api/templates/order/+server"), method: "PUT", path: "/api/templates/order", body: { templateIds: [] } },
   { level: "workspaceAdmin", name: "PATCH /api/templates/[id]/default-config", load: () => import("../apps/web/src/routes/api/templates/[id]/default-config/+server"), method: "PATCH", path: "/api/templates/tmpl_x/default-config", params: { id: "tmpl_x" }, body: { config: { headlineSize: 60 } } },
   { level: "workspaceAdmin", name: "PATCH /api/templates/[id]/enabled", load: () => import("../apps/web/src/routes/api/templates/[id]/enabled/+server"), method: "PATCH", path: "/api/templates/tmpl_x/enabled", params: { id: "tmpl_x" }, body: { isEnabled: false } },
@@ -198,6 +199,7 @@ describe("protected pages send lower roles to the dashboard", () => {
     ["/sources", "workspaceAdmin", () => import("../apps/web/src/routes/sources/+page.server")],
     ["/caption-profiles", "workspaceAdmin", () => import("../apps/web/src/routes/caption-profiles/+page.server")],
     ["/templates", "workspaceAdmin", () => import("../apps/web/src/routes/templates/+page.server")],
+    ["/templates/pilih", "workspaceAdmin", () => import("../apps/web/src/routes/templates/pilih/+page.server")],
     ["/templates/brand-kits", "workspaceAdmin", () => import("../apps/web/src/routes/templates/brand-kits/+page.server")],
     ["/publishing", "workspaceAdmin", () => import("../apps/web/src/routes/publishing/+page.server")],
   ] as const;

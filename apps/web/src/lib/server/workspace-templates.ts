@@ -1,5 +1,5 @@
 import { db, schema } from "@ngomten/database";
-import { and, eq, max } from "drizzle-orm";
+import { and, eq, inArray, max } from "drizzle-orm";
 import { workspaceTemplateDefaults } from "@ngomten/content-engine";
 
 /**
@@ -17,4 +17,27 @@ export async function setWorkspaceTemplateEnabled(workspaceId: string, templateI
   await db.insert(schema.workspaceTemplates)
     .values({ workspaceId, templateId, defaultConfig: await workspaceTemplateDefaults(workspaceId, templateId), isEnabled, sort: sort ?? 0, createdAt: now, updatedAt: now })
     .onDuplicateKeyUpdate({ set: { isEnabled, ...(sort !== undefined ? { sort } : {}), updatedAt: now } });
+}
+
+/**
+ * Saves a workspace's whole choice (planTemplateChoice): `enable` in this order, `disable` off. All
+ * or nothing. Saved defaults and names stay in the rows, on or off.
+ */
+export async function saveWorkspaceTemplateChoice(workspaceId: string, { enable, disable }: { enable: string[]; disable: string[] }) {
+  const now = new Date();
+  const own = schema.workspaceTemplates;
+  await db.transaction(async (tx) => {
+    const rows = await tx.select({ templateId: own.templateId, isEnabled: own.isEnabled, sort: own.sort }).from(own).where(eq(own.workspaceId, workspaceId));
+    const known = new Map(rows.map((row) => [row.templateId, row]));
+    if (disable.length) await tx.update(own).set({ isEnabled: false, updatedAt: now }).where(and(eq(own.workspaceId, workspaceId), inArray(own.templateId, disable)));
+    const added = enable.map((templateId, sort) => ({ templateId, sort })).filter(({ templateId }) => !known.has(templateId));
+    if (added.length) {
+      await tx.insert(own).values(added.map(({ templateId, sort }) => ({ workspaceId, templateId, defaultConfig: {}, isEnabled: true, sort, createdAt: now, updatedAt: now })));
+    }
+    for (const [sort, templateId] of enable.entries()) {
+      const row = known.get(templateId);
+      if (!row || (row.isEnabled && row.sort === sort)) continue;
+      await tx.update(own).set({ isEnabled: true, sort, updatedAt: now }).where(and(eq(own.workspaceId, workspaceId), eq(own.templateId, templateId)));
+    }
+  });
 }

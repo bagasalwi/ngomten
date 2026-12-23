@@ -103,7 +103,7 @@
   function isDesktopActive(href: string): boolean {
     if (href === "/content") return isContentRoute() && activePathname !== "/content/new";
     // Brand kit has its own item under /templates.
-    if (href === "/templates") return activePathname === "/templates";
+    if (href === "/templates") return activePathname === "/templates" || activePathname === "/templates/pilih";
     if (href === "/posts" && (activePathname === "/publishing" || activePathname.startsWith("/publishing/"))) return true;
     return activePathname === href || activePathname.startsWith(`${href}/`);
   }
