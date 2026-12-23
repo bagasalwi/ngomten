@@ -50,7 +50,7 @@ beforeAll(async () => {
         ],
       } } as any });
     } else if (view === 'accounts') {
-      mount(Accounts, { target, props: { data: { accounts, enabled: true, tiktokEnabled: true, tiktokWindow: true, instagramWindow: true, held: { fb: 1 }, primaryActionAfterRender: 'download', metaToken: true, metaQuota: { used: 3, limit: 100 } } } as any });
+      mount(Accounts, { target, props: { data: { accounts, enabled: true, tiktokEnabled: true, tiktokWindow: true, instagramWindow: true, held: { fb: 1 }, primaryActionAfterRender: 'download', afterPublish: { deleteFilesSince: null, archiveSince: null, delayDays: 1 }, metaToken: true, metaQuota: { used: 3, limit: 100 } } } as any });
     } else {
       mount(PostWizard, { target, props: {
         accounts, start: 1, onCreated: () => {}, payload: () => ({ outputId: 'out' }), caption: 'Halo #anime',

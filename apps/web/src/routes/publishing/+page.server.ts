@@ -24,6 +24,7 @@ async function tokenQuota(workspaceId: string): Promise<{ used: number; limit: n
 export const load: PageServerLoad = async ({ locals }) => {
   const { workspace } = requireWorkspaceAdminPage(locals);
   const metaToken = process.env.SOCIAL_META_TOKEN === "1";
+  const prefs = await workspacePrefs(workspace.id);
   return {
     accounts: await listSocialAccounts(workspace.id),
     // Posts held while an account's session had ended, per account (retried together).
@@ -32,7 +33,8 @@ export const load: PageServerLoad = async ({ locals }) => {
     tiktokEnabled: tiktokEnabled(),
     tiktokWindow: tiktokWindowEnabled(),
     instagramWindow: instagramWindowEnabled(),
-    primaryActionAfterRender: (await workspacePrefs(workspace.id)).primaryActionAfterRender,
+    primaryActionAfterRender: prefs.primaryActionAfterRender,
+    afterPublish: prefs.afterPublish,
     metaToken,
     // Not awaited: Meta takes half a second or more, and the page must not wait for it.
     metaQuota: metaToken && secretsConfigured() ? tokenQuota(workspace.id) : null,

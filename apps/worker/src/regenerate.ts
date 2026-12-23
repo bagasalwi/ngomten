@@ -126,7 +126,8 @@ export async function regenerateContent(contentId: string, deps: RegenerateDeps)
   for (const asset of purged) if (!restored.includes(asset.id) && !lost.includes(asset.id)) lost.push(asset.id);
 
   // Frames: made again from the video; names in pages and designs move to the frame with the same number.
-  const oldFrames = assets.filter((asset) => asset.role === "frame");
+  // Frames whose file was kept (only the video had gone, Setelah tayang) stay as they are.
+  const oldFrames = assets.filter((asset) => asset.role === "frame" && asset.metadata?.purged);
   let frames = 0;
   if (oldFrames.length) {
     await deps.deleteAssets(oldFrames.map((frame) => frame.id));

@@ -562,6 +562,21 @@
       regenerating = false;
     }
   }
+  // --- Arsip: this content left the Konten list (by hand, or Setelah tayang). ---
+  let unarchiving = $state(false);
+  async function unarchive() {
+    unarchiving = true;
+    try {
+      const response = await fetch("/api/content/archive", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [content.id], archived: false }) });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || "Belum berhasil. Coba lagi.");
+      await invalidateAll();
+      toast.success("Konten dikeluarkan dari Arsip.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    } finally {
+      unarchiving = false;
+    }
+  }
   /** The name to show: the title, or "X Post 1890…" while the content has none (0045). */
   let contentTitle = $derived(displayTitle(content));
 
@@ -871,15 +886,23 @@
     </Alert.Root>
   {/if}
 
+  {#if content.archivedAt}
+    <div class="bg-muted/40 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2 text-sm" data-testid="content-archived">
+      <Icon name="archive" size={16} class="text-muted-foreground shrink-0" />
+      <p class="text-muted-foreground min-w-0 flex-1">Konten ini di Arsip{content.archivedBy === "system" ? ", dipindahkan otomatis setelah tayang" : ""}.</p>
+      <Button variant="outline" size="sm" onclick={unarchive} disabled={unarchiving}><Icon name="unarchive" size={15} />Keluarkan dari Arsip</Button>
+    </div>
+  {/if}
+
   {#if content.mediaPurgedAt}
     <!-- Hapus file: the files are gone, the content is not; Buat ulang fetches from the link and renders again. -->
-    {@const purge = (content.mediaPurge || {}) as { lost?: string[] }}
+    {@const purge = (content.mediaPurge || {}) as { lost?: string[]; scope?: string; auto?: boolean }}
     {@const lostCount = Array.isArray(purge.lost) ? purge.lost.length : 0}
     <Alert.Root data-testid="files-purged">
       <Icon name="alert-triangle" />
-      <Alert.Title>File konten ini sudah dihapus</Alert.Title>
+      <Alert.Title>{purge.scope === "videos" ? "Hasil render dan video sumber sudah dihapus" : "File konten ini sudah dihapus"}</Alert.Title>
       <Alert.Description>
-        <p>Dihapus {formatPurgeDay(content.mediaPurgedAt)}. Caption, desain, dan halaman masih ada. {content.sourceUrl ? "Buat ulang mengunduh lagi media dari link-nya, lalu merender ulang desain yang tadinya sudah dirender." : "Konten ini tidak punya link sumber."}{lostCount ? ` ${lostCount} file unggahan tidak bisa dibuat ulang; unggah lagi di editor.` : ""}</p>
+        <p>Dihapus {purge.auto ? "otomatis setelah tayang, " : ""}{formatPurgeDay(content.mediaPurgedAt)}. Caption, desain, dan halaman masih ada. {content.sourceUrl ? "Buat ulang mengunduh lagi media dari link-nya, lalu merender ulang desain yang tadinya sudah dirender." : "Konten ini tidak punya link sumber."}{lostCount ? ` ${lostCount} file unggahan tidak bisa dibuat ulang; unggah lagi di editor.` : ""}</p>
         <Button variant="outline" size="sm" class="mt-2" data-testid="regenerate-content" onclick={regenerateFiles} disabled={regenerating}><Icon name={regenerating ? "loader" : "refresh"} class={regenerating ? "animate-spin" : ""} />{regenerating ? "Menjadwalkan…" : "Buat ulang"}</Button>
       </Alert.Description>
     </Alert.Root>

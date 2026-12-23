@@ -65,10 +65,10 @@ export async function liveJobs(workspaceId: string, now = new Date()) {
   return [...active, ...failed].slice(0, 6);
 }
 
-/** Designs whose last render failed, counted per workspace (outside Tempat sampah). */
+/** Designs whose last render failed, counted per workspace (outside Tempat sampah and Arsip). */
 export async function failedRenderContents(workspaceId: string): Promise<number> {
   const [row] = await db.select({ total: count() }).from(schema.contents)
-    .where(and(eq(schema.contents.workspaceId, workspaceId), isNull(schema.contents.deletedAt),
+    .where(and(eq(schema.contents.workspaceId, workspaceId), isNull(schema.contents.deletedAt), isNull(schema.contents.archivedAt),
       sql`exists (select 1 from ${schema.contentOutputs} o where o.content_id = ${schema.contents.id} and o.status collate utf8mb4_bin = 'failed')`));
   return row?.total ?? 0;
 }

@@ -1,5 +1,6 @@
 import { readWorkspacePrefs, writeWorkspacePrefs } from "@ngomten/database";
 import { readStoryDefaults, type StoryDefaults } from "@ngomten/shared/src/story-settings";
+import { changeAfterPublish, DEFAULT_AFTER_PUBLISH, readAfterPublish, type AfterPublish } from "@ngomten/shared/src/after-publish";
 
 /**
  * Small per-workspace switches kept in app_settings (`workspace_prefs:<id>`, no migration):
@@ -10,6 +11,8 @@ import { readStoryDefaults, type StoryDefaults } from "@ngomten/shared/src/story
  *   panel to pick from; the AI's pick is in use meanwhile, so the design has its headline).
  * - storyDefaults: Buat post's Story step as an admin saved it with "Jadikan bawaan" (whether
  *   Story starts switched on, label, line, background, logo); null until saved.
+ * - afterPublish (Setelah tayang): rendered files and source videos deleted, and the content moved
+ *   to Arsip, once it is live on Instagram or Facebook; both off by default. The worker does it.
  */
 export type PrimaryActionAfterRender = "download" | "publish";
 export type FirstCaption = "auto" | "choose";
@@ -17,8 +20,9 @@ export interface WorkspacePrefs {
   primaryActionAfterRender: PrimaryActionAfterRender;
   firstCaption: FirstCaption;
   storyDefaults: StoryDefaults | null;
+  afterPublish: AfterPublish;
 }
-export const DEFAULT_WORKSPACE_PREFS: WorkspacePrefs = { primaryActionAfterRender: "download", firstCaption: "auto", storyDefaults: null };
+export const DEFAULT_WORKSPACE_PREFS: WorkspacePrefs = { primaryActionAfterRender: "download", firstCaption: "auto", storyDefaults: null, afterPublish: DEFAULT_AFTER_PUBLISH };
 
 export function normalizeWorkspacePrefs(raw: unknown): WorkspacePrefs {
   const value = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
@@ -26,6 +30,7 @@ export function normalizeWorkspacePrefs(raw: unknown): WorkspacePrefs {
     primaryActionAfterRender: value.primaryActionAfterRender === "publish" ? "publish" : "download",
     firstCaption: value.firstCaption === "choose" ? "choose" : "auto",
     storyDefaults: value.storyDefaults && typeof value.storyDefaults === "object" ? readStoryDefaults(value.storyDefaults) : null,
+    afterPublish: readAfterPublish(value.afterPublish),
   };
 }
 
@@ -45,7 +50,9 @@ export async function saveWorkspacePrefs(workspaceId: string, change: Record<str
   if (change.storyDefaults !== undefined && (!change.storyDefaults || typeof change.storyDefaults !== "object" || Array.isArray(change.storyDefaults))) {
     return { error: "storyDefaults harus berupa objek." };
   }
-  const prefs = normalizeWorkspacePrefs({ ...current, ...change });
+  const afterPublish = change.afterPublish === undefined ? { value: current.afterPublish } : changeAfterPublish(current.afterPublish, change.afterPublish);
+  if ("error" in afterPublish) return afterPublish;
+  const prefs = normalizeWorkspacePrefs({ ...current, ...change, afterPublish: afterPublish.value });
   await writeWorkspacePrefs(workspaceId, { ...prefs });
   return { prefs };
 }

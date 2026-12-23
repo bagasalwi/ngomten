@@ -40,7 +40,7 @@ describe("pipelineStage", () => {
 
 function fixture() {
   const sqlite = new Database(":memory:");
-  sqlite.exec(`CREATE TABLE contents (id TEXT, workspace_id TEXT, source_key TEXT, title TEXT, title_locked INTEGER DEFAULT 0, source_type TEXT, source_url TEXT, source_external_id TEXT, source_text TEXT, context TEXT, content_status TEXT, curated_at TEXT, curated_by TEXT, deleted_at TEXT, deleted_by TEXT, created_by TEXT, created_at TEXT, updated_at TEXT);
+  sqlite.exec(`CREATE TABLE contents (id TEXT, workspace_id TEXT, source_key TEXT, title TEXT, title_locked INTEGER DEFAULT 0, source_type TEXT, source_url TEXT, source_external_id TEXT, source_text TEXT, context TEXT, content_status TEXT, curated_at TEXT, curated_by TEXT, deleted_at TEXT, deleted_by TEXT, media_purged_at TEXT, media_purged_by TEXT, media_purge TEXT, archived_at TEXT, archived_by TEXT, created_by TEXT, created_at TEXT, updated_at TEXT);
     CREATE TABLE content_outputs (id TEXT, content_id TEXT, status TEXT, type TEXT, config TEXT);
     CREATE TABLE captions (id TEXT, content_id TEXT, rendered_content TEXT, created_at TEXT);
     CREATE TABLE publications (id TEXT, content_id TEXT, status TEXT);

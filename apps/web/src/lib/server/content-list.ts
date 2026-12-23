@@ -52,6 +52,12 @@ export interface ContentListQuery {
   posted?: PostedFilter;
   /** File (0051): "purged" = Hapus file removed its files (Buat ulang brings them back), "kept" = the rest. */
   files?: FilesFilter;
+  /**
+   * Arsip (0053): "only" = archived contents, "all" = both. Left out, archived ones stay out of the
+   * list, except where someone looks for finished work: a search, Sudah dipublikasikan, File dihapus,
+   * a source key.
+   */
+  archived?: ArchivedFilter;
   /** Tanggal: only contents made / rendered / downloaded on these WIB days (`dateBy`). */
   date?: DateFilter | null;
   dateBy?: DateField;
@@ -93,6 +99,9 @@ const WAITING_STATUSES = ["pending", "scheduled", "queued", "publishing", "proce
 export type FilesFilter = "purged" | "kept";
 export const parseFiles = (value: string | null | undefined): FilesFilter | undefined => (value === "purged" || value === "kept" ? value : undefined);
 
+export type ArchivedFilter = "only" | "all";
+export const parseArchived = (value: string | null | undefined): ArchivedFilter | undefined => (value === "only" || value === "1" || value === "true" ? "only" : value === "all" ? "all" : undefined);
+
 export type DownloadedFilter = boolean | "ready" | "stale";
 /** ?downloaded=true|false (also 1/0)|ready|stale; anything else is no filter. */
 export function parseDownloaded(value: string | null | undefined): DownloadedFilter | undefined {
@@ -119,6 +128,7 @@ export function parseListFilters(params: URLSearchParams, workspaceId: string, n
       downloaded: parseDownloaded(params.get("downloaded")),
       posted: parsePosted(params.get("posted")),
       files: parseFiles(params.get("files")),
+      archived: parseArchived(params.get("archived")),
       date: date.filter,
       dateBy: parseDateField(params.get("dateBy")),
       trash: params.get("trash") === "1" || params.get("trash") === "true",
@@ -177,10 +187,12 @@ function dateCondition(bounds: { start: Date | null; end: Date | null }, field: 
 }
 
 /** Aggregate in SQL; only one bounded page crosses into application memory. */
-export function buildContentListQueries({ workspaceId, stage = "all", kind = "all", work = null, sort = "newest", q = "", downloaded, posted, files, date = null, dateBy = "created", pipelineStage, sourceKeys, trash = false, cursor = null, offset = 0, limit = 24 }: ContentListQuery) {
+export function buildContentListQueries({ workspaceId, stage = "all", kind = "all", work = null, sort = "newest", q = "", downloaded, posted, files, archived, date = null, dateBy = "created", pipelineStage, sourceKeys, trash = false, cursor = null, offset = 0, limit = 24 }: ContentListQuery) {
   // Deleted contents live in Tempat sampah only (0045).
   const inWorkspace = and(eq(schema.contents.workspaceId, workspaceId), trash ? sql`${schema.contents.deletedAt} is not null` : sql`${schema.contents.deletedAt} is null`);
   const term = q.trim().slice(0, 120);
+  const showsArchived = trash || archived === "all" || (!archived && (Boolean(term) || posted === "yes" || files === "purged" || pipelineStage === "published" || Boolean(sourceKeys?.length)));
+  const archivedCondition = archived === "only" ? isNotNull(schema.contents.archivedAt) : showsArchived ? undefined : isNull(schema.contents.archivedAt);
   // Explicit escape character works with and without MySQL NO_BACKSLASH_ESCAPES.
   const pattern = `%${term.replace(/[!%_]/g, (ch) => `!${ch}`)}%`;
   // Title and context, and the source: a post id ("1890…") or link finds its content.
@@ -226,7 +238,7 @@ export function buildContentListQueries({ workspaceId, stage = "all", kind = "al
       ('draft', 'ingesting', 'ingested', 'preparing', 'ingest_failed', 'processing_failed', 'caption_failed') then 'draft'
     else 'generated' end`;
   const filesCondition = files === "purged" ? isNotNull(schema.contents.mediaPurgedAt) : files === "kept" ? isNull(schema.contents.mediaPurgedAt) : undefined;
-  const downloadCondition = and(downloadedCondition(downloaded), postedCondition(posted), filesCondition);
+  const downloadCondition = and(downloadedCondition(downloaded), postedCondition(posted), filesCondition, archivedCondition);
   const onDate = date ? dateCondition(dateBounds(date), dateBy) : undefined;
   // Jenis karya: Identitas (a manual entity_type row) decides; without one, the kind a caption run detected.
   const ofWork = work ? sql`exists (select 1 from ${schema.contentMetadata} m where m.content_id = ${schema.contents.id} and m.\`key\` = 'entity_type' and m.value = ${work}
@@ -345,20 +357,24 @@ export async function contentIdsMatching(query: ContentListQuery, max = 1000): P
 
 /**
  * Konten's shortcuts, over the whole workspace outside Tempat sampah: made, rendered and downloaded
- * today (WIB), and everything rendered that is still waiting to be downloaded.
+ * today (WIB), everything rendered that is still waiting to be downloaded, what went live, and Arsip.
  */
 export function buildQuickCountsQuery(workspaceId: string, now = new Date()) {
   const today = dateBounds(presetRange("today", now));
   const count = (condition: SQL | undefined) => sql<number>`coalesce(sum(case when ${condition} then 1 else 0 end), 0)`.mapWith(Number);
+  // Each number is what its shortcut lists: archived contents only where that list shows them.
+  const listed = (condition: SQL | undefined) => count(and(condition, isNull(schema.contents.archivedAt)));
   return db.select({
-    createdToday: count(dateCondition(today, "created")),
-    renderedToday: count(dateCondition(today, "rendered")),
-    downloadedToday: count(dateCondition(today, "downloaded")),
-    ready: count(readyToDownload),
+    createdToday: listed(dateCondition(today, "created")),
+    renderedToday: listed(dateCondition(today, "rendered")),
+    downloadedToday: listed(dateCondition(today, "downloaded")),
+    ready: listed(readyToDownload),
+    published: count(published),
+    archived: count(isNotNull(schema.contents.archivedAt)),
     purged: count(isNotNull(schema.contents.mediaPurgedAt)),
   }).from(schema.contents).where(and(eq(schema.contents.workspaceId, workspaceId), isNull(schema.contents.deletedAt)));
 }
 export async function quickCounts(workspaceId: string, now = new Date()) {
   const [row] = await buildQuickCountsQuery(workspaceId, now);
-  return row ?? { createdToday: 0, renderedToday: 0, downloadedToday: 0, ready: 0, purged: 0 };
+  return row ?? { createdToday: 0, renderedToday: 0, downloadedToday: 0, ready: 0, published: 0, archived: 0, purged: 0 };
 }

@@ -34,6 +34,7 @@ export const load: PageServerLoad = async ({ url, locals, cookies }) => {
     stage, kind, sort, q, downloaded, view, trash,
     posted: query.posted ?? "all",
     files: query.files ?? "all",
+    archived: query.archived ?? "hide",
     workspaceId: workspace.id,
     date: date ?? null,
     dateBy: dateBy ?? "created",

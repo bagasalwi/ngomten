@@ -239,8 +239,12 @@ export async function listPosts(workspaceId: string, limit = 30, postId?: string
     id: schema.publications.id, postId: schema.publications.postId, platform: schema.publications.platform, status: schema.publications.status,
     attempts: schema.publications.attempts, postUrl: schema.publications.postUrl, error: schema.publications.error, options: schema.publications.options,
     publishedAt: schema.publications.publishedAt, scheduledAt: schema.publications.scheduledAt, updatedAt: schema.publications.updatedAt,
-    outputId: schema.publications.outputId, settings: schema.publications.settings, responseMetadata: schema.publications.responseMetadata,
+    outputId: schema.publications.outputId, settings: schema.publications.settings, responseMetadata: schema.publications.responseMetadata, contentId: schema.publications.contentId,
   }).from(schema.publications).where(inArray(schema.publications.postId, posts.map((post) => post.id)));
+  // Files removed since (Hapus file, Setelah tayang): there is nothing left to send again.
+  const contentIds = [...new Set(targets.map((target) => target.contentId).filter((id): id is string => Boolean(id)))];
+  const purged = new Set(contentIds.length ? (await db.select({ id: schema.contents.id, at: schema.contents.mediaPurgedAt }).from(schema.contents).where(inArray(schema.contents.id, contentIds))).filter((row) => row.at).map((row) => row.id) : []);
+  const filesGone = (postId: string) => targets.some((target) => target.postId === postId && target.contentId && purged.has(target.contentId));
   return posts.map((post) => ({
     id: post.id, caption: post.caption, scheduledAt: post.scheduledAt, createdAt: post.createdAt, sourceOutputId: post.sourceOutputId,
     kind: jsonObject(post.media).kind,
@@ -249,8 +253,8 @@ export async function listPosts(workspaceId: string, limit = 30, postId?: string
     // "Tandai sudah diposting": posted by hand, recorded here (no account; Hapus tanda instead of Coba lagi).
     manual: jsonObject(post.media).manual === true,
     // Where this post can still be sent (whether an account is connected there is the page's to know).
-    sendTo: RESEND_PLATFORMS.filter((platform) => resendRefusal(platform, post.media, targets.filter((target) => target.postId === post.id)) === null),
-    targets: targets.filter((target) => target.postId === post.id).map(({ settings, responseMetadata: _notes, ...target }) => ({ ...target, options: jsonObject(target.options), manual: jsonObject(settings).manual === true })),
+    sendTo: filesGone(post.id) ? [] : RESEND_PLATFORMS.filter((platform) => resendRefusal(platform, post.media, targets.filter((target) => target.postId === post.id)) === null),
+    targets: targets.filter((target) => target.postId === post.id).map(({ settings, responseMetadata: _notes, contentId: _content, ...target }) => ({ ...target, options: jsonObject(target.options), manual: jsonObject(settings).manual === true })),
   }));
 }
 

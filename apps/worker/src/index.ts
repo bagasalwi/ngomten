@@ -19,7 +19,7 @@ import {
   formatCaptionCategory,
   workspaceHashtag,
 } from "@ngomten/caption-engine";
-import { aiTitleUpdate, purgeTrash, purgeAssetTrash, suggestWorkKind, syncContentTitle, workspaceCaptionRules, captionSyncedConfig, contentEngine, enabledTemplateIds, expireStaleClientRenders, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@ngomten/content-engine";
+import { aiTitleUpdate, purgeTrash, purgeAssetTrash, tidyPublished, suggestWorkKind, syncContentTitle, workspaceCaptionRules, captionSyncedConfig, contentEngine, enabledTemplateIds, expireStaleClientRenders, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@ngomten/content-engine";
 import { familyTakesCredit, familyTemplate, imageDesignForTemplate, resolveTemplateConfig } from "../../../packages/template-engine/src/index";
 import { closeRenderBrowser } from "../../image-renderer/src/browser";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -71,6 +71,8 @@ export class JobWorker {
 
     let lastRenderSweep = 0;
     let lastSocialSweep = 0;
+    let lastTidy = 0;
+    let tidying: Promise<void> | null = null;
     let lastPreviewSweep = 0;
     let lastHeartbeat = 0;
     while (this.isRunning) {
@@ -105,6 +107,14 @@ export class JobWorker {
         void import("./social").then(({ cleanupSocialUploads }) => cleanupSocialUploads())
           .then((removed) => { if (removed) console.log(`[JobWorker] Removed ${removed} unused social upload(s).`); })
           .catch((error) => console.warn("[JobWorker] Social upload cleanup skipped:", error?.message || error));
+      }
+      if (this.lane.bootstrap && Date.now() - lastTidy > 60_000) {
+        lastTidy = Date.now();
+        // Setelah tayang: files and Arsip of contents that went live, as their workspace asked.
+        tidying ??= tidyPublished()
+          .then(({ purged, archived }) => { if (purged.length || archived.length) console.log(`[JobWorker] Setelah tayang: files of ${purged.length} content(s) removed, ${archived.length} archived.`); })
+          .catch((error) => console.warn("[JobWorker] Setelah tayang skipped:", error?.message || error))
+          .finally(() => { tidying = null; });
       }
       let processed = false;
       try {

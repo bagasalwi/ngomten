@@ -95,16 +95,16 @@
     });
   });
 
-  const isFiltered = $derived(data.stage !== "all" || data.kind !== "all" || data.work !== "all" || data.downloaded !== "all" || data.posted !== "all" || data.files !== "all" || Boolean(data.date) || Boolean(data.q));
+  const isFiltered = $derived(data.stage !== "all" || data.kind !== "all" || data.work !== "all" || data.downloaded !== "all" || data.posted !== "all" || data.files !== "all" || data.archived !== "hide" || Boolean(data.date) || Boolean(data.q));
   const visibleItems = $derived(contentItems.filter((content) => !hiddenIds.has(content.id)));
   const allLoadedSelected = $derived(visibleItems.length > 0 && visibleItems.every((content) => selectedIds.has(content.id)));
   const selectedDownloadable = $derived(visibleItems.filter((content) => selectedIds.has(content.id) && content.downloads?.length));
   const bulkDownloadHref = $derived(`/api/content/download?ids=${selectedDownloadable.map((content) => encodeURIComponent(content.id)).join(",")}`);
 
-  type Filters = { stage: string; kind: string; work: string; sort: string; q: string; downloaded: string; posted: string; files: string; date: DateFilter | null; dateBy: string };
+  type Filters = { stage: string; kind: string; work: string; sort: string; q: string; downloaded: string; posted: string; files: string; archived: string; date: DateFilter | null; dateBy: string };
   /** The list's query string: the page URL, Muat lagi, and Tandai semua use the same filters. */
   function listParams(change: Partial<Filters> = {}) {
-    const next: Filters = { stage: data.stage ?? "all", kind: data.kind ?? "all", work: data.work ?? "all", sort: data.sort ?? "newest", q: data.q || "", downloaded: data.downloaded, posted: data.posted, files: data.files ?? "all", date: data.date, dateBy: data.dateBy, ...change };
+    const next: Filters = { stage: data.stage ?? "all", kind: data.kind ?? "all", work: data.work ?? "all", sort: data.sort ?? "newest", q: data.q || "", downloaded: data.downloaded, posted: data.posted, files: data.files ?? "all", archived: data.archived ?? "hide", date: data.date, dateBy: data.dateBy, ...change };
     const params = new URLSearchParams();
     if (next.stage !== "all") params.set("stage", next.stage);
     if (next.kind !== "all") params.set("kind", next.kind);
@@ -112,6 +112,7 @@
     if (next.downloaded !== "all") params.set("downloaded", downloadParam(next.downloaded as DownloadFilterKey));
     if (next.posted !== "all") params.set("posted", next.posted);
     if (next.files !== "all") params.set("files", next.files);
+    if (next.archived !== "hide") params.set("archived", next.archived);
     for (const [key, value] of Object.entries(dateParams(next.date))) params.set(key, value);
     // Kept without a date too, so "Hitung dari" can be chosen before the days.
     if (next.dateBy !== "created") params.set("dateBy", next.dateBy);
@@ -140,16 +141,24 @@
 
   function clearFilters() {
     searchTerm = "";
-    void goto(listUrl({ stage: "all", kind: "all", work: "all", downloaded: "all", posted: "all", files: "all", date: null, dateBy: "created", q: "" }), { noScroll: true });
+    void goto(listUrl({ stage: "all", kind: "all", work: "all", downloaded: "all", posted: "all", files: "all", archived: "hide", date: null, dateBy: "created", q: "" }), { noScroll: true });
   }
 
   // --- Publikasi: went live, has a post waiting, or neither. ---
   const postedOptions = [
-    { key: "yes", label: "Sudah tayang", hint: "Tayang lewat Ngomten atau ditandai sudah diposting" },
+    { key: "yes", label: "Sudah dipublikasikan", hint: "Tayang lewat Ngomten atau ditandai sudah diposting, termasuk yang di Arsip" },
     { key: "scheduled", label: "Terjadwal", hint: "Ada post yang menunggu jadwal atau sedang dikirim" },
     { key: "no", label: "Belum dipublikasikan", hint: "Belum tayang dan belum dijadwalkan" },
   ] as const;
   const postedLabel = (key: string) => postedOptions.find((option) => option.key === key)?.label ?? "Publikasi";
+  /** Arsip: finished contents, out of the list by themselves; in the Publikasi menu. */
+  const archivedOptions = [
+    { key: "hide", label: "Tanpa arsip", hint: "Kecuali saat mencari atau menyaring yang sudah dipublikasikan" },
+    { key: "all", label: "Dengan arsip", hint: "Semua konten, yang di Arsip juga" },
+    { key: "only", label: "Arsip saja", hint: "Yang sudah selesai dan dikeluarkan dari daftar" },
+  ] as const;
+  const archivedLabel = (key: string) => archivedOptions.find((option) => option.key === key)?.label ?? "Arsip";
+  const publicationFilterLabel = $derived([data.posted === "all" ? "" : postedLabel(data.posted), data.archived === "hide" ? "" : archivedLabel(data.archived)].filter(Boolean).join(" · ") || "Publikasi");
 
   // --- Phones: the five filter menus fold behind one "Filter" button; what is set shows as chips. ---
   let filtersOpen = $state(false);
@@ -204,6 +213,7 @@
     ...(data.downloaded !== "all" ? [{ key: "downloaded", label: DOWNLOAD_FILTER_LABEL[data.downloaded as DownloadFilterKey], clear: { downloaded: "all" } }] : []),
     ...(data.posted !== "all" ? [{ key: "posted", label: postedLabel(data.posted), clear: { posted: "all" } }] : []),
     ...(data.files !== "all" ? [{ key: "files", label: FILES_FILTER_LABEL[data.files as "kept" | "purged"], clear: { files: "all" } }] : []),
+    ...(data.archived !== "hide" ? [{ key: "archived", label: archivedLabel(data.archived), clear: { archived: "hide" } }] : []),
   ] as Array<{ key: string; label: string; clear: Partial<Filters> }>);
   let dateDialogOpen = $state(false);
   let pickFrom = $state("");
@@ -229,12 +239,14 @@
     { key: "rendered", label: "Dirender hari ini", count: data.shortcuts.renderedToday, change: { date: todayFilter, dateBy: "rendered", downloaded: "all" }, active: data.date?.key === "today" && data.dateBy === "rendered" && data.downloaded === "all" },
     { key: "downloaded", label: "Diunduh hari ini", count: data.shortcuts.downloadedToday, change: { date: todayFilter, dateBy: "downloaded", downloaded: "all" }, active: data.date?.key === "today" && data.dateBy === "downloaded" && data.downloaded === "all" },
     { key: "ready", label: "Dirender, belum diunduh", count: data.shortcuts.ready, change: { date: null, dateBy: "created", downloaded: "ready", files: "all" }, active: !data.date && data.downloaded === "ready" },
+    { key: "posted", label: "Sudah dipublikasikan", count: data.shortcuts.published, change: { date: null, dateBy: "created", downloaded: "all", posted: "yes" }, active: !data.date && data.posted === "yes" && data.downloaded === "all" && data.archived === "hide" },
+    ...(data.shortcuts.archived ? [{ key: "archived", label: "Arsip", count: data.shortcuts.archived, change: { date: null, dateBy: "created", downloaded: "all", archived: "only" }, active: !data.date && data.archived === "only" && data.posted === "all" && data.downloaded === "all" }] : []),
     // Only once something had its files removed: the way back to Buat ulang.
     ...(data.shortcuts.purged ? [{ key: "purged", label: "File dihapus", count: data.shortcuts.purged, change: { date: null, dateBy: "created", downloaded: "all", files: "purged" }, active: !data.date && data.files === "purged" && data.downloaded === "all" }] : []),
   ] : []);
   /** A shortcut is a whole view: it clears the other filters (its count is workspace-wide). */
   const shortcutUrl = (shortcut: (typeof shortcuts)[number]) =>
-    listUrl({ stage: "all", kind: "all", work: "all", posted: "all", files: "all", q: "", ...(shortcut.active ? { date: null, dateBy: "created", downloaded: "all", files: "all" } : shortcut.change) });
+    listUrl({ stage: "all", kind: "all", work: "all", posted: "all", files: "all", archived: "hide", q: "", ...(shortcut.active ? { date: null, dateBy: "created", downloaded: "all" } : shortcut.change) });
 
   function setView(next: "table" | "grid") {
     view = next;
@@ -476,6 +488,29 @@
       purging = false;
     }
   }
+  // --- Arsip: out of the list, nothing deleted; "Urungkan" in the toast. ---
+  let archiving = $state(false);
+  const archivedOf = (content: any) => Boolean(content?.archivedAt);
+  const selectedArchived = $derived(visibleItems.filter((content) => selectedIds.has(content.id) && archivedOf(content)));
+  const selectedListed = $derived(visibleItems.filter((content) => selectedIds.has(content.id) && !archivedOf(content)));
+  async function setArchived(ids: string[], archived: boolean, undoable = true) {
+    if (archiving || !ids.length) return;
+    archiving = true;
+    try {
+      const response = await fetch("/api/content/archive", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, archived }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || result.error || "Belum berhasil. Coba lagi.");
+      const changed = result.ids as string[];
+      selectedIds = new Set();
+      await invalidateAll();
+      const what = changed.length === 1 ? "Konten" : `${changed.length} konten`;
+      toast.success(archived ? `${what} dipindahkan ke Arsip.` : `${what} dikeluarkan dari Arsip.`, undoable && changed.length ? { action: { label: "Urungkan", onClick: () => void setArchived(changed, !archived, false) } } : undefined);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    } finally {
+      archiving = false;
+    }
+  }
   async function regenerate(ids: string[]) {
     if (purging || !ids.length) return;
     purging = true;
@@ -643,6 +678,11 @@
           <DropdownMenu.Item data-testid="unmark-downloaded" onSelect={() => void unmarkDownloaded({ ids: [content.id] })}><Icon name="x-circle" />Hapus tanda diunduh</DropdownMenu.Item>
         {/if}
         <DropdownMenu.Item onSelect={() => void recycle(content)} disabled={recyclingId === content.id}><Icon name="recycle" />Daur ulang</DropdownMenu.Item>
+        {#if archivedOf(content)}
+          <DropdownMenu.Item data-testid="unarchive" onSelect={() => void setArchived([content.id], false)} disabled={archiving}><Icon name="unarchive" />Keluarkan dari Arsip</DropdownMenu.Item>
+        {:else}
+          <DropdownMenu.Item data-testid="archive" onSelect={() => void setArchived([content.id], true)} disabled={archiving}><Icon name="archive" />Arsipkan</DropdownMenu.Item>
+        {/if}
         {#if purgedOf(content)}
           <DropdownMenu.Item data-testid="regenerate" onSelect={() => void regenerate([content.id])} disabled={purging}><Icon name="refresh" />Buat ulang</DropdownMenu.Item>
         {/if}
@@ -665,6 +705,7 @@
 {/snippet}
 
 {#snippet purgedBadge(content: any, extra = "")}
+  {#if archivedOf(content) && !data.trash}<span title="Di Arsip: tidak ada di daftar Konten biasa." data-testid="archived-badge"><StatusBadge tone="neutral" label="Arsip" class={extra} /></span>{/if}
   {#if purgedOf(content)}<span title="File-nya sudah dihapus. Buat ulang dari menu konten." data-testid="purged-badge"><StatusBadge tone="warning" label="File dihapus" class={extra} /></span>{/if}
 {/snippet}
 
@@ -677,7 +718,7 @@
 {#snippet publicationCell(content: any)}
   {@const state = publicationState(content.publication, new Date(), timeZone)}
   {@const downloaded = content.downloaded as Downloaded}
-  {#if state || downloaded || waitingDownload(content)}
+  {#if state || downloaded || waitingDownload(content) || archivedOf(content) || purgedOf(content)}
     <span class="grid justify-items-start gap-0.5">
       {@render downloadState(content)}
       {#if downloaded}<span class="text-muted-foreground max-w-full truncate text-xs tabular-nums" title={downloadedTitle(downloaded)}>{downloaded.label.replace(/^(Ditandai d|D)iunduh /, "")}</span>{/if}
@@ -797,15 +838,22 @@
     </DropdownMenu.Root>
 
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger data-testid="filter-posted" class={buttonVariants({ variant: "outline", size: "sm", class: cn("h-9 border-dashed", data.posted !== "all" && "border-solid") })}>
-        <Icon name="send" size={15} />{data.posted === "all" ? "Publikasi" : postedLabel(data.posted)}
+      <DropdownMenu.Trigger data-testid="filter-posted" class={buttonVariants({ variant: "outline", size: "sm", class: cn("h-9 border-dashed", (data.posted !== "all" || data.archived !== "hide") && "border-solid") })}>
+        <Icon name="send" size={15} />{publicationFilterLabel}
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="start" class="w-72">
         <DropdownMenu.Label>Publikasi</DropdownMenu.Label>
         <DropdownMenu.RadioGroup value={data.posted} onValueChange={(value) => filterTo({ posted: value })}>
           <DropdownMenu.RadioItem value="all">Semua</DropdownMenu.RadioItem>
           {#each postedOptions as option (option.key)}
-            <DropdownMenu.RadioItem value={option.key}><span class="grid gap-0.5"><span>{option.label}</span><span class="text-muted-foreground text-xs">{option.hint}</span></span></DropdownMenu.RadioItem>
+            <DropdownMenu.RadioItem value={option.key} data-testid="filter-posted-{option.key}"><span class="grid gap-0.5"><span>{option.label}</span><span class="text-muted-foreground text-xs">{option.hint}</span></span></DropdownMenu.RadioItem>
+          {/each}
+        </DropdownMenu.RadioGroup>
+        <DropdownMenu.Separator />
+        <DropdownMenu.Label>Arsip</DropdownMenu.Label>
+        <DropdownMenu.RadioGroup value={data.archived} onValueChange={(value) => filterTo({ archived: value })}>
+          {#each archivedOptions as option (option.key)}
+            <DropdownMenu.RadioItem value={option.key} data-testid="filter-archived-{option.key}"><span class="grid gap-0.5"><span>{option.label}</span><span class="text-muted-foreground text-xs">{option.hint}</span></span></DropdownMenu.RadioItem>
           {/each}
         </DropdownMenu.RadioGroup>
       </DropdownMenu.Content>
@@ -925,6 +973,16 @@
           <Button variant="outline" size="sm" data-testid="bulk-render" disabled={bulkRendering} onclick={() => void renderSelected()} title="Merender semua output yang belum dirender di konten terpilih, di server">
             <Icon name={bulkRendering ? "loader" : "film"} size={15} class={bulkRendering ? "animate-spin" : ""} />Render
           </Button>
+          {#if selectedListed.length}
+            <Button variant="outline" size="sm" data-testid="bulk-archive" disabled={archiving} onclick={() => void setArchived(selectedListed.map((content) => content.id), true)} title="Keluarkan dari daftar Konten, tidak dihapus">
+              <Icon name="archive" size={15} />Arsipkan{#if selectedListed.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedListed.length}</span>{/if}
+            </Button>
+          {/if}
+          {#if selectedArchived.length}
+            <Button variant="outline" size="sm" data-testid="bulk-unarchive" disabled={archiving} onclick={() => void setArchived(selectedArchived.map((content) => content.id), false)}>
+              <Icon name="unarchive" size={15} />Keluarkan dari Arsip{#if selectedArchived.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedArchived.length}</span>{/if}
+            </Button>
+          {/if}
           {#if selectedPurged.length}
             <Button variant="outline" size="sm" data-testid="bulk-regenerate" disabled={purging} onclick={() => void regenerate(selectedPurged.map((content) => content.id))} title="Unduh lagi media dari link-nya, lalu render ulang">
               <Icon name="refresh" size={15} />Buat ulang{#if selectedPurged.length < selectedIds.size}<span class="text-muted-foreground tabular-nums">{selectedPurged.length}</span>{/if}
@@ -955,6 +1013,9 @@
           {:else if data.downloaded === "ready" && !data.q && data.stage === "all" && data.kind === "all"}
             <Empty.Title>Semua sudah diunduh</Empty.Title>
             <Empty.Description>Tidak ada hasil render yang menunggu diunduh{data.date ? ` (${dateLabel})` : ""}.</Empty.Description>
+          {:else if data.archived === "only" && !data.q && data.stage === "all" && data.kind === "all"}
+            <Empty.Title>Arsip kosong</Empty.Title>
+            <Empty.Description>Arsipkan konten dari menunya, atau otomatis setelah tayang lewat setelan di Akun publikasi.</Empty.Description>
           {:else if isFiltered}
             <Empty.Title>{data.q ? "Tidak ada yang cocok" : "Tidak ada konten di saringan ini"}</Empty.Title>
             <Empty.Description>{data.q ? "Coba kata lain, atau ubah tanggal, tahap, dan jenisnya." : "Ubah tanggal, tahap, jenis, atau unduhan untuk melihat konten lain."}</Empty.Description>

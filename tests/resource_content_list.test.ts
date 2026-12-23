@@ -3,7 +3,7 @@ import { Database } from "bun:sqlite";
 import * as listing from "../apps/web/src/lib/server/content-list";
 
 /** contents as of 0045, plus the tables the pipelineStage and download filters read. */
-const BASE_TABLES = `CREATE TABLE contents (id TEXT, workspace_id TEXT, source_key TEXT, title TEXT, title_locked INTEGER DEFAULT 0, source_type TEXT, source_url TEXT, source_external_id TEXT, source_text TEXT, context TEXT, content_status TEXT, curated_at TEXT, curated_by TEXT, deleted_at TEXT, deleted_by TEXT, created_by TEXT, created_at TEXT, updated_at TEXT);
+const BASE_TABLES = `CREATE TABLE contents (id TEXT, workspace_id TEXT, source_key TEXT, title TEXT, title_locked INTEGER DEFAULT 0, source_type TEXT, source_url TEXT, source_external_id TEXT, source_text TEXT, context TEXT, content_status TEXT, curated_at TEXT, curated_by TEXT, deleted_at TEXT, deleted_by TEXT, media_purged_at TEXT, media_purged_by TEXT, media_purge TEXT, archived_at TEXT, archived_by TEXT, created_by TEXT, created_at TEXT, updated_at TEXT);
     CREATE TABLE captions (id TEXT, content_id TEXT, rendered_content TEXT, created_at TEXT);
     CREATE TABLE publications (id TEXT, content_id TEXT, status TEXT);
     CREATE TABLE content_downloads (id TEXT, content_id TEXT, output_id TEXT, render_id TEXT, channel TEXT, downloaded_at TEXT);`;

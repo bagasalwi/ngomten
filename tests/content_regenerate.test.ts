@@ -101,3 +101,16 @@ describe("refetchFrom", () => {
     expect(refetchFrom({ sourceUrl: null }, { metadata: { importedAt: "x" } })).toBeNull();
   });
 });
+
+describe("after Setelah tayang (only the video and the render were removed)", () => {
+  it("fetches the video and leaves pictures and frames that were kept alone", async () => {
+    const { deps, calls } = setup([
+      { id: "ast_video", role: "source", type: "video", storageKey: "content/c1/source/clip.mp4", metadata: { importedAt: "x", purged } },
+      { id: "ast_photo", role: "source", type: "image", storageKey: "content/c1/source/foto.jpg", metadata: { importedAt: "x" } },
+      { id: "ast_frame", role: "frame", type: "image", storageKey: "content/c1/frames/frame-1.jpg", metadata: {} },
+    ]);
+    expect(await regenerateContent("c1", deps)).toMatchObject({ restored: ["ast_video"], lost: [], frames: 0, renders: 1 });
+    expect(calls.put).toEqual(["content/c1/source/clip.mp4"]);
+    expect(calls.deleted).toEqual([]);
+  });
+});

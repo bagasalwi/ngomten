@@ -66,6 +66,22 @@ boleh kosong). Hari dihitung dalam WIB. `dateBy`: `created` (default), `rendered
 `downloaded`. Nilai tanggal yang salah → `400`. `downloaded`: `true | false | ready | stale`.
 Jawaban menyertakan `filters: { date: { from, to, by, timeZone }, downloaded }`.
 
+### Sudah dipublikasikan dan Arsip
+```bash
+# Sudah tayang di mana pun (juga yang ditandai manual), termasuk yang di Arsip
+curl -H "Authorization: Bearer $TOKEN" "$MOKU/content?posted=yes"
+# Arsip saja; archived=all untuk keduanya
+curl -H "Authorization: Bearer $TOKEN" "$MOKU/content?archived=only"
+# Arsipkan, atau keluarkan lagi dengan "archived": false
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"ids":["cnt_1"],"archived":true}' "$MOKU/content/archive"
+```
+`posted`: `yes | scheduled | no`. Konten di Arsip (`archivedAt` terisi) tidak ikut di daftar biasa,
+kecuali saat dicari (`q`), dicek duplikatnya (`sourceKey` / `source`), atau dengan `posted=yes`,
+`files=purged`, dan `pipelineStage=published`. Setelan **Setelah tayang** di Akun publikasi
+bisa mengarsipkan dan menghapus hasil render serta video sumber otomatis sesudah post Instagram
+atau Facebook tayang.
+
 ### Buat konten dari link
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \

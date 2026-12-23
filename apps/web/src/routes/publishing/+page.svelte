@@ -18,9 +18,11 @@
   import { META_COPY } from "@ngomten/publishing/src/meta";
   import LoginWindow from "$lib/components/LoginWindow.svelte";
   import TiktokConnect from "$lib/components/publish/TiktokConnect.svelte";
+  import AfterPublishCard from "$lib/components/publish/AfterPublishCard.svelte";
+  import type { AfterPublish } from "@ngomten/shared/src/after-publish";
 
   type Account = { id: string; platform: "instagram" | "facebook" | "tiktok"; displayName: string; username: string | null; proxyHint: string | null; status: string; statusMessage: string | null; lastPublishedAt: string | null; lastUsedAt: string | null; credentialExpiresAt?: string | Date | null; metadata?: Record<string, any> | null };
-  let { data }: { data: { accounts: Account[]; enabled: boolean; tiktokEnabled: boolean; tiktokWindow: boolean; instagramWindow: boolean; held: Record<string, number>; primaryActionAfterRender: "download" | "publish"; metaToken: boolean; metaQuota: Promise<{ used: number; limit: number } | null> | { used: number; limit: number } | null } } = $props();
+  let { data }: { data: { accounts: Account[]; enabled: boolean; tiktokEnabled: boolean; tiktokWindow: boolean; instagramWindow: boolean; held: Record<string, number>; primaryActionAfterRender: "download" | "publish"; afterPublish: AfterPublish; metaToken: boolean; metaQuota: Promise<{ used: number; limit: number } | null> | { used: number; limit: number } | null } } = $props();
 
   // Setelah render: the editor's main button once a render is ready (Download by default).
   let primaryAction = $state<"download" | "publish">(untrack(() => data.primaryActionAfterRender));
@@ -420,6 +422,8 @@
       <p class="text-muted-foreground text-xs">{primaryAction === "download" ? "Publikasikan tetap ada di menu di samping Download." : "Download tetap ada di samping Publikasikan."}</p>
     </Card.Content>
   </Card.Root>
+
+  <AfterPublishCard value={data.afterPublish} />
 </div>
 
 <Dialog.Root bind:open={igOpen} onOpenChange={closeInstagram}>

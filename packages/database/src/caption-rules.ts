@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import { db } from "./client";
 import { appSettings } from "./schema";
 
@@ -36,6 +36,12 @@ export const writeCaptionRules = (workspaceId: string, value: Record<string, any
 /** `workspace_prefs:<workspaceId>`: small per-workspace switches (primaryActionAfterRender, …). */
 const WORKSPACE_PREFS_KEY = (workspaceId: string) => `workspace_prefs:${workspaceId}`;
 export const readWorkspacePrefs = (workspaceId: string) => readSetting(WORKSPACE_PREFS_KEY(workspaceId));
+/** Every workspace's preferences, for work the worker does by itself (Setelah tayang). */
+export async function allWorkspacePrefs(): Promise<Array<{ workspaceId: string; prefs: unknown }>> {
+  const prefix = WORKSPACE_PREFS_KEY("");
+  const rows = await db.select({ key: appSettings.key, value: appSettings.value }).from(appSettings).where(like(appSettings.key, `${prefix.replaceAll("_", "\\_")}%`));
+  return rows.filter((row) => row.key.startsWith(prefix)).map((row) => ({ workspaceId: row.key.slice(prefix.length), prefs: row.value }));
+}
 export const writeWorkspacePrefs = (workspaceId: string, value: Record<string, any>) => writeSetting(WORKSPACE_PREFS_KEY(workspaceId), value, "Per-workspace preferences (editor actions)");
 
 /** `text_styles:<workspaceId>`: the workspace's saved title styles (Reels editor, Gaya tersimpan). */
