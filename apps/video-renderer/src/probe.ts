@@ -36,9 +36,14 @@ export async function probeVideoFile(file: string): Promise<ProbedVideo | null> 
  */
 export async function probeImageFile(file: string): Promise<{ width: number; height: number } | null> {
   try {
-    const probe = JSON.parse(await runRenderProcess("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", file], { timeoutMs: 30_000 }));
-    const width = Number(probe.streams?.[0]?.width), height = Number(probe.streams?.[0]?.height);
-    return width > 0 && height > 0 ? { width, height } : null;
+    // The first frame, with its rotation: a phone photo stored sideways with an EXIF orientation is
+    // turned upright by ffmpeg when it is read, so its size is the turned one (as a browser shows it).
+    const probe = JSON.parse(await runRenderProcess("ffprobe", ["-v", "error", "-select_streams", "v:0", "-read_intervals", "%+#1", "-show_entries", "frame=width,height:frame_side_data=rotation", "-of", "json", file], { timeoutMs: 30_000 }));
+    const frame = probe.frames?.[0];
+    const width = Number(frame?.width), height = Number(frame?.height);
+    const rotation = Number((frame?.side_data_list || []).find((item: any) => item?.rotation !== undefined)?.rotation) || 0;
+    const turned = Math.abs(rotation) % 180 === 90;
+    return width > 0 && height > 0 ? (turned ? { width: height, height: width } : { width, height }) : null;
   } catch {
     return null;
   }

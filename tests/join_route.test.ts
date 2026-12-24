@@ -39,6 +39,17 @@ describe("Gabung video: the route", () => {
     for (const seconds of [0, 11, 2.5, "3"]) expect((await post(["p"], undefined, { photoSeconds: seconds })).body.error).toContain("Lama tiap foto");
     expect(writes.filter((w) => w.table === schema.jobs)).toEqual([]);
   });
+  test("tahap 3: each photo's settings and the transition reach the job; a photo's own length counts", async () => {
+    assets = [video("a"), photo("p"), video("near", { duration: 895 })];
+    const parts = [null, { seconds: 6, motion: "pan", fit: "fill", focusX: 20, focusY: 80 }];
+    expect((await post(["a", "p"], undefined, { parts, transition: "fade" })).job).toMatchObject({ payload: { assetIds: ["a", "p"], parts, transition: "fade" } });
+    expect((await post(["a", "p"], undefined, { parts: [null] })).body.error).toContain("tidak cocok");
+    expect((await post(["a", "p"], undefined, { parts: [null, { motion: "spin" }] })).body.error).toContain("Gerak foto");
+    expect((await post(["a", "p"], undefined, { transition: "wipe" })).body.error).toContain("Transisi");
+    // 895 s of video and a photo of 3 s fit in 15 minutes; with 10 s it does not.
+    expect((await post(["near", "p"])).status).toBe(202);
+    expect((await post(["near", "p"], undefined, { parts: [null, { seconds: 10 }] })).body.error).toContain("15 menit");
+  });
   test("signed out: no", async () => { await expect(post(["a", "b"], workspaceLocals(null))).rejects.toMatchObject({ status: expect.any(Number) }); });
 
   test("the editor hears pending, the finished video, or why not", async () => {

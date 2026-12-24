@@ -1,7 +1,8 @@
 # Rencana: foto dipakai untuk konten video
 
-Status: 24 Desember 2026. Tahap 1 (Gabung video & foto di editor Reels) dan tahap 2 (Buat konten dari
-foto langsung jadi Reels) selesai; tahap 3–5 menunggu persetujuan.
+Status: 24 Desember 2026. Tahap 1 (Gabung video & foto di editor Reels), tahap 2 (Buat konten dari
+foto langsung jadi Reels) dan tahap 3 (gerak dan urutan per foto) selesai; tahap 4–5 menunggu
+persetujuan.
 
 ## Tujuan
 
@@ -81,3 +82,36 @@ Tiap tahap langsung dipakai dan dideploy sendiri.
   menjadi aset `ast_join_photos_<contentId>`, lalu Reels itu memakainya. Gagal = Reels tetap memakai
   foto. Video dari foto tidak diambil frame-nya (`fromPhotos`).
 - Tes: `tests/photo_reel.test.ts`.
+
+## Tahap 3: di mana kodenya
+
+- Aturan bersama (`packages/shared/src/join-videos.ts`): `PhotoPart` (`seconds`, `motion` auto / in /
+  out / pan / still, `fit` fit / fill, `focusX` dan `focusY` dalam persen), `photoPartProblem`,
+  `resolvePhotoPart`, `photoFocusMatters`, `JoinTransition` cut / fade, `joinFadeSeconds` (paling lama
+  0,5 detik dan setengah bagian terpendek), `joinedLength`, `joinedStarts`; label pilihan di
+  `PHOTO_MOTIONS`, `PHOTO_FITS`, `JOIN_TRANSITIONS`.
+- ffmpeg (`photoClipFilter`): Utuh = di atas latar buramnya (seperti tahap 1); Isi penuh = dipotong
+  sebesar bingkai di titik fokus. Mendekat dan menjauh 8% ke arah titik fokus; Geser melintasi bagian
+  yang terpotong (kiri ke kanan, atau atas ke bawah untuk foto yang lebih tinggi), atau gambar 15% lebih
+  besar bila tidak ada yang terpotong; Diam tanpa zoom. Otomatis tetap bergantian masuk dan keluar.
+  Pudar = `xfade` dan `acrossfade` berantai, sehingga total lebih pendek sebanyak pudarnya.
+- `probeImageFile` membaca rotasi EXIF: foto ponsel yang disimpan miring dibaca tegak, seperti di
+  peramban (sebelumnya bentuk bingkainya bisa salah dan fotonya bisa tertarik).
+- API dan job: `parts` (satu per urutan, `null` untuk video) dan `transition`; aset hasil menyimpan
+  `metadata.joined[].part` dan `metadata.transition`.
+- Editor (`JoinVideosDialog.svelte`): tiap baris punya pegangan seret (panah atas/bawah juga
+  memindahkan), baris foto dibuka untuk Lama foto ini, Gerak, Tampilan, dan titik fokus yang diseret di
+  pratinjau bergerak (`JoinPhotoPreview.svelte`, tampilan CSS dari yang digambar ffmpeg). Lebih awal /
+  Lebih akhir ada di baris yang terbuka. Transisi di bawah daftar. Video gabungan yang bagiannya masih
+  ada bisa dibuka lagi: "Ubah susunannya".
+- Tes: `tests/join_videos.test.ts` (Isi penuh di titik fokus, foto yang sama dua kali, Geser, Pudar,
+  foto miring), `tests/join_route.test.ts`.
+
+## Keputusan yang diambil di tahap 3
+
+- Lama tiap foto tetap ada sebagai lama awal; Lama foto ini hanya untuk foto yang diubah sendiri.
+- Gerak awal tetap Otomatis (bergantian), Tampilan awal tetap Utuh, titik fokus awal di tengah.
+- Transisi berlaku untuk semua sambungan; Pudar paling lama setengah detik supaya setiap bagian tetap
+  terlihat sendiri.
+- Urutan diubah dengan menyeret pegangan; tombol Lebih awal / Lebih akhir pindah ke dalam baris yang
+  dibuka supaya nama tetap terbaca di ponsel, dan tetap bisa dipakai tanpa menyeret.

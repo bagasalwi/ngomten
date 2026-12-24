@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtemp, rm, copyFile } from "node:fs/promises";
+import { mkdtemp, rm, copyFile, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { joinFrame, joinVideos, type JoinDeps } from "../apps/video-renderer/src/join-videos";
 import { probeImageFile, probeVideoFile } from "../apps/video-renderer/src/probe";
-import { joinedFileName, joinListProblem, joinPhotoSeconds } from "../packages/shared/src/join-videos";
+import { joinedFileName, joinedLength, joinedStarts, joinFadeSeconds, joinListProblem, joinPhotoSeconds, photoPartProblem, resolvePhotoPart } from "../packages/shared/src/join-videos";
 
 /** Gabung video (tahap 6) and photos in it (docs/foto-jadi-video.md): parts of a content become one video, through real ffmpeg. */
 const run = async (args: string[]) => {
@@ -26,13 +26,25 @@ beforeAll(async () => {
   await run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0xFFFF00:s=720x1280", "-frames:v", "1", file("y.jpg")]);
   await run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0xFF00FF:s=800x450", "-frames:v", "1", file("m.png")]);
   await run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0x00FFFF:s=500x500", "-frames:v", "1", file("q.webp")]);
+  // Landscape, red on the left half and blue on the right: shows which part a crop or a slide keeps.
+  await run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0xFF0000:s=400x450", "-f", "lavfi", "-i", "color=c=0x0000FF:s=400x450", "-filter_complex", "hstack", "-frames:v", "1", file("h.png")]);
+  // A phone photo stored sideways: 400 × 200 pixels, red left and blue right, with EXIF orientation 6
+  // (turn 90° clockwise), so it is seen as 200 × 400 with red on top.
+  await run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0xFF0000:s=200x200", "-f", "lavfi", "-i", "color=c=0x0000FF:s=200x200", "-filter_complex", "hstack", "-frames:v", "1", file("plain.jpg")]);
+  const jpeg = await readFile(file("plain.jpg"));
+  const tiff = Buffer.alloc(26);
+  tiff.write("II*\0", 0, "latin1"); tiff.writeUInt32LE(8, 4); tiff.writeUInt16LE(1, 8);
+  tiff.writeUInt16LE(0x0112, 10); tiff.writeUInt16LE(3, 12); tiff.writeUInt32LE(1, 14); tiff.writeUInt16LE(6, 18); tiff.writeUInt32LE(0, 22);
+  const payload = Buffer.concat([Buffer.from("Exif\0\0", "latin1"), tiff]);
+  const app1 = Buffer.concat([Buffer.from([0xff, 0xe1, (payload.length + 2) >> 8, (payload.length + 2) & 255]), payload]);
+  await writeFile(file("r.jpg"), Buffer.concat([jpeg.subarray(0, 2), app1, jpeg.subarray(2)]));
 });
 afterAll(async () => { await rm(dir, { recursive: true, force: true }); });
 
 function setup(extra: Record<string, unknown>[] = []) {
   const rows = new Map<string, any>();
   for (const id of ["a", "b", "c"]) rows.set(id, { id, contentId: "cnt", type: "video", role: "source", storageKey: `${id}.mp4`, originalFilename: `${id}.mp4` });
-  for (const key of ["y.jpg", "m.png", "q.webp"]) rows.set(key[0], { id: key[0], contentId: "cnt", type: "image", role: "source", storageKey: key, originalFilename: key });
+  for (const key of ["y.jpg", "m.png", "q.webp", "h.png", "r.jpg"]) rows.set(key[0], { id: key[0], contentId: "cnt", type: "image", role: "source", storageKey: key, originalFilename: key });
   for (const row of extra) rows.set(String(row.id), row);
   const stored: string[] = [], fetched: string[] = [];
   const deps: JoinDeps = {
@@ -169,4 +181,60 @@ describe("Gabung video & foto", () => {
     for (const id of ["cover", "frame"]) await expect(joinVideos({ contentId: "cnt", assetIds: [id], joinedId: "x" }, deps)).rejects.toThrow("tidak ditemukan");
     await expect(joinVideos({ contentId: "cnt", assetIds: ["y"], joinedId: "x", photoSeconds: 30 }, deps)).rejects.toThrow("Lama tiap foto");
   }, 60_000);
+});
+
+describe("Tahap 3: each photo's motion, fit and focus, and a fade", () => {
+  test("the rules for a photo's settings, the fade and the starts", () => {
+    expect([null, {}, { seconds: 4, motion: "pan", fit: "fill", focusX: 0, focusY: 100 }].map(photoPartProblem)).toEqual([null, null, null]);
+    expect([[], { seconds: 0 }, { motion: "spin" }, { fit: "stretch" }, { focusX: 101 }, { focusY: -1 }].map((part) => photoPartProblem(part))).toEqual(
+      ["Pengaturan foto tidak valid.", "Lama foto tidak valid.", "Gerak foto tidak valid.", "Tampilan foto tidak valid.", "Titik fokus foto tidak valid.", "Titik fokus foto tidak valid."]);
+    expect(resolvePhotoPart(null, 4)).toEqual({ seconds: 4, motion: "auto", fit: "fit", focusX: 50, focusY: 50 });
+    expect(resolvePhotoPart({ motion: "still", focusX: 10 }, 3)).toMatchObject({ seconds: 3, motion: "still", focusX: 10 });
+    expect([joinFadeSeconds([3]), joinFadeSeconds([3, 2]), joinFadeSeconds([3, 0.6])]).toEqual([0, 0.5, 0.3]);
+    expect([joinedLength([2, 3, 2]), joinedLength([2, 3, 2], "fade")]).toEqual([7, 6]);
+    expect(joinedStarts([2, 3, 2], "fade")).toEqual([0, 1.5, 4]);
+  });
+
+  test("Isi penuh keeps the part at the focus, and the same photo may come twice with other settings", async () => {
+    const { rows, deps } = setup();
+    await joinVideos({ contentId: "cnt", assetIds: ["y", "h", "h"], joinedId: "ast_join_s1", photoSeconds: 1, parts: [null, { fit: "fill", motion: "still", focusX: 0 }, { fit: "fill", motion: "still", focusX: 100 }] }, deps);
+    expect(await probeVideoFile(file("joined.mp4"))).toMatchObject({ width: 720, height: 1280 });
+    expect([await colourAt(1.5, 360, 640, 720), await colourAt(2.5, 360, 640, 720)]).toEqual(["red", "blue"]);
+    expect(rows.get("ast_join_s1").metadata.joined.map((p: any) => p.part?.focusX ?? null)).toEqual([50, 0, 100]);
+  }, 60_000);
+
+  test("Geser with Isi penuh slides across what the crop left out", async () => {
+    const { deps } = setup();
+    await joinVideos({ contentId: "cnt", assetIds: ["y", "h"], joinedId: "ast_join_s2", photoSeconds: 1, parts: [null, { fit: "fill", motion: "pan", seconds: 2 }] }, deps);
+    expect([await colourAt(1.1, 360, 640, 720), await colourAt(2.9, 360, 640, 720)]).toEqual(["red", "blue"]);
+  }, 60_000);
+
+  test("Pudar: the parts overlap by half a second, picture mixed, and the starts say so", async () => {
+    const { rows, deps } = setup();
+    await joinVideos({ contentId: "cnt", assetIds: ["y", "m"], joinedId: "ast_join_s3", photoSeconds: 2, transition: "fade", parts: [null, { fit: "fill", motion: "still" }] }, deps);
+    const made = (await probeVideoFile(file("joined.mp4")))!;
+    expect(made.duration).toBeCloseTo(3.5, 1);
+    expect([await colourAt(1, 360, 640, 720), await colourAt(3, 360, 640, 720)]).toEqual(["yellow", "magenta"]);
+    const middle = (await colourAt(1.75, 360, 640, 720)).split(",").map(Number);
+    expect(middle[1]).toBeGreaterThan(50);
+    expect(middle[1]).toBeLessThan(210);
+    expect(middle[2]).toBeGreaterThan(50);
+    expect(rows.get("ast_join_s3").metadata).toMatchObject({ transition: "fade", joined: [{ start: 0 }, { start: 1.5 }] });
+  }, 60_000);
+
+  test("a photo stored sideways is read upright, as a browser shows it", async () => {
+    expect(await probeImageFile(file("r.jpg"))).toEqual({ width: 200, height: 400 });
+    const { deps } = setup();
+    await joinVideos({ contentId: "cnt", assetIds: ["r"], joinedId: "ast_join_s4", photoSeconds: 1, parts: [{ motion: "still" }] }, deps);
+    expect(await probeVideoFile(file("joined.mp4"))).toMatchObject({ width: 200, height: 400 });
+    expect([await colourAt(0.5, 100, 60, 200), await colourAt(0.5, 100, 340, 200)]).toEqual(["red", "blue"]);
+  }, 60_000);
+
+  test("settings that do not fit the list are refused before anything is made", async () => {
+    const { deps, stored } = setup();
+    await expect(joinVideos({ contentId: "cnt", assetIds: ["y", "m"], joinedId: "x", parts: [null] }, deps)).rejects.toThrow("tidak cocok");
+    await expect(joinVideos({ contentId: "cnt", assetIds: ["y"], joinedId: "x", parts: [{ motion: "spin" as any }] }, deps)).rejects.toThrow("Gerak foto");
+    await expect(joinVideos({ contentId: "cnt", assetIds: ["y"], joinedId: "x", transition: "wipe" as any }, deps)).rejects.toThrow("Transisi");
+    expect(stored).toEqual([]);
+  });
 });
