@@ -1197,7 +1197,7 @@ row until it is opened, so the page is a list of settings of at most two screens
   order with a small picture for a photo, lengths and the total, offers every video and photo of the
   content and an upload of either, and says that the first part sets the frame and that photos move
   slowly. A photo is held for **Lama tiap foto** (`SizeField`, unit `dtk`, 1–10, 3 at first), shown
-  only while a photo is in the list. One photo alone may become a video ("Buat video"); one video
+  only while a photo is in the list and kept as last chosen while the editor stays open. One photo alone may become a video ("Buat video"); one video
   alone waits for a second part, said in a quiet line beside the disabled button, never in red.
   When the main media is a photo the button reads "Buat video dari foto", with one muted line that
   the photo stands still. It may be closed while the worker runs; the result is put in the reel with

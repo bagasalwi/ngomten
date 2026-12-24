@@ -418,6 +418,12 @@ export class JobWorker {
           .from(schema.mediaAssets)
           .where(eq(schema.mediaAssets.contentId, contentId))
           .orderBy(schema.mediaAssets.createdAt);
+        // A video uploaded with the content is stored without its length: measured once here (video-size.ts).
+        if (assets.some((asset) => asset.type === "video" && asset.role === "source" && !(Number(asset.duration) > 0) && !(asset.metadata as any)?.purged)) {
+          const [{ fillVideoSizes }, { defaultJoinDeps }, { probeVideoFile }] = await Promise.all([import("./video-size"), import("./join-videos"), import("@ngomten/video-renderer/src/probe")]);
+          const { materialize } = defaultJoinDeps(storage);
+          assets = await fillVideoSizes(assets, { materialize, probe: probeVideoFile, save: async (id, size) => { await db.update(schema.mediaAssets).set(size).where(eq(schema.mediaAssets.id, id)); } });
+        }
 
         const existingCaptions = await db
           .select()
