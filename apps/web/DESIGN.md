@@ -1194,7 +1194,8 @@ row until it is opened, so the page is a list of settings of at most two screens
 - **Gabung video & foto** (`JoinVideosDialog`, under the media in Gambar / Video, for every main
   media; since 24 Dec 2026 photos too, docs/foto-jadi-video.md): the content's videos and photos in a
   chosen order become one new source video, made by the worker (`media.join`). The dialog lists the
-  order with a small picture for a photo, lengths and the total, offers every video and photo of the
+  order with a small picture for a photo, each name with its kind and length on a line under it (a
+  phone keeps the name readable beside the three buttons) and the total, offers every video and photo of the
   content and an upload of either, and says that the first part sets the frame and that photos move
   slowly. A photo is held for **Lama tiap foto** (`SizeField`, unit `dtk`, 1–10, 3 at first), shown
   only while a photo is in the list and kept as last chosen while the editor stays open. One photo alone may become a video ("Buat video"); one video

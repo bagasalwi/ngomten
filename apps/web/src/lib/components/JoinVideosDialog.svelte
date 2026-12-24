@@ -143,8 +143,8 @@
                 {:else}
                   <span class="text-muted-foreground grid size-8 shrink-0 place-items-center"><Icon name={isPhoto(asset) ? "image" : "film"} size={16} /></span>
                 {/if}
-                <span class="min-w-0 flex-1 truncate text-sm">{label(asset)}</span>
-                <span class="text-muted-foreground text-xs tabular-nums">{isPhoto(asset) ? `Foto · ${clockLabel(photoSeconds)}` : asset.duration ? clockLabel(asset.duration) : "Video"}</span>
+                <!-- The length under the name, so a phone keeps the name readable beside the three buttons. -->
+                <span class="min-w-0 flex-1"><span class="block truncate text-sm">{label(asset)}</span><span class="text-muted-foreground block text-xs tabular-nums">{isPhoto(asset) ? `Foto · ${clockLabel(photoSeconds)}` : asset.duration ? `Video · ${clockLabel(asset.duration)}` : "Video"}</span></span>
                 <Button variant="ghost" size="icon-sm" aria-label="Putar {label(asset)} lebih awal" title="Lebih awal" disabled={index === 0 || joining} onclick={() => move(index, index - 1)}><Icon name="arrow-up" size={14} /></Button>
                 <Button variant="ghost" size="icon-sm" aria-label="Putar {label(asset)} lebih akhir" title="Lebih akhir" disabled={index === chosen.length - 1 || joining} onclick={() => move(index, index + 1)}><Icon name="arrow-down" size={14} /></Button>
                 <Button variant="ghost" size="icon-sm" aria-label="Keluarkan {label(asset)}" title="Keluarkan" disabled={joining} onclick={() => drop(index)}><Icon name="close" size={14} /></Button>
