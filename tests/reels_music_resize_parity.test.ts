@@ -125,7 +125,8 @@ test("Reels Card and Music: resized (and default) elements land in the same plac
       await run(["ffmpeg", "-y", "-v", "error", "-i", mp4, "-vf", "select=eq(n\\,15)", "-frames:v", "1", framePng]);
 
       // 2. Editor preview with the same saved config, sharp (3× density).
-      const context = await browser.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 3 });
+      // Tall enough for the whole preview: with its top cut off, every measure below shifts.
+      const context = await browser.newContext({ viewport: { width: 1440, height: 1400 }, deviceScaleFactor: 3 });
       await context.route("**/api/storage/parity-fixture.mp4", (route: any) => {
         const range = parseByteRange(route.request().headers().range || null, videoBytes.length);
         if (range === "unsatisfiable") return route.fulfill({ status: 416 });

@@ -17,8 +17,9 @@ const fake = useFakeDb((table) => {
 // The publishing key is read when used: this file's own. File sizes come from `sizes`.
 const realKey = process.env.SOCIAL_SECRETS_KEY;
 process.env.SOCIAL_SECRETS_KEY = Buffer.alloc(32, 7).toString("base64");
-const { getStorageProvider } = await import("../packages/storage/src/index");
-const storage: any = getStorageProvider();
+// On the class, not on one provider: in a full run another file's storage settings make a new one.
+const { LocalStorageProvider } = await import("../packages/storage/src/index");
+const storage: any = LocalStorageProvider.prototype;
 const sizes: Record<string, number> = {};
 const realSize = storage.getSize, realExists = storage.exists, realPath = storage.getAbsoluteFilePath;
 storage.getSize = async (key: string) => { if (!(key in sizes)) throw new Error("ENOENT"); return sizes[key]; };

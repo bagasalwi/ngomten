@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { DISABLED_VIDEO_PLATFORM_MESSAGE } from "../packages/shared/src/video-links";
 import { useFakeDb } from "./helpers/fake-db";
 import { workspaceLocals } from "./helpers/workspace-locals";
 
@@ -53,10 +55,19 @@ describe("what kind of link", () => {
     expect(classifySharedLink("https://x.com/a/status/1850000000000000000?s=46")).toEqual({ url: "https://x.com/a/status/1850000000000000000", kind: "x", label: "Post X" });
     expect(classifySharedLink("https://vt.tiktok.com/ZSabc123/")).toMatchObject({ kind: "tiktok", label: "Video TikTok" });
     expect(classifySharedLink("https://www.facebook.com/share/r/1AbCdEf/")).toMatchObject({ kind: "facebook" });
-    expect(classifySharedLink("https://youtu.be/dQw4w9WgXcQ")).toMatchObject({ kind: "youtube", problem: expect.stringContaining("YouTube") });
+    expect(classifySharedLink("https://youtu.be/dQw4w9WgXcQ")).toMatchObject({ kind: "youtube", label: "Video YouTube" });
     expect(classifySharedLink("https://variety.com/2026/film/news/zod-1236/")).toMatchObject({ kind: "article", label: expect.stringMatching(/^Artikel · /) });
     expect(classifySharedLink("https://www.instagram.com/p/ABC/")).toMatchObject({ kind: "unsupported", problem: expect.stringContaining("belum bisa dipakai") });
     expect(classifySharedLink("https://x.com/DiscussingFilm")).toMatchObject({ kind: "unsupported" });
+  });
+
+  test("YouTube says why it cannot be used only where the server turns it off", () => {
+    // DISABLED_VIDEO_PLATFORMS is read once, when the server starts: each case is a start of its own.
+    const asked = (off: string) => JSON.parse(Bun.spawnSync([process.execPath, "-e", `import { classifySharedLink } from "./apps/web/src/lib/server/share"; console.log(JSON.stringify(classifySharedLink("https://youtu.be/dQw4w9WgXcQ")));`],
+      { cwd: join(import.meta.dir, ".."), env: { ...process.env, DISABLED_VIDEO_PLATFORMS: off } }).stdout.toString());
+    expect(asked("")).toEqual({ url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", kind: "youtube", label: "Video YouTube" });
+    expect(asked("tiktok").problem).toBeUndefined();
+    expect(asked("youtube")).toMatchObject({ kind: "youtube", problem: DISABLED_VIDEO_PLATFORM_MESSAGE });
   });
 
   test("the usual reel template: the most used ('Sering dipakai') video template still offered", () => {
@@ -129,9 +140,10 @@ describe("/share", () => {
     expect(await load("?title=Halo&text=Tanpa%20link")).toEqual({ link: null, groups: [], selected: "", workspaceName: "Mokultur" });
   });
 
-  test("a YouTube or Instagram link says why it cannot be used", async () => {
-    expect((await load("?url=https%3A%2F%2Fyoutu.be%2FdQw4w9WgXcQ")).link.problem).toContain("YouTube");
-    expect((await load("?text=https%3A%2F%2Fwww.instagram.com%2Fp%2FABC%2F")).groups).toEqual([]);
+  test("a link that cannot be used says why, and offers no template", async () => {
+    const data = await load("?text=https%3A%2F%2Fwww.instagram.com%2Fp%2FABC%2F");
+    expect(data.link.problem).toContain("belum bisa dipakai");
+    expect(data.groups).toEqual([]);
   });
 
   test("an X post starts with the workspace's usual reel template", async () => {

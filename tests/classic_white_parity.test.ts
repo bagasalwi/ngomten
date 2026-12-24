@@ -160,7 +160,8 @@ test("Classic White: moved + resized (and untouched) elements land in the same p
       await run(["ffmpeg", "-y", "-v", "error", "-i", mp4, "-vf", "select=eq(n\\,15)", "-frames:v", "1", framePng]);
 
       // 2. Editor preview with the same saved config (high pixel density for a sharp screenshot).
-      const context = await browser.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 3 });
+      // Tall enough for the whole preview: with its top cut off, every measure below shifts.
+      const context = await browser.newContext({ viewport: { width: 1440, height: 1400 }, deviceScaleFactor: 3 });
       await context.route("**/api/storage/parity-fixture.mp4", (route: any) => {
         const range = parseByteRange(route.request().headers().range || null, videoBytes.length);
         if (range === "unsatisfiable") return route.fulfill({ status: 416 });

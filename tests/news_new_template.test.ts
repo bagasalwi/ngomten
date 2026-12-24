@@ -45,5 +45,6 @@ test("Mokultur News New uses a flat copy panel, centered logo, and compact edita
   expect(html).toContain("transform:translateX(-50%)");
   expect(html).not.toContain(".copy:before");
   expect(html).toContain(`font-size:${20 / 10.8}cqw`);
-  expect(html).toContain(">Kategori pilihan</div>");
+  // Each category is a badge of its own (category-badges.ts), in one row.
+  expect(html).toContain('<div class="editorial-category-row"><span class="highlight">Kategori pilihan</span></div>');
 });
