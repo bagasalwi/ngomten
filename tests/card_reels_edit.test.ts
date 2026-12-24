@@ -101,5 +101,6 @@ test("inspector groups select the element they size", () => {
 
 test("a resized card renders with the new width where the helper puts it", () => {
   const html = renderReelsCardHtml(resolveReelsCard({ headline: "Judul", cardWidth: 874, cardX: -40 }));
-  expect(html).toContain("left:63px;bottom:245px;width:874px");
+  // No place stored: the card starts above the strip the apps cover (420 px, since 064eda1).
+  expect(html).toContain("left:63px;bottom:420px;width:874px");
 });
