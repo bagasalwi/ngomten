@@ -36,7 +36,8 @@ export const DEFAULT_CONTENT_TYPES: Record<ContentTypeId, ContentTypePreset> = {
   },
   reupload: {
     id: "reupload", label: "Reupload adegan", hint: "Momen dari karya yang sudah tayang atau tamat; bukan kabar baru.",
-    headline: "Judul tentang momennya, bukan berita: pola \"Momen X Bikin …\" atau \"Masih Ingat X …\". JANGAN memakai kata \"kembali\", \"resmi\", atau apa pun yang menyiratkan ada rilis atau kabar baru.",
+    // Until 24 Dec 2026 the pattern was "Momen X Bikin …"; the desk wrote nearly every one of them again.
+    headline: "Judul tentang isi adegannya, sekonkret mungkin: siapa atau karya apa, apa yang terjadi, dan apa yang menarik darinya. Boleh dibuka dengan pertanyaan atau \"Masih Ingat …?\" bila memang nostalgia; jangan memakai pola \"Momen X Bikin …\". Bila isinya trailer, teaser, atau pengumuman yang baru, tulis sebagai berita: karyanya, apa yang baru, dan tanggalnya. Selain itu JANGAN memakai kata \"kembali\", \"resmi\", atau apa pun yang menyiratkan ada rilis atau kabar baru. Tebalkan bagian intinya dengan **…**.",
     caption: "Ceritakan adegannya dan kenapa membekas, dari sudut penonton. Jangan mengarang kabar baru, tanggal, atau reaksi komunitas yang tidak ada di sumber.",
     tagline: "", category: null, requiresOrigin: false,
   },

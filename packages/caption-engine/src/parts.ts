@@ -1,6 +1,7 @@
 import type { StructuredCaption } from "@ngomten/shared";
 // By path: the shared index also holds server-only modules, and this file runs in the browser.
 import { isImageCreditLine } from "@ngomten/shared/src/image-credit";
+import { designHeadline, markedHeadline } from "./headline-marks";
 import { normalizeCaptionText, renderStructuredCaption } from "./render";
 import { cleanEditorialViolations, findEditorialViolations, formatEditorialRetryNote, type EditorialCheck } from "./editorial-rules";
 import { editorRole } from "@ngomten/shared/src/editor-role";
@@ -106,6 +107,9 @@ export function sanitizeStructuredCaption(raw: unknown, base?: Partial<Structure
     hashtags: normalizeHashtags(pick("hashtags")),
     renderedCaption: "",
   };
+  // The bold parts stay only while they are of the same words: an edited title starts plain.
+  const marked = designHeadline({ headline: caption.headline, headlineMarked: markedHeadline(pick("headlineMarked")) });
+  if (marked !== caption.headline) caption.headlineMarked = marked;
   caption.renderedCaption = renderStructuredCaption(caption);
   return caption;
 }

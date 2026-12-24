@@ -247,6 +247,8 @@ export interface StructuredCaptionMetadata {
 
 export interface StructuredCaption {
   headline: string;
+  /** The same title with its bold parts (**…**), for the design; absent when it has none (caption-engine/headline-marks.ts). */
+  headlineMarked?: string;
   hook: string;
   body: string;
   metadata: StructuredCaptionMetadata;
@@ -322,6 +324,14 @@ export interface CaptionGenerationInput {
     examples: Array<{ id: string; type: string | null; headline: string; caption: string; addedAt: string }>;
     editorial?: Record<string, Record<string, boolean>>;
     franchises?: Array<{ id: string; match: string[]; copyright: string }>;
+  } | null;
+  /**
+   * The workspace's finished titles and captions (caption-engine/learning.ts), as examples of how
+   * its desk writes. Without them only the examples marked by hand are shown.
+   */
+  learned?: {
+    titles: Array<{ title: string; proposed: string; type: string | null; kind?: string; at: string }>;
+    captions: Array<{ id: string; type: string | null; kind?: string | null; headline: string; caption: string; addedAt: string; captionId?: string }>;
   } | null;
 }
 

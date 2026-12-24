@@ -17,6 +17,7 @@ import {
   styleWarnings,
   isEditoriallyClean,
   type CaptionStyleRules,
+  type LearnedStyle,
   type ContentTypeId,
   type ContentTypePreset,
   type AiFailure,
@@ -30,7 +31,7 @@ import {
   type WorkKindId,
   type WorkKindPreset,
 } from "@ngomten/caption-engine";
-import { chooseGenerationVariant, contentEngine, jsonValue, workspaceBrand, workspaceCaptionProfile, workspaceCaptionRules } from "@ngomten/content-engine";
+import { chooseGenerationVariant, contentEngine, jsonValue, workspaceBrand, workspaceCaptionProfile, workspaceCaptionRules, workspaceLearnedStyle } from "@ngomten/content-engine";
 import { JobType, type CaptionGenerationInput } from "@ngomten/shared";
 import { contentOriginFromMetadata, sourcePostFromMetadata, type ContentOrigin, type SourcePost } from "@ngomten/shared/src/source-post";
 
@@ -67,6 +68,8 @@ export interface CaptionGenerationContext {
   /** Jenis karya presets with the workspace's edits (how music, game, … captions are written). */
   kindPresets?: Record<WorkKindId, WorkKindPreset> | null;
   styleRules?: CaptionStyleRules | null;
+  /** The desk's finished titles and captions (caption-engine/learning.ts); null when learning is off. */
+  learned?: LearnedStyle | null;
 }
 
 export type CaptionGenerationPatch = Partial<{
@@ -152,6 +155,7 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
       typePreset: (writtenType && loaded.typePresets?.[writtenType]) || loaded.typePreset || null,
       kindPresets: loaded.kindPresets ?? null,
       styleRules: loaded.styleRules ?? null,
+      learned: loaded.learned ?? null,
       useAI: true,
       profile,
       brandHashtag: workspaceHashtag(loaded.workspaceSlug),
@@ -347,6 +351,7 @@ export function defaultCaptionGenerationDeps(): CaptionGenerationDeps {
         typePresets: captionRules.presets,
         kindPresets: captionRules.kinds,
         styleRules: captionRules.rules,
+        learned: await workspaceLearnedStyle(row.content.workspaceId, row.content.id).catch(() => null),
       };
     },
     async update(generationId, patch) {

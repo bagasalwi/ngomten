@@ -121,6 +121,11 @@ Baris `Anime/Film:` hanya ditulis bila judul karyanya diketahui dari Identitas, 
 sumber; nama konten sendiri (headline, nama template) tidak pernah dipakai sebagai judul karya. Nomor edisi yang
 disebut di body (`#36`, `#C-56`) bukan hashtag: hashtag harus punya huruf dan minimal dua karakter.
 
+Judul dan caption dari konten yang sudah dirender di workspace itu juga jadi contoh gaya untuk draft
+berikutnya (Profil caption → Belajar dari hasil editan, bawaannya menyala). Bila AI menebalkan sebagian
+judul, `structuredContent.headlineMarked` memuat judul yang sama dengan tanda `**…**` untuk desain;
+`headline` selalu teks polos.
+
 ### Sisipan gambar di Reels Card
 Reels Card (`layoutStyle` `reels-card`) bisa menampilkan foto di atas video pada detik tertentu:
 `config.inserts`, paling banyak 10, digambar berurutan (yang belakangan di atas), di atas logo dan di bawah kartu.

@@ -31,7 +31,7 @@ beforeAll(async () => {
     const make: Record<string, () => any> = {
       templates: () => ({ templates: seed.filter((item: any) => !item.id.startsWith('tmpl_layers')).slice(0, 12).map(row), layerTemplates: [design('r1', 'Kaca · Lembar (Reels)', '9:16'), design('p1', 'Kaca · Lembar (Post)', '4:5'), design('p2', 'Poster malam', '4:5', 1)] }),
       bank: () => ({ templates: seed.map(row).map((item: any, i: number) => ({ ...item, isActive: i !== 2 })) }),
-      captions: () => ({ profiles: [{ id: 'p', name: 'Caption berita', trigger: 'CAPTION', language: 'id', version: 2, isActive: true, description: 'Untuk berita', systemPrompt: 'Tulis.', formatInstruction: 'Tiga paragraf', styleInstruction: '', footerInstruction: '', disclaimer: '' }], captionStyle: null, firstCaption: 'auto',
+      captions: () => ({ learning: { on: true, count: 12, titles: ['**Trailer Baru Kagurabachi** Dijadwalkan Tayang April 2027', 'MAPPA Rilis Video Spesial'] }, profiles: [{ id: 'p', name: 'Caption berita', trigger: 'CAPTION', language: 'id', version: 2, isActive: true, description: 'Untuk berita', systemPrompt: 'Tulis.', formatInstruction: 'Tiga paragraf', styleInstruction: '', footerInstruction: '', disclaimer: '' }], captionStyle: null, firstCaption: 'auto',
         presets: Object.fromEntries(CONTENT_TYPE_IDS.map((id) => [id, { ...DEFAULT_CONTENT_TYPES[id] }])), kinds: Object.fromEntries(WORK_KIND_IDS.map((id) => [id, { guidance: DEFAULT_WORK_KINDS[id].guidance, hashtags: DEFAULT_WORK_KINDS[id].hashtags }])),
         rules: { banned: ['gempar'], examples: [{ id: 'e', headline: 'Contoh', caption: 'Isi contoh', type: null, kind: null }], editorial: defaultEditorialSwitches(), franchises: [] }, defaultBanned: [...DEFAULT_BANNED_PHRASES] }),
       settings: () => ({ aiConfig: { provider: 'anthropic', apiBaseUrl: 'https://api.anthropic.com/v1', model: 'claude-opus-5-5', temperature: 0.7, maxTokens: 4096, webSearch: true, hasApiKey: true, hasSearchApiKey: true, ready: true },
@@ -164,12 +164,18 @@ test("Bank template: a search, small cards, Ganti nama in ⋯; on a phone the fa
 test("Profil caption: a list of settings on a phone, folded rows for each type, and Simpan only when something changed", async () => {
   const phone = await open("captions", { width: 375, height: 667 });
   const heads = phone.page.locator('#app [data-slot="card"]');
-  expect((await heads.allInnerTexts()).map(words)).toEqual(["Caption berita Dipakai untuk caption", "Caption pertama Pilih otomatis", "Gaya awal di editor Ikut tipe konten", "Tipe konten 3 tipe", expect.stringMatching(/^Jenis karya \d+ jenis$/), "Larangan dan contoh 1 contoh disetujui", expect.stringMatching(/^Aturan redaksi \d+ aturan$/), "Hak cipta per franchise Belum ada"]);
+  expect((await heads.allInnerTexts()).map(words)).toEqual(["Caption berita Dipakai untuk caption", "Caption pertama Pilih otomatis", "Belajar dari hasil editan 12 judul", "Gaya awal di editor Ikut tipe konten", "Tipe konten 3 tipe", expect.stringMatching(/^Jenis karya \d+ jenis$/), "Larangan dan contoh 1 contoh disetujui", expect.stringMatching(/^Aturan redaksi \d+ aturan$/), "Hak cipta per franchise Belum ada"]);
   expect([(await screens(phone.page)) < 2, await overflow(phone.page)]).toEqual([true, 0]);
   await phone.page.getByRole("button", { name: "Caption pertama" }).click();
   await phone.page.getByRole("radio", { name: "Tampilkan 3 pilihan" }).click();
   await phone.page.getByText("Konten baru menampilkan 3 pilihan caption.").waitFor();
   expect(phone.sent.at(-1)).toEqual(["PATCH", "/api/workspace-prefs", { firstCaption: "choose" }]);
+  // Belajar dari hasil editan: on, with the titles it follows (bold parts drawn), and off with one tap.
+  await phone.page.getByRole("button", { name: "Belajar dari hasil editan" }).click();
+  expect(await phone.page.getByTestId("learning").locator("li strong").innerText()).toBe("Trailer Baru Kagurabachi");
+  await phone.page.getByRole("switch", { name: "Pakai konten yang sudah dirender sebagai contoh" }).click();
+  await phone.page.getByText("Draft berikutnya tidak lagi meniru hasil editan.").waitFor();
+  expect(phone.sent.at(-1)).toEqual(["PATCH", "/api/workspace-prefs", { learnFromEdits: false }]);
   await phone.close();
 
   const { page, sent, errors, close } = await open("captions");

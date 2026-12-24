@@ -109,6 +109,8 @@ describe("Story defaults in workspace preferences", () => {
   test("read back with every field checked; nothing saved is null", () => {
     expect(normalizeWorkspacePrefs({ storyDefaults: { enabled: true, label: "Baru" } }).storyDefaults).toEqual({ enabled: true, label: "Baru", hint: null, background: { kind: "blur" }, showLogo: true });
     expect(normalizeWorkspacePrefs({}).storyDefaults).toBeNull();
+    // Belajar dari hasil editan is on until somebody switches it off.
+    expect([normalizeWorkspacePrefs({}).learnFromEdits, normalizeWorkspacePrefs({ learnFromEdits: false }).learnFromEdits]).toEqual([true, false]);
   });
 
   test("a value that is not an object is refused", async () => {

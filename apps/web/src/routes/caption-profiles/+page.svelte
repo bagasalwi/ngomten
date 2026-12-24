@@ -1,6 +1,8 @@
 <script lang="ts">
   import { page } from "$app/stores";
   import { untrack, type Snippet } from "svelte";
+  import { invalidateAll } from "$app/navigation";
+  import { toRuns } from "$lib/bold-text";
   import { toast } from "svelte-sonner";
   import { assembleCaptionSystemPrompt } from "@ngomten/caption-engine";
   import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES, type ContentTypeId } from "@ngomten/caption-engine/src/content-types";
@@ -114,6 +116,24 @@
       toast.error(err.message || "Belum tersimpan. Coba lagi.");
     } finally {
       savingFirst = false;
+    }
+  }
+
+  // Belajar dari hasil editan (workspace_prefs: learnFromEdits): finished titles and captions as examples of the next draft.
+  let learning = $state(untrack(() => data.learning.on));
+  let savingLearning = $state(false);
+  async function saveLearning(next: boolean) {
+    learning = next;
+    savingLearning = true;
+    try {
+      await request("/api/workspace-prefs", "PATCH", { learnFromEdits: next });
+      toast.success(next ? "Draft berikutnya meniru hasil editan Anda." : "Draft berikutnya tidak lagi meniru hasil editan.");
+      await invalidateAll();
+    } catch (err: any) {
+      learning = !next;
+      toast.error(err.message || "Belum tersimpan. Coba lagi.");
+    } finally {
+      savingLearning = false;
     }
   }
 
@@ -338,6 +358,28 @@
       <p class="text-muted-foreground text-xs">{firstCaption === "auto"
         ? "AI memakai pilihan yang paling cocok. Dua lainnya tetap bisa dibuka di Caption."
         : "Ketiga pilihan terbuka di atas panel Caption begitu konten siap. Saran AI dipakai sementara supaya judul desain terisi, sampai Anda memilih."}</p>
+    </div>
+  </FoldCard>
+
+  <!-- The next draft learns from what was rendered (content-engine/finished-work.ts). -->
+  <FoldCard title="Belajar dari hasil editan" titleId="learning-title" note={learning ? (data.learning.count ? `${data.learning.count} judul` : "Belum ada contoh") : "Mati"} data-testid="learning"
+    description="AI meniru judul dan caption yang akhirnya Anda pakai: cara menulisnya, panjangnya, dan bagian yang ditebalkan. Isinya tidak disalin.">
+    <div class="grid gap-3">
+      <div class="flex items-center justify-between gap-4">
+        <Label for="learn-from-edits" class="leading-snug">Pakai konten yang sudah dirender sebagai contoh</Label>
+        <Switch id="learn-from-edits" checked={learning} onCheckedChange={(next) => void saveLearning(next)} disabled={savingLearning} />
+      </div>
+      {#if learning && data.learning.titles.length}
+        <div class="grid gap-1.5">
+          <p class="text-muted-foreground text-xs">Judul terbaru yang ditiru</p>
+          <ul class="box-flush divide-y text-sm">
+            {#each data.learning.titles as title (title)}<li class="px-3 py-2 leading-snug">{#each toRuns(title) as part, index (index)}{#if part.bold}<strong>{part.text}</strong>{:else}{part.text}{/if}{/each}</li>{/each}
+          </ul>
+        </div>
+      {:else if learning}
+        <p class="text-muted-foreground text-xs">Belum ada konten yang dirender di workspace ini. Contohnya terkumpul sendiri mulai dari tiga judul.</p>
+      {/if}
+      <p class="text-muted-foreground text-xs">Caption yang Anda tandai bagus tetap didahulukan.</p>
     </div>
   </FoldCard>
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import SizeField from "./editor/SizeField.svelte";
+  import { designHeadline } from "@ngomten/caption-engine/src/headline-marks";
   import { pageLookForNewPage } from "$lib/page-look";
   import ZoomControl from "./ZoomControl.svelte";
   import { previewZoom } from "$lib/preview-zoom";
@@ -1904,7 +1905,7 @@
                 maxLength={200}
                 emphasis="huruf tebal berwarna penekanan"
                 hint="Enter untuk baris baru. Pilih kata lalu Tebalkan."
-                suggestion={slideIndex === 0 && captions?.[0]?.generationMetadata?.usedAI !== false ? String(captions?.[0]?.structuredContent?.headline || "") : ""}
+                suggestion={slideIndex === 0 && captions?.[0]?.generationMetadata?.usedAI !== false ? designHeadline(captions?.[0]?.structuredContent) : ""}
                 ideas={slideIndex === 0 ? titleIdeasFor(output?.id, { maxLength: 120 }) : undefined}
                 advanced={design && !isLayers && (!ownTitleType || ownLookCustom) ? titleAdvanced : undefined}
                 {...(coverTitleSize ? titleLook : {})} styles={coverTitleSize && plainTitle ? titleStyles : undefined}

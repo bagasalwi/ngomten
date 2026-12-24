@@ -9,6 +9,8 @@ import { changeAfterPublish, DEFAULT_AFTER_PUBLISH, readAfterPublish, type After
  * - firstCaption: a new content's first caption, "auto" (default: the AI's best of three is used,
  *   the other two wait folded in the Caption panel) or "choose" (the three open at the top of the
  *   panel to pick from; the AI's pick is in use meanwhile, so the design has its headline).
+ * - learnFromEdits (Belajar dari hasil editan): new drafts take the workspace's finished titles and
+ *   captions as examples (content-engine/finished-work.ts); on unless switched off.
  * - storyDefaults: Buat post's Story step as an admin saved it with "Jadikan bawaan" (whether
  *   Story starts switched on, label, line, background, logo); null until saved.
  * - afterPublish (Setelah tayang): rendered files and source videos deleted, and the content moved
@@ -19,16 +21,18 @@ export type FirstCaption = "auto" | "choose";
 export interface WorkspacePrefs {
   primaryActionAfterRender: PrimaryActionAfterRender;
   firstCaption: FirstCaption;
+  learnFromEdits: boolean;
   storyDefaults: StoryDefaults | null;
   afterPublish: AfterPublish;
 }
-export const DEFAULT_WORKSPACE_PREFS: WorkspacePrefs = { primaryActionAfterRender: "download", firstCaption: "auto", storyDefaults: null, afterPublish: DEFAULT_AFTER_PUBLISH };
+export const DEFAULT_WORKSPACE_PREFS: WorkspacePrefs = { primaryActionAfterRender: "download", firstCaption: "auto", learnFromEdits: true, storyDefaults: null, afterPublish: DEFAULT_AFTER_PUBLISH };
 
 export function normalizeWorkspacePrefs(raw: unknown): WorkspacePrefs {
   const value = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   return {
     primaryActionAfterRender: value.primaryActionAfterRender === "publish" ? "publish" : "download",
     firstCaption: value.firstCaption === "choose" ? "choose" : "auto",
+    learnFromEdits: value.learnFromEdits !== false,
     storyDefaults: value.storyDefaults && typeof value.storyDefaults === "object" ? readStoryDefaults(value.storyDefaults) : null,
     afterPublish: readAfterPublish(value.afterPublish),
   };
@@ -46,6 +50,9 @@ export async function saveWorkspacePrefs(workspaceId: string, change: Record<str
   }
   if (change.firstCaption !== undefined && change.firstCaption !== "auto" && change.firstCaption !== "choose") {
     return { error: "firstCaption harus 'auto' atau 'choose'." };
+  }
+  if (change.learnFromEdits !== undefined && typeof change.learnFromEdits !== "boolean") {
+    return { error: "learnFromEdits harus true atau false." };
   }
   if (change.storyDefaults !== undefined && (!change.storyDefaults || typeof change.storyDefaults !== "object" || Array.isArray(change.storyDefaults))) {
     return { error: "storyDefaults harus berupa objek." };

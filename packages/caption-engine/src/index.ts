@@ -37,11 +37,13 @@ import {
 } from "./research";
 
 import { buildCaptionTags, formatCaptionCategory, type CaptionTag } from "./tags";
+import { designHeadline, markedHeadline } from "./headline-marks";
 import { normalizeCaptionText, renderStructuredCaption } from "./render";
 import { buildVariantsInstruction, splitCaptionVariants, VARIANT_ANGLES } from "./variants";
 import { formatStyleForPrompt, type CaptionStyle } from "./style";
 import { withoutClaims, withoutNoteEcho, unverifiedClaims } from "./note-echo";
 import { contentTypeInstruction, type ContentTypeId, type ContentTypePreset } from "./content-types";
+import { formatLearnedTitlesForPrompt, learnedExamples, type LearnedStyle } from "./learning";
 import { formatStyleRulesForPrompt, normalizeStyleRules, stripEnglishDisclaimer, type CaptionStyleRules } from "./style-rules";
 import {
   activeEditorialRules,
@@ -79,6 +81,7 @@ export * from "./facts";
 export * from "./web-search";
 export * from "./research";
 export * from "./tags";
+export * from "./headline-marks";
 export * from "./render";
 export * from "./style";
 export * from "./variants";
@@ -87,6 +90,7 @@ export * from "./generation";
 export * from "./note-echo";
 export * from "./content-types";
 export * from "./style-rules";
+export * from "./learning";
 export * from "./editorial-rules";
 export * from "./franchise-copyright";
 export * from "./work-kinds";
@@ -813,6 +817,15 @@ function withoutBreakingExamples(rules: CaptionStyleRules, check: EditorialCheck
   return { ...rules, examples: examplesKeepingRules(rules.examples, check) };
 }
 
+/** The rules with the examples a prompt shows: the ones marked good, then finished captions of the workspace, none that breaks a ban. */
+function withLearnedExamples(input: CaptionGenerationInput, check: EditorialCheck, type: ContentTypeId | null, kind: WorkKindId | null): CaptionStyleRules | null {
+  const own = input.styleRules ? withoutBreakingExamples(normalizeStyleRules(input.styleRules), check) : null;
+  const learned = input.learned as LearnedStyle | null | undefined;
+  if (!learned?.captions.length) return own;
+  const rules = own ?? normalizeStyleRules(null);
+  return { ...rules, examples: learnedExamples(rules.examples, { ...learned, captions: examplesKeepingRules(learned.captions, check) }, type, kind) };
+}
+
 /** The prompt text of an option's angle (its label when the model named its own). */
 function anglePrompt(label: string): string {
   return VARIANT_ANGLES.find((angle) => angle.label === label)?.prompt ?? label;
@@ -1094,14 +1107,20 @@ export class CaptionEngine {
     const source = sliceText([input.context, input.sourceText && input.sourceText !== input.context ? input.sourceText : ""].filter(Boolean).join("\n\n"), 3000);
     const options = variants.map((variant, index) => [
       `### Pilihan ${index + 1}${variant.angle ? ` (${variant.angle})` : ""}`,
+      // The design takes its title from the picked option, so the title counts too.
+      variant.caption.headline ? `Judul: ${variant.caption.headline}` : "",
       sliceText(variant.caption.renderedCaption, 2400),
       variant.warnings.length ? `(Catatan pemeriksa fakta: ${variant.warnings.slice(0, 3).map((warning) => `${warning.field} ${warning.code}`).join("; ")})` : "",
     ].filter(Boolean).join("\n")).join("\n\n");
+    // What this desk ends up using, so the pick is the one it would make.
+    const liked = learnedExamples([], input.learned as LearnedStyle | null | undefined, (input.typePreset?.id as ContentTypeId | undefined) ?? null)
+      .map((item) => `- ${item.headline ? `Judul: ${item.headline}. ` : ""}${sliceText(item.caption.replace(/\s+/g, " "), 360)}`);
     const prompt = [
       `Konten sumber:\n${source || "(tidak ada teks sumber)"}`,
+      liked.length ? `Judul dan caption yang akhirnya dipakai redaksi ini di konten lain (contoh seleranya saja):\n${liked.join("\n")}` : "",
       options,
-      `Pilih SATU caption yang paling cocok untuk konten ini: paling setia pada sumber (tidak menambah fakta), menangkap inti kabarnya, pembukanya paling kuat tanpa berlebihan, dan paling enak dibaca. Jawab hanya JSON: {"pilihan": <nomor 1-${variants.length}>, "alasan": "<satu kalimat bahasa Indonesia, paling banyak 25 kata>"}`,
-    ].join("\n\n");
+      `Pilih SATU caption yang paling cocok untuk konten ini: paling setia pada sumber (tidak menambah fakta), menangkap inti kabarnya, pembukanya paling kuat tanpa berlebihan, dan paling enak dibaca${liked.length ? "; di antara yang sama setianya, yang paling dekat dengan selera redaksi di atas" : ""}. Jawab hanya JSON: {"pilihan": <nomor 1-${variants.length}>, "alasan": "<satu kalimat bahasa Indonesia, paling banyak 25 kata>"}`,
+    ].filter(Boolean).join("\n\n");
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 30000);
     try {
@@ -1208,7 +1227,8 @@ export class CaptionEngine {
     const styleLine = formatStyleForPrompt(extra.style);
     const editorial = extra.editorial ?? editorialCheckFor(input);
     // Approved examples that break an editorial ban would teach it back: they are not sent.
-    const styleRules = input.styleRules ? withoutBreakingExamples(normalizeStyleRules(input.styleRules), editorial) : null;
+    const typeId = (input.typePreset?.id as ContentTypeId | undefined) ?? null;
+    const styleRules = withLearnedExamples(input, editorial, typeId, kind);
     const angleLine = extra.retry && variants === 1 && extra.retry.angles[0] ? `Sudut caption: ${anglePrompt(extra.retry.angles[0])}.` : "";
 
     const userPrompt = [
@@ -1218,6 +1238,9 @@ export class CaptionEngine {
       input.sourcePost ? "" : originInstruction(input.contentOrigin),
       // Tipe konten: the headline pattern and caption rules of Berita / Reupload adegan / Fan–AI.
       contentTypeInstruction(input.typePreset as ContentTypePreset | null | undefined),
+      // The desk's own finished titles: over the type's pattern, which is only where a desk starts.
+      formatLearnedTitlesForPrompt(input.learned as LearnedStyle | null | undefined, typeId, kind,
+        (title) => !findEditorialViolations({ headline: title, hook: "", body: "", engagement: "", metadata: {}, copyright: [] }, editorial).length),
       // Jenis karya: music, game, series, a person, an event or a topic are written their own way, without the data block.
       workKindInstruction(kindPreset),
       formatFactsForPrompt(facts, { withEditorialBlock: dataBlock && !hasWeb && !!fill.fallback, webSearch: hasWeb, searchResults: !webSearch && !!searched, dataBlock }),
@@ -1227,7 +1250,7 @@ export class CaptionEngine {
       notes.length ? `Instruksi gaya dari redaksi (ikuti saja; JANGAN disalin, dikutip, atau disebut di caption, dan bukan sumber fakta): ${notes.join(" ")}` : "",
       styleLine,
       // Banned phrases, emoji only for a jenaka tone, approved examples of this type as the voice.
-      formatStyleRulesForPrompt(styleRules, (input.typePreset?.id as ContentTypeId | undefined) ?? null, { emojiAllowed: (extra.style?.tones ?? []).includes("jenaka"), kind }),
+      formatStyleRulesForPrompt(styleRules, typeId, { emojiAllowed: (extra.style?.tones ?? []).includes("jenaka"), kind }),
       // No @akun, "unggahan", replies or post date (per Tipe konten; above the context and the post).
       formatEditorialRulesForPrompt(editorial),
       variants > 1 ? buildVariantsInstruction(variants, extra.retry?.angles) : angleLine,
@@ -1289,6 +1312,8 @@ export class CaptionEngine {
       headlineBlock = blocks[0];
     }
     if (!headline) headline = "KABAR TERKINI";
+    // Its bold parts, from the line as the model wrote it (the text above has no stars any more).
+    const headlineMarked = markedHeadline(raw.replace(/<think>[\s\S]*?<\/think>/gi, "").match(/^##\s*([^\n]+)/m)?.[1]);
 
     // 2. Hashtags: 5 to 8, lowercase; Japanese and Korean letters count (#ミレイ for an artist's name).
     const rawTags = cleaned.replace(/^##[^\n]*$/gm, "").match(HASHTAG_IN_TEXT) || [];
@@ -1332,6 +1357,7 @@ export class CaptionEngine {
     const block = options.dataBlock !== false;
     const result: StructuredCaption = {
       headline: normalizeCaptionText(headline),
+      ...(headlineMarked && designHeadline({ headline, headlineMarked }) === headlineMarked ? { headlineMarked } : {}),
       hook: normalizeCaptionText(hook),
       body: normalizeCaptionText(body),
       metadata: {

@@ -6,6 +6,7 @@ import { AI_NOT_CONFIGURED_MESSAGE } from "@ngomten/shared";
 import { workspaceBrand, workspaceCaptionProfile } from "@ngomten/content-engine";
 import { newCaptionId, persistManualFacts, saveCurrentCaption } from "$lib/server/caption-save";
 import {
+  designHeadline,
   captionEngine,
   validateStructuredCaption,
   workspaceHashtag,
@@ -140,7 +141,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   };
 
   // One transaction (caption, synced designs, content title and stage).
-  await saveCurrentCaption(content, newCaption, { headline: captionResult.headline, copyright: captionResult.copyright?.[0] });
+  await saveCurrentCaption(content, newCaption, { headline: designHeadline(captionResult), copyright: captionResult.copyright?.[0] });
 
   return json({ caption: newCaption }, { status: 201 });
 };

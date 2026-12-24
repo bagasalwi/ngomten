@@ -29,6 +29,7 @@ export * from "./caption-sync";
 export * from "./caption-choice";
 export * from "./image-credit";
 export * from "./content-type";
+export * from "./finished-work";
 export * from "./weekly-releases";
 export * from "./content-title";
 export * from "./content-trash";

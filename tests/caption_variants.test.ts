@@ -46,6 +46,16 @@ function mockChat(reply: string, sink: any[]) {
   }) as typeof fetch;
 }
 
+describe("bold parts of a title", () => {
+  it("reach the option beside its plain title; the caption's text stays plain", async () => {
+    mockChat(THREE.replace("## Perfect Blue Kembali ke Bioskop", "## **Perfect Blue** Kembali ke Bioskop"), []);
+    const report = await captionEngine.generateVariants({ context: "Perfect Blue tayang lagi", useAI: true, aiConfig: AI, profile: MOKULTUR_CAPTION }, { count: 3 });
+    expect(report.variants[0].caption).toMatchObject({ headline: "Perfect Blue Kembali ke Bioskop", headlineMarked: "**Perfect Blue** Kembali ke Bioskop" });
+    expect(report.variants[0].caption.renderedCaption).not.toContain("**");
+    expect(report.variants[1].caption).not.toHaveProperty("headlineMarked");
+  });
+});
+
 describe("splitCaptionVariants", () => {
   it("splits on marker lines and keeps the named angles", () => {
     const parts = splitCaptionVariants(THREE);

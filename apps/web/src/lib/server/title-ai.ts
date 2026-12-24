@@ -4,9 +4,9 @@
  * the editor actually writes (Bagas, 4 Nov 2026): one "dua ketukan" headline that reads the moment
  * — a setup clause, "..", then the payoff in **bold** ("Selama Ini Vision Denial Tentang Kehilangan
  * Keluarganya.. **Karena Ia Tau Luka Itu Tidak Akan Sembuh..**") — plus one in the content type's
- * own form (Berita: factual; Reupload: "Momen …" / "Masih Ingat …"; Fan / AI: "Seorang fan
- * membuat …") and one short. Approved headlines of the workspace ("Tandai contoh bagus") show the
- * voice. The same chat function as the other editor helpers, so tests need no network. Nothing is
+ * own form (Berita: factual; Reupload: who and what happens, or "Masih Ingat …?"; Fan / AI: "Seorang
+ * fan membuat …") and one short. Headlines the workspace approved ("Tandai contoh bagus") or finished
+ * a design with show the voice. The same chat function as the other editor helpers, so tests need no network. Nothing is
  * saved: the editor shows them and the person picks one.
  */
 import { extractJson } from "@ngomten/lyrics";
@@ -69,7 +69,7 @@ export function buildTitleIdeasMessages(material: string, rules: TitleRules, cur
     : "Tipe konten belum dipilih: perlakukan sebagai momen dari sebuah klip.";
   const angleTwo = extra.type?.id === "news" ? "lugas seperti judul berita: karya, apa yang terjadi, kapan"
     : extra.type?.id === "fan" ? "menyebut pembuatnya di depan (\"Seorang fan membuat …\")"
-    : "menyebut momennya (\"Momen … Bikin …\" atau \"Masih Ingat … \"), tanpa kata \"kembali\" atau kesan ada rilis baru";
+    : "konkret: siapa atau karya apa dan apa yang terjadi di adegannya (boleh \"Masih Ingat …?\", jangan pola \"Momen … Bikin …\"), tanpa kata \"kembali\" atau kesan ada rilis baru";
   const examples = (extra.examples || []).map((item) => clip(item, 200)).filter(Boolean).slice(0, 5);
   return [
     { role: "system" as const, content: `Kamu ${editorRole(extra.topic)}. ` + "Judulmu membaca adegan dan perasaan di dalamnya, bukan hanya mengulang kabarnya; jelas, tidak menipu, dan tidak pernah mengarang fakta. Balas hanya JSON yang valid." },

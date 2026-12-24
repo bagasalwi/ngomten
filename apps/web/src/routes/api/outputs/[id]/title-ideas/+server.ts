@@ -1,7 +1,8 @@
 import { json, error } from "@sveltejs/kit";
 import { and } from "drizzle-orm";
 import { activeEditorialRules, contentTypeFromMetadata, examplesKeepingRules, findEditorialViolations, pickExamples } from "@ngomten/caption-engine";
-import { workspaceCaptionRules } from "@ngomten/content-engine";
+import { workspaceCaptionRules, workspaceLearnedStyle } from "@ngomten/content-engine";
+import { cleanHeadline } from "@ngomten/shared/src/content-title";
 import { contentOriginFromMetadata, sourcePostFromMetadata } from "@ngomten/shared/src/source-post";
 import type { RequestHandler } from "./$types";
 import { outputInWorkspace, requireWorkspace } from "$lib/server/workspace";
@@ -49,6 +50,9 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
   // Aturan redaksi: a suggested title never names the @akun, the upload, the replies or the post's date.
   const editorial = { rules: activeEditorialRules(rules.editorial, contentType), postCreatedAt: post?.createdAt ?? null };
   const keepsRules = (title: string) => !findEditorialViolations({ headline: title, hook: "", body: "", engagement: "", metadata: {}, copyright: [] }, editorial).length;
+  // Headlines marked good first, then the desk's own finished titles, the same Tipe konten before the rest.
+  const learned = (await workspaceLearnedStyle(workspace.id, output.contentId).catch(() => null))?.titles.filter((item) => keepsRules(cleanHeadline(item.title))) ?? [];
+  const finished = [...learned.filter((item) => item.type === contentType), ...learned.filter((item) => item.type !== contentType)];
   const ideas = await suggestTitles({
     topic: (await workspaceBrand(workspace.id)).topic,
     title: content?.title, context: content?.context,
@@ -58,7 +62,7 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
     sourceText: post ? `Post X dari @${post.author.handle}${post.publisher ? ` (video dari @${post.publisher.handle})` : ""}: ${post.text}` : content?.sourceText,
     type: contentType ? { id: contentType, label: presets[contentType].label, headline: presets[contentType].headline } : null,
     origin: contentOriginFromMetadata(metadataRows)?.origin ?? null,
-    examples: pickExamples(examplesKeepingRules(rules.examples, editorial), contentType).map((example) => example.headline).filter(Boolean),
+    examples: [...new Set([...pickExamples(examplesKeepingRules(rules.examples, editorial), contentType).map((example) => example.headline), ...finished.map((item) => item.title)])].filter(Boolean),
     current: typeof body?.current === "string" ? body.current : "",
   }, { maxLength, emphasis: body?.emphasis !== false }, ai ? (messages) => chatJson(ai, messages, { maxTokens: 1024, timeoutMs: 45_000 }) : null);
   if (!ideas.titles.length) return json(ideas);

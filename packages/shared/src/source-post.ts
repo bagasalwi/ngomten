@@ -137,6 +137,16 @@ export function sourceCreditSuggestion(post: SourcePost | null | undefined): str
   return `Sumber: X / @${who.handle}`;
 }
 
+/**
+ * "Sumber: <karya>" from the work a caption names ("Anime/Film: …"), offered under Sumber like the
+ * post's account: a third of the reels had it written by hand (24 Dec 2026). A name in another
+ * script in brackets is left out; "" when the caption names no work.
+ */
+export function workCreditLine(title: unknown): string {
+  const name = (typeof title === "string" ? title : "").replace(/\s+/g, " ").replace(/\s*\([^()]*[^\u0000-\u024F()][^()]*\)\s*$/, "").trim();
+  return !name || /^(?:-|tba|tbd|belum (?:diumumkan|diketahui)|tidak (?:ada|diketahui))$/i.test(name) ? "" : `Sumber: ${name}`;
+}
+
 /** Whether a text says the content is AI or fan made (as its origin requires). */
 export function mentionsOrigin(text: string, origin: ContentOrigin | null | undefined): boolean {
   if (origin === "ai_generated") return /\bAI\b|kecerdasan buatan|artificial intelligence/i.test(text);

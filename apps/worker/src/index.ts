@@ -1,4 +1,4 @@
-import { contentTypeFromMetadata, taglineForContentType, withoutUnverifiedClaims, firstCaptionSetup, readReference, referenceIdentity, EDITORIAL_PRIMARY_INSTRUCTION } from "@ngomten/caption-engine";
+import { contentTypeFromMetadata, designHeadline, taglineForContentType, withoutUnverifiedClaims, firstCaptionSetup, readReference, referenceIdentity, EDITORIAL_PRIMARY_INSTRUCTION } from "@ngomten/caption-engine";
 import { contentOriginFromMetadata, sourcePostFromMetadata } from "@ngomten/shared/src/source-post";
 import { db, schema, getAiConfig, poolConnection } from "@ngomten/database";
 import { eq, and, lte, sql, inArray, notInArray } from "drizzle-orm";
@@ -19,7 +19,7 @@ import {
   formatCaptionCategory,
   workspaceHashtag,
 } from "@ngomten/caption-engine";
-import { aiTitleUpdate, purgeTrash, purgeAssetTrash, tidyPublished, suggestWorkKind, syncContentTitle, workspaceCaptionRules, captionSyncedConfig, contentEngine, enabledTemplateIds, expireStaleClientRenders, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@ngomten/content-engine";
+import { aiTitleUpdate, purgeTrash, purgeAssetTrash, tidyPublished, suggestWorkKind, syncContentTitle, workspaceCaptionRules, workspaceLearnedStyle, captionSyncedConfig, contentEngine, enabledTemplateIds, expireStaleClientRenders, getContentCompletionStatus, selectPrimaryVideo, workspaceBrand, workspaceCaptionProfile, workspaceTemplateDefaults } from "@ngomten/content-engine";
 import { familyTakesCredit, familyTemplate, imageDesignForTemplate, resolveTemplateConfig } from "../../../packages/template-engine/src/index";
 import { closeRenderBrowser } from "../../image-renderer/src/browser";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -488,6 +488,8 @@ export class JobWorker {
               // Jenis karya with the workspace's edits (how music, game, … captions are written).
               kindPresets: captionRules.kinds,
               styleRules: captionRules.rules,
+              // How the desk finished its last contents: titles and captions to write like.
+              learned: await workspaceLearnedStyle(content.workspaceId, contentId).catch(() => null),
               useAI: true,
               profile,
               brandHashtag: workspaceHashtag(workspaceSlug),
@@ -611,6 +613,8 @@ export class JobWorker {
         // Without a caption the headline stays empty ("Judul belum diisi" in the editor; Render waits
         // for it): a raw first line of the post or a sample headline used to be saved as if final.
         const fallbackHeadline = "";
+        // The AI's title with the parts it made bold (the caption's own text is plain).
+        const draftHeadline = designHeadline(generatedCaption);
 
         // Automatic drafts only use templates the workspace enabled (the bank model, 0017).
         const enabledTemplates = await enabledTemplateIds(content.workspaceId);
@@ -659,7 +663,7 @@ export class JobWorker {
               category: formatCaptionCategory(captionEntityType, undefined, brand.category),
               // The type's tagline: Berita keeps the brand's (e.g. "KABAR NEWS"), Reupload and Fan none.
               ...(autoTypePreset ? { taglineCopy: taglineForContentType(autoTypePreset, brand.tagline) } : {}),
-              headline: generatedCaption?.headline || fallbackHeadline,
+              headline: draftHeadline || fallbackHeadline,
               subtitle: "",
               source: generatedCaption?.copyright?.[0] || (isVideoPlatform ? `Sumber: ${content.sourceType === "youtube" ? "YouTube" : content.sourceType === "tiktok" ? "TikTok" : "Facebook"}` : ""),
               mediaAssetId: primaryVideo.id,
@@ -677,7 +681,7 @@ export class JobWorker {
               .set({
                 config: {
                   ...config,
-                  headline: generatedCaption.headline || config.headline,
+                  headline: draftHeadline || config.headline,
                   source: generatedCaption.copyright?.[0] || config.source,
                   ...(config.requestedAtCreate && config.layoutStyle === "classic-white" ? { category: formatCaptionCategory(captionEntityType, undefined, brand.category) } : {}),
                   aiSynced: true,
@@ -710,7 +714,7 @@ export class JobWorker {
               const seed = (config.autoSeed || {}) as Record<string, any>;
               const suggested = {
                 badge: generatedCaption.metadata?.title || seed.badge || brand.tagline,
-                title: generatedCaption.headline || seed.title || current.title,
+                title: draftHeadline || seed.title || current.title,
                 subtitle: generatedCaption.hook || seed.subtitle || current.subtitle,
                 source: generatedCaption.copyright?.[0] || seed.source || "",
               };
@@ -780,8 +784,8 @@ export class JobWorker {
               position: index + 1,
               templateSlideType: index === 0 ? "cover" : "textImage",
               content: index === 0
-                ? { badge: "BERITA", title: generatedCaption?.headline || fallbackHeadline, image: asset.id, source: generatedCaption?.copyright?.[0] || "" }
-                : { badge: "BERITA", heading: generatedCaption?.headline || fallbackHeadline, body: content.context || content.sourceText || "", image: asset.id, source: generatedCaption?.copyright?.[0] || "" },
+                ? { badge: "BERITA", title: draftHeadline || fallbackHeadline, image: asset.id, source: generatedCaption?.copyright?.[0] || "" }
+                : { badge: "BERITA", heading: draftHeadline || fallbackHeadline, body: content.context || content.sourceText || "", image: asset.id, source: generatedCaption?.copyright?.[0] || "" },
               styleOverrides: { variantId },
               createdAt: new Date(),
               updatedAt: new Date(),

@@ -10,6 +10,7 @@ import { ContentStatus } from "@ngomten/shared";
 import {
   normalizeCaptionStyle,
   normalizeGenerationRequest,
+  designHeadline,
   sanitizeStructuredCaption,
   validateStructuredCaption,
   withoutUnverifiedClaims,
@@ -152,7 +153,7 @@ export async function chooseGenerationVariant(input: {
   };
   // An editorial fallback ("© Production Committee") never overwrites a design's source line.
   const copyright = provenance.copyright?.status === "editorial_fallback" ? undefined : caption.copyright[0];
-  await saveCurrentCaption(content, captionRow, { headline: caption.headline, copyright }, async (tx) => {
+  await saveCurrentCaption(content, captionRow, { headline: designHeadline(caption), copyright }, async (tx) => {
     await tx.update(schema.captionGenerations)
       .set({ status: "chosen", chosenIndex: index, chosenCaptionId: captionRow.id, updatedAt: new Date() })
       .where(eq(schema.captionGenerations.id, row.id));

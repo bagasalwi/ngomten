@@ -51,7 +51,8 @@ describe("the forms the editor writes in (4 Nov 2026)", () => {
       examples: ["Masih Ingat Nobara Waktu Hadapi Death Painting.. **Sampai Sekarang Masih Sakit..**"],
     });
     expect(user.content).toContain("Tipe konten: Reupload adegan. Pola judulnya: Pola momen.");
-    expect(user.content).toContain("Momen … Bikin");
+    // The pattern the desk always wrote again is named only to be avoided.
+    expect(user.content).toContain("konkret: siapa atau karya apa");
     expect(user.content).toContain("DIBUAT DENGAN AI");
     expect(user.content).toContain("Masih Ingat Nobara");
     expect(buildTitleIdeasMessages("BAHAN", RULES, "", { type: { id: "news", label: "Berita", headline: "x" } })[1].content).toContain("lugas seperti judul berita");
