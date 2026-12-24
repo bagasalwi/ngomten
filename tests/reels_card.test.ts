@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { reelsCardFfmpegArgs } from "../apps/video-renderer/src/reels-card";
-import { REELS_CARD_ID, REELS_CARD_SLUG, REELS_CARD_DEFAULTS, REELS_CARD_ASSETS, reelsCardRange, reelsCardOutputDuration, reelsLogoShown, reelsLogoTimed, templateRegistry, getBuiltInTemplateDefaults, resolveTemplateConfig, pickTemplateDefaultConfig, validateTemplateDefaultConfig, validateReelsCard, validateReelsInsert, newReelsInsert, reelsInserts, reelsInsertShown, reelsInsertEnd, reelsCardShown, renderReelsCardHtml, reelsCardVideoFilter } from "../packages/template-engine/src";
+import { REELS_CAPTION_ZONE, REELS_CARD_ID, REELS_CARD_SLUG, REELS_CARD_DEFAULTS, REELS_CARD_ASSETS, resolveReelsCard, reelsCardRange, reelsCardOutputDuration, reelsLogoShown, reelsLogoTimed, templateRegistry, getBuiltInTemplateDefaults, resolveTemplateConfig, pickTemplateDefaultConfig, validateTemplateDefaultConfig, validateReelsCard, validateReelsInsert, newReelsInsert, reelsInserts, reelsInsertShown, reelsInsertEnd, reelsCardShown, renderReelsCardHtml, reelsCardVideoFilter } from "../packages/template-engine/src";
 
 describe("Reels Card configuration", () => {
   test("registers a distinct fixed portrait video and isolates saved defaults", () => {
@@ -27,6 +27,21 @@ describe("Reels Card configuration", () => {
     expect(validateTemplateDefaultConfig({ ...REELS_CARD_DEFAULTS, cardDurationSeconds: -1 })).not.toBeNull();
     expect(validateReelsCard({ cardStartSeconds: 10 }, 10)).toContain("akhir video");
     expect(validateReelsCard({ cardStartSeconds: 10, cardVisible: false }, 2)).toBeNull();
+  });
+});
+
+describe("where a new card stands", () => {
+  test("just above the strip the apps cover with the caption and the buttons", () => {
+    expect(REELS_CARD_DEFAULTS).toMatchObject({ cardBottom: REELS_CAPTION_ZONE });
+    expect(resolveTemplateConfig(REELS_CARD_ID).cardBottom).toBe(420);
+    expect(renderReelsCardHtml({}, "card")).toContain("bottom:420px");
+  });
+
+  test("a card made before keeps the place it was saved with", () => {
+    const saved = { cardBottom: 245 };
+    expect(resolveReelsCard(saved).cardBottom).toBe(245);
+    expect(resolveTemplateConfig(REELS_CARD_ID, undefined, saved).cardBottom).toBe(245);
+    expect(renderReelsCardHtml(saved, "card")).toContain("bottom:245px");
   });
 });
 

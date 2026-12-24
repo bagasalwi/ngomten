@@ -163,7 +163,7 @@ Status per 24 Desember 2026: semua butir untuk pengguna selesai, kecuali kunci p
 | 7 | Satu cara menyembunyikan logo; hapus "Posisi logo" ganda | K | Selesai |
 | 8 | Hapus halaman memakai dialog aplikasi dan bisa diurungkan | K | Selesai |
 | 9 | Ganti template mereset gaya per halaman, atau pesannya diubah | K | Selesai (gaya per halaman direset; Kembalikan memulihkannya) |
-| 10 | Satu angka batas aman bawah untuk penggaris dan peringatan kartu | K | Selesai: penggaris dan peringatan memakai 420 px. Kartu default (245 px) masih kena peringatan; menunggu keputusan |
+| 10 | Satu angka batas aman bawah untuk penggaris dan peringatan kartu | K | Selesai: penggaris, peringatan, dan posisi bawaan kartu baru memakai 420 px (24 Desember 2026; sebelumnya kartu mulai di 245 px). Kartu yang sudah ada tetap di tempatnya |
 | 11 | Banner asal konten menjadi chip di header | K | Selesai |
 
 ### B. Konsistensi kontrol

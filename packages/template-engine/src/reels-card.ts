@@ -36,7 +36,9 @@ const fonts = ["Inter", "Arial", "Georgia"];
 export const REELS_CARD_FIELDS: ReelsCardField[] = [
   color("cardBg", "Warna kartu", "Kartu", "#FFFFFF"), number("cardOpacity", "Opasitas latar", "Kartu", 1, 0, 1, .05),
   number("cardWidth", "Lebar (px)", "Kartu", 1024, 300, 1080), select("cardAlign", "Posisi kartu", "Kartu", "center", align),
-  number("cardX", "Geser horizontal (px)", "Kartu", 0, -540, 540), number("cardBottom", "Jarak bawah (px)", "Kartu", 245, 0, 1500),
+  // A new card stands on top of the caption zone (245 px until 24 Dec 2026: its lowest lines were
+  // hidden in the apps). Every design stores its own value, so older cards keep their place.
+  number("cardX", "Geser horizontal (px)", "Kartu", 0, -540, 540), number("cardBottom", "Jarak bawah (px)", "Kartu", REELS_CAPTION_ZONE, 0, 1500),
   number("cardPadding", "Padding (px)", "Kartu", 26, 0, 100), number("cardRadius", "Radius (px)", "Kartu", 48, 0, 200),
   number("cardGap", "Jarak elemen (px)", "Kartu", 18, 0, 80), number("cardBorderWidth", "Tebal bingkai (px)", "Kartu", 0, 0, 12),
   color("cardBorderColor", "Warna bingkai", "Kartu", "#FFFFFF"), visible("cardShadow", "Bayangan", "Kartu", false),

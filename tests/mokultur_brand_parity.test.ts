@@ -12,6 +12,9 @@ import { normalizeBrand, EMPTY_BRAND, resolveTemplateConfig, templateSlug } from
  * and page HTML with the embedded logo data, ffmpeg filters, ASS options). Mokultur's brand here is
  * read from migration 0017, so the stored values are what is proven. The fonts are self-hosted since
  * the baseline; withLegacyGoogleFonts maps their loading back to the recorded Google links.
+ * 103 cases were taken again on 24 Dec 2026, each after putting the old value back gave the recorded
+ * hash: Reels Card's new place (54, 420 px from the bottom instead of 245), Classic White's lighter
+ * bold (18 Oct) and the app's new name in the render address (9 Dec).
  */
 const mokultur = mokulturBrandFromMigration();
 /** Drop each page once checked: editorial pages embed ~1.3 MB of fonts, and 962 flattened pages at once would not fit a small box. */

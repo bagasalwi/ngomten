@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkTemplateSeed, planTemplateSeed, type TemplateSeed } from "../packages/database/src/template-seed";
+import { REELS_CAPTION_ZONE, REELS_CARD_ID } from "../packages/template-engine/src";
 import { upgradeTemplateKey } from "../packages/template-engine/src/legacy-template-keys";
 
 const seed = (): TemplateSeed => ({
@@ -112,6 +113,13 @@ describe("packages/database/seeds/templates.json", () => {
     expect(file.workspaces.map((workspace) => [workspace.id, workspace.brand])).toEqual([["ws_utama", null]]);
     expect(file.workspaces[0].templates.filter((row) => row.displayName !== null)).toEqual([]);
     expect(JSON.stringify(file).match(/mokultur|ngobrolin/gi)).toBeNull();
+  });
+
+  test("no saved Reels Card default puts the card under the apps' caption", () => {
+    // A saved default wins over the code's, so the file has to agree with it.
+    const saved = [...file.templates.map((row) => [row.id, row.defaultConfig]), ...file.workspaces.flatMap((workspace) => workspace.templates.map((row) => [row.templateId, row.defaultConfig]))]
+      .filter(([id]) => id === REELS_CARD_ID).map(([, config]) => (config as Record<string, unknown>).cardBottom);
+    expect(saved).toEqual([REELS_CAPTION_ZONE, REELS_CAPTION_ZONE]);
   });
 
   test("gives each workspace the two rows that render Template buatan through the catalogue", () => {

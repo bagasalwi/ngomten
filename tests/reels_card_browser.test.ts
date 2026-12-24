@@ -72,6 +72,15 @@ test("Reels editor persists customization and scrubs the card independently of t
     await frame.locator("#reels-card").waitFor({ state: "visible" });
     // Timing, media and card style live together in Media & Gaya.
     await openPanel(page, 'Media & Gaya');
+    // A new card stands above the strip the apps cover: nothing warns. Lower, it does, and its button raises the card.
+    const covered = page.getByText("Bagian bawah kartu tertutup di Instagram/TikTok.");
+    const cardBottom = () => frame.locator("#reels-card").evaluate(el => (el as HTMLElement).style.bottom);
+    expect([await covered.count(), await cardBottom()]).toEqual([0, "420px"]);
+    await page.getByLabel("Jarak bawah (px)", { exact: true }).fill("245");
+    await covered.waitFor({ state: "attached" });
+    await page.getByRole("button", { name: "Naikkan ke area aman" }).click();
+    await covered.waitFor({ state: "detached" });
+    expect(await cardBottom()).toBe("436px");
     const typeTime = async (name: string, value: string) => { await page.getByLabel(name, { exact: true }).fill(value); await page.getByLabel(name, { exact: true }).press("Enter"); };
     await typeTime("Mulai", "2");
     // Mulai–Selesai (time-window.ts): the end at 5 s is a length of 3 s.

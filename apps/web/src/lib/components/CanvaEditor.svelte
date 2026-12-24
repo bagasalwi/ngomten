@@ -1040,7 +1040,7 @@
    */
   function setCardStyle(style: "editorial" | "tweet") {
     if (style === "tweet" && config.cardStyle !== "tweet") {
-      config = { ...config, cardStyle: "tweet", cardBottom: Math.min(Number(config.cardBottom ?? 245), 860), headlineSize: Math.min(Number(config.headlineSize || 64), 46) };
+      config = { ...config, cardStyle: "tweet", cardBottom: Math.min(resolveReelsCard(config).cardBottom, 860), headlineSize: Math.min(Number(config.headlineSize || 64), 46) };
     } else {
       config = { ...config, cardStyle: style };
     }

@@ -33,9 +33,11 @@ test("actual MP4 preserves branding/audio and removes the card at frame 150", as
     for (const frame of [0, 149, 150, 299]) {
       const pixels = await run(["ffmpeg", "-v", "error", "-i", output, "-vf", `select=eq(n\\,${frame})`, "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]);
       const sample = (x: number, y: number) => [...pixels.subarray((y * 1080 + x) * 3, (y * 1080 + x) * 3 + 3)];
-      const cardPixel = sample(40, 1500);
+      const cardPixel = sample(40, 1325);
       if (frame < 150) expect(Math.min(...cardPixel)).toBeGreaterThan(235);
       else expect(cardPixel[0]).toBeLessThan(60);
+      // The strip Instagram and TikTok cover (y 1500 and below) shows the video, never the card.
+      for (const x of [40, 540, 1040]) expect(sample(x, 1505)[0]).toBeLessThan(60);
       let logoPixels = 0;
       for (let y = 110; y < 165; y++) for (let x = 430; x < 650; x++) {
         const rgb = sample(x, y);
@@ -49,7 +51,7 @@ test("actual MP4 preserves branding/audio and removes the card at frame 150", as
     const stillOutput = join(directory, "still-custom.mp4");
     await run(["ffmpeg", "-filter_complex_threads", "2", ...reelsCardFfmpegArgs(join(directory, "frame-299.png"), false, logo, card, stillOutput, custom, 4, 28, "ultrafast")]);
     for (const [second, shown] of [[1, false], [2, true], [3, false]] as const) {
-      const pixels = await run(["ffmpeg", "-v", "error", "-ss", String(second), "-i", stillOutput, "-vf", "crop=2:2:40:1500", "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]);
+      const pixels = await run(["ffmpeg", "-v", "error", "-ss", String(second), "-i", stillOutput, "-vf", "crop=2:2:40:1325", "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]);
       expect(pixels[0] > 200).toBe(shown);
     }
     await expect(captureReelsCard(browser, resolveReelsCard({ headline: "Overflow ".repeat(500) }, MOKULTUR), {} as any, logo, card, brand)).rejects.toThrow("Teks/kartu");
@@ -108,7 +110,7 @@ test("Potong video: the reel is the kept part of the video, the card at its vide
     expect(early[0] > 180 && early[2] < 80).toBe(true);
     expect(late[2] > 180 && late[0] < 80).toBe(true);
     // The card (white) is on screen between output 2 and 3 s only.
-    const cardAt = async (s: number) => Math.min(...(await pixel(s, 40, 1500)));
+    const cardAt = async (s: number) => Math.min(...(await pixel(s, 40, 1325)));
     expect(await cardAt(1.5)).toBeLessThan(120);
     expect(await cardAt(2.5)).toBeGreaterThan(235);
     expect(await cardAt(3.5)).toBeLessThan(120);
