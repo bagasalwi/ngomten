@@ -7,7 +7,7 @@
  */
 import { readinessIssues, type ReadinessIssue } from "@ngomten/shared/src/placeholders";
 import { mentionsOrigin, type ContentOrigin } from "@ngomten/shared/src/source-post";
-import { isCleanReel, isLayersReel, isMusicLayout, isMusicLyrics, isReelsDesign } from "@ngomten/template-engine";
+import { isCleanReel, isLayersReel, isMusicLayout, isMusicLyrics, isPhotoReel, isReelsDesign } from "@ngomten/template-engine";
 
 export type { ReadinessIssue };
 export { blockingIssues } from "@ngomten/shared/src/placeholders";
@@ -22,11 +22,11 @@ type SlideLike = { content?: unknown };
 
 const record = (value: unknown): Record<string, any> => (value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, any> : {});
 
-/** The editorial reels show the headline; music, quote/compare/facts, Kutipan and builder designs have their own text. */
+/** The editorial reels show the headline; music, quote/compare/facts, Kutipan, builder and photo designs have their own text. */
 export function outputNeedsHeadline(output: OutputLike): boolean {
   if (output.type !== "video") return false;
   const style = record(output.config).layoutStyle ?? output.templateId;
-  return ![isMusicLyrics, isMusicLayout, isReelsDesign, isLayersReel, isCleanReel].some((is) => is(style) || is(output.templateId));
+  return ![isMusicLyrics, isMusicLayout, isReelsDesign, isLayersReel, isCleanReel, isPhotoReel].some((is) => is(style) || is(output.templateId));
 }
 
 /**

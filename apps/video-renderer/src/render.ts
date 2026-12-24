@@ -15,6 +15,9 @@ import { blurBackdropFilter } from "@ngomten/template-engine";
 import { captureLayersReel, layersReelDoc, layersReelFfmpegArgs, type LayersReelCapture } from "./layers-reel";
 import { captureCleanReel, cleanReelFfmpegArgs, type CleanReelCapture } from "./clean-reel";
 import { isCleanReel, resolveCleanReel, validateCleanReel } from "@ngomten/template-engine";
+import { isPhotoReel, resolvePhotoReel, templateRegistry, validatePhotoReel } from "@ngomten/template-engine";
+import { capturePhotoReel, photoReelFfmpegArgs, type PhotoReelCapture } from "./photo-reel";
+import { probeImageFile, probeVideoFile } from "./probe";
 import { RenderCancelledError, runRenderProcess } from "./process";
 import { watchRenderCancel } from "./render-cancel";
 import { encodeOnRenderNode } from "./render-nodes";
@@ -155,6 +158,8 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     : isMusicLayout(output.templateId) || isMusicLayout(rawConfig.layoutStyle) ? resolveMusicLayout(rawConfig, isMusicLayout(output.templateId) ? output.templateId : rawConfig.layoutStyle, brand)
     : isHighlight(output.templateId) || isHighlight(rawConfig.layoutStyle) ? resolveHighlight(rawConfig)
     : isCleanReel(output.templateId) || isCleanReel(rawConfig.layoutStyle) ? resolveCleanReel(rawConfig)
+    // A photo design as a Reel: always the photo template's own frame.
+    : (rawConfig.layoutStyle ? isPhotoReel(rawConfig.layoutStyle) : isPhotoReel(output.templateId)) ? resolvePhotoReel(rawConfig, templateRegistry.get(String(rawConfig.photoTemplateId || ""))?.dimensions)
     : isReelsDesign(output.templateId) || isReelsDesign(rawConfig.layoutStyle) ? resolveReelsDesign(rawConfig, isReelsDesign(output.templateId) ? output.templateId : rawConfig.layoutStyle, brand) : rawConfig;
   const { crf: exportCrf, preset: exportPreset } = resolveVideoExportQuality(config, process.env);
   const news = resolveNewsRender(config, output.name, output.templateId, brand);
@@ -289,6 +294,13 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       await useKeptMedia(Number(config.mediaDuration) || 10);
     }
 
+    if (isPhotoReel(layoutStyle)) {
+      if (!tmpMediaInput || targetAsset?.role === "render") throw new Error("Pilih media utama sebelum render.");
+      const issue = validatePhotoReel(config);
+      if (issue) throw new Error(issue);
+      await useKeptMedia(Number(config.mediaDuration) || 10);
+    }
+
     if (isReelsDesign(layoutStyle)) {
       if (!tmpMediaInput || targetAsset?.role === "render") throw new Error("Pilih media utama sebelum render.");
       const a = await useKeptMedia(config.mediaDuration);
@@ -316,7 +328,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     // Resolve custom logo and footer as base64 data URIs if provided
     // Reels Card and Highlight embed their own branding images in their capture.
     const brandFiles = await resolveBrandRenderAssets(brand, storage);
-    const ownBranding = isReelsCard(layoutStyle) || isHighlight(layoutStyle) || isMusicLayout(layoutStyle) || isReelsDesign(layoutStyle) || isLayersReel(layoutStyle) || isCleanReel(layoutStyle);
+    const ownBranding = isReelsCard(layoutStyle) || isHighlight(layoutStyle) || isMusicLayout(layoutStyle) || isReelsDesign(layoutStyle) || isLayersReel(layoutStyle) || isCleanReel(layoutStyle) || isPhotoReel(layoutStyle);
     const customLogoDataUri = customLogoUrl && !ownBranding ? await resolveImageAsDataUri(customLogoUrl, storage) : "";
     const customFooterDataUri = customFooterUrl && !ownBranding ? await resolveImageAsDataUri(customFooterUrl, storage) : "";
 
@@ -327,6 +339,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
     let reelsInsertPngs: string[] = [];
     let layersCapture: LayersReelCapture | null = null;
     let cleanCapture: CleanReelCapture | null = null;
+    let photoCapture: PhotoReelCapture | null = null;
     const ownedAssets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, output.contentId));
     const insetAsset = isPopCultureReel(layoutStyle) ? resolveEditorialAsset(config.secondaryImage as string, ownedAssets) : undefined;
     const secondaryImageUrl = insetAsset ? renderAssetUrl(insetAsset.storageKey) : undefined;
@@ -380,6 +393,15 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
       } finally {
         await lease.release();
       }
+    } else if (isPhotoReel(layoutStyle)) {
+      // The stand-in photo takes the media's shape as it plays (a phone video's rotation turned upright).
+      const shape = (isVideoMedia ? await probeVideoFile(tmpMediaInput!) : await probeImageFile(tmpMediaInput!)) ?? { width: targetAsset?.width, height: targetAsset?.height };
+      const lease = await acquireRenderBrowser();
+      try {
+        photoCapture = await capturePhotoReel(lease.browser, config, tmpDir, brandFiles, storage, ownedAssets, shape);
+      } finally {
+        await lease.release();
+      }
     } else {
     const overlayHtml = isPopCultureReel(layoutStyle) ? renderEditorialHtml({
       design: layoutStyle, headline, category, summary: subtitle, source, secondaryImageUrl,
@@ -417,6 +439,8 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
         args = highlightFfmpegArgs(tmpMediaInput!, isVideoMedia, tmpOverlayPng, tmpOut, config, mediaDuration, exportCrf, exportPreset, kept.cut);
       } else if (isLayersReel(layoutStyle)) {
         args = layersReelFfmpegArgs(tmpMediaInput!, isVideoMedia, layersCapture!, tmpOut, config, mediaDuration, exportCrf, exportPreset, kept.cut);
+      } else if (isPhotoReel(layoutStyle)) {
+        args = photoReelFfmpegArgs(tmpMediaInput!, isVideoMedia, photoCapture!, tmpOut, mediaDuration, exportCrf, exportPreset, kept.cut);
       } else if (isCleanReel(layoutStyle)) {
         args = cleanReelFfmpegArgs(tmpMediaInput!, isVideoMedia, cleanCapture!, tmpOut, config, mediaDuration, exportCrf, exportPreset, { width: targetAsset?.width, height: targetAsset?.height }, kept.cut);
       } else if (isReelsDesign(layoutStyle)) {
@@ -608,7 +632,7 @@ export async function renderVideo(outputId: string): Promise<RenderVideoResult> 
         }
         args = withReelAudio(args, { audio: sound, duration: mediaDuration, hasAudio: kept.hasAudio, musicPath });
       }
-      const encodeArgs = isReelsCard(layoutStyle) || isMusicLyrics(layoutStyle) || isMusicLayout(layoutStyle) || isHighlight(layoutStyle) || isReelsDesign(layoutStyle) || isLayersReel(layoutStyle) || isCleanReel(layoutStyle) ? args : applyFfmpegResourceLimits(args);
+      const encodeArgs = isReelsCard(layoutStyle) || isMusicLyrics(layoutStyle) || isMusicLayout(layoutStyle) || isHighlight(layoutStyle) || isReelsDesign(layoutStyle) || isLayersReel(layoutStyle) || isCleanReel(layoutStyle) || isPhotoReel(layoutStyle) ? args : applyFfmpegResourceLimits(args);
       const totalSeconds = encodedSeconds(encodeArgs, mediaDuration);
       // A render node (the Ngomten render app) may encode it with the very same command; else here.
       const byNode = await encodeOnRenderNode(encodeArgs, {

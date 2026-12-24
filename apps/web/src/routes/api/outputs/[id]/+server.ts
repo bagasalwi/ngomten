@@ -5,6 +5,7 @@ import { getLayerTemplate, layerOutputConfig } from "$lib/server/layer-templates
 import { db, schema } from "@ngomten/database";
 import { eq, asc, desc } from "drizzle-orm";
 import { isCleanReel, upgradeTemplateKeys, validateCleanReel } from "@ngomten/template-engine";
+import { isPhotoReel, resolvePhotoReel, templateRegistry, validatePhotoReel } from "@ngomten/template-engine";
 import { acceptOwnLayerDoc, IMAGE_DESIGNS, LAYERS_REEL_TEMPLATE_ID, LAYERS_TEMPLATE_ID, validateEditorialStyleOverrides, isReelsCard, validateReelAudio, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, mergeIncomingLyrics, isHighlight, validateHighlight, isReelsDesign, isReelsCompare, validateReelsDesign, isClassicWhiteReels, validateClassicWhiteLayout, sanitizeConfigColors } from "@ngomten/template-engine";
 import { validateCoverConfig } from "@ngomten/shared";
 import { isTemplateEnabledInWorkspace, syncContentTitle, syncImageCredit } from "@ngomten/content-engine";
@@ -124,6 +125,14 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
     const issue = validateCleanReel(body.config || existing.config || {});
     if (issue) return json({ error: issue }, { status: 400 });
   }
+  // A photo design as a Reel: its page copy is checked, and its frame stays the photo template's.
+  const photoReel = body.config ? isPhotoReel(body.config.layoutStyle) : isPhotoReel(body.templateId || existing.templateId);
+  if (photoReel || isPhotoReel(body.templateId)) {
+    if (existing.type !== "video") return json({ error: "Template type does not match this output" }, { status: 400 });
+    const issue = validatePhotoReel(body.config || existing.config || {});
+    if (issue) return json({ error: issue }, { status: 400 });
+    if (body.config) body.config = resolvePhotoReel(body.config, templateRegistry.get(String(body.config.photoTemplateId))?.dimensions);
+  }
   if (isReelsDesign(body.templateId || existing.templateId) || isReelsDesign(body.config?.layoutStyle)) {
     const config = body.config || existing.config || {};
     const issue = validateReelsDesign(config);
@@ -185,6 +194,9 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   if (nextValues.config) delete nextValues.config.restoreLayerDoc;
   if (isLayersId(body.templateId)) {
     if (existing.type !== (body.templateId === LAYERS_REEL_TEMPLATE_ID ? "video" : "carousel")) return json({ error: "Template type does not match this output" }, { status: 400 });
+    nextValues.templateVersion = 1;
+  } else if (isPhotoReel(body.templateId)) {
+    // Render-only row (photo-reels.ts): no workspace takes it from the bank; its type was checked above.
     nextValues.templateVersion = 1;
   } else if (body.templateId) {
     const [template] = await db.select({ id: schema.templates.id, version: schema.templates.version, isActive: schema.templates.isActive, type: schema.templates.type })

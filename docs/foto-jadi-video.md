@@ -1,8 +1,10 @@
 # Rencana: foto dipakai untuk konten video
 
 Status: 24 Desember 2026. Tahap 1 (Gabung video & foto di editor Reels), tahap 2 (Buat konten dari
-foto langsung jadi Reels) dan tahap 3 (gerak dan urutan per foto) selesai; tahap 4–5 menunggu
-persetujuan.
+foto langsung jadi Reels) dan tahap 3 (gerak dan urutan per foto) selesai; tahap 4–5 dijeda.
+
+Catatan: permintaan yang dimaksud ternyata template foto dipakai untuk video, lihat
+`docs/template-foto-video.md`. Yang di sini tetap dipakai.
 
 ## Tujuan
 

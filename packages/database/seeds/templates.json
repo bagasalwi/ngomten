@@ -181,6 +181,22 @@
       "isActive": true
     },
     {
+      "id": "tmpl_photo_reel",
+      "name": "Template foto (Reels)",
+      "slug": "photo-reel",
+      "type": "video",
+      "version": 1,
+      "renderer": "html",
+      "defaultConfig": {
+        "width": 1080,
+        "height": 1350,
+        "aspectRatio": "4:5",
+        "layoutStyle": "photo-reel"
+      },
+      "schema": {},
+      "isActive": true
+    },
+    {
       "id": "tmpl_stiker_berita",
       "name": "Stiker · Berita",
       "slug": "stiker-berita",

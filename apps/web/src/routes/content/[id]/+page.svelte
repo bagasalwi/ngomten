@@ -5,7 +5,7 @@
   import CaptionPanel from "$lib/components/caption/CaptionPanel.svelte";
   import { blockingIssues, publishReadiness, type ReadinessIssue } from "$lib/output-readiness";
   import { contentOriginFromMetadata, sourceCreditSuggestion, sourcePostFromMetadata } from "@ngomten/shared/src/source-post";
-  import { IMAGE_DESIGNS, isReelsCoverTemplate, otherRatio, type LayerDoc, type OutputRatio } from "@ngomten/template-engine";
+  import { IMAGE_DESIGNS, isReelsCoverTemplate, otherRatio, photoReelDesign, type LayerDoc, type OutputRatio } from "@ngomten/template-engine";
   import { templateDefaultTarget } from "$lib/template-default-target";
   import { afterNavigate, goto, invalidateAll, replaceState } from "$app/navigation";
   import { page, updated } from "$app/stores";
@@ -529,6 +529,22 @@
       toast.error(error instanceof Error ? error.message : "Desain belum bisa diduplikat. Coba lagi.");
     }
   }
+  /** Jadikan video: this photo design's first page as a Reel, with the content's video in its photo spot. */
+  async function photoToVideo() {
+    if (!currentOutput) return;
+    try {
+      // The reel copies what is stored: pending edits go first.
+      if (currentOutput.type === "carousel") await carouselEditor?.pendingSave();
+      const response = await fetch(`/api/outputs/${currentOutput.id}/video`, { method: "POST" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || result.message || "Video belum bisa dibuat dari desain ini. Coba lagi.");
+      await invalidateAll();
+      selectedOutputId = result.output.id;
+      toast.success(`"${result.output.name}" dibuat`, { description: "Desainnya sama dengan desain foto, dengan video di tempat fotonya. Pilih bagian videonya di Media, lalu render." });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Video belum bisa dibuat dari desain ini. Coba lagi.");
+    }
+  }
   /** The full-page editor shows the caption as a task in its rail, so the design stays in view. */
   function openCaption() {
     if (fullEditor) document.querySelector("section.studio")?.dispatchEvent(new CustomEvent("studio-task", { detail: "caption" }));
@@ -751,6 +767,9 @@
     ...(outputs.length > 1 ? [{ group: "Desain", label: `Ganti desain (${outputs.length})`, icon: "assets", testid: "switch-output", onSelect: overDesign(() => (showOutputSheet = true)) }] : []),
     { group: "Desain", label: "Tambah desain", icon: "plus", testid: "add-output", onSelect: overDesign(openCreateOutput) },
     ...(currentOutput ? [{ group: "Desain", label: currentOtherRatio ? `Duplikat, juga sebagai ${currentOtherRatio}` : "Duplikat", icon: "copy", testid: "duplicate-output", onSelect: overDesign(() => { if (currentOtherRatio) duplicateOpen = true; else void duplicateCurrentOutput(); }) }] : []),
+    // A photo design with a main photo, in a content with a video: the same design as a Reel.
+    ...(currentOutput?.type === "carousel" && photoReelDesign(currentOutput.templateId) && assets.some((asset: any) => asset.type === "video" && !isRenderedRole(asset.role))
+      ? [{ group: "Desain", label: "Jadikan video", icon: "film", testid: "photo-to-video", onSelect: overDesign(() => void photoToVideo()) }] : []),
   ]);
   /** Everything the page has to say about this content, for the header's chip: each with its own button. */
   let askOpen = $state(false);
@@ -901,6 +920,7 @@
           sourceCredit={sourceCreditSuggestion(sourcePostFromMetadata((data.metadata || []) as any))}
           onSave={handleSaveOutputConfig}
           onSaveDefault={handleSaveTemplateDefault}
+          onOpenOutput={selectOutput}
           userRole={$page.data.workspaceRole === "admin" ? "admin" : "editor"}
           onRender={handleRenderOutput}
           {isRendering}

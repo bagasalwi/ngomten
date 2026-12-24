@@ -56,10 +56,12 @@ export * from "./ranking-list";
 export * from "./image-slots";
 import { RANKING_LIST_TEMPLATE } from "./ranking-list";
 import { LAYERS_REEL_TEMPLATE, LAYERS_TEMPLATE } from "./layers";
+import { PHOTO_REEL_TEMPLATE } from "./photo-reels";
 export * from "./image-slide";
 export * from "./families";
 export * from "./family-fields";
 export * from "./layers";
+export * from "./photo-reels";
 import { CLASSIC_WHITE_IMAGES, SPOTLIGHT_IMAGES } from "./classic-white";
 import { NEWS_NEW_IMAGES } from "./news-new";
 import { FACT_CARD_IMAGES } from "./fact-card";
@@ -302,6 +304,7 @@ export class TemplateRegistry {
     [RANKING_LIST_TEMPLATE.slug, RANKING_LIST_TEMPLATE],
     [LAYERS_TEMPLATE.slug, LAYERS_TEMPLATE],
     [LAYERS_REEL_TEMPLATE.slug, LAYERS_REEL_TEMPLATE],
+    [PHOTO_REEL_TEMPLATE.slug, PHOTO_REEL_TEMPLATE],
     [CLEAN_REELS_SLUG, { id: CLEAN_REELS_ID, slug: CLEAN_REELS_SLUG, name: "Kutipan + Gambar (Reels)", type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } }],
     ...POP_CULTURE_REELS.map(p => [p.id, { id: `tmpl_${p.id.replaceAll("-", "_")}_reels`, slug: p.id, name: p.name, type: "video", renderer: "html", dimensions: { width: 1080, height: 1920 } } as TemplateDefinition] as [string, TemplateDefinition]),
     ["editorial-v1", EDITORIAL_V1],

@@ -8,7 +8,7 @@ import { getStorageProvider } from "@ngomten/storage";
 import { db, schema } from "@ngomten/database";
 import { eq, asc } from "drizzle-orm";
 import { RENDER_ASSET_ORIGIN, renderAssetUrl, routeRenderAssets } from "./asset-route";
-import { cleanPageNeedsPhoto, familyPage, imageDesignForTemplate, isCleanPhotoPage, isExtraPageType, mediaLayoutOf, mergeSlideStyle, pageContext, PAGE_LAYOUT_DESIGNS, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl, layerDocSize, normalizeLayerDoc } from "@ngomten/template-engine";
+import { cleanPageNeedsPhoto, designShowsSecondLogo, familyPage, imageDesignForTemplate, isCleanPhotoPage, isExtraPageType, mediaLayoutOf, mergeSlideStyle, pageContext, PAGE_LAYOUT_DESIGNS, rankingCanvasSize, rankingContentIssue, renderImageSlideHtml, resolveEditorialAsset, templateRegistry, validReelsBrandUrl, layerDocSize, normalizeLayerDoc } from "@ngomten/template-engine";
 
 export interface RenderCarouselResult {
   renderId: string;
@@ -85,7 +85,7 @@ export async function renderCarousel(outputId: string): Promise<RenderCarouselRe
     const brand = await loadWorkspaceBrand(await workspaceIdForContentId(output.contentId));
     const brandFiles = design ? await resolveBrandAssets(brand, storage) : undefined;
     const logoUrl = brandFiles?.primaryLogo || "";
-    const logoAltUrl = design === "single-image" || design === "quote-card" || design === "tweet-card" || design === "ranking-list" || design === "classic" ? brandFiles?.secondaryLogo || "" : "";
+    const logoAltUrl = designShowsSecondLogo(design) ? brandFiles?.secondaryLogo || "" : "";
     const footerUrl = brandFiles?.socialFooter || "";
     const resolveImage = async (reference?: string) => {
       const asset = resolveEditorialAsset(reference, sourceAssets);

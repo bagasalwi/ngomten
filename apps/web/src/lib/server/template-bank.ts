@@ -5,6 +5,7 @@
  */
 import { db, schema } from "@ngomten/database";
 import { asc, count, eq } from "drizzle-orm";
+import { RENDER_ONLY_TEMPLATE_IDS } from "@ngomten/template-engine";
 
 export interface BankTemplate {
   id: string;
@@ -23,7 +24,7 @@ export async function listBankTemplates(): Promise<BankTemplate[]> {
     db.select({ templateId: schema.workspaceTemplates.templateId, total: count() }).from(schema.workspaceTemplates)
       .where(eq(schema.workspaceTemplates.isEnabled, true)).groupBy(schema.workspaceTemplates.templateId),
   ]);
-  return templates.filter((template) => template.id !== "tmpl_layers" && template.id !== "tmpl_layers_reel").map((template) => ({
+  return templates.filter((template) => !RENDER_ONLY_TEMPLATE_IDS.includes(template.id)).map((template) => ({
     id: template.id, slug: template.slug, name: template.name, type: template.type, isActive: Boolean(template.isActive),
     defaultConfig: (template.defaultConfig as Record<string, any>) || {},
     workspaceCount: Number(usage.find((row) => row.templateId === template.id)?.total ?? 0),

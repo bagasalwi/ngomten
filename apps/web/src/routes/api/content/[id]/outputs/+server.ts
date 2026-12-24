@@ -1,4 +1,4 @@
-import { isCleanReel, upgradeTemplateKeys, validateCleanReel } from "@ngomten/template-engine";
+import { isCleanReel, isPhotoReel, upgradeTemplateKeys, validateCleanReel } from "@ngomten/template-engine";
 import { isReelsCard, validateReelAudio, validateReelsCard, isMusicLyrics, validateMusicLyrics, isMusicLayout, validateMusicLayout, isHighlight, validateHighlight, isReelsDesign, validateReelsDesign, isClassicWhiteReels, validateClassicWhiteLayout } from "@ngomten/template-engine";
 import { json, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
@@ -70,6 +70,8 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
     return json({ output }, { status: 201 });
   }
   if (isReelsCoverTemplate(body.templateId)) return json({ error: "Desain cover Reels dipilih di panel Cover pada editor Reels." }, { status: 400 });
+  // A photo design as a Reel starts from the photo design itself (POST /api/outputs/<id>/video).
+  if (isPhotoReel(body.templateId) || isPhotoReel(body.config?.layoutStyle)) return json({ error: "Video dari desain foto dibuat dengan “Jadikan video” di desain fotonya." }, { status: 400 });
   if (body.templateId && !(await isTemplateEnabledInWorkspace(workspace.id, body.templateId))) {
     return json({ error: "Template ini tidak aktif di workspace ini." }, { status: 400 });
   }

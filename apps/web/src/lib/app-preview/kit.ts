@@ -21,6 +21,7 @@ import {
   classicWhiteMediaPatch,
   brandRenderAssets,
   isCleanReel,
+  isPhotoReel,
   isHighlight,
   isMusicLayout,
   isMusicLyrics,
@@ -160,7 +161,7 @@ export function supports(templateId: string, config: Record<string, any> = {}): 
   const special = (test: (id: string) => boolean) => test(templateId) || (typeof layout === "string" && test(layout));
   if (special(isReelsCard)) return true;
   // The renderer's other own layouts (music, highlight, Kutipan + Gambar, Reels designs, builder designs).
-  if (special(isMusicLyrics) || special(isMusicLayout) || special(isHighlight) || special(isCleanReel) || special(isReelsDesign)) return false;
+  if (special(isMusicLyrics) || special(isMusicLayout) || special(isHighlight) || special(isCleanReel) || special(isReelsDesign) || special(isPhotoReel)) return false;
   if (templateId.startsWith("tmpl_layers")) return false;
   // Everything else is a flat news layout (Classic White and the others), as in render.ts.
   return true;

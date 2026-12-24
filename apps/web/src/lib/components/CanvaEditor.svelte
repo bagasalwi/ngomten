@@ -60,6 +60,9 @@
   import LayersReelPreview from "./builder/LayersReelPreview.svelte";
   import CleanReelPreview from "./CleanReelPreview.svelte";
   import CleanReelPanel from "./CleanReelPanel.svelte";
+  import PhotoReelPreview from "./PhotoReelPreview.svelte";
+  import PhotoReelPanel from "./PhotoReelPanel.svelte";
+  import { PHOTO_REEL_KEYS, isPhotoReel, mergeSlideStyle, photoReelConfigFromPage, photoReelDesign, resolvePhotoReel, templateRegistry } from "@ngomten/template-engine";
   import { CLEAN_REELS_ID, CLEAN_REELS_SLUG, CLEAN_REEL_DEFAULTS, CLEAN_REEL_FORMATS, isCleanReel } from "@ngomten/template-engine";
   import { LAYERS_REEL_STYLE, LAYERS_REEL_TEMPLATE_ID, isExtraBinding, isLayersReel, layersOfTask, layersReelCard, layerDocExtraFields, layerDocPages, layerDocSize, normalizeLayerDoc, type LayerDoc } from "@ngomten/template-engine";
   import { toast } from "svelte-sonner";
@@ -138,6 +141,8 @@
   export let renderState: OutputRenderState = "idle";
   export let userRole: string = "editor";
   export let onSaveDefault: ((templateId: string, config: any) => Promise<void>) | null = null;
+  /** Opens another output of this content (a photo reel's photo design). */
+  export let onOpenOutput: ((outputId: string) => void) | null = null;
 
   async function checkBetterSource() {
     const id = toast.loading("Memeriksa sumber terbaik…");
@@ -441,6 +446,11 @@
       ...Object.keys(output?.config || {}).filter(isExtraBinding)];
     config = { ...config, ...Object.fromEntries(keys.filter((key) => output?.config?.[key] !== undefined).map((key) => [key, output.config[key]])) };
   }
+  if (isPhotoReel(output?.templateId) || isPhotoReel(output?.config?.layoutStyle)) {
+    // A photo design as a Reel: its copy of the page and its frame, sent back on every save (the
+    // server stores the config as sent, so a key missing here would be lost on the next save).
+    config = { ...config, ...Object.fromEntries(PHOTO_REEL_KEYS.filter((key) => output?.config?.[key] !== undefined).map((key) => [key, output.config[key]])) };
+  }
   // Potong video stays with the reel, whatever its template: without this a reopened editor would
   // show the whole video and lose the cut on its next save.
   config = { ...config, ...pickMediaCut(output?.config), ...(output?.config?.audio ? { audio: output.config.audio } : {}) };
@@ -577,10 +587,11 @@
     if (layoutStyle === "classic-white" && !layers) return CLASSIC_WHITE_FORMATS;
     return ["9:16"];
   }
-  $: aspectAllowed = aspectFormats(config.layoutStyle, layersReel);
+  // A photo design as a Reel has the photo template's one frame.
+  $: aspectAllowed = isPhotoReel(config.layoutStyle) ? [String(config.aspectRatio || "4:5")] : aspectFormats(config.layoutStyle, layersReel);
   // A ratio the template does not render (e.g. 1:1 kept from a news reel) shows as its first frame.
   $: if (config.aspectRatio && !aspectAllowed.includes(config.aspectRatio)) config.aspectRatio = aspectAllowed[0];
-  $: dimensionLabel = config.aspectRatio === "9:16" ? "1080 × 1920" : config.aspectRatio === "4:5" ? "1080 × 1350" : "1080 × 1080";
+  $: dimensionLabel = isPhotoReel(config.layoutStyle) && config.width && config.height ? `${config.width} × ${config.height}` : config.aspectRatio === "9:16" ? "1080 × 1920" : config.aspectRatio === "4:5" ? "1080 × 1350" : "1080 × 1080";
   $: renderFormat = `${renderedVideoAsset?.mimeType === "video/webm" ? "WebM" : "MP4"} ${renderedVideoAsset?.width && renderedVideoAsset?.height ? `${renderedVideoAsset.width} × ${renderedVideoAsset.height}` : dimensionLabel}`;
   function isActivePreset(p: any) {
     return config.layoutStyle === p.layoutStyle && (p.variantId ? config.variantId === p.variantId : !config.variantId || config.variantId === "classic");
@@ -603,6 +614,7 @@
   ];
   $: galleryActive = layersReel ? `layer:${config.layerTemplateId || ""}` : (() => { const preset = visiblePresets.find((p) => config.layoutStyle === p.layoutStyle && isActivePreset(p)); return preset ? presetTemplateId(preset) || preset.id : ""; })();
   $: activePresetName = isLayersReel(config.layoutStyle) ? config.layerTemplateName || "Template buatan"
+    : isPhotoReel(config.layoutStyle) ? "Template foto"
     : presets.find((p) => isActivePreset(p))?.name || presets.find((p) => p.layoutStyle === config.layoutStyle)?.name || "Template";
   // Template builder designs for reels: 9:16 ones; the video goes in their video layer (or fills the canvas).
   $: reelLayerTemplates = layerTemplates.filter((template) => template.doc.format === "9:16");
@@ -663,6 +675,31 @@
     if (config.layerDocEdited && !(await confirmAction({ title: "Pakai versi terbaru template?", description: "Desain konten ini diganti dengan versi template yang sekarang. Posisi, ukuran, font, warna, dan kaca yang Anda ubah untuk konten ini hilang. Judul, kategori, sumber, dan media tetap.", confirmLabel: "Pakai versi terbaru" }))) return;
     await refreshLayersReel();
   }
+  // A photo design as a Reel: "Ambil ulang dari desain foto" copies the photo design's first page again.
+  let photoReelBusy = false;
+  async function refreshPhotoReel() {
+    if (!config.photoOutputId || photoReelBusy) return;
+    photoReelBusy = true;
+    try {
+      const response = await fetch(`/api/outputs/${encodeURIComponent(config.photoOutputId)}`);
+      if (!response.ok) throw new Error(response.status === 404 ? "Desain foto asalnya sudah dihapus." : "Desain foto belum bisa dibaca. Coba lagi.");
+      const { output: photo, slides } = await response.json();
+      const first = Array.isArray(slides) ? slides[0] : null;
+      if (!first || !photoReelDesign(photo?.templateId)) throw new Error("Desain foto itu tidak punya foto utama lagi.");
+      const before = JSON.parse(JSON.stringify(config));
+      const page = photoReelConfigFromPage({ templateId: photo.templateId, templateName: photo.name, outputId: photo.id, slideType: first.templateSlideType, content: first.content, style: mergeSlideStyle(photo.config, first.styleOverrides) });
+      config = resolvePhotoReel({ ...config, ...page }, templateRegistry.get(photo.templateId)?.dimensions);
+      triggerAutoSave();
+      toast("Diambil ulang dari desain foto", {
+        description: "Judul, teks, dan gaya sekarang sama dengan desain fotonya. Media dan potongan video tetap.",
+        action: { label: "Urungkan", onClick: () => { config = takenBack(before); triggerAutoSave(); } },
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Desain foto belum bisa diambil ulang.");
+    } finally {
+      photoReelBusy = false;
+    }
+  }
   function exportDetailLabel(crf: number) {
     if (crf <= 18) return "Sangat tajam";
     if (crf <= 21) return "Tajam";
@@ -702,7 +739,7 @@
   $: cw = { ...config, ...cwLive };
   $: isClassicWhite = config.layoutStyle === "classic-white";
   // Classic White and the four news reels: drawn by the news overlay, with the general Logo, Badge and Footer controls.
-  $: isNewsFamily = !layersReel && !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle) && !isReelsDesign(config.layoutStyle) && !isCleanReel(config.layoutStyle);
+  $: isNewsFamily = !layersReel && !isReelsCard(config.layoutStyle) && !isPopCultureReel(config.layoutStyle) && !isMusicLyrics(config.layoutStyle) && !isMusicLayout(config.layoutStyle) && !isHighlight(config.layoutStyle) && !isReelsDesign(config.layoutStyle) && !isCleanReel(config.layoutStyle) && !isPhotoReel(config.layoutStyle);
   // --- Potong video in Classic White and the news reels, whose video plays right here: the preview
   // plays only the kept part, the timeline under it drags its ends, the render cuts the same seconds.
   // (The other designs do the same in their own previews: VideoTimeline.)
@@ -1168,10 +1205,11 @@
     triggerAutoSave();
   }
   $: studioMenu = [
-    ...(!isReelsDesign(config.layoutStyle) && !layersReel ? [{ group: "Desain", label: "Terapkan brand kit…", icon: "palette", onSelect: () => void brandKitPicker.show() }] : []),
+    // A photo design as a Reel takes its look from the photo design (Ambil ulang), not a brand kit or a default.
+    ...(!isReelsDesign(config.layoutStyle) && !layersReel && !isPhotoReel(config.layoutStyle) ? [{ group: "Desain", label: "Terapkan brand kit…", icon: "palette", onSelect: () => void brandKitPicker.show() }] : []),
     // Only while something was moved.
     ...(moved ? [{ group: "Desain", label: "Kembalikan posisi elemen", icon: "refresh", title: "Kembalikan logo, video, badge, judul, sumber, dan footer ke posisi awal", onSelect: resetPositions }] : []),
-    ...(userRole === "admin" && onSaveDefault ? [{ group: "Desain", label: isSavingDefault ? "Menyimpan default…" : "Jadikan default template", icon: "templates", disabled: isSavingDefault, onSelect: () => void saveAsDefault() }] : []),
+    ...(userRole === "admin" && onSaveDefault && !isPhotoReel(config.layoutStyle) ? [{ group: "Desain", label: isSavingDefault ? "Menyimpan default…" : "Jadikan default template", icon: "templates", disabled: isSavingDefault, onSelect: () => void saveAsDefault() }] : []),
     ...(fullscreenAvailable ? [{ group: "Tampilan", label: isFullscreen ? "Keluar layar penuh" : "Layar penuh", icon: "maximize", onSelect: () => void toggleFullscreen() }] : []),
     ...(content?.sourceUrl && isVideo ? [{ group: "Tampilan", label: "Cek kualitas sumber", icon: "search", onSelect: () => void checkBetterSource() }] : []),
   ] as EditorChromeItem[];
@@ -1261,6 +1299,8 @@
           <HighlightPanel value={config} outputId={output?.id} {aiHeadline} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isCleanReel(config.layoutStyle)}
           <CleanReelPanel value={config} {aiHeadline} media={currentAsset ? { width: currentAsset.width, height: currentAsset.height } : null} on:change={e => { config = e.detail; triggerAutoSave(); }} />
+        {:else if isPhotoReel(config.layoutStyle)}
+          <PhotoReelPanel {config} busy={photoReelBusy} onopen={onOpenOutput ?? undefined} onrefresh={refreshPhotoReel} />
         {:else if isReelsDesign(config.layoutStyle)}
           <ReelsDesignPanel value={config} outputId={output?.id} contentId={content?.id} assetId={currentAsset?.id ?? null} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else}
@@ -1732,6 +1772,8 @@
           <HighlightPreview {config} asset={currentAsset} {showSafeZone} on:validation={e => cardPreviewIssue = e.detail} on:change={e => { config = e.detail; triggerAutoSave(); }} />
         {:else if isCleanReel(config.layoutStyle)}
           <CleanReelPreview {config} asset={currentAsset} {showSafeZone} onvalidation={(issue) => (cardPreviewIssue = issue)} onchange={(patch) => { config = { ...config, ...patch }; triggerAutoSave(); }} />
+        {:else if isPhotoReel(config.layoutStyle)}
+          <PhotoReelPreview {config} asset={currentAsset} assets={allAssets} onvalidation={(issue) => (cardPreviewIssue = issue)} />
         {:else if layersReel}
           <LayersReelPreview {config} asset={currentAsset} assets={allAssets} {showSafeZone} onvalidation={(issue) => (cardPreviewIssue = issue)} onchange={(patch) => { config = { ...config, ...patch }; triggerAutoSave(); }} ondocchange={setLayersReelDoc} />
         {:else if isReelsDesign(config.layoutStyle)}

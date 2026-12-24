@@ -6,7 +6,7 @@
 import { db, schema, getActiveCaptionProfile, getWorkspaceBrandRow, type CaptionProfileRow } from "@ngomten/database";
 import { readCaptionRules, readContentTypePresets, readTemplateLogoSize, readWorkKindPresets } from "@ngomten/database";
 import { mergeContentTypePresets, mergeWorkKindPresets, normalizeStyleRules, type CaptionStyleRules, type ContentTypeId, type ContentTypePreset, type WorkKindId, type WorkKindPreset } from "@ngomten/caption-engine";
-import { normalizeBrand, normalizeLogoSize, withLogoSize, type WorkspaceBrand } from "@ngomten/template-engine";
+import { normalizeBrand, normalizeLogoSize, RENDER_ONLY_TEMPLATE_IDS, withLogoSize, type WorkspaceBrand } from "@ngomten/template-engine";
 import { STARTER_CAPTION_PROFILE, type CaptionProfileInput } from "@ngomten/caption-engine";
 import { and, eq } from "drizzle-orm";
 
@@ -121,8 +121,8 @@ export async function listWorkspaceTemplates(workspaceId: string, database = db,
     database.select().from(schema.workspaceTemplates).where(eq(schema.workspaceTemplates.workspaceId, workspaceId)),
   ]);
   const byTemplate = new Map(overrides.map((row) => [row.templateId, row]));
-  // "tmpl_layers" and "tmpl_layers_reel" only render builder designs; those are listed from layer_templates.
-  return templates.filter((template) => template.id !== "tmpl_layers" && template.id !== "tmpl_layers_reel").map((template) => {
+  // Render-only rows: builder designs are listed from layer_templates, photo designs as Reels come from "Jadikan video".
+  return templates.filter((template) => !RENDER_ONLY_TEMPLATE_IDS.includes(template.id)).map((template) => {
     const own = byTemplate.get(template.id);
     const isEnabled = Boolean(own?.isEnabled);
     const displayName = own?.displayName?.trim() || null;
