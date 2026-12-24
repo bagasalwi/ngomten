@@ -8,12 +8,12 @@ import { db, schema } from "@ngomten/database";
 import { LocalStorageProvider, type StorageProvider } from "@ngomten/storage";
 import { forThisMachine, removeDir, spawnTool, toolPath } from "@ngomten/shared/src/platform";
 import type { JoinDeps } from "@ngomten/video-renderer/src/join-videos";
-import { probeVideoFile } from "@ngomten/video-renderer/src/probe";
+import { probeImageFile, probeVideoFile } from "@ngomten/video-renderer/src/probe";
 
 /** Fifteen minutes of video take a few minutes here; after this it hangs. */
 const JOIN_TIMEOUT_MS = 35 * 60_000;
 
-/** Production wiring of joinVideos (Gabung video): storage, the database and ffmpeg. */
+/** Production wiring of joinVideos (Gabung video & foto): storage, the database and ffmpeg. */
 export function defaultJoinDeps(storage: StorageProvider): JoinDeps {
   return {
     findAsset: async (id) => (await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.id, id)).limit(1))[0],
@@ -31,6 +31,7 @@ export function defaultJoinDeps(storage: StorageProvider): JoinDeps {
       return { filePath, cleanup: () => removeDir(dir) };
     },
     probe: probeVideoFile,
+    probeImage: probeImageFile,
     run: (args) => new Promise((resolve, reject) => {
       // Somebody waits for it in the editor, but a render goes first.
       const child = spawnTool(toolPath("ffmpeg"), forThisMachine(args), { stdio: ["ignore", "ignore", "pipe"], niceness: 10 });

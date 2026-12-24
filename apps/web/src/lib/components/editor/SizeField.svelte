@@ -18,7 +18,8 @@
     max: number;
     /** The slider's step, in stored units. */
     step?: number;
-    unit?: "px" | "%" | "";
+    /** "dtk" for seconds (a photo's length in Gabung video & foto), read aloud as "detik". */
+    unit?: "px" | "%" | "" | "dtk";
     /** Shown = stored × factor (100 for a scale shown in percent). */
     factor?: number;
     /** A shift: "+12" and "−12". */
@@ -99,7 +100,7 @@
     {disabled}
     {value}
     aria-label={called}
-    aria-valuetext="{shown}{unit}"
+    aria-valuetext="{shown}{unit === 'dtk' ? ' detik' : unit}"
     data-testid={testid}
     oninput={release ? undefined : slid}
     onchange={slid}

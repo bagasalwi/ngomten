@@ -29,3 +29,17 @@ export async function probeVideoFile(file: string): Promise<ProbedVideo | null> 
     return null;
   }
 }
+
+/**
+ * A photo's size as stored (Gabung video & foto), or null when the file holds no picture. The
+ * browser already turns photos upright when they are uploaded, so no rotation is read here.
+ */
+export async function probeImageFile(file: string): Promise<{ width: number; height: number } | null> {
+  try {
+    const probe = JSON.parse(await runRenderProcess("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", file], { timeoutMs: 30_000 }));
+    const width = Number(probe.streams?.[0]?.width), height = Number(probe.streams?.[0]?.height);
+    return width > 0 && height > 0 ? { width, height } : null;
+  } catch {
+    return null;
+  }
+}

@@ -467,6 +467,7 @@
   let mediaUploading = false;
   let joinOpen = false;
   $: sourceVideos = sourceAssets.filter((a) => a.type === "video");
+  $: sourcePhotos = sourceAssets.filter((a) => a.type === "image");
   /** Gabung video is done: the reel uses the new video. Its first seconds are the first video's, so when that was the reel's own its cut goes on, with the rest after it. */
   function useJoinedVideo(asset: any, order: string[]) {
     addedAssets = [...addedAssets.filter((a) => a.id !== asset.id), asset];
@@ -475,7 +476,7 @@
       ? piecesPatch([...mediaPieces(config, second), { start: second, end: total }], total) : NO_MEDIA_CUT;
     config = { ...config, mediaAssetId: asset.id, ...cut };
     triggerAutoSave();
-    toast.success("Video gabungan dipakai di reels ini.", config.subtitles?.enabled && !config.subtitles?.lines?.length ? { description: "Subtitle otomatis perlu dibuat ulang untuk video ini." } : undefined);
+    toast.success(asset.metadata?.fromPhotos ? "Video dari foto dipakai di reels ini." : "Video gabungan dipakai di reels ini.", config.subtitles?.enabled && !config.subtitles?.lines?.length ? { description: "Subtitle otomatis perlu dibuat ulang untuk video ini." } : undefined);
   }
   let mediaMessage = "";
   async function uploadMainMedia(event: Event) {
@@ -1453,7 +1454,8 @@
           <button type="button" class={buttonVariants({ variant: "outline", class: "justify-self-start" })} disabled={mediaUploading} on:click={() => mediaInput?.click()}>
             <Icon name={mediaUploading ? "loader" : "upload"} size={15} class={mediaUploading ? "is-spinning" : ""} />{mediaUploading ? "Mengunggah…" : "Unggah video atau gambar"}
           </button>
-          {#if isVideo}<button type="button" class={buttonVariants({ variant: "outline", class: "justify-self-start" })} aria-haspopup="dialog" on:click={() => (joinOpen = true)}><Icon name="film" size={15} />Gabung video</button>{/if}
+          <button type="button" class={buttonVariants({ variant: "outline", class: "justify-self-start" })} aria-haspopup="dialog" data-testid="open-join" on:click={() => (joinOpen = true)}><Icon name="film" size={15} />{currentAsset && !isVideo ? "Buat video dari foto" : "Gabung video & foto"}</button>
+          {#if currentAsset && !isVideo}<p class="text-muted-foreground text-xs">Foto ini tampil diam. Buat video dari foto agar bergerak, dengan lama yang bisa diatur, atau gabungkan beberapa foto.</p>{/if}
           <input bind:this={mediaInput} type="file" class="sr-only" tabindex="-1" aria-hidden="true" accept="video/mp4,video/quicktime,video/webm,image/png,image/jpeg,image/webp" on:change={uploadMainMedia} />
           {#if mediaMessage}<p class="text-muted-foreground text-xs" role="status">{mediaMessage}</p>{/if}
           {#if sourceAssets.length === 0}
@@ -2290,7 +2292,7 @@
   </svelte:fragment>
 </StudioShell>
 
-<JoinVideosDialog bind:open={joinOpen} contentId={content?.id || ""} videos={sourceVideos} mainId={currentAsset?.id ?? null}
+<JoinVideosDialog bind:open={joinOpen} contentId={content?.id || ""} videos={sourceVideos} photos={sourcePhotos} mainId={currentAsset?.id ?? null}
   onasset={(asset) => (addedAssets = [...addedAssets.filter((a) => a.id !== asset.id), asset])} onjoined={useJoinedVideo} />
 <ImagePicker
   bind:open={insetPickerOpen}

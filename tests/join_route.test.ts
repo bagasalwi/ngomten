@@ -3,14 +3,15 @@ import { schema } from "../packages/database/src";
 import { useFakeDb } from "./helpers/fake-db";
 import { MOKULTUR_WORKSPACE, workspaceLocals } from "./helpers/workspace-locals";
 
-/** POST/GET /api/content/[id]/assets/join (Gabung video): who may join what, and what the editor is told while it runs. */
+/** POST/GET /api/content/[id]/assets/join (Gabung video & foto): who may join what, and what the editor is told while it runs. */
 const video = (id: string, extra = {}) => ({ id, contentId: "cnt", type: "video", role: "source", duration: 60, ...extra });
 let assets: any[] = [], jobs: any[] = [];
 const { writes } = useFakeDb((table) => table === schema.contents ? [{ id: "cnt", workspaceId: MOKULTUR_WORKSPACE.id, deletedAt: null }] : table === schema.mediaAssets ? assets : table === schema.jobs ? jobs : []);
 const { POST, GET } = await import("../apps/web/src/routes/api/content/[id]/assets/join/+server");
-const post = async (assetIds: unknown, locals: any = workspaceLocals()) => {
+const photo = (id: string, extra = {}) => ({ id, contentId: "cnt", type: "image", role: "source", duration: null, ...extra });
+const post = async (assetIds: unknown, locals: any = workspaceLocals(), extra: Record<string, unknown> = {}) => {
   writes.length = 0;
-  const response: Response = await (POST as any)({ params: { id: "cnt" }, locals, request: new Request("http://x/", { method: "POST", body: JSON.stringify({ assetIds }) }) });
+  const response: Response = await (POST as any)({ params: { id: "cnt" }, locals, request: new Request("http://x/", { method: "POST", body: JSON.stringify({ assetIds, ...extra }) }) });
   return { status: response.status, body: await response.json(), job: writes.find((w) => w.table === schema.jobs)?.data as any };
 };
 const get = async (jobId = "job_1") => (await (GET as any)({ params: { id: "cnt" }, locals: workspaceLocals(), url: new URL(`http://x/?jobId=${jobId}`) }) as Response).json();
@@ -20,13 +21,22 @@ describe("Gabung video: the route", () => {
     assets = [video("a"), video("b"), video("c")];
     const { status, job } = await post(["c", "a", "c"]);
     expect(status).toBe(202);
-    expect(job).toMatchObject({ type: "media.join", maxAttempt: 1, payload: { contentId: "cnt", assetIds: ["c", "a", "c"], joinedId: expect.stringMatching(/^ast_join_[0-9a-f]{24}$/) } });
+    expect(job).toMatchObject({ type: "media.join", maxAttempt: 1, payload: { contentId: "cnt", assetIds: ["c", "a", "c"], joinedId: expect.stringMatching(/^ast_join_[0-9a-f]{24}$/), photoSeconds: 3 } });
   });
-  test("one video, too many, somebody else's, a render or a photo are refused before a job is made", async () => {
-    assets = [video("a"), video("r", { role: "render" }), video("p", { type: "image" }), video("o", { contentId: "other" }), video("long", { duration: 880 })];
-    for (const ids of [["a"], [], "a", Array(9).fill("a"), ["a", 5]]) expect((await post(ids)).body.error).toContain("2–8 video");
-    for (const id of ["r", "p", "o", "gone"]) expect((await post(["a", id])).body.error).toContain("Hanya video sumber");
+  test("photos join with videos, and one photo alone becomes a video, each shown the seconds asked", async () => {
+    assets = [video("a"), photo("p"), photo("q")];
+    expect((await post(["p", "a", "q"], undefined, { photoSeconds: 5 })).job).toMatchObject({ payload: { assetIds: ["p", "a", "q"], photoSeconds: 5 } });
+    expect((await post(["p"])).job).toMatchObject({ payload: { assetIds: ["p"], photoSeconds: 3 } });
+  });
+  test("one video, too many, somebody else's, a render, a cover or a frame, a bad length are refused before a job is made", async () => {
+    assets = [video("a"), photo("p"), video("r", { role: "render" }), photo("cv", { role: "cover" }), photo("fr", { role: "frame" }), video("o", { contentId: "other" }), video("long", { duration: 880 })];
+    expect((await post(["a"])).body.error).toContain("minimal 2 video");
+    for (const ids of [[], "a", ["a", 5]]) expect((await post(ids)).body.error).toContain("Pilih video atau foto");
+    expect((await post(Array(9).fill("a"))).body.error).toContain("Maksimal 8 video");
+    expect((await post(Array(21).fill("p"))).body.error).toContain("Maksimal 20 video dan foto");
+    for (const id of ["r", "cv", "fr", "o", "gone"]) expect((await post(["a", id])).body.error).toContain("Hanya video dan foto sumber");
     expect((await post(["a", "long"])).body.error).toContain("15 menit");
+    for (const seconds of [0, 11, 2.5, "3"]) expect((await post(["p"], undefined, { photoSeconds: seconds })).body.error).toContain("Lama tiap foto");
     expect(writes.filter((w) => w.table === schema.jobs)).toEqual([]);
   });
   test("signed out: no", async () => { await expect(post(["a", "b"], workspaceLocals(null))).rejects.toMatchObject({ status: expect.any(Number) }); });
