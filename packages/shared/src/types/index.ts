@@ -330,8 +330,9 @@ export interface CaptionGenerationInput {
    * its desk writes. Without them only the examples marked by hand are shown.
    */
   learned?: {
-    titles: Array<{ title: string; proposed: string; type: string | null; kind?: string; at: string }>;
+    titles: Array<{ title: string; proposed: string; type: string | null; kind?: string | null; at: string }>;
     captions: Array<{ id: string; type: string | null; kind?: string | null; headline: string; caption: string; addedAt: string; captionId?: string }>;
+    words?: number | null;
   } | null;
 }
 

@@ -26,7 +26,7 @@
   import { defaultOutputPlan, OUTPUT_FORMATS, orderOutputRequests, sameOutputRequests, type OutputRequest, type OutputSourceKind, type WorkspaceTemplateChoice } from "$lib/output-formats";
   import type { WorkIdentity } from "@ngomten/shared";
   import { CONTENT_TYPE_IDS, DEFAULT_CONTENT_TYPES, isContentTypeId, type ContentTypeId } from "@ngomten/caption-engine/src/content-types";
-  import { CAPTION_MODES, captionModeForType } from "@ngomten/caption-engine/src/modes";
+  import { CAPTION_MODES, captionModeForType, isReferenceText } from "@ngomten/caption-engine/src/modes";
   import { describeReading, readReference } from "@ngomten/caption-engine/src/reference";
   import { looksLikeArticle } from "$lib/article-link";
   import { forgetSourceParts, postWithRetry, prepareSourceFiles, sourceFilesInParts, uploadSourceParts, UploadError, UPLOAD_MESSAGES } from "$lib/upload";
@@ -423,7 +423,8 @@
             <Textarea id="context" bind:value={context} oninput={(event) => readTypedType(event.currentTarget.value)} rows={3} placeholder={"Tulis atau tempel bahan caption dan judul.\nNama karya dan tipe boleh ditulis di sini, misalnya:\nAnime: Frieren\nTipe: berita"} class="min-h-24" />
             <!-- What the first caption is written with: a reference is followed; else the mode of the Tipe konten. -->
             <p class="text-muted-foreground text-xs" data-testid="reference-hint">
-              {#if context.trim()}Caption pertama mengikuti teks ini (mode {CAPTION_MODES.referensi.label}).{readingLine ? ` ${readingLine}.` : ""}
+              {#if isReferenceText(context)}Caption pertama mengikuti teks ini (mode {CAPTION_MODES.referensi.label}).{readingLine ? ` ${readingLine}.` : ""}
+              {:else if context.trim()}Jadi petunjuk: caption pertama ditulis dengan mode {CAPTION_MODES[captionModeForType(contentType)].label} dan faktanya dicari di web.{readingLine ? ` ${readingLine}.` : ""}
               {:else if mode === "upload"}Kosongkan untuk langsung mendesain; caption dibuat nanti dari editor.
               {:else}Kosong: caption pertama ditulis dari sumbernya dengan mode {CAPTION_MODES[captionModeForType(contentType)].label}. Mode bisa diganti di Caption.{/if}
             </p>

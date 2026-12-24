@@ -41,9 +41,12 @@ import { designHeadline, markedHeadline } from "./headline-marks";
 import { normalizeCaptionText, renderStructuredCaption } from "./render";
 import { buildVariantsInstruction, splitCaptionVariants, VARIANT_ANGLES } from "./variants";
 import { formatStyleForPrompt, type CaptionStyle } from "./style";
-import { withoutClaims, withoutNoteEcho, unverifiedClaims } from "./note-echo";
+import { unverifiedClaimList, withoutClaims, withoutNoteEcho, type UnverifiedClaim } from "./note-echo";
+import { buildClaimCheckMessages, parseClaimCheck } from "./claim-check";
 import { contentTypeInstruction, type ContentTypeId, type ContentTypePreset } from "./content-types";
-import { formatLearnedTitlesForPrompt, learnedExamples, type LearnedStyle } from "./learning";
+import { EDITORIAL_PRIMARY_INSTRUCTION } from "./generation";
+import { captionLengthInstruction, formatLearnedTitlesForPrompt, learnedExamples, questionOpeners, type LearnedStyle } from "./learning";
+import { buildResearchPlanMessages, factsFirstInstruction, missingNumbers, parseResearchPlan, RESEARCH_SOURCES, RESEARCH_TEXT_MAX, ResearchCache, researchKey, type ResearchPlan } from "./research-plan";
 import { formatStyleRulesForPrompt, normalizeStyleRules, stripEnglishDisclaimer, type CaptionStyleRules } from "./style-rules";
 import {
   activeEditorialRules,
@@ -59,7 +62,7 @@ import {
   type EditorialVariantRecord,
 } from "./editorial-rules";
 import { matchFranchiseCopyright, type FranchiseCopyright } from "./franchise-copyright";
-import { isAnthropicHost, supportsWebSearch } from "./web-search";
+import { isAnthropicHost, supportsWebSearch, webSearchRoute } from "./web-search";
 import { DEFAULT_WORK_KINDS, kindHasDataBlock, resolveWorkKind, workKindInstruction, workKindPreset, type WorkKindId } from "./work-kinds";
 import { withReferenceTitle, writtenWorkKind } from "./reference";
 
@@ -88,9 +91,11 @@ export * from "./variants";
 export * from "./parts";
 export * from "./generation";
 export * from "./note-echo";
+export * from "./claim-check";
 export * from "./content-types";
 export * from "./style-rules";
 export * from "./learning";
+export * from "./research-plan";
 export * from "./editorial-rules";
 export * from "./franchise-copyright";
 export * from "./work-kinds";
@@ -311,6 +316,21 @@ export function formatSearchResultsForPrompt(web: WebGrounding): string {
     return `[${i + 1}] ${source.title} (${source.uri})${snippet ? `\n${snippet}` : ""}`;
   });
   return ["HASIL PENCARIAN WEB (sumber fakta; pakai hanya yang relevan dengan konteks, jangan menyebut nomor sumber di caption):", ...lines].join("\n\n");
+}
+
+/** Several searches as one: a result of each in turn, so the last query counts as much as the first; at most `max`, each page once. */
+export function interleaveResults(found: WebGrounding[], max: number): WebGrounding {
+  const all: WebGrounding = { supportedText: [], sources: [], supports: [], queries: found.flatMap((web) => web.queries) };
+  for (let place = 0; all.sources.length < max && found.some((web) => place < web.sources.length); place++) {
+    for (const web of found) {
+      const source = web.sources[place];
+      if (!source || all.sources.length >= max || all.sources.some((known) => known.uri === source.uri)) continue;
+      all.sources.push(source);
+      const text = web.supports.find((support) => support.sourceIndices.includes(place))?.text;
+      if (text) { all.supports.push({ text, sourceIndices: [all.sources.length - 1] }); all.supportedText.push(text); }
+    }
+  }
+  return all;
 }
 
 /** Combines native grounding (Gemini) with pre-searched results; native sources stay first. */
@@ -779,11 +799,11 @@ export function formatFallbackForPrompt(research: VerifiedFacts | undefined, fb:
 }
 
 /**
- * The option's caption without the sentences the claim check flagged ("belum terverifikasi"),
- * re-rendered; the same caption when none were flagged.
+ * The option's caption without what the claim check flagged ("belum terverifikasi"), re-rendered:
+ * the sentence, or only the part of it no source backs; the same caption when nothing was flagged.
  */
-export function withoutUnverifiedClaims(caption: StructuredCaption, warnings: Array<{ code: string; modelValue?: string }> | null | undefined): StructuredCaption {
-  const sentences = unverifiedClaims(warnings);
+export function withoutUnverifiedClaims(caption: StructuredCaption, warnings: Array<{ code: string; modelValue?: string; repaired?: string }> | null | undefined): StructuredCaption {
+  const sentences = unverifiedClaimList(warnings);
   if (!sentences.length) return caption;
   const { caption: cleaned, changed } = withoutClaims(caption, sentences);
   return changed ? { ...cleaned, renderedCaption: renderStructuredCaption(cleaned) } : caption;
@@ -817,6 +837,9 @@ function withoutBreakingExamples(rules: CaptionStyleRules, check: EditorialCheck
   return { ...rules, examples: examplesKeepingRules(rules.examples, check) };
 }
 
+/** What the post itself says: the imported post's text, else the source text, else the reference. */
+const postText = (input: Pick<CaptionGenerationInput, "sourcePost" | "sourceText" | "context">) => input.sourcePost?.text || input.sourceText || input.context || "";
+
 /** The rules with the examples a prompt shows: the ones marked good, then finished captions of the workspace, none that breaks a ban. */
 function withLearnedExamples(input: CaptionGenerationInput, check: EditorialCheck, type: ContentTypeId | null, kind: WorkKindId | null): CaptionStyleRules | null {
   const own = input.styleRules ? withoutBreakingExamples(normalizeStyleRules(input.styleRules), check) : null;
@@ -845,6 +868,9 @@ function workOf(identity: VerifiedFacts["entityType"] | null | undefined, input:
 }
 
 export class CaptionEngine {
+  /** Finished research, for the next run on the same material (research-plan.ts). */
+  private readonly researched = new ResearchCache<WebGrounding>();
+
   /** Returns only the alias that is explicitly recognized in the KB; never a loose guess from free text. */
   private detectKnownTitle(text: string): string | null {
     const hit = detectKnowledgeBaseAlias(text);
@@ -1025,7 +1051,7 @@ export class CaptionEngine {
     input: CaptionGenerationInput,
     variants: Array<{ caption: StructuredCaption }>,
     extra: { facts?: VerifiedFacts; web?: WebGrounding } = {},
-  ): Promise<string[][] | null> {
+  ): Promise<UnverifiedClaim[][] | null> {
     if (!variants.length) return [];
     const cfg = input.aiConfig || {};
     const apiKey = cfg.apiKey || process.env.AI_API_KEY || "";
@@ -1037,52 +1063,34 @@ export class CaptionEngine {
       input.context ? `Konteks editorial: ${input.context}` : "",
       input.sourcePost ? formatSourcePostForPrompt(input.sourcePost, input.contentOrigin) : input.sourceText ? `Teks sumber: ${input.sourceText}` : "",
       extra.facts ? formatFactsForPrompt(extra.facts) : "",
-      extra.web?.supportedText?.length ? `Hasil pencarian web:\n${sliceText(extra.web.supportedText.join("\n"), 3500)}` : "",
+      extra.web?.supportedText?.length ? `Hasil pencarian web:\n${sliceText(extra.web.supportedText.join("\n"), RESEARCH_TEXT_MAX)}` : "",
     ].filter(Boolean).join("\n\n");
     const optionText = (caption: StructuredCaption) => [caption.headline, caption.hook, caption.body, caption.engagement].filter(Boolean).join("\n");
-    const prompt = [
-      "SUMBER (satu-satunya dasar fakta):",
-      sources || "(tidak ada sumber selain isi caption)",
-      "",
-      "PILIHAN CAPTION:",
-      ...variants.map((variant, index) => `=== PILIHAN ${index + 1} ===\n${optionText(variant.caption)}`),
-      "",
-      "Tugas: untuk tiap pilihan, salin PERSIS (kata per kata) kalimat yang menyatakan fakta yang TIDAK didukung sumber: tanggal, angka, nama studio/staf/pengisi suara, rilis, penghargaan, klaim resmi, dan klaim tentang reaksi \"fans\"/\"komunitas\" atau pujian terhadap adaptasi. Abaikan opini penulis yang jelas opini, ajakan berkomentar, dan kalimat yang hanya menceritakan isi post atau video.",
-      'Jawab JSON saja: {"options":[{"option":1,"unsupported":["kalimat persis"]}]}',
-    ].join("\n");
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 45000);
-    try {
-      const { response: res } = await postChatCompletion({
-        provider: cfg.provider, apiBase, apiKey, model, fallbackModel: cfg.fallbackModel, signal: controller.signal,
-        body: {
-          messages: [
-            { role: "system", content: `Kamu pemeriksa fakta ${editorRole(input.brandTopic, "redaksi media sosial Indonesia")}. Teliti dan konservatif: hanya tandai kalimat yang benar-benar tidak didukung sumber.` },
-            { role: "user", content: prompt },
-          ],
-          temperature: 0,
-          max_tokens: 1500,
-        },
-      });
-      if (!res.ok) return null;
-      const data = (await res.json()) as any;
-      const content = String(data?.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/gi, "");
-      const json = content.match(/\{[\s\S]*\}/)?.[0];
-      if (!json) return null;
-      const parsed = JSON.parse(json) as { options?: Array<{ option?: number; unsupported?: unknown }> };
-      const norm = (value: string) => value.replace(/\s+/g, " ").trim();
-      return variants.map((variant, index) => {
-        const entry = parsed.options?.find((option) => Number(option.option) === index + 1);
-        const text = norm(optionText(variant.caption));
-        const list = Array.isArray(entry?.unsupported) ? entry!.unsupported : [];
-        return [...new Set(list.map((sentence) => norm(String(sentence ?? "")).replace(/^["“]|["”]$/g, "")).filter((sentence) => sentence.length >= 12 && text.includes(sentence)))].slice(0, 8);
-      });
-    } catch (error) {
-      console.warn("[CaptionEngine] Claim check failed:", error instanceof Error ? error.message : error);
-      return null;
-    } finally {
-      clearTimeout(timeout);
+    const messages = buildClaimCheckMessages(sources, variants.map((variant) => optionText(variant.caption)), input.brandTopic);
+    const norm = (value: string) => value.replace(/\s+/g, " ").trim();
+    // An answer that cannot be read is asked for once more: without one nothing would be marked.
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 45000);
+      try {
+        const { response: res } = await postChatCompletion({
+          provider: cfg.provider, apiBase, apiKey, model, fallbackModel: cfg.fallbackModel, signal: controller.signal,
+          body: { messages, temperature: 0, max_tokens: 2500 },
+        });
+        if (!res.ok) return null;
+        const data = (await res.json()) as any;
+        const claims = parseClaimCheck(data?.choices?.[0]?.message?.content, variants.length);
+        // Each sentence is checked against its option's text: a model's paraphrase is dropped.
+        if (claims) return claims.map((list, index) => list.filter((claim) => norm(optionText(variants[index].caption)).includes(claim.sentence)).slice(0, 8));
+        console.warn(`[CaptionEngine] Claim check: unreadable answer (${attempt}/2)`);
+      } catch (error) {
+        console.warn("[CaptionEngine] Claim check failed:", error instanceof Error ? error.message : error);
+        return null;
+      } finally {
+        clearTimeout(timeout);
+      }
     }
+    return null;
   }
 
   /**
@@ -1110,16 +1118,20 @@ export class CaptionEngine {
       // The design takes its title from the picked option, so the title counts too.
       variant.caption.headline ? `Judul: ${variant.caption.headline}` : "",
       sliceText(variant.caption.renderedCaption, 2400),
+      // The post's own dates and counts this option leaves out.
+      ...((lost) => (lost.length ? [`(Tidak menyebut angka atau tanggal dari post: ${lost.join(", ")})`] : []))(missingNumbers(postText(input), `${variant.caption.headline}\n${variant.caption.renderedCaption}`)),
       variant.warnings.length ? `(Catatan pemeriksa fakta: ${variant.warnings.slice(0, 3).map((warning) => `${warning.field} ${warning.code}`).join("; ")})` : "",
     ].filter(Boolean).join("\n")).join("\n\n");
     // What this desk ends up using, so the pick is the one it would make.
     const liked = learnedExamples([], input.learned as LearnedStyle | null | undefined, (input.typePreset?.id as ContentTypeId | undefined) ?? null)
       .map((item) => `- ${item.headline ? `Judul: ${item.headline}. ` : ""}${sliceText(item.caption.replace(/\s+/g, " "), 360)}`);
+    // The examples may all open with a question by chance; the habit over many captions is the measure.
+    const questions = questionOpeners(input.learned as LearnedStyle | null | undefined);
     const prompt = [
       `Konten sumber:\n${source || "(tidak ada teks sumber)"}`,
       liked.length ? `Judul dan caption yang akhirnya dipakai redaksi ini di konten lain (contoh seleranya saja):\n${liked.join("\n")}` : "",
       options,
-      `Pilih SATU caption yang paling cocok untuk konten ini: paling setia pada sumber (tidak menambah fakta), menangkap inti kabarnya, pembukanya paling kuat tanpa berlebihan, dan paling enak dibaca${liked.length ? "; di antara yang sama setianya, yang paling dekat dengan selera redaksi di atas" : ""}. Jawab hanya JSON: {"pilihan": <nomor 1-${variants.length}>, "alasan": "<satu kalimat bahasa Indonesia, paling banyak 25 kata>"}`,
+      `Pilih SATU caption yang paling cocok untuk konten ini: fakta kuncinya paling lengkap (siapa atau karya apa, apa yang terjadi, kapan, di mana, siapa di baliknya), setia pada sumber, pembukanya kuat tanpa berlebihan, dan enak dibaca. Fakta dari pencarian web diperiksa terpisah, jadi pilihan yang memuatnya tidak kurang setia; yang ditandai unverified_claim di catatan memang belum terbukti${liked.length ? ". Di antara yang sama lengkapnya, pilih yang paling dekat dengan selera redaksi di atas" : ""}${questions !== null ? `. Kira-kira ${questions} dari 10 caption redaksi ini dibuka dengan pertanyaan, jadi pembuka pertanyaan bukan alasan memilih` : ""}. Jawab hanya JSON: {"pilihan": <nomor 1-${variants.length}>, "alasan": "<satu kalimat bahasa Indonesia, paling banyak 25 kata>"}`,
     ].filter(Boolean).join("\n\n");
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 30000);
@@ -1180,6 +1192,50 @@ export class CaptionEngine {
     return { caption: this.parseAICaption(ai.content, context, { disclaimer: profile.disclaimer ?? "", hashtag: input.brandHashtag }), webGrounding: ai.webGrounding };
   }
 
+  /** The model's plan of what to look up, or null without a usable one (no answer, no JSON). */
+  private async planResearch(input: CaptionGenerationInput, ai: { apiBase: string; apiKey: string; model: string; title: string | null }): Promise<ResearchPlan | null> {
+    const post = input.sourcePost ? formatSourcePostForPrompt(input.sourcePost, input.contentOrigin) : input.sourceText ?? "";
+    const material = sliceText([post, input.context && input.context !== post && input.context !== input.sourceText ? `Catatan redaksi: ${input.context}` : ""].filter(Boolean).join("\n\n") || input.context || "", 2500);
+    if (!material.trim()) return null;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+      const { response } = await postChatCompletion({
+        provider: input.aiConfig?.provider, apiBase: ai.apiBase, apiKey: ai.apiKey, model: ai.model, fallbackModel: input.aiConfig?.fallbackModel, signal: controller.signal,
+        // Thinking models spend part of the budget on reasoning before the short answer.
+        body: { messages: buildResearchPlanMessages(material, { title: ai.title, topic: input.brandTopic }), temperature: 0, max_tokens: 1024 },
+      });
+      if (!response.ok) return null;
+      const data = (await response.json()) as any;
+      return parseResearchPlan(data?.choices?.[0]?.message?.content);
+    } catch (error) {
+      console.warn("[CaptionEngine] Research plan failed:", error instanceof Error ? error.message : error);
+      return null;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  /**
+   * The web results a caption is written from. Planned: two or three queries about what the post is
+   * about, asked together, and the post's own words too when it names nothing; without a plan the
+   * one query, as before. The results stay for the next run on the same material.
+   */
+  private async lookUp(input: CaptionGenerationInput, query: string, ai: { apiBase: string; apiKey: string; model: string; title: string | null; planned: boolean }): Promise<WebGrounding | undefined> {
+    const search = (asked: string) => searchWebForCaption(ai.apiBase, ai.apiKey, asked, undefined, input.aiConfig?.searchApiKey);
+    if (!ai.planned || webSearchRoute({ apiBaseUrl: ai.apiBase, model: ai.model, hasSearchApiKey: Boolean(input.aiConfig?.searchApiKey?.trim()) }) === "none") return search(query);
+    const key = researchKey({ context: input.context, sourceText: input.sourceText, post: input.sourcePost?.text, title: ai.title });
+    const known = this.researched.get(key);
+    if (known) return known;
+    const plan = await this.planResearch(input, ai);
+    if (!plan) return search(query);
+    const found = (await Promise.all([...plan.queries, ...(plan.subject ? [] : [query])].map(search))).filter((web): web is WebGrounding => Boolean(web));
+    if (!found.length) return undefined;
+    const web = interleaveResults(found, RESEARCH_SOURCES);
+    this.researched.set(key, web);
+    return web;
+  }
+
   /** The provider's raw answer. `variants` > 1 asks for that many options in one answer (more
    *  tokens and time); `style` adds the tone/length line. Without both, the prompt is unchanged.
    *  `editorial` adds the editorial bans; `retry` (a rewrite after a ban was broken) names what the
@@ -1222,7 +1278,7 @@ export class CaptionEngine {
     const searchQuery = [usableFact(facts.title) ?? sanitizeInputTitle(input.titleHint) ?? sliceText(context, 160), kind ? DEFAULT_WORK_KINDS[kind]?.searchHint ?? "" : ""].filter(Boolean).join(" ");
     // A retry reuses the first call's search (null: none ran or none found).
     const searched = extra.searched !== undefined ? extra.searched ?? undefined
-      : searchEnabled ? await searchWebForCaption(apiBase, apiKey, searchQuery, undefined, cfg.searchApiKey) : undefined;
+      : searchEnabled ? await this.lookUp(input, searchQuery, { apiBase, apiKey, model, title: usableFact(facts.title) ?? sanitizeInputTitle(input.titleHint) ?? null, planned: variants > 1 && !webSearch }) : undefined;
     const hasWeb = webSearch || !!searched;
     const styleLine = formatStyleForPrompt(extra.style);
     const editorial = extra.editorial ?? editorialCheckFor(input);
@@ -1245,6 +1301,10 @@ export class CaptionEngine {
       workKindInstruction(kindPreset),
       formatFactsForPrompt(facts, { withEditorialBlock: dataBlock && !hasWeb && !!fill.fallback, webSearch: hasWeb, searchResults: !webSearch && !!searched, dataBlock }),
       searched ? formatSearchResultsForPrompt(searched) : "",
+      // Facts before mood, and the post's own dates and counts; a caption that follows a written reference adds nothing to it.
+      variants > 1 && input.additionalInstruction !== EDITORIAL_PRIMARY_INSTRUCTION ? factsFirstInstruction(postText(input)) : "",
+      // As long as this desk's captions, unless the person asked for a longer one.
+      variants > 1 && input.additionalInstruction !== EDITORIAL_PRIMARY_INSTRUCTION && (!extra.style?.length || extra.style.length === "singkat") ? captionLengthInstruction(input.learned as LearnedStyle | null | undefined) : "",
       dataBlock && !hasWeb && fill.fallback ? formatFallbackForPrompt(fill.research, fill.fallback) : "",
       // Instructions, never caption text: withoutNoteEcho takes out any sentence that repeats them.
       notes.length ? `Instruksi gaya dari redaksi (ikuti saja; JANGAN disalin, dikutip, atau disebut di caption, dan bukan sumber fakta): ${notes.join(" ")}` : "",

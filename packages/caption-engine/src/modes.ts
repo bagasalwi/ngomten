@@ -63,13 +63,21 @@ export function captionModeOf(style: CaptionStyle | null | undefined, editorialP
   return CAPTION_MODE_IDS.find((id) => CAPTION_MODES[id].editorialPrimary === editorialPrimary && sameCaptionStyle(CAPTION_MODES[id].style, style)) ?? null;
 }
 
+/** A reference this long is a text to follow; a shorter one ("Avengers Endgame") says what the post is about. */
+export const REFERENCE_TEXT_WORDS = 40;
+export function isReferenceText(reference: string | null | undefined): boolean {
+  return String(reference ?? "").replace(/https?:\S+/gi, " ").split(/\s+/).filter(Boolean).length >= REFERENCE_TEXT_WORDS;
+}
+
 /**
- * A content's first caption (written when the content is made): a reference typed at Buat konten
- * is followed; else the workspace's remembered style (Profil caption → Gaya awal); else the mode
- * of its Tipe konten.
+ * A content's first caption (written when the content is made): a reference text typed at Buat
+ * konten is followed; else the workspace's remembered style (Profil caption → Gaya awal); else the
+ * mode of its Tipe konten. A short reference stays the caption's direction without its mode:
+ * "Ikuti referensi" forbids new facts, and 28 of 34 captions made that way from a line or two were
+ * asked for again (24 Dec 2026).
  */
-export function firstCaptionSetup(input: { hasReference: boolean; savedStyle: CaptionStyle | null | undefined; contentType: ContentTypeId | null | undefined }): CaptionSetup {
-  if (input.hasReference) return setupOf("referensi");
+export function firstCaptionSetup(input: { reference: string | null | undefined; savedStyle: CaptionStyle | null | undefined; contentType: ContentTypeId | null | undefined }): CaptionSetup {
+  if (isReferenceText(input.reference)) return setupOf("referensi");
   if (!isEmptyCaptionStyle(input.savedStyle)) return { mode: null, style: normalizeCaptionStyle(input.savedStyle), editorialPrimary: false };
   return setupOf(captionModeForType(input.contentType));
 }

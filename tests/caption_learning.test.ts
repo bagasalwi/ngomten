@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { formatLearnedTitlesForPrompt, learnFrom, learnedExamples, type FinishedWork } from "../packages/caption-engine/src/learning";
+import { captionLengthInstruction, formatLearnedTitlesForPrompt, learnFrom, learnedExamples, questionOpeners, type FinishedWork } from "../packages/caption-engine/src/learning";
 
 /** What the desk made of the AI's drafts, as examples for the next one: finished titles and captions. */
 let clock = 0;
@@ -60,6 +60,21 @@ describe("the title block of the prompt", () => {
     const breaking = work({ title: "**Akun X @orang** Mengunggah Video Baru" });
     expect(formatLearnedTitlesForPrompt(learnFrom([...titles, breaking]), "news", null, (title) => !title.includes("@"))).not.toContain("@orang");
   });
+});
+
+test("the usual length of a finished caption, once enough of them were chosen by a person", () => {
+  const long = (words: number, chosen = true) => work({ words, chosen });
+  const learned = learnFrom([...[60, 64, 70, 72, 74, 76, 78, 80, 90, 140].map((words) => long(words)), long(300, false), long(3)]);
+  expect(learned.words).toBe(80);
+  expect(captionLengthInstruction(learned)).toContain("sekitar 80 kata");
+  expect([learnFrom([long(70)]).words, captionLengthInstruction(learnFrom([long(70)])), captionLengthInstruction(null)]).toEqual([null, "", ""]);
+});
+
+test("how often the desk opens with a question, once there are enough captions to say", () => {
+  const caption = (opening: string) => work({ caption: `${opening} ${"Isi yang cukup panjang untuk ditiru. ".repeat(3)}` });
+  const learned = learnFrom([...Array.from({ length: 7 }, () => caption("Kagurabachi merilis trailer. Sudah nonton?")), ...Array.from({ length: 3 }, () => caption("Masih ingat Hyrule? Kini ada filmnya."))]);
+  expect(questionOpeners(learned)).toBe(3);
+  expect([questionOpeners(learnFrom([caption("Apa?")])), questionOpeners(null)]).toEqual([null, null]);
 });
 
 describe("caption examples", () => {

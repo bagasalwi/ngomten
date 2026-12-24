@@ -65,7 +65,8 @@ export function normalizeGenerationRequest(raw: unknown): CaptionGenerationReque
 export interface StoredCaptionVariant {
   angle: string;
   caption: StructuredCaption;
-  warnings: { field: string; code: string; modelValue?: string }[];
+  /** `repaired`: what stays of an unproven sentence when the option is used (note-echo.ts). */
+  warnings: { field: string; code: string; modelValue?: string; repaired?: string }[];
   provenance: Record<string, any>;
   copyrightSuggestions: string[];
   /** The editorial bans: retries and what was taken out (older runs have none). */

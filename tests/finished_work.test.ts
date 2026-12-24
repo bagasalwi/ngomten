@@ -15,11 +15,11 @@ describe("a finished content as one work", () => {
       outputs: [output("o_img", "c1", "single"), output("o_vid", "c1", "video", { headline: " **Trailer Baru** Kagurabachi " })], slides: [{ outputId: "o_img", position: 0, content: { title: "Judul gambar" } }],
       captions: [
         { id: "cap_1", contentId: "c1", structured: { headline: "Momen Kagurabachi Bikin Penasaran" }, rendered: "Pertama", createdBy: "usr_auto" },
-        { id: "cap_2", contentId: "c1", structured: JSON.stringify({ headline: "Lain" }), rendered: " Yang dipilih ", createdBy: "usr_1" },
+        { id: "cap_2", contentId: "c1", structured: JSON.stringify({ headline: "Lain", hook: "Dua kata.", body: "Lalu tiga kata." }), rendered: " Yang dipilih ", createdBy: "usr_1" },
       ],
       metadata: [{ contentId: "c1", key: "content_type", value: "reupload", createdAt: day(1) }, { contentId: "c1", key: "content_type", value: "news", createdAt: day(2) }, { contentId: "c1", key: "entity_type", value: "anime", createdAt: day(1) }],
     });
-    expect(works).toEqual([{ contentId: "c1", type: "news", kind: "anime", proposed: "Momen Kagurabachi Bikin Penasaran", title: "**Trailer Baru** Kagurabachi", caption: "Yang dipilih", captionId: "cap_2", chosen: true, at: day(5).toISOString() }]);
+    expect(works).toEqual([{ contentId: "c1", type: "news", kind: "anime", proposed: "Momen Kagurabachi Bikin Penasaran", title: "**Trailer Baru** Kagurabachi", caption: "Yang dipilih", captionId: "cap_2", words: 5, chosen: true, at: day(5).toISOString() }]);
   });
 
   test("a carousel's title is its first page's; a caption left as it came is not a choice", () => {

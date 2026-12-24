@@ -22,12 +22,14 @@ export interface FinishedWork {
   /** The caption in use, "" when there is none. */
   caption: string;
   captionId?: string;
+  /** Words in its opening and body, without the data lines and tags. */
+  words?: number;
   /** A person picked, asked for or edited the caption: a stronger sign than one left as it came. */
   chosen: boolean;
   at: string;
 }
 export interface LearnedTitle { title: string; proposed: string; type: ContentTypeId | null; kind?: WorkKindId | null; at: string }
-export interface LearnedStyle { titles: LearnedTitle[]; captions: CaptionExample[] }
+export interface LearnedStyle { titles: LearnedTitle[]; captions: CaptionExample[]; /** The usual length of a finished caption's opening and body, in words; null with too few to say. */ words?: number | null }
 
 /** Titles shown, rewritten proposals shown, and how many finished titles make a style. */
 const SHOWN = 8, REWRITES = 5, AT_LEAST = 3;
@@ -52,7 +54,9 @@ export function learnFrom(works: FinishedWork[]): LearnedStyle {
   const titles = newest.filter((item) => titleFromHeadline(item.title) && words(item.title).size >= 3)
     .map(({ title, proposed, type, kind, at }) => ({ title: markedHeadline(title) || cleanHeadline(title), proposed: cleanHeadline(proposed), type, ...(kind ? { kind } : {}), at }));
   const captions = first(newest.filter((item) => item.caption.trim().length >= CAPTION_MIN), (item) => item.chosen);
+  const lengths = newest.filter((item) => item.chosen && (item.words ?? 0) >= 20).map((item) => item.words!).sort((a, b) => a - b);
   return {
+    words: lengths.length < 10 ? null : Math.round(lengths[Math.floor(lengths.length / 2)] / 10) * 10,
     titles: first(titles, touched),
     captions: captions.map((item) => ({
       id: `work_${item.contentId}`, type: item.type, ...(item.kind ? { kind: item.kind } : {}), headline: cleanHeadline(item.title),
@@ -90,4 +94,15 @@ export function learnedExamples(approved: CaptionExample[], learned: LearnedStyl
   const rank = (item: CaptionExample) => (type && item.type === type ? 0 : 2) + (kind && item.kind === kind ? 0 : 1);
   const near = rest.map((item, index) => ({ item, index })).sort((a, b) => rank(a.item) - rank(b.item) || a.index - b.index).map(({ item }) => item);
   return [...marked, ...near.slice(0, EXAMPLES - marked.length)];
+}
+
+/** How many of ten finished captions open with a question; null while there are too few to say. */
+export function questionOpeners(learned: LearnedStyle | null | undefined): number | null {
+  const openings = (learned?.captions ?? []).map((item) => /^[^.!?…]*[.!?…]/.exec(item.caption.trim())?.[0] ?? "");
+  return openings.length < 10 ? null : Math.round((openings.filter((opening) => opening.endsWith("?")).length / openings.length) * 10);
+}
+
+/** The prompt line that keeps a caption as long as the desk's; "" when that is not known. */
+export function captionLengthInstruction(learned: LearnedStyle | null | undefined): string {
+  return learned?.words ? `Panjang pembuka dan isi bersama-sama sekitar ${learned.words} kata, seperti caption redaksi ini sebelumnya: pilih fakta yang paling penting, jangan memuat semuanya.` : "";
 }

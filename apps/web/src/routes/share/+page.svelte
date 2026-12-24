@@ -62,7 +62,7 @@
               <span class="text-muted-foreground text-xs">Opsional</span>
             </div>
             <Textarea id="share-context" name="context" rows={3} value={form?.context ?? ""} placeholder={"Tulis atau tempel bahan caption dan judul.\nNama karya dan tipe boleh ditulis di sini, misalnya:\nAnime: Frieren\nTipe: berita"} class="min-h-24" />
-            <p class="text-muted-foreground text-xs">Diisi: caption pertama mengikuti teks ini. Kosong: caption ditulis dari sumbernya.</p>
+            <p class="text-muted-foreground text-xs">Satu paragraf diikuti captionnya; satu dua kalimat jadi petunjuk. Kosong: caption ditulis dari sumbernya.</p>
           </div>
 
           {#if data.groups.length}

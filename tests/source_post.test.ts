@@ -92,7 +92,20 @@ describe("claims no source backs", () => {
   test("the check keeps only sentences really in the option", async () => {
     globalThis.fetch = (async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ options: [{ option: 1, unsupported: ["Komunitas terbelah soal video ini.", "Adaptasi season pertama dipuji habis-habisan.", "Sebuah kalimat yang tidak ada di caption."] }] }) } }] }), { status: 200 })) as typeof fetch;
     const claims = await captionEngine.findUnsupportedClaims({ context: "Bleach", sourcePost: post, useAI: true, aiConfig: { apiBase: "https://ai.test/v1", apiKey: "k", model: "m" } } as any, [{ caption }]);
-    expect(claims).toEqual([["Komunitas terbelah soal video ini.", "Adaptasi season pertama dipuji habis-habisan."]]);
+    expect(claims).toEqual([[{ sentence: "Komunitas terbelah soal video ini.", repaired: "" }, { sentence: "Adaptasi season pertama dipuji habis-habisan.", repaired: "" }]]);
+  });
+
+  test("a sentence that is only partly unproven keeps the rest of its facts, and never gains one", async () => {
+    const partly = "Serial ini digarap Shaft dengan sutradara Akiyuki Shinbou dan berjumlah 44 episode.";
+    const one = { ...caption, body: `Videonya berdurasi hampir dua menit. ${partly}` };
+    const answer = async (perbaikan: string) => {
+      globalThis.fetch = (async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ options: [{ option: 1, unsupported: [{ kalimat: partly, perbaikan }] }] }) } }] }), { status: 200 })) as any;
+      const [[claim]] = (await captionEngine.findUnsupportedClaims({ context: "Bleach", useAI: true, aiConfig: { apiBase: "https://ai.test/v1", apiKey: "k", model: "m" } } as any, [{ caption: one }]))!;
+      return withoutUnverifiedClaims(one, [{ code: "unverified_claim", modelValue: claim.sentence, repaired: claim.repaired }]).body;
+    };
+    expect(await answer("Serial ini digarap Shaft dengan sutradara Akiyuki Shinbou")).toBe("Videonya berdurasi hampir dua menit. Serial ini digarap Shaft dengan sutradara Akiyuki Shinbou.");
+    // A name or a number that was not in the sentence, the whole sentence again, or a stump: it goes as before.
+    for (const wrong of ["Serial ini digarap Shaft dengan sutradara Kenjirou Okada.", "Serial ini digarap Shaft dan berjumlah 22 episode.", partly, "Serial ini.", ""]) expect(await answer(wrong)).toBe("Videonya berdurasi hampir dua menit.");
   });
 
   test("used options leave them out; the headline stays", () => {

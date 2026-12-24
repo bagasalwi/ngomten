@@ -466,9 +466,10 @@ export class JobWorker {
             const autoCaptionFacts = factsFromMetadataRows(autoCaptionMetadataRows);
             // Written like "Buat 3 pilihan" (three angles), then the option that fits the content best
             // becomes the caption; the other two wait in the panel. Its direction (12 Nov 2026): a
-            // reference typed at Buat konten is followed; else the workspace's remembered style; else
-            // the mode of the Tipe konten (Berita for news, Informatif otherwise).
-            const firstSetup = firstCaptionSetup({ hasReference: Boolean(content.context?.trim()), savedStyle: await workspaceCaptionStyle(content.workspaceId), contentType: autoType });
+            // reference text typed at Buat konten is followed (a short one only says what it is
+            // about); else the workspace's remembered style; else the mode of the Tipe konten
+            // (Berita for news, Informatif otherwise).
+            const firstSetup = firstCaptionSetup({ reference: content.context, savedStyle: await workspaceCaptionStyle(content.workspaceId), contentType: autoType });
             const captionStyle = firstSetup.style;
             const firstInput = { context: editorialContext || "", trigger: profile.trigger || "", editorialPrimary: firstSetup.editorialPrimary, style: captionStyle, ...(firstSetup.mode ? { mode: firstSetup.mode } : {}) };
             // "Tipe: reupload" written in the reference wins over the stored type for the caption rules.

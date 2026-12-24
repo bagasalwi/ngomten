@@ -31,14 +31,15 @@ export function finishedWorks(rows: { outputs: OutputRow[]; slides: SlideRow[]; 
       return text(page.title) || text(page.heading);
     });
     const written = captions.get(contentId) ?? [], own = metadata.get(contentId) ?? [];
-    const first = written[0], last = written.at(-1);
+    const first = written[0], last = written.at(-1), prose = object(last?.structured);
+    const words = [prose.hook, prose.body].map(text).join(" ").split(/\s+/).filter(Boolean).length;
     const kind = [...own].filter((row) => row.key === "entity_type").sort((a, b) => +b.createdAt - +a.createdAt)[0]?.value;
     return {
       contentId, type: contentTypeFromMetadata(own), ...(isWorkKindId(kind) ? { kind } : {}),
       // Only the AI's own first caption is a proposal; a caption a person wrote is not.
       proposed: first?.createdBy === "usr_auto" ? text(object(first.structured).headline) : "",
       title: titles.find(Boolean) ?? "",
-      caption: text(last?.rendered), ...(last ? { captionId: last.id } : {}),
+      caption: text(last?.rendered), ...(last ? { captionId: last.id } : {}), ...(words ? { words } : {}),
       chosen: Boolean(last) && last!.createdBy !== "usr_auto",
       at: outputs[0].createdAt.toISOString(),
     };

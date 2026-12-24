@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  CAPTION_MODE_IDS, CAPTION_MODES, captionModeForType, captionModeOf, firstCaptionSetup, panelCaptionSetup,
+  CAPTION_MODE_IDS, CAPTION_MODES, captionModeForType, captionModeOf, firstCaptionSetup, isReferenceText, panelCaptionSetup,
 } from "../packages/caption-engine/src/modes";
 import { normalizeGenerationRequest } from "../packages/caption-engine/src/generation";
 import { EMPTY_CAPTION_STYLE, type CaptionStyle } from "../packages/caption-engine/src/style";
@@ -44,11 +44,15 @@ describe("mode caption", () => {
   });
 
   test("first caption: a typed reference is followed; else the workspace's style; else the type's mode", () => {
-    expect(firstCaptionSetup({ hasReference: true, savedStyle: SAVED, contentType: "news" })).toEqual({ mode: "referensi", style: CAPTION_MODES.referensi.style, editorialPrimary: true });
-    expect(firstCaptionSetup({ hasReference: false, savedStyle: SAVED, contentType: "news" })).toEqual({ mode: null, style: SAVED, editorialPrimary: false });
-    expect(firstCaptionSetup({ hasReference: false, savedStyle: null, contentType: "news" })).toEqual({ mode: "berita", style: CAPTION_MODES.berita.style, editorialPrimary: false });
-    expect(firstCaptionSetup({ hasReference: false, savedStyle: EMPTY_CAPTION_STYLE, contentType: "reupload" }).mode).toBe("informatif");
-    expect(firstCaptionSetup({ hasReference: false, savedStyle: null, contentType: null }).mode).toBe("informatif");
+    const text = "Panggung musik Jepang di Jakarta kembali menyala. ".repeat(6);
+    expect(firstCaptionSetup({ reference: text, savedStyle: SAVED, contentType: "news" })).toEqual({ mode: "referensi", style: CAPTION_MODES.referensi.style, editorialPrimary: true });
+    // A line or two says what the post is about; following it would forbid the facts it lacks.
+    expect(firstCaptionSetup({ reference: "Avengers Endgame", savedStyle: null, contentType: "news" })).toEqual({ mode: "berita", style: CAPTION_MODES.berita.style, editorialPrimary: false });
+    expect([isReferenceText("kata ".repeat(39)), isReferenceText("kata ".repeat(40)), isReferenceText(`Lihat ${"https://x.com/a ".repeat(50)}`), isReferenceText(null)]).toEqual([false, true, false, false]);
+    expect(firstCaptionSetup({ reference: "", savedStyle: SAVED, contentType: "news" })).toEqual({ mode: null, style: SAVED, editorialPrimary: false });
+    expect(firstCaptionSetup({ reference: "", savedStyle: null, contentType: "news" })).toEqual({ mode: "berita", style: CAPTION_MODES.berita.style, editorialPrimary: false });
+    expect(firstCaptionSetup({ reference: "", savedStyle: EMPTY_CAPTION_STYLE, contentType: "reupload" }).mode).toBe("informatif");
+    expect(firstCaptionSetup({ reference: "", savedStyle: null, contentType: null }).mode).toBe("informatif");
   });
 
   test("the panel opens with the last run's mode or style, else the workspace's style, else the type's mode", () => {

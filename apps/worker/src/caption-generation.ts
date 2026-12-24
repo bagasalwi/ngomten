@@ -27,6 +27,8 @@ import {
   type CaptionVariantsOptions,
   type CaptionVariantsReport,
   type StoredCaptionVariant,
+  type UnverifiedClaim,
+  withoutUnverifiedClaims,
   type VerifiedFacts,
   type WorkKindId,
   type WorkKindPreset,
@@ -88,7 +90,7 @@ export interface CaptionGenerationDeps {
   /** Queues the run's next try at `at` (a new caption.generate job). */
   retry?(generationId: string, at: Date): Promise<void>;
   /** Sentences per option that the sources do not back (captionEngine.findUnsupportedClaims); null without an answer. */
-  checkClaims?(input: CaptionGenerationInput, report: CaptionVariantsReport): Promise<string[][] | null>;
+  checkClaims?(input: CaptionGenerationInput, report: CaptionVariantsReport): Promise<UnverifiedClaim[][] | null>;
   /** A first caption: picks the best option and makes it the content's caption (false when the person has one). */
   apply?(generationId: string, context: CaptionGenerationContext, variants: StoredCaptionVariant[]): Promise<boolean>;
   aiConfig(): Promise<{ provider?: string; apiBaseUrl?: string; apiKey?: string; model?: string; temperature?: number; maxTokens?: number; webSearch?: boolean; searchApiKey?: string; fallbackModel?: string }>;
@@ -187,7 +189,7 @@ export async function runCaptionGeneration(generationId: string, deps: CaptionGe
     const variants: StoredCaptionVariant[] = report.variants.map((variant) => storedVariant(variant, loaded.styleRules));
     // Claims the sources do not back are marked "belum terverifikasi" (left out when an option is used).
     const claims = deps.checkClaims ? await deps.checkClaims(generationInput, report).catch(() => null) : null;
-    claims?.forEach((sentences, index) => { for (const sentence of sentences) variants[index]?.warnings.push({ field: "body", code: "unverified_claim", modelValue: sentence }); });
+    claims?.forEach((flagged, index) => variants[index]?.warnings.push(...flagged.map(claimWarning)));
     const ready = await finish({
       status: "ready",
       stage: null,
@@ -260,7 +262,7 @@ export async function queueFirstCaptionRetry(input: { contentId: string; workspa
 export interface BestOfThreeDeps {
   generate(input: CaptionGenerationInput, options: CaptionVariantsOptions): Promise<CaptionVariantsReport>;
   pick(input: CaptionGenerationInput, variants: StoredCaptionVariant[]): Promise<{ index: number; reason: string; usedAI: boolean }>;
-  checkClaims?(input: CaptionGenerationInput, report: CaptionVariantsReport): Promise<string[][] | null>;
+  checkClaims?(input: CaptionGenerationInput, report: CaptionVariantsReport): Promise<UnverifiedClaim[][] | null>;
 }
 
 export async function bestOfThreeCaption(input: CaptionGenerationInput, style: CaptionStyle, deps: BestOfThreeDeps = {
@@ -271,11 +273,16 @@ export async function bestOfThreeCaption(input: CaptionGenerationInput, style: C
   const report = await deps.generate({ ...input, customNotes: input.customNotes || style.notes || undefined }, { count: 3, style });
   const variants: StoredCaptionVariant[] = report.variants.map((variant) => storedVariant(variant, input.styleRules as CaptionStyleRules | null | undefined));
   const claims = report.usedAI && deps.checkClaims ? await deps.checkClaims(input, report).catch(() => null) : null;
-  claims?.forEach((sentences, index) => { for (const sentence of sentences) variants[index]?.warnings.push({ field: "body", code: "unverified_claim", modelValue: sentence }); });
-  const pick = report.usedAI && variants.length > 1 ? await pickPreferringClean(variants, (candidates) => deps.pick(input, candidates)) : { index: 0, reason: "", usedAI: false };
+  claims?.forEach((flagged, index) => variants[index]?.warnings.push(...flagged.map(claimWarning)));
+  const pick = report.usedAI && variants.length > 1 ? await pickPreferringClean(variants, (candidates) => deps.pick(input, candidates.map(asUsed))) : { index: 0, reason: "", usedAI: false };
   const chosenIndex = Number.isInteger(pick.index) && pick.index >= 0 && pick.index < variants.length ? pick.index : 0;
   return { report, variants, chosenIndex, pick: { ...pick, index: chosenIndex } };
 }
+
+/** A claim no source backs, on its option: the sentence, and what stays of it when the option is used. */
+const claimWarning = ({ sentence, repaired }: UnverifiedClaim) => ({ field: "body", code: "unverified_claim", modelValue: sentence, ...(repaired ? { repaired } : {}) });
+/** The judge reads each option as it would be used, not with the claims that are left out of it. */
+const asUsed = (variant: StoredCaptionVariant): StoredCaptionVariant => ({ ...variant, caption: withoutUnverifiedClaims(variant.caption, variant.warnings) });
 
 /** An option as stored: its checks' warnings (facts, placeholders, "Frasa klise") and its editorial record. */
 function storedVariant(variant: CaptionVariantsReport["variants"][number], rules: CaptionStyleRules | null | undefined): StoredCaptionVariant {

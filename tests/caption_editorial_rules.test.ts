@@ -218,7 +218,8 @@ describe("regeneration", () => {
 
   test("a fake AI that breaks a ban first and then complies: only that option is written again", async () => {
     let searches = 0;
-    const bodies = fakeAI([three(rawCaption(REUPLOAD_CASES[0])), rawCaption(CLEAN_REUPLOAD_CASES[1])], (url) => {
+    // The first call plans the search (research-plan.ts).
+    const bodies = fakeAI(['{"subjek":"Bleach","kueri":["Bleach Rukia Renji wedding episode"]}', three(rawCaption(REUPLOAD_CASES[0])), rawCaption(CLEAN_REUPLOAD_CASES[1])], (url) => {
       if (url.startsWith("https://api.tavily.com/")) { searches += 1; return new Response(JSON.stringify({ results: [] }), { status: 200 }); }
       return null;
     });
@@ -226,10 +227,10 @@ describe("regeneration", () => {
       context: contextFromSourcePost(POST), sourcePost: POST, typePreset: REUPLOAD, styleRules: normalizeStyleRules(null), useAI: true,
       aiConfig: { ...AI, webSearch: true, searchApiKey: "tvly-test" },
     } as any, { count: 3 });
-    expect(bodies).toHaveLength(2);
+    expect(bodies).toHaveLength(3);
     // The search ran once; the retry reuses it.
     expect(searches).toBe(1);
-    const retry = userPrompt(bodies[1]);
+    const retry = userPrompt(bodies[2]);
     expect(retry).toContain("PERBAIKI");
     expect(retry).toContain('"@AnimeZoneg6"');
     expect(retry).toContain('"2 November 2026"');
@@ -242,7 +243,7 @@ describe("regeneration", () => {
     expect(report.editorial?.rounds).toBe(1);
     // The first prompt carried the bans for the type and the post's date; the context's import lead
     // ("Post X dari @akun (Nama), tanggal:") is left out of it, the post stays in the source block.
-    const first = userPrompt(bodies[0]);
+    const first = userPrompt(bodies[1]);
     expect(first).toContain("ATURAN REDAKSI");
     expect(first).toContain("Tanggal post sumber: 2 November 2026");
     expect(first).toContain("Konteks editorial (arah utama caption, pertahankan maknanya): Isi post sumber: They really animated");

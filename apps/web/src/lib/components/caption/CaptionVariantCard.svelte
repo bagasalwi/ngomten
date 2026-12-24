@@ -24,6 +24,8 @@
   } = $props();
 
   const claims = $derived(unverifiedClaims(variant.warnings as any));
+  /** Some of them keep the part that is proven. */
+  const partly = $derived(((variant.warnings ?? []) as Array<{ code: string; repaired?: string }>).some((warning) => warning.code === "unverified_claim" && warning.repaired));
   // Banned phrases the AI still wrote (Profil caption → Larangan gaya): shown, not removed.
   const cliches = $derived(((variant.warnings ?? []) as Array<{ code: string; modelValue?: string }>).filter((warning) => warning.code === "style_cliche" && warning.modelValue).map((warning) => warning.modelValue!));
   // Aturan redaksi (Profil caption): sentences taken out because they still named an @akun, the
@@ -61,8 +63,8 @@
       <ul class="text-muted-foreground grid list-disc gap-1 ps-4">
         {#each claims as claim (claim)}<li>{claim}</li>{/each}
       </ul>
-      {#if current}<span class="text-muted-foreground">Kalimat ini tidak ikut di caption yang dipakai.</span>
-      {:else}<label class="inline-flex items-center gap-2"><input type="checkbox" bind:checked={keepClaims} class="accent-primary size-3.5" />Ikutkan kalimat ini (sudah saya pastikan)</label>{/if}
+      {#if current}<span class="text-muted-foreground">{partly ? "Bagian yang belum terbukti tidak ikut di caption yang dipakai." : "Kalimat ini tidak ikut di caption yang dipakai."}</span>
+      {:else}<label class="inline-flex items-center gap-2"><input type="checkbox" bind:checked={keepClaims} class="accent-primary size-3.5" />{partly ? "Ikutkan apa adanya (sudah saya pastikan)" : "Ikutkan kalimat ini (sudah saya pastikan)"}</label>{/if}
     </div>
   {/if}
   <div class="flex flex-wrap items-center justify-between gap-2">
