@@ -16,7 +16,7 @@
 <meta property="og:description" content="Dari server kosong sampai konten pertama tayang.">
 <meta property="og:image" content="https://ngomten.bagas.directory/assets/brand/ngomten-social.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preload" href="../assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -30,9 +30,10 @@
       <img class="logo-dark" src="../assets/brand/ngomten-logo-dark.svg" alt="Ngomten" width="133" height="30">
     </a>
     <nav class="nav" aria-label="Utama">
-      <a href="../#aplikasi"><span data-l="id">Aplikasi</span><span data-l="en">The app</span></a>
+      <a href="../#alur"><span data-l="id">Alur</span><span data-l="en">Flow</span></a>
       <a href="../#fitur"><span data-l="id">Fitur</span><span data-l="en">Features</span></a>
       <a href="../#ai">AI</a>
+      <a href="../#baru"><span data-l="id">Baru</span><span data-l="en">New</span></a>
       <a href="../#arah"><span data-l="id">Arah</span><span data-l="en">Direction</span></a>
       <a href="./" aria-current="page"><span data-l="id">Panduan</span><span data-l="en">Guide</span></a>
       <a href="../#open-source">Open source</a>
@@ -106,7 +107,7 @@
         <li><a href="#u3"><i>3</i><span data-l="id">Buat konten</span><span data-l="en">Make content</span></a></li>
         <li><a href="#u4"><i>4</i><span data-l="id">Rapikan caption</span><span data-l="en">Shape the caption</span></a></li>
         <li><a href="#u5"><i>5</i><span data-l="id">Edit desain</span><span data-l="en">Edit the design</span></a></li>
-        <li><a href="#u6"><i>6</i><span data-l="id">Render dan unduh</span><span data-l="en">Render and download</span></a></li>
+        <li><a href="#u6"><i>6</i><span data-l="id">Render dan download</span><span data-l="en">Render and download</span></a></li>
         <li><a href="#u7"><i>7</i><span data-l="id">Posting</span><span data-l="en">Publish</span></a></li>
       </ol>
     </aside>
@@ -249,7 +250,7 @@ INITIAL_ADMIN_PASSWORD='minimal-16-karakter-acak' \
           <span class="n">07</span>
           <div>
             <h3><span data-l="id">Jalankan sebagai layanan</span><span data-l="en">Run it as services</span><span class="time">3 min</span></h3>
-            <p data-l="id">Ngomten punya dua proses yang harus jalan bersamaan: <b>web</b> (tampilan dan API) dan <b>worker</b> (unduh sumber, caption, render), plus cadangan harian. Unitnya ada di <code>deploy/</code>, dipasang sebagai <i>user unit</i> akun <code>ngomten</code> (syarat pembaruan dari Pengaturan).</p>
+            <p data-l="id">Ngomten punya dua proses yang harus jalan bersamaan: <b>web</b> (tampilan dan API) dan <b>worker</b> (download sumber, caption, render), plus cadangan harian. Unitnya ada di <code>deploy/</code>, dipasang sebagai <i>user unit</i> akun <code>ngomten</code> (syarat pembaruan dari Pengaturan).</p>
             <p data-l="en">Ngomten has two processes that must run together: <b>web</b> (interface and API) and <b>worker</b> (source downloads, captions, renders), plus a daily backup. The units are in <code>deploy/</code>, installed as <i>user units</i> of the <code>ngomten</code> account (needed for updates from Settings).</p>
             <div class="code"><div class="bar"><span>Terminal</span><button type="button" data-copy="c-p7"><span data-l="id">Salin</span><span data-l="en">Copy</span></button></div>
 <pre id="c-p7"><code>mkdir -p ~/.config/systemd/user
@@ -291,13 +292,13 @@ curl -sI http://127.0.0.1:3000/login | head -1</code></pre></div>
               <li>Masuk sebagai <code>admin</code> dengan kata sandi dari langkah 5.</li>
               <li>Buka <b>Akun</b> dari menu profil, nyalakan <b>verifikasi dua langkah</b>, dan simpan kode pemulihannya.</li>
               <li>Buka <b>Status sistem</b> (menu Admin aplikasi): setiap baris yang belum OK menjelaskan cara membereskannya.</li>
-              <li>Buka <b>Pengaturan → AI untuk caption</b>: pilih provider, isi API key, lalu Tes koneksi AI. AI di server sendiri (Ollama) tidak butuh key.</li>
+              <li>Buka <b>Admin aplikasi → Pengaturan sistem → AI untuk caption</b>: pilih provider, isi API key, lalu Tes koneksi AI. AI di server sendiri (Ollama) tidak butuh key.</li>
             </ul>
             <ul data-l="en">
               <li>Sign in as <code>admin</code> with the password from step 5.</li>
               <li>Open <b>Akun</b> (Account) from the profile menu, turn on <b>two-step verification</b> and keep the recovery codes.</li>
               <li>Open <b>Status sistem</b> (App Admin menu): every row that isn't OK says how to fix it.</li>
-              <li>Open <b>Pengaturan → AI untuk caption</b> (Settings): pick a provider, enter the API key, then test it. A local AI server (Ollama) needs no key.</li>
+              <li>Open <b>Admin aplikasi → Pengaturan sistem → AI untuk caption</b> (App Admin, system settings): pick a provider, enter the API key, then test it. A local AI server (Ollama) needs no key.</li>
             </ul>
             <button type="button" class="done-btn" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span data-l="id">Sudah</span><span data-l="en">Done</span></button>
           </div>
@@ -312,14 +313,15 @@ curl -sI http://127.0.0.1:3000/login | head -1</code></pre></div>
             <div class="extras">
               <div class="extra"><b><span data-l="id">Impor dari link</span><span data-l="en">Imports from links</span></b><p data-l="id"><code>bash deploy/install-yt-dlp.sh</code> untuk TikTok, Facebook, dan video X.</p><p data-l="en"><code>bash deploy/install-yt-dlp.sh</code> for TikTok, Facebook and X videos.</p></div>
               <div class="extra"><b><span data-l="id">Subtitle otomatis</span><span data-l="en">Automatic subtitles</span></b><p data-l="id"><code>scripts/setup-whisper.sh</code> memasang whisper.cpp di server, tanpa layanan luar.</p><p data-l="en"><code>scripts/setup-whisper.sh</code> installs whisper.cpp on the server, no outside service.</p></div>
-              <div class="extra"><b><span data-l="id">Email</span><span data-l="en">Email</span></b><p data-l="id">Isi <code>SMTP_*</code> dan <code>MAIL_FROM</code> untuk Lupa password dan undangan lewat email. Uji di Pengaturan.</p><p data-l="en">Set <code>SMTP_*</code> and <code>MAIL_FROM</code> for password resets and email invites. Test it in Settings.</p></div>
-              <div class="extra"><b><span data-l="id">Bucket R2 / S3</span><span data-l="en">R2 / S3 bucket</span></b><p data-l="id">Pengaturan → Penyimpanan: coba, simpan, lalu pindahkan file lama dari disk.</p><p data-l="en">Settings → Storage: test, save, then move the old files off the disk.</p></div>
-              <div class="extra"><b><span data-l="id">Posting ke Instagram dan TikTok</span><span data-l="en">Posting to Instagram and TikTok</span></b><p data-l="id">Layanan Python di <code>apps/social-service</code> dengan unit <code>deploy/ngomten-social.service</code> dan <code>SOCIAL_SECRETS_KEY</code>.</p><p data-l="en">The Python service in <code>apps/social-service</code> with the <code>deploy/ngomten-social.service</code> unit and <code>SOCIAL_SECRETS_KEY</code>.</p></div>
+              <div class="extra"><b><span data-l="id">Email</span><span data-l="en">Email</span></b><p data-l="id">Isi <code>SMTP_*</code> dan <code>MAIL_FROM</code> untuk Lupa password dan undangan lewat email. Uji di Pengaturan sistem.</p><p data-l="en">Set <code>SMTP_*</code> and <code>MAIL_FROM</code> for password resets and email invites. Test it in System settings.</p></div>
+              <div class="extra"><b><span data-l="id">Bucket R2 / S3</span><span data-l="en">R2 / S3 bucket</span></b><p data-l="id">Pengaturan sistem → Penyimpanan: coba, simpan, lalu pindahkan file lama dari disk.</p><p data-l="en">System settings → Storage: test, save, then move the old files off the disk.</p></div>
+              <div class="extra"><b><span data-l="id">Posting ke Instagram dan Facebook</span><span data-l="en">Posting to Instagram and Facebook</span></b><p data-l="id"><code>SOCIAL_SECRETS_KEY</code> dan <code>SOCIAL_META_TOKEN=1</code> di <code>.env</code>, lalu hubungkan dengan token Meta. Alamat aplikasinya harus <code>https://</code>.</p><p data-l="en"><code>SOCIAL_SECRETS_KEY</code> and <code>SOCIAL_META_TOKEN=1</code> in <code>.env</code>, then connect with a Meta token. The app needs an <code>https://</code> address.</p></div>
+              <div class="extra"><b><span data-l="id">Posting ke TikTok</span><span data-l="en">Posting to TikTok</span></b><p data-l="id">Layanan Python di <code>apps/social-service</code> dengan unit <code>deploy/ngomten-social.service</code>. Langkahnya di <a href="https://github.com/bagasalwi/ngomten/blob/main/docs/social-publishing.md">docs/social-publishing.md</a>.</p><p data-l="en">The Python service in <code>apps/social-service</code> with the <code>deploy/ngomten-social.service</code> unit. Steps in <a href="https://github.com/bagasalwi/ngomten/blob/main/docs/social-publishing.md">docs/social-publishing.md</a>.</p></div>
               <div class="extra"><b><span data-l="id">Notifikasi push</span><span data-l="en">Push notifications</span></b><p data-l="id"><code>bun scripts/generate-vapid-keys.ts</code>, lalu isi <code>VAPID_*</code> di <code>.env</code>.</p><p data-l="en"><code>bun scripts/generate-vapid-keys.ts</code>, then set <code>VAPID_*</code> in <code>.env</code>.</p></div>
               <div class="extra"><b><span data-l="id">Cadangan</span><span data-l="en">Backups</span></b><p data-l="id">Timer dari langkah 7 menyimpan database, kunci (<code>.env</code>), dan folder unggahan tiap malam. Salin juga ke tempat lain: <a href="https://github.com/bagasalwi/ngomten/blob/main/docs/ops/backups.md">docs/ops/backups.md</a>.</p><p data-l="en">The timer from step 7 saves the database, the keys (<code>.env</code>) and the upload folder every night. Copy them elsewhere too: <a href="https://github.com/bagasalwi/ngomten/blob/main/docs/ops/backups.md">docs/ops/backups.md</a>.</p></div>
               <div class="extra"><b><span data-l="id">Akun terkunci</span><span data-l="en">Locked out</span></b><p data-l="id"><code>bun run admin reset-password admin</code> memberi password sementara (tambahkan <code>--no-2fa</code> bila HP hilang).</p><p data-l="en"><code>bun run admin reset-password admin</code> gives a temporary password (add <code>--no-2fa</code> for a lost phone).</p></div>
               <div class="extra"><b><span data-l="id">Zona waktu lain</span><span data-l="en">Another time zone</span></b><p data-l="id"><code>APP_TIMEZONE=Europe/Amsterdam</code> di <code>.env</code> (bawaan WIB).</p><p data-l="en"><code>APP_TIMEZONE=Europe/Amsterdam</code> in <code>.env</code> (default WIB).</p></div>
-              <div class="extra"><b><span data-l="id">Pembaruan satu tombol</span><span data-l="en">One-click updates</span></b><p data-l="id"><code>SELF_UPDATE=1</code> menyalakan Pengaturan → Pembaruan aplikasi. Syaratnya di <a href="https://github.com/bagasalwi/ngomten/blob/main/PRODUCTION.md">PRODUCTION.md</a>.</p><p data-l="en"><code>SELF_UPDATE=1</code> turns on Settings → App updates. Requirements in <a href="https://github.com/bagasalwi/ngomten/blob/main/PRODUCTION.md">PRODUCTION.md</a>.</p></div>
+              <div class="extra"><b><span data-l="id">Pembaruan satu tombol</span><span data-l="en">One-click updates</span></b><p data-l="id"><code>SELF_UPDATE=1</code> menyalakan Pengaturan sistem → Pembaruan aplikasi. Syaratnya di <a href="https://github.com/bagasalwi/ngomten/blob/main/PRODUCTION.md">PRODUCTION.md</a>.</p><p data-l="en"><code>SELF_UPDATE=1</code> turns on System settings → App updates. Requirements in <a href="https://github.com/bagasalwi/ngomten/blob/main/PRODUCTION.md">PRODUCTION.md</a>.</p></div>
             </div>
           </div>
         </div>
@@ -362,8 +364,8 @@ curl -sI http://127.0.0.1:3000/login | head -1</code></pre></div>
           <span class="n">02</span>
           <div>
             <h3><span data-l="id">Undang tim</span><span data-l="en">Invite the team</span><span class="time">2 min</span></h3>
-            <p data-l="id">Di <b>Anggota</b>, tambahkan orang sebagai <b>Admin</b> (mengatur brand, template, anggota) atau <b>Kreator</b> (membuat dan mengedit konten). Dengan email aktif, mereka dapat link undangan; tanpa email, kamu membagikan kata sandi sementara yang wajib diganti saat masuk pertama.</p>
-            <p data-l="en">In <b>Anggota</b> (Members), add people as <b>Admin</b> (brand, templates, members) or <b>Creator</b> (makes and edits content). With email set up they get an invite link; without it you hand out a temporary password they must change at the first sign-in.</p>
+            <p data-l="id">Di <b>Pengaturan workspace → Anggota</b>, tambahkan orang sebagai <b>Admin</b> (mengatur brand, template, anggota) atau <b>Kreator</b> (membuat dan mengedit konten). Dengan email aktif, mereka dapat link undangan; tanpa email, kamu membagikan kata sandi sementara yang wajib diganti saat masuk pertama.</p>
+            <p data-l="en">In <b>Pengaturan workspace → Anggota</b> (Members), add people as <b>Admin</b> (brand, templates, members) or <b>Creator</b> (makes and edits content). With email set up they get an invite link; without it you hand out a temporary password they must change at the first sign-in.</p>
             <button type="button" class="done-btn" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span data-l="id">Sudah</span><span data-l="en">Done</span></button>
           </div>
         </article>
@@ -372,8 +374,10 @@ curl -sI http://127.0.0.1:3000/login | head -1</code></pre></div>
           <span class="n">03</span>
           <div>
             <h3><span data-l="id">Buat konten</span><span data-l="en">Make content</span><span class="time">1 min</span></h3>
-            <p data-l="id">Tekan <b>Buat</b>, lalu pilih bahannya: tempel <b>link</b> (X, TikTok, Instagram), <b>unggah</b> video atau foto, atau tulis <b>teks</b>. Pilih format yang kamu mau (Reels, carousel, post) dan isi <b>Referensi</b> dengan konteks singkat supaya caption-nya tepat.</p>
-            <p data-l="en">Press <b>Buat</b> (Create), then pick the material: paste a <b>link</b> (X, TikTok, Instagram), <b>upload</b> a video or photos, or write <b>text</b>. Choose the formats you want (Reels, carousel, post) and fill in <b>Referensi</b> (reference) with short context so the caption gets it right.</p>
+            <p data-l="id">Tekan <b>Buat konten</b>, lalu tempel <b>link</b> (X, TikTok, Facebook, atau artikel web), pilih <b>gambar atau video</b> dari perangkat, mulai dari <b>template</b>, atau tulis <b>teks</b>. Mau memberi konteks atau memilih formatnya (Reels, carousel, gambar tunggal)? Buka <b>Referensi, tipe, dan desain</b>, lalu tekan <b>Mulai</b>.</p>
+            <p data-l="en">Press <b>Buat konten</b> (Create content), then paste a <b>link</b> (X, TikTok, Facebook or a web article), pick <b>pictures or video</b> from your device, start from a <b>template</b>, or write <b>text</b>. To add context or choose the format (Reels, carousel, single image), open <b>Referensi, tipe, dan desain</b> (reference, type and design), then press <b>Mulai</b> (Start).</p>
+            <p data-l="id">Cuma punya foto? Pilih Reels, dan Ngomten menggabungkan foto-foto itu jadi satu video yang bergerak.</p>
+            <p data-l="en">Only have photos? Choose Reels, and Ngomten joins them into one moving video.</p>
             <p class="tip" data-l="id"><b>Lebih cepat:</b> <b>Sumber otomatis</b> memantau RSS dan akun pilihan, lalu menaruh cerita baru di <b>Draft sumber</b>, siap dijadikan konten.</p>
             <p class="tip" data-l="en"><b>Faster:</b> <b>Sumber otomatis</b> (auto sources) watches RSS feeds and chosen accounts and drops new stories into <b>Draft sumber</b>, ready to turn into posts.</p>
             <button type="button" class="done-btn" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span data-l="id">Sudah</span><span data-l="en">Done</span></button>
@@ -384,8 +388,8 @@ curl -sI http://127.0.0.1:3000/login | head -1</code></pre></div>
           <span class="n">04</span>
           <div>
             <h3><span data-l="id">Rapikan caption</span><span data-l="en">Shape the caption</span><span class="time">2 min</span></h3>
-            <p data-l="id">Caption pertama sudah ditulis begitu bahan selesai diproses, mengikuti gaya brand. Butuh versi lain? Pilih mode <b>Berita</b>, <b>Informatif</b>, atau <b>Ikuti referensi</b> dan minta lagi, lalu edit langsung per bagian.</p>
-            <p data-l="en">The first caption is written as soon as the material is processed, in the brand's style. Want another take? Pick <b>Berita</b> (news), <b>Informatif</b> (explainer) or <b>Ikuti referensi</b> (follow the reference), ask again, then edit it part by part.</p>
+            <p data-l="id">Caption pertama sudah ditulis begitu bahan selesai diproses, mengikuti gaya brand dan membawa fakta yang sudah dicek di web. Butuh versi lain? Pilih mode <b>Berita</b>, <b>Informatif</b>, atau <b>Ikuti referensi</b> dan minta lagi, lalu edit langsung per bagian. Judul dan caption yang kamu selesaikan jadi contoh untuk draf berikutnya.</p>
+            <p data-l="en">The first caption is written as soon as the material is processed, in the brand's style and with facts checked on the web. Want another take? Pick <b>Berita</b> (news), <b>Informatif</b> (explainer) or <b>Ikuti referensi</b> (follow the reference), ask again, then edit it part by part. The titles and captions you finish become examples for the next draft.</p>
             <button type="button" class="done-btn" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span data-l="id">Sudah</span><span data-l="en">Done</span></button>
           </div>
         </article>
@@ -394,10 +398,10 @@ curl -sI http://127.0.0.1:3000/login | head -1</code></pre></div>
           <span class="n">05</span>
           <div>
             <h3><span data-l="id">Edit desain</span><span data-l="en">Edit the design</span><span class="time">3 min</span></h3>
-            <p data-l="id">Judul dan template sudah terisi. Klik bagian mana saja di preview untuk mengubahnya; panel yang tepat terbuka sendiri. Di Reels, timeline mengatur kapan kartu judul, logo, sisipan gambar, dan subtitle muncul.</p>
-            <p data-l="en">The title and template are filled in. Click any part of the preview to change it and the right panel opens. In Reels, the timeline sets when the title card, logo, image inserts and subtitles appear.</p>
+            <p data-l="id">Judul dan template sudah terisi. Klik bagian mana saja di preview untuk mengubahnya; panel yang tepat terbuka sendiri. Di Reels, timeline mengatur kapan kartu judul, logo, sisipan gambar, dan subtitle muncul. Gunting di timeline membelah video supaya bagian yang tidak perlu bisa dibuang; volume dan musik latar ada di panel <b>Audio</b>.</p>
+            <p data-l="en">The title and template are filled in. Click any part of the preview to change it and the right panel opens. In Reels, the timeline sets when the title card, logo, image inserts and subtitles appear. The scissors on the timeline split the video so you can drop the part you don’t need; volume and background music live in the <b>Audio</b> panel.</p>
             <figure class="shot">
-              <div class="frame" role="img" aria-label="Editor Reels Ngomten dengan timeline dan panel judul." data-alt-en="The Ngomten Reels editor with its timeline and title panel.">
+              <div class="frame" role="img" aria-label="Editor Reels Ngomten: video terbelah dua di timeline, dengan panel judul di kanan." data-alt-en="The Ngomten Reels editor: the video in two pieces on the timeline, with the title panel on the right.">
                 <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>Editor · Reels Card</span></div>
                 <img class="shot-light" src="../assets/shots/editor-reels-light-1200.webp" srcset="../assets/shots/editor-reels-light-1200.webp 1200w, ../assets/shots/editor-reels-light-2400.webp 2400w" sizes="(min-width: 1120px) 760px, 100vw" width="2400" height="1500" loading="lazy" decoding="async" alt=""><img class="shot-dark" src="../assets/shots/editor-reels-dark-1200.webp" srcset="../assets/shots/editor-reels-dark-1200.webp 1200w, ../assets/shots/editor-reels-dark-2400.webp 2400w" sizes="(min-width: 1120px) 760px, 100vw" width="2400" height="1500" loading="lazy" decoding="async" alt="">
               </div>
@@ -409,11 +413,11 @@ curl -sI http://127.0.0.1:3000/login | head -1</code></pre></div>
         <article class="step" id="u6" data-part="pakai">
           <span class="n">06</span>
           <div>
-            <h3><span data-l="id">Render dan unduh</span><span data-l="en">Render and download</span><span class="time">1–3 min</span></h3>
-            <p data-l="id">Tekan <b>Render</b>; persentasenya terlihat di editor. Hasilnya sama persis dengan preview. Unduh dari editor, atau dari <b>Konten</b> dengan filter "Belum di-download" untuk mengambil semua hasil hari ini sekaligus.</p>
-            <p data-l="en">Press <b>Render</b>; the percentage shows in the editor. The result matches the preview exactly. Download it from the editor, or from <b>Konten</b> (Content) with the "not downloaded yet" filter to grab today's renders at once.</p>
+            <h3><span data-l="id">Render dan download</span><span data-l="en">Render and download</span><span class="time">1–3 min</span></h3>
+            <p data-l="id">Tekan <b>Render</b>; persentasenya terlihat di editor. Hasilnya sama persis dengan preview. Download dari editor, atau dari <b>Konten</b>: pintasan <b>Belum di-download</b> mengumpulkan semua hasil yang belum kamu ambil.</p>
+            <p data-l="en">Press <b>Render</b>; the percentage shows in the editor. The result matches the preview exactly. Download it from the editor, or from <b>Konten</b> (Content): the <b>Belum di-download</b> (not downloaded yet) shortcut gathers everything you haven’t taken yet.</p>
             <figure class="shot">
-              <div class="frame" role="img" aria-label="Daftar konten Ngomten dengan tahap, hasil render, dan status unduhan." data-alt-en="The Ngomten content list with stages, renders and download status.">
+              <div class="frame" role="img" aria-label="Daftar konten Ngomten dengan status tiap konten dan tombol Download atau Render." data-alt-en="The Ngomten content list with the status of each post and its Download or Render button.">
                 <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>Konten</span></div>
                 <img class="shot-light" src="../assets/shots/content-list-light-1200.webp" srcset="../assets/shots/content-list-light-1200.webp 1200w, ../assets/shots/content-list-light-2400.webp 2400w" sizes="(min-width: 1120px) 760px, 100vw" width="2400" height="1500" loading="lazy" decoding="async" alt=""><img class="shot-dark" src="../assets/shots/content-list-dark-1200.webp" srcset="../assets/shots/content-list-dark-1200.webp 1200w, ../assets/shots/content-list-dark-2400.webp 2400w" sizes="(min-width: 1120px) 760px, 100vw" width="2400" height="1500" loading="lazy" decoding="async" alt="">
               </div>
@@ -426,10 +430,20 @@ curl -sI http://127.0.0.1:3000/login | head -1</code></pre></div>
           <span class="n">07</span>
           <div>
             <h3><span data-l="id">Posting</span><span data-l="en">Publish</span><span class="time">1 min</span></h3>
-            <p data-l="id">Hubungkan akun Instagram dan TikTok sekali di <b>Publikasi → Akun publikasi</b>. Setelah itu, <b>Publikasikan</b> di editor mengirim post sekarang atau terjadwal. Posting sendiri dari HP? Pakai <b>Tandai sudah diposting</b> supaya tetap tercatat.</p>
-            <p data-l="en">Connect Instagram and TikTok once in <b>Publikasi → Akun publikasi</b> (publishing accounts). After that, <b>Publikasikan</b> (Publish) in the editor posts now or on a schedule. Posting by hand from a phone? Use <b>Tandai sudah diposting</b> (mark as posted) so it is still recorded.</p>
-            <p class="tip" data-l="id"><b>Dari HP:</b> unduh aplikasi Android di menu <b>Aplikasi Android</b> dan masuk dengan memindai kode QR.</p>
-            <p class="tip" data-l="en"><b>From a phone:</b> get the Android app from the <b>Aplikasi Android</b> menu and sign in by scanning a QR code.</p>
+            <p data-l="id">Sekali saja di awal: buka <b>Pengaturan workspace → Akun publikasi</b> dan tekan <b>Panduan</b>. Langkahnya menghubungkan Instagram beserta Halaman Facebook-nya lewat token Meta (API resmi), lalu TikTok.</p>
+            <p data-l="id">Setelah itu, <b>Publikasikan</b> di editor atau <b>Publikasi → Buat post</b> memandu enam langkah pendek: konten, tujuan, caption, Story, waktu, lalu cek dan kirim. Posting sendiri dari HP? Pakai <b>Tandai sudah diposting</b> supaya tetap tercatat.</p>
+            <p data-l="en">Once, at the start: open <b>Pengaturan workspace → Akun publikasi</b> (workspace settings, publishing accounts) and press <b>Panduan</b> (guide). It connects Instagram and its Facebook Page with a Meta token (the official API), then TikTok.</p>
+            <p data-l="en">After that, <b>Publikasikan</b> (Publish) in the editor or <b>Publikasi → Buat post</b> (new post) takes six short steps: content, destination, caption, Story, time, then check and send. Posting by hand from a phone? Use <b>Tandai sudah diposting</b> (mark as posted) so it is still recorded.</p>
+            <figure class="shot">
+              <div class="frame" role="img" aria-label="Buat post, langkah Tujuan: Instagram, Facebook, dan TikTok dicentang, dengan pratinjau Reels di kanan." data-alt-en="New post, the destination step: Instagram, Facebook and TikTok are ticked, with the Reel previewed on the right.">
+                <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>Buat post</span></div>
+                <img class="shot-light" src="../assets/shots/publish-post-light-1200.webp" srcset="../assets/shots/publish-post-light-1200.webp 1200w, ../assets/shots/publish-post-light-2400.webp 2400w" sizes="(min-width: 1120px) 760px, 100vw" width="2400" height="1500" loading="lazy" decoding="async" alt=""><img class="shot-dark" src="../assets/shots/publish-post-dark-1200.webp" srcset="../assets/shots/publish-post-dark-1200.webp 1200w, ../assets/shots/publish-post-dark-2400.webp 2400w" sizes="(min-width: 1120px) 760px, 100vw" width="2400" height="1500" loading="lazy" decoding="async" alt="">
+              </div>
+            </figure>
+            <p class="tip" data-l="id"><b>Beres-beres sendiri:</b> di Akun publikasi, bagian <b>Setelah tayang</b> bisa menghapus hasil render dan video sumber, lalu memindahkan kontennya ke Arsip.</p>
+            <p class="tip" data-l="en"><b>Tidies up by itself:</b> under Akun publikasi, <b>Setelah tayang</b> (after publishing) can delete the renders and source videos and move the content to the archive.</p>
+            <p class="tip" data-l="id"><b>Dari HP:</b> buka menu profil → <b>Aplikasi Android</b>, pasang aplikasinya, dan masuk dengan memindai kode QR.</p>
+            <p class="tip" data-l="en"><b>From a phone:</b> open the profile menu → <b>Aplikasi Android</b>, install the app and sign in by scanning a QR code.</p>
             <button type="button" class="done-btn" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span data-l="id">Sudah</span><span data-l="en">Done</span></button>
           </div>
         </article>

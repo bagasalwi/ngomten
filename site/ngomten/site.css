@@ -1,5 +1,5 @@
 /* Shared styles of the Ngomten public site (index.html, panduan/). Served as assets/site.css. */
-@font-face { font-family: "Inter"; src: url(fonts/inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Inter"; src: url(fonts/inter-latin.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "Newsreader"; font-style: normal; src: url(fonts/newsreader.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
 :root {
   --bg: #FFF6E5; --surface: #FFFBF3; --raised: #FFFFFF; --text: #1A1A1A; --muted: #5E554A; --faint: #8A7D6B;
@@ -47,12 +47,12 @@ html[lang="en"] [data-l="en"] { display: revert; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .logo-light { display: none !important; } :root:not([data-theme="light"]) .logo-dark { display: block !important; } }
 :root[data-theme="dark"] .logo-light { display: none !important; }
 :root[data-theme="dark"] .logo-dark { display: block !important; }
-.nav { display: none; gap: 24px; margin-left: auto; font-size: 15px; }
+.nav { display: none; gap: 24px; margin-left: auto; font-size: 15px; white-space: nowrap; }
 .nav a { text-decoration: none; color: var(--muted); }
 .nav a:hover { color: var(--text); }
-@media (min-width: 860px) { .nav { display: flex; } }
+@media (min-width: 960px) { .nav { display: flex; } }
 .tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-@media (min-width: 860px) { .tools { margin-left: 8px; } }
+@media (min-width: 960px) { .tools { margin-left: 8px; } }
 .lang { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--surface); }
 .lang button { font: 500 13px var(--sans); border: 0; background: transparent; color: var(--muted); padding: 6px 10px; border-radius: 999px; cursor: pointer; min-height: 32px; }
 .lang button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
@@ -356,3 +356,78 @@ html[lang="en"] .ask ul[data-l="en"] { display: grid; }
 .ig-post:hover { transform: translateY(-3px); }
 .ig-post img { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; }
 .ig .ig-note { margin: 14px 0 0; font-size: 13.5px; color: var(--faint); }
+
+/* Flow: the create-to-publish film (alur/). In the HTML it is a picture and five steps in words; the
+   player adds .is-live (the steps become clips on a timeline) and .is-ready (the film is on). */
+.flow { padding: 76px 0 0; overflow-x: clip; }
+@media (min-width: 960px) { .flow { padding: 92px 0 0; } }
+.flow-head { display: grid; gap: 14px; }
+@media (min-width: 900px) { .flow-head { grid-template-columns: 1.15fr .85fr; gap: 56px; align-items: end; } }
+.flow-head h2 { margin-top: 0; }
+.flow-head h2 em { font-style: normal; font-weight: 700; color: var(--accent-ink); }
+.flow-head p { color: var(--muted); font-size: 17px; margin: 0; max-width: 34em; }
+@media (min-width: 900px) { .flow-head p { padding-bottom: 8px; } }
+.flow-stage { position: relative; isolation: isolate; height: min(112vw, 60svh); min-height: 340px; margin-top: 12px; }
+.flow-stage::before, .flow-stage::after { content: ""; position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: 6%; background: linear-gradient(var(--bg), transparent); pointer-events: none; }
+.flow-stage::after { top: auto; bottom: 0; height: 9%; background: linear-gradient(transparent, var(--bg)); }
+@media (min-width: 720px) { .flow-stage { height: clamp(380px, 54svh, 640px); } }
+.flow-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.flow-canvas { opacity: 0; transition: opacity .5s ease; }
+.flow-poster { object-fit: contain; padding: 3% 16px; transition: opacity .4s ease; }
+.is-ready .flow-canvas { opacity: 1; }
+.is-ready .flow-poster { opacity: 0; }
+.flow-stage .shot-dark { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .flow-stage .shot-light { display: none; } :root:not([data-theme="light"]) .flow-stage .shot-dark { display: block; } }
+:root[data-theme="dark"] .flow-stage .shot-light { display: none; }
+:root[data-theme="dark"] .flow-stage .shot-dark { display: block; }
+html:not([lang="en"]) .flow-stage [data-l="en"], html[lang="en"] .flow-stage [data-l="id"] { display: none !important; }
+
+.flow-player { position: relative; margin-top: 4px; }
+.flow-tools { display: none; }
+.is-live .flow-tools { position: absolute; right: 16px; bottom: calc(100% + 4px); display: flex; flex-direction: row-reverse; align-items: center; gap: 12px; font: 500 13px var(--sans); font-variant-numeric: tabular-nums; color: var(--muted); }
+@media (min-width: 720px) { .is-live .flow-tools { right: 32px; } }
+@media (max-width: 719px) { .flow-tools span { display: none; } }
+.flow-tools button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text); cursor: pointer; }
+.flow-tools button:hover { background: var(--raised); }
+.flow-tools svg { width: 22px; height: 22px; }
+.flow-tools .i-pause, .flow-tools .is-playing .i-play { display: none; }
+.flow-tools .is-playing .i-pause { display: block; }
+
+.flow-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.flow-steps li { border-top: 2px solid var(--text); padding-top: 14px; }
+.flow-steps button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; }
+.flow-steps p { margin: 6px 0 0; color: var(--muted); font-size: 15.5px; }
+@media (min-width: 860px) { .flow-steps { grid-template-columns: repeat(5, 1fr); gap: 20px; } }
+
+/* As a timeline: five clips as long as their part of the film, a needle, a ruler with one mark a second. */
+.is-live .flow-steps { --at: 0; position: relative; grid-template-columns: var(--columns); gap: 0 3px; padding: 14px 0 104px; touch-action: pan-y; background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px calc(100% / 24.6)) 0 0 / 100% 7px no-repeat; }
+.is-live .flow-steps::after { content: ""; position: absolute; left: calc(var(--at) * 100%); top: 0; width: 2px; height: 64px; margin-left: -1px; background: var(--accent-ink); border-radius: 1px; pointer-events: none; }
+.is-live .flow-steps::before { content: ""; position: absolute; z-index: 1; left: calc(var(--at) * 100%); top: -4px; width: 13px; height: 13px; margin-left: -6.5px; background: var(--accent-ink); border-radius: 3px 3px 7px 7px; pointer-events: none; }
+.is-live .flow-steps li { border: 0; padding: 0; min-width: 0; }
+.is-live .flow-steps h3 { font-size: clamp(11px, 3.1vw, 16px); line-height: 1; letter-spacing: -0.01em; }
+.is-live .flow-steps button { --done: clamp(0, calc((var(--at) - var(--from)) / (var(--to) - var(--from))), 1); position: relative; display: block; width: 100%; height: 46px; padding: 0 0 0 clamp(5px, 1.5vw, 14px); border-radius: 8px; border: 1px solid var(--line); overflow: hidden; background: linear-gradient(90deg, color-mix(in srgb, var(--yellow) var(--played, 78%), var(--surface)) calc(var(--done) * 100%), var(--surface) 0); color: var(--text); cursor: pointer; white-space: nowrap; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.is-live .flow-steps button:focus-visible { outline-offset: 2px; border-radius: 8px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .is-live { --played: 34%; } }
+:root[data-theme="dark"] .is-live { --played: 34%; }
+.is-live.is-scrubbing, .is-live.is-scrubbing button { cursor: ew-resize; }
+.is-live .flow-steps p { transition: color .25s ease, opacity .25s ease; }
+/* On a phone the words of the running step stand under the timeline; the others stay readable for screen readers. */
+@media (max-width: 859px) {
+  .is-live .flow-steps p { position: absolute; left: 0; right: 0; top: 76px; font-size: 16px; opacity: 0; pointer-events: none; }
+  .is-live .flow-steps .on p { opacity: 1; }
+}
+@media (min-width: 860px) {
+  .is-live .flow-steps { gap: 0 4px; padding-bottom: 0; }
+  .is-live .flow-steps p { margin-top: 14px; padding-right: 18px; }
+  .is-live .flow-steps .on p { color: var(--text); }
+}
+
+/* New this month: one row per step of the flow, short items beside it */
+.news { border-top: 2px solid var(--text); }
+.news > div { display: grid; gap: 16px; padding: 26px 0 28px; border-bottom: 1px solid var(--line); }
+.news h3 { font: 500 26px/1.1 var(--serif); letter-spacing: -0.015em; }
+.news ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px 40px; }
+.news b { font-weight: 600; font-size: 16px; }
+.news p { margin: 3px 0 0; color: var(--muted); font-size: 15px; line-height: 1.55; max-width: 34em; }
+@media (min-width: 700px) { .news ul { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 960px) { .news > div { grid-template-columns: 200px 1fr; gap: 24px; } .news ul { gap: 22px 48px; } }

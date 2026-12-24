@@ -8,7 +8,7 @@
 **Ngomten** — Indonesian slang for *ngonten*, "making content" — is a self-hosted studio for social
 media teams. Paste a link, upload a clip or type a story, and it turns it into ready-to-post
 **Reels, carousels and single images**, with an AI-written caption, brand templates, a timeline
-editor, server-side rendering and publishing to Instagram and TikTok.
+editor, server-side rendering and publishing to Instagram, Facebook and TikTok.
 
 Ngomten is built and used every day by a small Indonesian pop-culture newsroom (Mokultur). The
 interface is in **Bahasa Indonesia**; the code, comments and most technical docs are in English.
@@ -22,8 +22,8 @@ interface is in **Bahasa Indonesia**; the code, comments and most technical docs
 
 ## Features
 
-- **Sources** — import from X/Twitter, TikTok and Instagram links (via `yt-dlp`), uploads, plain
-  text, and RSS monitors that collect stories into an inbox.
+- **Sources** — import from X/Twitter, TikTok and Facebook links (via `yt-dlp`) and web articles,
+  uploads, plain text, and RSS monitors that collect stories into an inbox.
 - **AI captions** — any OpenAI-compatible API (with a fallback model), per-workspace caption
   profiles, style rules and examples, optional web search for facts.
 - **Templates** — dozens of designs for single images, carousels and Reels; a template builder for
@@ -129,11 +129,12 @@ when running the full suite. CI runs the checks that need none of them
 
 ## Responsible use
 
-Ngomten can download media from public links and publish through unofficial Instagram
-(`instagrapi`) and TikTok (`autotok`) clients. Those platforms' terms may not allow this, accounts
+Ngomten can publish to Instagram and Facebook through Meta's official API. It can also download
+media from public links, and publish through unofficial Instagram (`instagrapi`) and TikTok
+(`autotok`) clients. Those platforms' terms may not allow this, accounts
 can be limited, and the content you download belongs to its owners. You are responsible for how you
-use it. YouTube imports are currently disabled (`DISABLED_VIDEO_PLATFORMS` in
-`packages/shared/src/video-links.ts`).
+use it. YouTube often refuses downloads from server addresses;
+`DISABLED_VIDEO_PLATFORMS=youtube` in `.env` turns its links off.
 
 ## Contributing
 
@@ -158,8 +159,8 @@ project, but please replace them with your own branding if you run a public serv
 
 **Ngomten** (dari *ngonten*) adalah studio konten media sosial yang di-host sendiri: tempel link,
 unggah video, atau tulis teks, lalu Ngomten menyiapkan Reels, carousel, atau post gambar lengkap
-dengan caption AI, template brand, editor timeline, render di server, dan publikasi ke Instagram
-serta TikTok. Ngomten dibuat dan dipakai setiap hari oleh redaksi Mokultur.
+dengan caption AI, template brand, editor timeline, render di server, dan publikasi ke Instagram,
+Facebook, dan TikTok. Ngomten dibuat dan dipakai setiap hari oleh redaksi Mokultur.
 
 - **Mulai di local:** ikuti [panduan pull dan run](docs/local-pull-and-run.md).
 - **Pasang di VPS:** ikuti [PRODUCTION.md](PRODUCTION.md).

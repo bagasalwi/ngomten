@@ -5,7 +5,7 @@
 <script>try{var t=localStorage.getItem("ngomten-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ngomten — studio konten media sosial open source</title>
-<meta name="description" content="Ngomten: studio konten media sosial yang di-host sendiri. Dari link, video, atau teks jadi Reels, carousel, dan post dengan caption AI, template brand, render di server, dan publikasi ke Instagram dan TikTok. Open source, AGPL-3.0.">
+<meta name="description" content="Ngomten: studio konten media sosial yang di-host sendiri. Dari link, video, foto, atau teks jadi Reels, carousel, dan post dengan caption AI, template brand, render di server, dan publikasi ke Instagram, Facebook, dan TikTok. Open source, AGPL-3.0.">
 <meta name="theme-color" content="#FFF6E5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/svg+xml" href="assets/brand/ngomten-icon.svg">
@@ -13,12 +13,12 @@
 <link rel="apple-touch-icon" href="assets/brand/ngomten-icon-180.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Ngomten — studio konten media sosial open source">
-<meta property="og:description" content="Dari link, video, atau teks jadi Reels, carousel, dan post siap tayang. Di-host sendiri, AGPL-3.0.">
+<meta property="og:description" content="Dari link, video, foto, atau teks jadi Reels, carousel, dan post siap tayang. Di-host sendiri, AGPL-3.0.">
 <meta property="og:image" content="https://ngomten.bagas.directory/assets/brand/ngomten-social.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
 </head>
@@ -32,9 +32,10 @@
       <img class="logo-dark" src="assets/brand/ngomten-logo-dark.svg" alt="Ngomten" width="133" height="30">
     </a>
     <nav class="nav" aria-label="Utama">
-      <a href="#aplikasi"><span data-l="id">Aplikasi</span><span data-l="en">The app</span></a>
+      <a href="#alur"><span data-l="id">Alur</span><span data-l="en">Flow</span></a>
       <a href="#fitur"><span data-l="id">Fitur</span><span data-l="en">Features</span></a>
       <a href="#ai">AI</a>
+      <a href="#baru"><span data-l="id">Baru</span><span data-l="en">New</span></a>
       <a href="#arah"><span data-l="id">Arah</span><span data-l="en">Direction</span></a>
       <a href="panduan/"><span data-l="id">Panduan</span><span data-l="en">Guide</span></a>
       <a href="#open-source">Open source</a>
@@ -65,8 +66,8 @@
           <span data-l="id">Tempel link, jadi konten <em>siap tayang.</em></span>
           <span data-l="en">Paste a link, get a post <em>ready to publish.</em></span>
         </h1>
-        <p class="lead" data-l="id">Ngomten adalah studio konten media sosial yang kamu pasang di server sendiri. Dari link, video, atau teks, Ngomten menyiapkan Reels, carousel, dan post gambar lengkap dengan caption AI, template brand, editor timeline, render di server, dan publikasi ke Instagram dan TikTok.</p>
-        <p class="lead" data-l="en">Ngomten is a social media content studio you run on your own server. From a link, a clip or plain text it prepares Reels, carousels and single images with an AI caption, brand templates, a timeline editor, server-side rendering and publishing to Instagram and TikTok.</p>
+        <p class="lead" data-l="id">Ngomten adalah studio konten media sosial yang kamu pasang di server sendiri. Dari link, video, foto, atau teks, Ngomten menyiapkan Reels, carousel, dan post gambar lengkap dengan caption AI, template brand, editor timeline, render di server, dan publikasi ke Instagram, Facebook, dan TikTok.</p>
+        <p class="lead" data-l="en">Ngomten is a social media content studio you run on your own server. From a link, a clip, photos or plain text it prepares Reels, carousels and single images with an AI caption, brand templates, a timeline editor, server-side rendering and publishing to Instagram, Facebook and TikTok.</p>
         <div class="cta">
           <a class="btn btn-primary" href="https://github.com/bagasalwi/ngomten">
             <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg>
@@ -104,27 +105,77 @@
   <div class="sources">
     <div class="wrap">
       <span class="label"><span data-l="id">Mulai dari mana saja</span><span data-l="en">Start from anything</span></span>
-      <span class="pill">Link X · TikTok · Instagram</span>
+      <span class="pill">Link X · TikTok · Facebook</span>
+      <span class="pill"><span data-l="id">Artikel web</span><span data-l="en">Web articles</span></span>
       <span class="pill"><span data-l="id">Unggah video &amp; foto</span><span data-l="en">Video &amp; photo uploads</span></span>
       <span class="pill"><span data-l="id">Teks biasa</span><span data-l="en">Plain text</span></span>
       <span class="pill"><span data-l="id">RSS &amp; sumber berita</span><span data-l="en">RSS &amp; news sources</span></span>
     </div>
   </div>
 
+  <section class="flow" id="alur" aria-labelledby="alur-h" data-scene="assets/alur-scene.js" data-brand="assets/brand/">
+    <span id="cara-kerja"></span>
+    <div class="wrap flow-head">
+      <h2 id="alur-h"><span data-l="id">Ikuti satu link jadi <em>tiga post.</em></span><span data-l="en">Follow one link as it becomes <em>three posts.</em></span></h2>
+      <p data-l="id">Urutannya sama dengan yang kamu jalani di aplikasinya. Pilih satu langkah, atau geser garis waktunya.</p>
+      <p data-l="en">The same steps you take in the app. Pick one, or drag the timeline.</p>
+    </div>
+    <div class="flow-stage" role="img" aria-label="Animasi 3D: link, video, foto, dan catatan berkumpul jadi satu Reels. Caption ditulis di sebelahnya dan faktanya ditandai. Judulnya pindah ke desain, lapisan demi lapisan. Server merender tiga desain, lalu ketiganya tayang di Facebook, Instagram, dan TikTok." data-alt-en="3D animation: a link, a video, a photo and a note come together as one Reel. A caption is written beside it and its facts are marked. The title moves into the design, layer by layer. The server renders three designs, and all three go live on Facebook, Instagram and TikTok.">
+      <img class="flow-poster shot-light" data-l="id" src="assets/alur/poster-id-light.webp" width="1200" height="880" loading="lazy" decoding="async" alt=""><img class="flow-poster shot-dark" data-l="id" src="assets/alur/poster-id-dark.webp" width="1200" height="880" loading="lazy" decoding="async" alt=""><img class="flow-poster shot-light" data-l="en" src="assets/alur/poster-en-light.webp" width="1200" height="880" loading="lazy" decoding="async" alt=""><img class="flow-poster shot-dark" data-l="en" src="assets/alur/poster-en-dark.webp" width="1200" height="880" loading="lazy" decoding="async" alt="">
+      <canvas class="flow-canvas" aria-hidden="true"></canvas>
+    </div>
+    <div class="wrap flow-player">
+      <div class="flow-tools">
+        <button type="button" data-flow-play aria-label="Jeda animasi">
+          <svg class="i-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>
+          <svg class="i-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.6v12.8a.9.9 0 0 0 1.4.75l9.6-6.4a.9.9 0 0 0 0-1.5L9.4 4.85A.9.9 0 0 0 8 5.6Z"/></svg>
+        </button>
+        <span data-flow-clock aria-hidden="true"></span>
+      </div>
+      <ol class="flow-steps">
+        <li>
+          <h3><button type="button"><span data-l="id">Buat</span><span data-l="en">Create</span></button></h3>
+          <p data-l="id">Tempel link, unggah video atau foto, atau tulis teks. Semua bahan masuk jadi satu konten.</p>
+          <p data-l="en">Paste a link, upload video or photos, or write text. All the material becomes one piece of content.</p>
+        </li>
+        <li>
+          <h3><button type="button">Caption</button></h3>
+          <p data-l="id">Faktanya dicari dulu di web, baru judul dan caption ditulis dengan gaya brand kamu.</p>
+          <p data-l="en">Facts are looked up on the web first, then the title and caption are written in your brand's voice.</p>
+        </li>
+        <li>
+          <h3><button type="button"><span data-l="id">Desain</span><span data-l="en">Design</span></button></h3>
+          <p data-l="id">Judul masuk ke template. Geser bagian mana pun, potong video, atau tambah musik di timeline.</p>
+          <p data-l="en">The title drops into your template. Drag any part, cut the video or add music on the timeline.</p>
+        </li>
+        <li>
+          <h3><button type="button">Render</button></h3>
+          <p data-l="id">Server menjadikannya Reels, carousel, dan post, sama dengan yang terlihat di editor.</p>
+          <p data-l="en">The server turns it into Reels, carousels and posts that match what the editor showed.</p>
+        </li>
+        <li>
+          <h3><button type="button"><span data-l="id">Tayang</span><span data-l="en">Publish</span></button></h3>
+          <p data-l="id">Kirim sekarang atau terjadwal ke Instagram, Facebook, dan TikTok.</p>
+          <p data-l="en">Send it now or on a schedule to Instagram, Facebook and TikTok.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
   <section class="block shots" id="aplikasi" aria-labelledby="app-h">
     <div class="wrap">
       <div class="head">
         <span class="kicker"><span data-l="id">Aplikasinya</span><span data-l="en">The app</span></span>
         <h2 id="app-h"><span data-l="id">Lihat hasilnya sambil mengedit.</span><span data-l="en">See the result while you edit.</span></h2>
-        <p data-l="id">Klik bagian mana saja di preview untuk mengubahnya. Timeline mengatur kapan kartu judul, logo, dan video muncul; hasil render di server sama dengan yang terlihat di editor.</p>
-        <p data-l="en">Click any part of the preview to change it. The timeline sets when the title card, logo and video appear, and the server render matches what the editor shows.</p>
+        <p data-l="id">Ini Reels yang sama dengan animasi di atas, di aplikasinya. Klik bagian mana saja di preview untuk mengubahnya; timeline mengatur kapan kartu judul, logo, dan tiap potongan video muncul. Hasil render di server sama dengan yang terlihat di editor.</p>
+        <p data-l="en">This is the Reel from the animation above, in the app itself. Click any part of the preview to change it; the timeline sets when the title card, the logo and each piece of video appear. The server render matches what the editor shows.</p>
       </div>
       <figure class="shot">
-        <div class="frame" role="img" aria-label="Editor Reels Ngomten: preview video 9:16 dengan kartu judul, timeline Kartu, Logo, dan Video, serta panel Judul." data-alt-en="Ngomten Reels editor: a 9:16 video preview with a title card, a Kartu, Logo and Video timeline, and the title panel.">
+        <div class="frame" role="img" aria-label="Editor Reels Ngomten: preview 9:16 kopi pour-over dengan kartu judul, timeline Kartu, Logo, dan Video yang terbelah dua, serta panel Judul." data-alt-en="Ngomten Reels editor: a 9:16 pour-over coffee preview with a title card, a timeline with the title card, the logo and the video in two pieces, and the title panel.">
           <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>Editor · Reels Card</span></div>
           <img class="shot-light" src="assets/shots/editor-reels-light-1200.webp" srcset="assets/shots/editor-reels-light-1200.webp 1200w, assets/shots/editor-reels-light-2400.webp 2400w" sizes="(min-width: 1120px) 1056px, 100vw" width="2400" height="1500" loading="lazy" decoding="async" alt=""><img class="shot-dark" src="assets/shots/editor-reels-dark-1200.webp" srcset="assets/shots/editor-reels-dark-1200.webp 1200w, assets/shots/editor-reels-dark-2400.webp 2400w" sizes="(min-width: 1120px) 1056px, 100vw" width="2400" height="1500" loading="lazy" decoding="async" alt="">
         </div>
-        <figcaption><span data-l="id"><b>Editor Reels.</b> Kartu judul di atas video, timeline untuk kartu, logo, dan video, dan panel teks di kanan.</span><span data-l="en"><b>Reels editor.</b> A title card over the video, a timeline for card, logo and video, and the text panel on the right.</span></figcaption>
+        <figcaption><span data-l="id"><b>Editor Reels.</b> Videonya dibelah jadi dua potong, kartu judul dan logo ikut di timeline, dan teksnya diubah di kanan.</span><span data-l="en"><b>Reels editor.</b> The video is split into two pieces, the title card and logo sit on the timeline, and the text is edited on the right.</span></figcaption>
       </figure>
       <div class="shot-row">
       <figure class="shot">
@@ -135,14 +186,28 @@
         <figcaption><span data-l="id"><b>Carousel.</b> Satu foto per halaman; urutkan, duplikat, atau tambah halaman dari deretan di bawah.</span><span data-l="en"><b>Carousel.</b> One photo per page; reorder, duplicate or add pages from the strip below.</span></figcaption>
       </figure>
       <figure class="shot">
-        <div class="frame" role="img" aria-label="Daftar konten Ngomten dengan tahap, jumlah output yang dirender, dan status unduhan." data-alt-en="Ngomten content list with stage, rendered outputs and download status.">
+        <div class="frame" role="img" aria-label="Halaman Template Ngomten: kartu-kartu desain dengan ukurannya, Post 4:5 dan Reels 9:16." data-alt-en="Ngomten template page: cards of designs with their sizes, Post 4:5 and Reels 9:16.">
+          <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>Template</span></div>
+          <img class="shot-light" src="assets/shots/template-list-light-1200.webp" srcset="assets/shots/template-list-light-1200.webp 1200w, assets/shots/template-list-light-2400.webp 2400w" sizes="(min-width: 1120px) 516px, (min-width: 860px) 46vw, 100vw" width="2400" height="1500" loading="lazy" decoding="async" alt=""><img class="shot-dark" src="assets/shots/template-list-dark-1200.webp" srcset="assets/shots/template-list-dark-1200.webp 1200w, assets/shots/template-list-dark-2400.webp 2400w" sizes="(min-width: 1120px) 516px, (min-width: 860px) 46vw, 100vw" width="2400" height="1500" loading="lazy" decoding="async" alt="">
+        </div>
+        <figcaption><span data-l="id"><b>Template.</b> 98 desain siap pakai; tiap workspace memilih yang muncul untuk timnya.</span><span data-l="en"><b>Templates.</b> 98 ready-made designs; each workspace picks the ones its team sees.</span></figcaption>
+      </figure>
+      <figure class="shot">
+        <div class="frame" role="img" aria-label="Buat post di Ngomten, langkah Tujuan: Instagram, Facebook, dan TikTok dicentang, dengan pratinjau Reels di kanan." data-alt-en="New post in Ngomten, the destination step: Instagram, Facebook and TikTok are ticked, with the Reel previewed on the right.">
+          <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>Buat post</span></div>
+          <img class="shot-light" src="assets/shots/publish-post-light-1200.webp" srcset="assets/shots/publish-post-light-1200.webp 1200w, assets/shots/publish-post-light-2400.webp 2400w" sizes="(min-width: 1120px) 516px, (min-width: 860px) 46vw, 100vw" width="2400" height="1500" loading="lazy" decoding="async" alt=""><img class="shot-dark" src="assets/shots/publish-post-dark-1200.webp" srcset="assets/shots/publish-post-dark-1200.webp 1200w, assets/shots/publish-post-dark-2400.webp 2400w" sizes="(min-width: 1120px) 516px, (min-width: 860px) 46vw, 100vw" width="2400" height="1500" loading="lazy" decoding="async" alt="">
+        </div>
+        <figcaption><span data-l="id"><b>Buat post.</b> Enam langkah pendek sampai tayang di Instagram, Facebook, dan TikTok.</span><span data-l="en"><b>New post.</b> Six short steps to going live on Instagram, Facebook and TikTok.</span></figcaption>
+      </figure>
+      <figure class="shot">
+        <div class="frame" role="img" aria-label="Daftar konten Ngomten dengan status tiap konten: Siap render, Dirender, Terjadwal, dan Tayang." data-alt-en="Ngomten content list with the status of each post: ready to render, rendered, scheduled and live.">
           <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>Konten</span></div>
           <img class="shot-light" src="assets/shots/content-list-light-1200.webp" srcset="assets/shots/content-list-light-1200.webp 1200w, assets/shots/content-list-light-2400.webp 2400w" sizes="(min-width: 1120px) 516px, (min-width: 860px) 46vw, 100vw" width="2400" height="1500" loading="lazy" decoding="async" alt=""><img class="shot-dark" src="assets/shots/content-list-dark-1200.webp" srcset="assets/shots/content-list-dark-1200.webp 1200w, assets/shots/content-list-dark-2400.webp 2400w" sizes="(min-width: 1120px) 516px, (min-width: 860px) 46vw, 100vw" width="2400" height="1500" loading="lazy" decoding="async" alt="">
         </div>
-        <figcaption><span data-l="id"><b>Konten.</b> Semua yang dibuat tim, dengan tahap, hasil render, dan apa yang belum diunduh.</span><span data-l="en"><b>Content.</b> Everything the team made, with its stage, renders and what has not been downloaded yet.</span></figcaption>
+        <figcaption><span data-l="id"><b>Konten.</b> Semua yang dibuat tim: mana yang siap render, belum di-download, terjadwal, atau sudah tayang.</span><span data-l="en"><b>Content.</b> Everything the team made: what is ready to render, not downloaded yet, scheduled or already live.</span></figcaption>
       </figure>
       </div>
-      <p class="credit"><span data-l="id">Screenshot dari instance demo. Foto contoh dari Unsplash (lewat Lorem Picsum).</span><span data-l="en">Screenshots from a demo instance. Sample photos from Unsplash (via Lorem Picsum).</span></p>
+      <p class="credit"><span data-l="id">Screenshot dari instance demo; contoh konten dan gambarnya dibuat sendiri.</span><span data-l="en">Screenshots from a demo instance; the sample posts and pictures are our own.</span></p>
     </div>
   </section>
 
@@ -158,20 +223,20 @@
         <article class="feat">
           <div class="tag" aria-hidden="true"><span></span></div>
           <h3><span data-l="id">Caption AI</span><span data-l="en">AI captions</span></h3>
-          <p data-l="id">Caption pertama langsung jadi sesuai gaya brand: aturan gaya, contoh, profil caption per workspace, plus cek fakta lewat pencarian web. Bisa pakai API apa saja yang kompatibel dengan OpenAI.</p>
-          <p data-l="en">A first caption in your brand's voice: style rules, examples and caption profiles per workspace, with web search for facts. Works with any OpenAI-compatible API.</p>
+          <p data-l="id">Caption pertama ditulis dengan gaya brand kamu, membawa fakta yang dicek lewat pencarian web, dan belajar dari caption yang kamu selesaikan. Bisa pakai API apa saja yang kompatibel dengan OpenAI.</p>
+          <p data-l="en">A first caption in your brand's voice, with facts checked by web search, that learns from the captions you finish. Works with any OpenAI-compatible API.</p>
         </article>
         <article class="feat">
           <div class="tag" aria-hidden="true"><span></span></div>
           <h3><span data-l="id">Template brand</span><span data-l="en">Brand templates</span></h3>
-          <p data-l="id">Puluhan desain untuk post, carousel, dan Reels, plus builder untuk desain berlapis buatanmu sendiri. Logo, warna, dan font tersimpan di brand kit.</p>
-          <p data-l="en">Dozens of designs for posts, carousels and Reels, plus a builder for your own layered designs. Logos, colours and fonts live in a brand kit.</p>
+          <p data-l="id">98 desain untuk post, carousel, dan Reels, plus builder untuk desain berlapis buatanmu sendiri. Logo, warna, dan font tersimpan di brand kit.</p>
+          <p data-l="en">98 designs for posts, carousels and Reels, plus a builder for your own layered designs. Logos, colours and fonts live in a brand kit.</p>
         </article>
         <article class="feat">
           <div class="tag" aria-hidden="true"><span></span></div>
           <h3><span data-l="id">Editor timeline</span><span data-l="en">Timeline editor</span></h3>
-          <p data-l="id">Atur kartu, logo, sisipan gambar, subtitle, dan musik dengan lirik di timeline. Klik bagian mana pun di kanvas untuk mengubahnya.</p>
-          <p data-l="en">Arrange cards, logo, image inserts, subtitles and music with lyrics on a timeline. Click any part of the canvas to edit it.</p>
+          <p data-l="id">Potong, belah, dan gabungkan video atau foto, lalu atur kartu, logo, sisipan gambar, subtitle, dan musik di timeline. Klik bagian mana pun di kanvas untuk mengubahnya.</p>
+          <p data-l="en">Cut, split and join video or photos, then arrange cards, logo, image inserts, subtitles and music on a timeline. Click any part of the canvas to edit it.</p>
         </article>
         <article class="feat">
           <div class="tag" aria-hidden="true"><span></span></div>
@@ -182,8 +247,8 @@
         <article class="feat">
           <div class="tag" aria-hidden="true"><span></span></div>
           <h3><span data-l="id">Publikasi</span><span data-l="en">Publishing</span></h3>
-          <p data-l="id">Posting ke Instagram dan TikTok sekarang atau terjadwal, dengan batas per akun dan sesi login yang dienkripsi.</p>
-          <p data-l="en">Post to Instagram and TikTok now or on a schedule, with per-account limits and encrypted login sessions.</p>
+          <p data-l="id">Posting ke Instagram, Facebook, dan TikTok, sekarang atau terjadwal. Instagram dan Facebook lewat API resmi Meta, lengkap dengan Story, dan semua kunci akun dienkripsi.</p>
+          <p data-l="en">Post to Instagram, Facebook and TikTok, now or on a schedule. Instagram and Facebook go through Meta's official API, Stories included, and every account key is encrypted.</p>
         </article>
         <article class="feat">
           <div class="tag" aria-hidden="true"><span></span></div>
@@ -208,11 +273,13 @@
           <p class="q"><span data-l="id">Bingung buat caption?</span><span data-l="en">Stuck on the caption?</span></p>
           <ul data-l="id">
             <li>Caption pertama langsung ditulis begitu bahan masuk, mengikuti <b>profil caption</b> workspace: aturan redaksi, contoh yang ditandai bagus, dan gaya yang diingat.</li>
+            <li>Draf berikutnya <b>belajar dari hasil akhirmu</b>: judul dan caption yang kamu rapikan jadi contohnya. Bisa dimatikan.</li>
             <li>Tiga mode: <b>Berita</b>, <b>Informatif</b>, atau <b>Ikuti referensi</b>. Minta <b>3 pilihan</b> sekaligus, lalu pilih satu.</li>
             <li><b>Tulis ulang bagian ini</b> untuk satu paragraf saja, dan <b>Saran AI</b> untuk tiga ide judul.</li>
           </ul>
           <ul data-l="en">
             <li>The first caption is written as soon as the material arrives, following the workspace's <b>caption profile</b>: house rules, examples marked as good, and a remembered style.</li>
+            <li>The next draft <b>learns from your finished work</b>: the titles and captions you polish become its examples. You can switch this off.</li>
             <li>Three modes: <b>news</b>, <b>explainer</b> or <b>follow the reference</b>. Ask for <b>3 options</b> at once and pick one.</li>
             <li><b>Rewrite this part</b> for a single paragraph, and <b>AI suggestions</b> for three headline ideas.</li>
           </ul>
@@ -220,12 +287,12 @@
         <article class="ask">
           <p class="q"><span data-l="id">Bingung cek validitas datanya?</span><span data-l="en">Not sure the facts hold up?</span></p>
           <ul data-l="id">
-            <li><b>Riset dengan pencarian web</b> sebelum menulis: studio, tanggal rilis, pemegang hak cipta. Hanya fakta yang punya sumber yang masuk caption.</li>
+            <li><b>Riset dulu, baru menulis.</b> Tiap konten dapat beberapa pencarian web yang direncanakan, dan hanya bagian yang terbukti yang masuk caption.</li>
             <li><b>Bedah artikel</b> membaca artikel sumber, mengecek faktanya di web, lalu menyiapkan bahan.</li>
             <li>Fakta yang disarankan AI untuk Reels menahan render sampai kamu tandai <b>sudah dicek</b>. Judul anime dicocokkan dengan MyAnimeList.</li>
           </ul>
           <ul data-l="en">
-            <li><b>Web research</b> before writing: studio, release date, rights holder. Only facts with a source make it into the caption.</li>
+            <li><b>Research first, then writing.</b> Each post gets a few planned web searches, and only the parts that hold up make it into the caption.</li>
             <li><b>Article breakdown</b> reads the source article, checks its facts on the web and prepares the material.</li>
             <li>Facts the AI suggests for Reels hold the render until you mark them <b>checked</b>. Anime titles are matched against MyAnimeList.</li>
           </ul>
@@ -275,34 +342,56 @@
     </div>
   </section>
 
-  <section class="block" id="cara-kerja" aria-labelledby="cara-h" style="padding-top:0">
+  <section class="block" id="baru" aria-labelledby="baru-h" style="padding-top:0">
     <div class="wrap">
       <div class="head">
-        <span class="kicker"><span data-l="id">Cara kerja</span><span data-l="en">How it works</span></span>
-        <h2 id="cara-h"><span data-l="id">Empat langkah, satu layar.</span><span data-l="en">Four steps, one screen.</span></h2>
+        <span class="kicker"><span data-l="id">Desember 2026</span><span data-l="en">December 2026</span></span>
+        <h2 id="baru-h"><span data-l="id">Baru bulan ini.</span><span data-l="en">New this month.</span></h2>
+        <p data-l="id">Semuanya sudah jalan di versi yang dipakai redaksi Mokultur.</p>
+        <p data-l="en">All of it is live in the version the Mokultur newsroom uses.</p>
       </div>
-      <ol class="steps">
-        <li>
-          <h3><span data-l="id">Tempel</span><span data-l="en">Paste</span></h3>
-          <p data-l="id">Link, video, foto, atau teks. Sumber RSS bisa masuk sendiri ke kotak masuk.</p>
-          <p data-l="en">A link, clip, photo or text. RSS sources can drop stories into an inbox.</p>
-        </li>
-        <li>
-          <h3><span data-l="id">Rapikan</span><span data-l="en">Shape</span></h3>
-          <p data-l="id">Caption, judul, dan template sudah terisi. Ubah apa saja di editor.</p>
-          <p data-l="en">Caption, title and template are filled in. Change anything in the editor.</p>
-        </li>
-        <li>
-          <h3>Render</h3>
-          <p data-l="id">Server menyiapkan gambar dan video siap unggah, 9:16 atau 4:5.</p>
-          <p data-l="en">The server renders upload-ready images and videos, 9:16 or 4:5.</p>
-        </li>
-        <li>
+      <div class="news">
+        <div>
+          <h3><span data-l="id">Buat</span><span data-l="en">Create</span></h3>
+          <ul>
+            <li><b><span data-l="id">Foto jadi Reels</span><span data-l="en">Photos become Reels</span></b><p data-l="id">Sampai 20 foto dan video digabung jadi satu video. Gerak, titik fokus, transisi, dan urutannya bisa diatur.</p><p data-l="en">Up to 20 photos and videos join into one video. Set the motion, focus point, transition and order.</p></li>
+            <li><b><span data-l="id">Link tanpa video</span><span data-l="en">Links without media</span></b><p data-l="id">Kalau sebuah link tidak punya video atau foto, Ngomten bertanya apa isi kontennya, tidak menebak sendiri.</p><p data-l="en">When a link has no video or photo, Ngomten asks what the post is about instead of guessing.</p></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Caption</h3>
+          <ul>
+            <li><b><span data-l="id">Fakta dulu</span><span data-l="en">Facts first</span></b><p data-l="id">Caption pertama membawa lebih banyak fakta yang terbukti. Bagian yang tidak terbukti dibuang.</p><p data-l="en">The first caption carries more proven facts. Parts that can’t be backed up are left out.</p></li>
+            <li><b><span data-l="id">Belajar dari hasil akhir</span><span data-l="en">Learns from finished work</span></b><p data-l="id">Judul dan caption yang kamu rapikan jadi contoh untuk draf berikutnya.</p><p data-l="en">The titles and captions you polish become examples for the next draft.</p></li>
+          </ul>
+        </div>
+        <div>
+          <h3><span data-l="id">Desain</span><span data-l="en">Design</span></h3>
+          <ul>
+            <li><b><span data-l="id">29 template baru</span><span data-l="en">29 new templates</span></b><p data-l="id">Keluarga Cahaya dan Arcade, plus halaman untuk memilih template tiap workspace.</p><p data-l="en">The Cahaya and Arcade families, plus a page where each workspace picks its templates.</p></li>
+            <li><b><span data-l="id">Potong, belah, gabung, musik</span><span data-l="en">Cut, split, join, music</span></b><p data-l="id">Semua desain Reels punya baris Video di timeline, dengan volume, fade, dan musik latar.</p><p data-l="en">Every Reels design has a Video row on the timeline, with volume, fades and background music.</p></li>
+            <li><b><span data-l="id">Desain foto jadi video</span><span data-l="en">Image designs become video</span></b><p data-l="id">Satu tombol mengubah desain gambar jadi Reels; videonya diputar di tempat fotonya.</p><p data-l="en">One button turns an image design into a Reel; the video plays where the photo was.</p></li>
+            <li><b><span data-l="id">Satu ukuran logo</span><span data-l="en">One logo size</span></b><p data-l="id">Diatur sekali di satu halaman, dengan pengecualian per desain.</p><p data-l="en">Set once on one page, with exceptions per design.</p></li>
+          </ul>
+        </div>
+        <div>
           <h3><span data-l="id">Tayang</span><span data-l="en">Publish</span></h3>
-          <p data-l="id">Unduh, atau langsung posting ke Instagram dan TikTok.</p>
-          <p data-l="en">Download it, or post straight to Instagram and TikTok.</p>
-        </li>
-      </ol>
+          <ul>
+            <li><b><span data-l="id">API resmi Meta</span><span data-l="en">Meta’s official API</span></b><p data-l="id">Reels, foto, carousel, dan Story ke Instagram lewat token, lengkap dengan kolaborator.</p><p data-l="en">Reels, photos, carousels and Stories to Instagram with a token, collaborators included.</p></li>
+            <li><b><span data-l="id">Halaman Facebook</span><span data-l="en">Facebook Pages</span></b><p data-l="id">Post yang sama ikut ke Facebook, atau dikirim menyusul setelah tayang di Instagram.</p><p data-l="en">The same post goes to Facebook too, or follows after it is live on Instagram.</p></li>
+            <li><b><span data-l="id">Dipandu per langkah</span><span data-l="en">Guided, step by step</span></b><p data-l="id">Menghubungkan akun, membuat post, dan menyusun Story sekarang selangkah demi selangkah.</p><p data-l="en">Connecting accounts, making a post and putting together its Story now take one step at a time.</p></li>
+            <li><b><span data-l="id">Beres-beres setelah tayang</span><span data-l="en">Tidies up afterwards</span></b><p data-l="id">Hasil render dan video sumber dihapus, lalu kontennya pindah ke Arsip, kalau kamu menyalakannya.</p><p data-l="en">Renders and source videos are deleted and the content moves to the archive, if you switch it on.</p></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Server</h3>
+          <ul>
+            <li><b><span data-l="id">Status sistem</span><span data-l="en">System status</span></b><p data-l="id">Satu halaman yang menunjukkan apa yang belum beres dan cara membereskannya.</p><p data-l="en">One page that shows what isn’t right yet and how to fix it.</p></li>
+            <li><b><span data-l="id">Simpan di R2 atau S3</span><span data-l="en">Store on R2 or S3</span></b><p data-l="id">Media pindah dari disk server ke bucket, diatur dari Pengaturan.</p><p data-l="en">Media moves from the server’s disk to a bucket, set up from Settings.</p></li>
+            <li><b><span data-l="id">Halaman lebih ringan</span><span data-l="en">Lighter pages</span></b><p data-l="id">Halaman Template di HP dengan koneksi lambat terbuka dalam 3 detik, sebelumnya 14.</p><p data-l="en">On a phone with a slow connection the Template page opens in 3 seconds; it used to take 14.</p></li>
+          </ul>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -377,16 +466,16 @@ bun run worker</code></pre>
           <ul class="items">
             <li><span class="status s-run"><span data-l="id">Jalan</span><span data-l="en">Building</span></span>
               <b><span data-l="id">Aplikasi Android</span><span data-l="en">Android app</span></b>
-              <p data-l="id">Buat konten, caption, render, dan unduh dari HP sudah bisa. Editor native di tahap 5 dari 8 (halaman carousel).</p>
+              <p data-l="id">Buat konten, caption, render, dan download dari HP sudah bisa. Editor native di tahap 5 dari 8 (halaman carousel).</p>
               <p data-l="en">Creating content, captions, renders and downloads already work from a phone. The native editor is at stage 5 of 8 (carousel pages).</p></li>
-            <li><span class="status s-ready"><span data-l="id">Siap</span><span data-l="en">Ready</span></span>
-              <b><span data-l="id">Penyimpanan bucket</span><span data-l="en">Bucket storage</span></b>
-              <p data-l="id">Cloudflare R2 atau S3 diatur dari Pengaturan → Penyimpanan, lengkap dengan pemindah file lama.</p>
-              <p data-l="en">Cloudflare R2 or S3 set up from Settings → Storage, with a tool that moves old files over.</p></li>
             <li><span class="status s-run"><span data-l="id">Jalan</span><span data-l="en">Building</span></span>
+              <b><span data-l="id">Template foto untuk video</span><span data-l="en">Photo templates for video</span></b>
+              <p data-l="id">Desain foto sudah bisa jadi Reels. Berikutnya teks dan gayanya diubah langsung di editor Reels.</p>
+              <p data-l="en">Photo designs already turn into Reels. Next, their text and style become editable right in the Reels editor.</p></li>
+            <li><span class="status s-ready"><span data-l="id">Siap</span><span data-l="en">Ready</span></span>
               <b><span data-l="id">Editor kanvas</span><span data-l="en">Canvas editor</span></b>
-              <p data-l="id">Editor ala Canva dan CapCut: zoom, ketik langsung di kanvas, timeline. Sebagian besar tahap sudah dipakai, tiga tahap lagi.</p>
-              <p data-l="en">A Canva- and CapCut-style editor: zoom, typing on the canvas, timeline. Most stages are in use, three to go.</p></li>
+              <p data-l="id">Zoom, ketik langsung di kanvas, timeline, potong, belah, dan audio. Semua tahap yang direncanakan sudah selesai.</p>
+              <p data-l="en">Zoom, typing on the canvas, a timeline, cutting, splitting and audio. Every planned stage is done.</p></li>
             <li><span class="status s-run"><span data-l="id">Jalan</span><span data-l="en">Building</span></span>
               <b><span data-l="id">Render di PC rumah</span><span data-l="en">Rendering on a home PC</span></b>
               <p data-l="id">Render node untuk Windows dengan GPU, supaya video panjang tidak membebani server. Menunggu uji kecepatan.</p>
@@ -413,12 +502,12 @@ bun run worker</code></pre>
               <p data-l="en">Ngomten is built mostly by one person between content production, so reviews and releases queue up.</p></li>
             <li><span class="num">2</span>
               <b><span data-l="id">Pemeriksaan otomatis belum jalan</span><span data-l="en">No automated checks yet</span></b>
-              <p data-l="id">CI di GitHub belum berjalan dan beberapa tes lama masih gagal, jadi kontribusi masih dicek dengan tangan.</p>
-              <p data-l="en">CI on GitHub is not running yet and a few old tests still fail, so contributions are checked by hand.</p></li>
+              <p data-l="id">CI di GitHub masih mati. Sekitar 3.000 tes cepat lulus di server kami, tapi kontribusi dari luar masih dicek dengan tangan.</p>
+              <p data-l="en">CI on GitHub is still off. About 3,000 quick tests pass on our server, but outside contributions are checked by hand.</p></li>
             <li><span class="num">3</span>
               <b><span data-l="id">Bergantung pada platform</span><span data-l="en">Platform dependence</span></b>
-              <p data-l="id">Unduh dan posting Instagram dan TikTok lewat klien tidak resmi yang bisa rusak saat platform berubah. YouTube memblokir unduhan dari IP server.</p>
-              <p data-l="en">Instagram and TikTok downloads and posting use unofficial clients that break when the platforms change. YouTube blocks downloads from server IPs.</p></li>
+              <p data-l="id">Instagram dan Facebook sekarang bisa lewat API resmi Meta. Download dari link dan posting ke TikTok masih lewat jalur tidak resmi yang bisa rusak saat platform berubah, dan YouTube memblokir download dari IP server.</p>
+              <p data-l="en">Instagram and Facebook can now go through Meta's official API. Downloads from links and posting to TikTok still use unofficial routes that break when the platforms change, and YouTube blocks downloads from server IPs.</p></li>
             <li><span class="num">4</span>
               <b><span data-l="id">Satu server kecil</span><span data-l="en">One small server</span></b>
               <p data-l="id">Render video berjalan di VPS 2 vCPU dan 4 GB; video panjang membuat antrean. Render node baru mulai membantu.</p>
@@ -432,8 +521,8 @@ bun run worker</code></pre>
           <p class="help" data-l="en">Can you help with one of these? Read the <a href="https://github.com/bagasalwi/ngomten/blob/main/CONTRIBUTING.md">contributing guide</a> or open an issue on GitHub.</p>
         </div>
       </div>
-      <p class="updated" data-l="id">Diperbarui 16 Desember 2026.</p>
-      <p class="updated" data-l="en">Updated 16 December 2026.</p>
+      <p class="updated" data-l="id">Diperbarui 24 Desember 2026.</p>
+      <p class="updated" data-l="en">Updated 24 December 2026.</p>
     </div>
   </section>
 
@@ -454,8 +543,8 @@ bun run worker</code></pre>
       </div>
       <aside class="note">
         <strong><span data-l="id">Sebelum memakai</span><span data-l="en">Before you start</span></strong>
-        <p data-l="id">Ini proyek muda: tampilannya berbahasa Indonesia dan dokumentasinya masih mengasumsikan satu server Linux. Unduhan media dan publikasi memakai klien Instagram dan TikTok tidak resmi; aturan platform mungkin tidak mengizinkannya, dan konten yang diunduh tetap milik pembuatnya. Pakai dengan tanggung jawab.</p>
-        <p data-l="en">This is a young project: the interface is in Indonesian and the docs still assume a single Linux server. Media downloads and publishing use unofficial Instagram and TikTok clients; the platforms' terms may not allow this, and downloaded content still belongs to its owners. Use it responsibly.</p>
+        <p data-l="id">Ini proyek muda: tampilannya berbahasa Indonesia dan dokumentasinya masih mengasumsikan satu server Linux. Posting ke Instagram dan Facebook bisa lewat API resmi Meta; download dari link dan posting ke TikTok memakai jalur tidak resmi. Aturan platform mungkin tidak mengizinkannya, dan konten yang di-download tetap milik pembuatnya. Pakai dengan tanggung jawab.</p>
+        <p data-l="en">This is a young project: the interface is in Indonesian and the docs still assume a single Linux server. Posting to Instagram and Facebook can go through Meta's official API; downloads from links and posting to TikTok use unofficial routes. The platforms' terms may not allow this, and downloaded content still belongs to its owners. Use it responsibly.</p>
       </aside>
       <div class="ig" aria-labelledby="ig-h">
         <div class="ig-head">
@@ -494,5 +583,6 @@ bun run worker</code></pre>
 </footer>
 
 <script src="assets/site.js" defer></script>
+<script src="assets/alur.js" defer></script>
 </body>
 </html>

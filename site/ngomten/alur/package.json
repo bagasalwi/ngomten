@@ -1,0 +1,9 @@
+{
+  "name": "ngomten-site-alur",
+  "private": true,
+  "description": "The create-to-publish animation of the public site. Built by scripts/site/build-ngomten.sh.",
+  "type": "module",
+  "dependencies": {
+    "three": "0.188.0"
+  }
+}
