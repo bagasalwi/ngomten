@@ -477,7 +477,7 @@
         {#if isSubmitting}
           <Spinner aria-hidden="true" />{mode === "template" ? "Menyiapkan template…" : preparingFiles ? "Menyiapkan file…" : uploadPercent !== null && uploadPercent < 100 ? `Mengunggah ${uploadPercent}%…` : "Menyimpan sumber…"}
         {:else}
-          {mode === "template" ? "Mulai dengan template ini" : mode === "upload" && sourceFiles.length > 1 && sourceFiles.every((file) => file.type.startsWith("image/")) ? "Buat carousel" : "Mulai"}<Icon name="chevron-right" size={16} />
+          {mode === "template" ? "Mulai dengan template ini" : mode === "upload" && sourceFiles.length > 1 && sourceFiles.every((file) => file.type.startsWith("image/")) && outputPlan.every((request) => request.format === "carousel") ? "Buat carousel" : "Mulai"}<Icon name="chevron-right" size={16} />
         {/if}
       </Button>
     </div>
