@@ -236,11 +236,11 @@ INITIAL_ADMIN_PASSWORD='minimal-16-karakter-acak' \
         <article class="step" id="p6" data-part="pasang">
           <span class="n">06</span>
           <div>
-            <h3>Build<span class="time">5–10 min</span></h3>
-            <p data-l="id">Build butuh sekitar 2 GB memori. Di server 4 GB, naikkan batasnya supaya tidak berhenti di tengah jalan.</p>
-            <p data-l="en">The build needs about 2 GB of memory. On a 4 GB server, raise the limit so it does not stop halfway.</p>
+            <h3>Build<span class="time">3–5 min</span></h3>
+            <p data-l="id">Build butuh sekitar 2,5 GB memori, RAM dan swap digabung. Ia membatasi dirinya sendiri: kalau memorinya kurang, build berhenti dengan pesan, dan yang lain di server tetap jalan.</p>
+            <p data-l="en">The build needs about 2.5 GB of memory, RAM and swap together. It limits itself: if there is not enough, it stops with a message and everything else on the server keeps running.</p>
             <div class="code"><div class="bar"><span>Terminal</span><button type="button" data-copy="c-p6"><span data-l="id">Salin</span><span data-l="en">Copy</span></button></div>
-<pre id="c-p6"><code>NODE_OPTIONS=--max-old-space-size=2560 bun run build</code></pre></div>
+<pre id="c-p6"><code>bun run build</code></pre></div>
             <p class="check"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span><span data-l="id">Berhasil kalau berkas <code>apps/web/build/index.js</code> ada.</span><span data-l="en">Done when the file <code>apps/web/build/index.js</code> exists.</span></span></p>
             <button type="button" class="done-btn" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span data-l="id">Sudah</span><span data-l="en">Done</span></button>
           </div>
