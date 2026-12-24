@@ -10,6 +10,7 @@
   import BackLink from "$lib/components/BackLink.svelte";
   import WorkIdentityFields from "$lib/components/WorkIdentityFields.svelte";
   import OutputFormatPicker from "$lib/components/OutputFormatPicker.svelte";
+  import { JOIN_ITEMS_MAX, JOIN_PHOTO_SECONDS } from "@ngomten/shared/src/join-videos";
   import { frequentTemplateIds, orderByUsage, type TemplateUsage } from "$lib/template-usage";
   import PasteLinkButton from "$lib/components/PasteLinkButton.svelte";
   import FileDrop from "$lib/components/FileDrop.svelte";
@@ -139,7 +140,11 @@
   const planNotes = $derived(sourceKind === "article"
     ? { carousel: "Teks dan gambar halaman diisi dari artikel.", single: "Teks dan gambar diisi dari artikel.", video: "Artikel tidak punya video; reels dilewati." }
     : sourceKind === "image"
-    ? (singleTemplate && sourceFiles.length > (singleTemplate.maxSingleSources || 1) ? { single: `Memakai ${singleTemplate.maxSingleSources || 1} gambar pertama.` } : {})
+    ? {
+      ...(singleTemplate && sourceFiles.length > (singleTemplate.maxSingleSources || 1) ? { single: `Memakai ${singleTemplate.maxSingleSources || 1} gambar pertama.` } : {}),
+      // Foto jadi video (tahap 2): the worker joins the photos into one moving video for the Reel.
+      video: sourceFiles.length > 1 ? `${Math.min(sourceFiles.length, JOIN_ITEMS_MAX)} foto disambung jadi video bergerak, ${JOIN_PHOTO_SECONDS.default} detik per foto.` : `Foto dijadikan video bergerak ${JOIN_PHOTO_SECONDS.default} detik.`,
+    }
     : { carousel: "Gambar dipilih di editor setelah sumbernya siap.", single: "Gambar dipilih di editor setelah sumbernya siap." });
   function changeOutputPlan(next: OutputRequest[]) {
     touchedPlan = next;
@@ -373,7 +378,7 @@
         <div class="grid min-w-0 gap-2">
           <Label for="sourceFile">Gambar atau video</Label>
           <FileDrop id="sourceFile" multiple accept="video/*,image/*,.pdf" bind:files={sourceFiles} onchange={filesChanged} disabled={isSubmitting}
-            label="Pilih gambar atau video" hint="Satu gambar jadi Gambar tunggal, beberapa gambar jadi Carousel, video jadi Reels." />
+            label="Pilih gambar atau video" hint="Satu gambar jadi Gambar tunggal, beberapa gambar jadi Carousel, video jadi Reels. Foto juga bisa dijadikan Reels." />
           <p class="text-muted-foreground text-xs">File yang sama membuka konten yang sudah ada.{outputPlan.some((request) => request.templateId === newsNewTemplateId) ? " Satu hingga tiga gambar disusun menjadi satu desain; urutan panel dan crop diatur setelah draft dibuat." : ""}</p>
         </div>
       {:else if mode === "text"}
@@ -385,7 +390,7 @@
         <fieldset class="grid min-w-0 gap-3">
           <legend class="mb-1 text-sm font-medium">Pilih template</legend>
           <Segmented label="Format template" items={[{ value: "single", label: "Gambar tunggal" }, { value: "carousel", label: "Carousel" }]} bind:value={templateFormat} />
-          <p class="text-muted-foreground text-xs">Tanpa link atau konteks. Template terbuka dengan contoh isi; ganti gambar dan judulnya di editor.{templateFormat === "single" ? "" : " Carousel mulai dengan dua halaman."} Template Reels butuh video: mulai dari <a href="/content/new?mode=upload" class="underline underline-offset-2">gambar atau video</a>.</p>
+          <p class="text-muted-foreground text-xs">Tanpa link atau konteks. Template terbuka dengan contoh isi; ganti gambar dan judulnya di editor.{templateFormat === "single" ? "" : " Carousel mulai dengan dua halaman."} Untuk Reels, mulai dari <a href="/content/new?mode=upload" class="underline underline-offset-2">gambar atau video</a>: foto disambung jadi video bergerak.</p>
           {#if !shownTemplates.length}<p class="text-muted-foreground text-xs" role="note">Belum ada template {templateFormat === "single" ? "gambar tunggal" : "carousel"} yang aktif di workspace ini. Admin workspace bisa menambahkannya dari Bank template.</p>{/if}
           <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {#each shownTemplates as template (template.id)}

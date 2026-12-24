@@ -424,6 +424,25 @@ export class JobWorker {
           const { materialize } = defaultJoinDeps(storage);
           assets = await fillVideoSizes(assets, { materialize, probe: probeVideoFile, save: async (id, size) => { await db.update(schema.mediaAssets).set(size).where(eq(schema.mediaAssets.id, id)); } });
         }
+        // Foto jadi video (tahap 2): a Reel chosen for an upload of photos gets one moving video made from them (photo-reel.ts).
+        if (assets.some((asset) => asset.type === "image" && asset.role === "source")) {
+          const reels = await db.select({ id: schema.contentOutputs.id, type: schema.contentOutputs.type, config: schema.contentOutputs.config }).from(schema.contentOutputs)
+            .where(and(eq(schema.contentOutputs.contentId, contentId), eq(schema.contentOutputs.type, "video")));
+          if (reels.length) {
+            const [{ applyPhotoReel }, { joinVideos }, { defaultJoinDeps }] = await Promise.all([import("./photo-reel"), import("@ngomten/video-renderer/src/join-videos"), import("./join-videos")]);
+            const made = await applyPhotoReel(contentId, assets, reels, {
+              join: (payload) => joinVideos(payload, defaultJoinDeps(storage)),
+              async useMedia(outputId, assetId) {
+                const [row] = await db.select({ config: schema.contentOutputs.config }).from(schema.contentOutputs).where(eq(schema.contentOutputs.id, outputId)).limit(1);
+                await db.update(schema.contentOutputs).set({ config: { ...(row?.config || {}), mediaAssetId: assetId }, updatedAt: new Date() }).where(eq(schema.contentOutputs.id, outputId));
+              },
+            });
+            if (made) {
+              console.log(`[JobWorker] Photo video ${made.assetId} ${made.created ? "made" : "already present"} for ${made.outputIds.length} Reel(s) of ${contentId}.`);
+              assets = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.contentId, contentId)).orderBy(schema.mediaAssets.createdAt);
+            }
+          }
+        }
 
         const existingCaptions = await db
           .select()
@@ -741,8 +760,9 @@ export class JobWorker {
         }
 
         // Video contents get representative frames so carousels/single images made from them
-        // (now or later via "Tambah output") start with pictures instead of empty slots.
-        if (primaryVideo) {
+        // (now or later via "Tambah output") start with pictures instead of empty slots. A video made
+        // from the content's own photos has nothing they lack (photo-reel.ts).
+        if (primaryVideo && !(primaryVideo.metadata as any)?.fromPhotos) {
           try {
             const frameIds = await ensureVideoFrames(contentId, primaryVideo);
             if (frameIds.length) {
